@@ -148,6 +148,234 @@ impl Fx {
         let (maker, device) = (self.read(0, Width::W8), self.read(1, Width::W8));
         maker != 0 && device != 0
     }
+
+    /// The driver's read (`0x115E76`): the command into buffer `n`, its error word, then the page's 512 bytes and its
+    /// 16 spare bytes copied out of the buffer; a load's error is the status's bits 3–6 \[C:fw\].
+    fn read_page(&mut self, block: u16, page: u16, n: u16, command: u16) -> Result<(Vec<u8>, Vec<u8>), u16> {
+        self.command(block, page, n, command).ok_or(FAILED)?;
+        let error = (self.rd(reg::STATUS) & 0x7F) >> 3;
+        if error != 0 {
+            return Err(error);
+        }
+        let n = u32::from(n);
+        let data = (0..PAGE_BYTES as u32)
+            .map(|k| self.read(n * PAGE_BYTES as u32 + k, Width::W8) as u8)
+            .collect();
+        let spare = (0..SPARE_BYTES as u32)
+            .map(|k| self.read(SPARE_BASE + n * SPARE_BYTES as u32 + k, Width::W8) as u8)
+            .collect();
+        Ok((data, spare))
+    }
+
+    /// The driver's write (`0x115F4C`): the spare bytes, then the data, copied into buffer `n` where given, then the
+    /// command; a program's error is the status's bit 7, as `0x20` \[C:fw\].
+    fn write_page(
+        &mut self,
+        (block, page, n): (u16, u16, u16),
+        data: Option<&[u8]>,
+        spare: Option<&[u8]>,
+        command: u16,
+    ) -> Result<(), u16> {
+        let n32 = u32::from(n);
+        for (k, b) in spare.unwrap_or_default().iter().enumerate() {
+            self.write(
+                SPARE_BASE + n32 * SPARE_BYTES as u32 + k as u32,
+                Width::W8,
+                u32::from(*b),
+            );
+        }
+        for (k, b) in data.unwrap_or_default().iter().enumerate() {
+            self.write(n32 * PAGE_BYTES as u32 + k as u32, Width::W8, u32::from(*b));
+        }
+        self.command(block, page, n, command).ok_or(FAILED)?;
+        match (self.rd(reg::STATUS) & STATUS_ERROR) >> 2 {
+            0 => Ok(()),
+            e => Err(e),
+        }
+    }
+
+    /// The driver's erase (`0x115FFA`): `0x94` on page 0 through buffer 4; its error is the status's bit 7, as `0x10`
+    /// \[C:fw\].
+    fn erase_block(&mut self, block: u16) -> Result<(), u16> {
+        self.command(block, 0, 4, cmd::ERASE).ok_or(FAILED)?;
+        match (self.rd(reg::STATUS) & STATUS_ERROR) >> 3 {
+            0 => Ok(()),
+            e => Err(e),
+        }
+    }
+
+    /// The driver's bad-block test (`0x1160FE`): page 0 loaded with the mode bit (`0x103`), then its sixth spare byte,
+    /// erased in a good block \[C:fw\].
+    fn is_bad(&mut self, block: u16) -> bool {
+        let _ = self.command(block, 0, 0, cmd::LOAD | cmd::MODE);
+        self.read(SPARE_BASE + 5, Width::W8) != 0xFF
+    }
+
+    /// The driver's copy (`0x1160A0`): the source page loaded (`0x00`, with the mode bit where asked), then programmed
+    /// from the same buffer (`0x85`, likewise) \[C:fw\].
+    fn copy_page(&mut self, from: (u16, u16), to: (u16, u16), mode: bool) -> Option<()> {
+        let m = if mode { cmd::MODE } else { 0 };
+        self.command(from.0, from.1, 3, cmd::LOAD_FOR_COPY | m)?;
+        self.command(to.0, to.1, 3, cmd::PROGRAM | m)
+    }
+}
+
+/// The phone's partition blocks at the array's top, which its first start writes before it formats the rest \[C:run:
+/// 05.50's first start on an erased array, its command stream\].
+const TOP: [u16; 5] = [998, 997, 1022, 1021, 1023];
+/// The blocks its format writes a header to: 1 to 995 \[C:run\].
+const FORMATTED: core::ops::RangeInclusive<u16> = 1..=995;
+
+/// A made-up header for block `b` (the test's own bytes, not the firmware's): its data the block's own, its spare
+/// bytes one mark for every block, the sixth left erased (a good block).
+fn header(b: u16) -> (Vec<u8>, Vec<u8>) {
+    let data = (0..PAGE_BYTES).map(|k| (k as u16 ^ b) as u8).collect();
+    let mut spare: Vec<u8> = (0..SPARE_BYTES as u8).map(|k| 0xA0 | k).collect();
+    spare[5] = 0xFF;
+    (data, spare)
+}
+
+/// The phone's first start on an erased array, as its command stream shows it \[C:run: 05.50\], round-trips: every
+/// block reads good; the partition blocks at the top get their first two pages (each written twice, its data then
+/// its data and spare bytes); then each formatted block is erased, its first page's data written (`0x85`) and its
+/// spare bytes after (`0x18A`). Every page reads back as written by the driver's two loads (`0x03`, `0x00`), every
+/// other page erased, every block still good; a second format of a block gives the same bytes. A data program
+/// carries the buffer's spare bytes as they stand, here the last header's mark, the same for every block.
+#[test]
+fn the_first_start_s_format_round_trips() {
+    let mut f = Fx::new();
+    f.initialise().unwrap();
+    assert!(
+        (0..BLOCKS as u16).all(|b| !f.is_bad(b)),
+        "an erased array: every block good"
+    );
+    for b in TOP {
+        f.erase_block(b).unwrap();
+        for p in 0..2 {
+            let (data, spare) = header(b * 2 + p);
+            f.write_page((b, p, 0), Some(&data), None, cmd::PROGRAM).unwrap();
+            f.write_page((b, p, 0), Some(&data), Some(&spare), cmd::PROGRAM)
+                .unwrap();
+        }
+    }
+    for b in FORMATTED {
+        let (data, spare) = header(b);
+        f.erase_block(b).unwrap();
+        f.write_page((b, 0, 0), Some(&data), None, cmd::PROGRAM).unwrap();
+        f.write_page((b, 0, 0), None, Some(&spare), cmd::PROGRAM_SPARE | cmd::MODE)
+            .unwrap();
+    }
+    for b in FORMATTED {
+        let (data, spare) = header(b);
+        assert_eq!(f.read_page(b, 0, 1, cmd::LOAD), Ok((data, spare.clone())), "block {b}");
+        assert_eq!(f.read_page(b, 0, 2, cmd::LOAD_FOR_COPY).map(|x| x.1), Ok(spare));
+        assert_eq!(
+            f.read_page(b, 1, 1, cmd::LOAD | cmd::MODE),
+            Ok((vec![0xFF; PAGE_BYTES], vec![0xFF; SPARE_BYTES])),
+            "block {b}'s next page erased"
+        );
+        assert!(!f.is_bad(b));
+    }
+    for b in TOP {
+        for p in 0..2 {
+            let (data, spare) = header(b * 2 + p);
+            assert_eq!(f.read_page(b, p, 0, cmd::LOAD_FOR_COPY), Ok((data, spare)));
+        }
+    }
+    // a format again: the same bytes
+    let before = f.array().to_vec();
+    let (data, spare) = header(7);
+    f.erase_block(7).unwrap();
+    f.write_page((7, 0, 0), Some(&data), None, cmd::PROGRAM).unwrap();
+    f.write_page((7, 0, 0), None, Some(&spare), cmd::PROGRAM_SPARE).unwrap();
+    assert!(f.array() == before.as_slice());
+    let written = FORMATTED.count() + 2 * TOP.len();
+    let pages = f
+        .array()
+        .chunks(PAGE_BYTES + SPARE_BYTES)
+        .filter(|c| c.iter().any(|&b| b != 0xFF))
+        .count();
+    assert_eq!(pages, written);
+    assert_eq!(f.nand.n_unmodelled, 0);
+}
+
+/// A file's pages written by the driver's writes and read back by its reads, as the phone writes a file \[C:run:
+/// 05.50's first start\]: each page read first (`0x03`, `0x00`), then its data written with the mode bit (`0x185`)
+/// and its spare bytes after (`0x18A`); read back by the two loads, with and without the mode bit. The block's pages
+/// keep their own bytes, and a page programmed twice holds what both left (cells only fall).
+#[test]
+fn a_file_s_pages_round_trip() {
+    let mut f = Fx::new();
+    f.initialise().unwrap();
+    let block = 512;
+    f.erase_block(block).unwrap();
+    let page = |p: u16| -> (Vec<u8>, Vec<u8>) {
+        (
+            (0..PAGE_BYTES).map(|k| (k as u16).wrapping_mul(p + 3) as u8).collect(),
+            (0..SPARE_BYTES).map(|k| 0x40 + k as u8 + p as u8).collect(),
+        )
+    };
+    for p in 0..PAGES as u16 {
+        let (data, spare) = page(p);
+        // the phone reads a page before it writes it: its spare bytes, then the whole page, into the write's buffer
+        assert_eq!(
+            f.read_page(block, p, 0, cmd::LOAD).map(|x| x.1),
+            Ok(vec![0xFF; SPARE_BYTES])
+        );
+        assert!(f.read_page(block, p, 0, cmd::LOAD_FOR_COPY).is_ok());
+        f.write_page((block, p, 0), Some(&data), None, cmd::PROGRAM | cmd::MODE)
+            .unwrap();
+        f.write_page((block, p, 0), None, Some(&spare), cmd::PROGRAM_SPARE | cmd::MODE)
+            .unwrap();
+    }
+    for p in (0..PAGES as u16).rev() {
+        let (data, spare) = page(p);
+        assert_eq!(
+            f.read_page(block, p, 5, cmd::LOAD_FOR_COPY | cmd::MODE),
+            Ok((data, spare.clone()))
+        );
+        assert_eq!(f.read_page(block, p, 6, cmd::LOAD).map(|x| x.1), Ok(spare));
+    }
+    // a second program of page 0: what both left
+    let (data, _) = page(0);
+    f.write_page((block, 0, 0), Some(&[0xF3; PAGE_BYTES]), None, cmd::PROGRAM)
+        .unwrap();
+    let got = f.read_page(block, 0, 0, cmd::LOAD).unwrap().0;
+    assert_eq!(got, data.iter().map(|b| b & 0xF3).collect::<Vec<_>>());
+}
+
+/// The driver's copy moves a page with its spare bytes to another block, through one buffer; a page off the array
+/// sets the status's error bit, which the driver's program reads as `0x20`.
+#[test]
+fn a_copy_moves_a_page_and_its_spare_bytes() {
+    let mut f = Fx::new();
+    let (data, spare) = header(33);
+    f.write_page((33, 4, 0), Some(&data), Some(&spare), cmd::PROGRAM)
+        .unwrap();
+    for mode in [false, true] {
+        let to = if mode { 41 } else { 40 };
+        assert_eq!(f.copy_page((33, 4), (to, 9), mode), Some(()));
+        assert_eq!(
+            f.read_page(to, 9, 2, cmd::LOAD_FOR_COPY),
+            Ok((data.clone(), spare.clone()))
+        );
+    }
+    assert_eq!(f.write_page((BLOCKS as u16, 0, 0), None, None, cmd::PROGRAM), Err(0x20));
+    assert_eq!(f.erase_block(BLOCKS as u16), Err(0x10));
+}
+
+/// A block whose first page's sixth spare byte is programmed reads bad to the driver's test, until it is erased.
+#[test]
+fn a_block_marked_bad_reads_bad_until_it_is_erased() {
+    let mut f = Fx::new();
+    let mut mark = vec![0xFF; SPARE_BYTES];
+    mark[5] = 0x00;
+    f.write_page((200, 0, 0), None, Some(&mark), cmd::PROGRAM_SPARE)
+        .unwrap();
+    assert!(f.is_bad(200));
+    assert!(!f.is_bad(199) && !f.is_bad(201));
+    f.erase_block(200).unwrap();
+    assert!(!f.is_bad(200));
 }
 
 #[test]

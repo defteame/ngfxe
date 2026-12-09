@@ -153,6 +153,21 @@ describe("the adapter over @ngfxe/core's mock", () => {
     expect(set).toHaveBeenLastCalledWith({ scale: 4, dim: true });
   });
 
+  it("draws undimmed the screen of a phone whose board names no display light, and dims one that does", async () => {
+    const n = ng();
+    const set = vi.spyOn(n, "setDisplay");
+    const faceWith = (lights: { kind: string }[]) => ({ lights }) as unknown as Awaited<ReturnType<NgfxeCore["open"]>>;
+    const open = vi.spyOn(n, "open").mockResolvedValue(faceWith([{ kind: "keypad" }]));
+    const core = adaptCore(n, { kind: "mock", links: "" });
+    const defaults = (await n.library()).defaults;
+    core.attachDisplay(document.createElement("canvas"));
+    await core.open("phone:a", defaults);
+    expect(set).toHaveBeenLastCalledWith({ scale: 1, dim: false });
+    open.mockResolvedValue(faceWith([{ kind: "display" }]));
+    await core.open("phone:b", defaults);
+    expect(set).toHaveBeenLastCalledWith({ scale: 1, dim: true });
+  });
+
   it("saves an exported phone once, from the core's download", async () => {
     const core = adaptCore(ng(), { kind: "mock", links: "" });
     const deps = fakeDeps();

@@ -21,9 +21,9 @@ pub enum PrivacyDto {
     /// Firmware: payload bytes, host paths. Shown locally; exported only on an explicit extract.
     #[default]
     Private,
-    /// Unit and provisioning data: IMEI, PM payloads, calibration. Masked unless revealed per node.
+    /// Unit and provisioning data: IMEI, PM payloads, calibration, a person's files. The studio's tree marks them.
     UnitData,
-    /// Credentials. Never displayed, serialised or exported.
+    /// Credentials given to the tools. Never displayed, serialised or exported.
     Secret,
 }
 

@@ -116,6 +116,10 @@ pub struct PhoneCard {
     /// ([`ImageCard::dsp`]).
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub dsp: Option<Vec<String>>,
+    /// Its own files can be read from its flash (*Phone content…*, *Export all content…*).
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub files: bool,
 }
 
 /// A flash image as the model pages, *Files no phone can run* and *New phone* show it.

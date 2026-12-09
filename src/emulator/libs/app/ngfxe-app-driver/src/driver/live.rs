@@ -11,7 +11,7 @@ use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::options::PATTERN;
 use ngfxe_emu_proto::payload::{FrameFormat, InputSupply, Scene};
 use ngfxe_emu_session::replay::{LIVE_DIR, LIVE_NOTE, LIVE_NOTE_TEXT, live_bytes, live_file_name, supply_sha256};
-use ngfxe_hostlink::Endpoint;
+use ngfxe_hostlink::Opens;
 
 use super::host::{Host, Job};
 use super::{PageEvent, Phone};
@@ -233,7 +233,7 @@ impl LiveState {
     }
 }
 
-impl<E: Endpoint> Phone<E> {
+impl<E: Opens> Phone<E> {
     /// A live source attached or detached, or a camera frame.
     pub fn live<H: Host>(&mut self, op: Live, h: &mut H) {
         match op {

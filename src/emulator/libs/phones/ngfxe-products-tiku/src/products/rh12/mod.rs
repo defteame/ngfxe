@@ -9,13 +9,13 @@
 //! - **The pairing**: images spelling RH-12, read from a Data Package and laid by `dct4-tiku`; both DSPs run their own
 //!   code.
 //! - **Eleven builds**, 03.14 to 05.50, each `Bringup`, their identities and DSP programs from the catalog's rows. Only
-//!   05.50 has pins (for the reference variant, [`EURO_A`]); no die is pinned.
+//!   05.50 has pins (for the reference variant, [`EURO_A`]) and its die pinned, the factory's first boot's.
 //! - **The keys** ([`keypad::KEYPAD_RH12`]), shared by the three boards. The default look is the built-in package
 //!   `rh-12`'s picture look `graphite`, its front.
 //!
-//! **Not written**: the plugs (power chip inputs, which the node does not read), the lights (which UEME output drives
-//! which LEDs is not read), the connectors (their lines are the UEME's pins) and the content caps (measured on a die,
-//! and none is laid).
+//! **Not written**: the plugs (power chip inputs, which the node does not read), the connectors (their lines are the
+//! UEME's pins) and the content caps (measured on a die, and none is laid). Both lights follow the UEME's DLIGHT
+//! (`UEM_SETUP`).
 //!
 //! Sources: its level 3/4 parts list (the hardware matrix's 6230 row), schematics, bulletins and images. RH-12 and
 //! RH-28 (6230b) share one manual and one electrical parts list; only the UI board and the antenna differ. The family's
@@ -27,7 +27,9 @@
 pub mod content;
 pub mod keypad;
 
-use ngfxe_desc::companion::uem::{AdcReading, ChargerLevels, HeadsetLevels, StatusBits, UemSetup};
+use ngfxe_desc::companion::uem::{
+    AdcReading, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, StatusBits, UemSetup,
+};
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::tiku::{PinUse, TikuPin, TikuPoint};
 use ngfxe_desc::{
@@ -117,7 +119,8 @@ static N120: Part = Part {
     ev: Ev::c(folder!("silicon.companions (survey:tiku-wd2)")),
 };
 
-/// N500, HELGO73A (the 6220's radio die, same code), on the RF control bus; reset on GENIO6.
+/// N500, HELGO73A (the 6220's radio die, same code), on the RF control bus; reset on GENIO6, the power amplifier's mode
+/// on GENIO3.
 static N500: Part = Part {
     refdes: Fact::c("N500", "doc:rh12/PL p.40 (N500 4370949)"),
     fit: Fitment::One(PartRef::Rf(&rf::HELGO73A_4370949)),
@@ -126,6 +129,11 @@ static N500: Part = Part {
             TikuPin::genio(6),
             "doc:rh12/schematics, sheet A-37: 'Helga Reset' on GENIO6, beside the radio's two TX controls (TXP on \
              GENIO2, TXA on GENIO5) and the power amplifier's mode line ('Edge Mode', GENIO3)",
+        ),
+        pa_mode: Fact::c(
+            TikuPin::genio(3),
+            "doc:rh12/schematics, sheets A-37 and A-4/A-5: 'Edge Mode' on GENIO3, to the power amplifier, not the \
+             radio die",
         ),
     })],
     ev: Ev::c(folder!("silicon.rf: HELGO73A (N500) 4370949 (doc:rh12/PL p.40)")),
@@ -335,7 +343,7 @@ static UEM_ADC: [AdcReading; 4] = [
     },
 ];
 
-/// The board's UEME setup: its A/D inputs and backup-cell bits; the charger, accessory and light levels are not read.
+/// The board's UEME setup: its A/D inputs, backup-cell bits and lights; the charger and accessory levels are not read.
 static UEM_SETUP: UemSetup = UemSetup {
     adc: &UEM_ADC,
     charger: ChargerLevels {
@@ -359,7 +367,16 @@ static UEM_SETUP: UemSetup = UemSetup {
         "survey:boards (the UEM family's boards: a charged backup cell's UEMStatusR bits, the UEMK's and the UEMEK's \
          alike); survey:tiku-6230 (05.50's ST_BACKUP_BATT_TEST reads UEMStatusR, slot 0x1F, as theirs does) [C]",
     ),
-    lights: Fact::Unknown("which UEM light output drives which LEDs is not read"),
+    lights: Fact::c(
+        LightRouting {
+            display: LightOutput::Dlight,
+            keypad: LightOutput::Dlight,
+        },
+        "survey:tiku-6230 (the service manual's LED driver, pp. 34-35: the display's three LEDs and the keypad's two on \
+         one boost converter that sleeps while DLIGHT is low, each group with a PWM level of its own; 05.50 switches \
+         DLIGHT with the display's light and fades it through device 2's 0x09, and leaves KLIGHT on with no level \
+         written, so the keypad lights while DLIGHT does; its level taken as the display's is [S]) [C:run]",
+    ),
     thermometer: None,
 };
 
@@ -574,14 +591,15 @@ const PACKAGE_READ: &str = "ngfxe:ngfxe-fw extract of 05.50's two Data Packages 
 
 /// How a package of an RH-12 build is read: a Data Package whose product folder's flash templates name the MCU file
 /// and the language and content packs by the variant's letters, every flash file in the solid `archive.dpc`. The
-/// variant is chosen by product code, and the die is laid by `dct4-tiku`. Which sources a die starts from is unknown:
-/// none has been laid.
+/// variant is chosen by product code, and the die is made by `dct4-tiku`'s first boot, from the installer alone.
+/// Whether a product file's records start a die is unknown.
 static PACKAGE: PackageRule = PackageRule {
     form: PackageForm::DataPackage,
     variant: VariantBy::ProductFile,
     sw_type: None,
     pm_sources: Fact::Unknown(
-        "no die of an RH-12 build has been laid and started: which sources start one is a trial's to say",
+        "05.50's die is made from its installer alone, with no product file, and started; whether a product file's \
+         records start one is a trial's to say",
     ),
     made: Fact::Unknown("what a die laid without a product file lacks is a trial's to say"),
     procedure: ProcedureId("dct4-tiku"),
@@ -723,15 +741,16 @@ macro_rules! bringup {
     };
 }
 
-/// MCU SW 05.50 (dated 07-07-05), the newest, and the image `survey:tiku-wd2` read. `Bringup`, no die pinned; its pins
-/// name the package, members and key a die is laid from, on the first board. Both DSPs run their own code.
+/// MCU SW 05.50 (dated 07-07-05), the newest, and the image `survey:tiku-wd2` read. `Bringup`; its pins name the
+/// package, members and key a die is laid from, on the first board, and the die the factory's first boot makes from
+/// them is pinned (`tests/tests/tiku_first_boot.rs`). Both DSPs run their own code.
 pub static V0550: Build = Build {
     id: "rh12-v0550",
     kind: BuildKind::Retail,
     title: "6230 RH-12, MCU 05.50",
     identity: BuildIdentity::Images(&[ImageVersion::mcu("RH-12", 5, 50)]),
     variants: &[&EURO_A],
-    content: None,
+    content: Some(&content::RH12_0550),
     pins: Some(&PINS_0550),
     landmarks: None,
     dsp: None,
@@ -742,7 +761,9 @@ pub static V0550: Build = Build {
         PLACE_READ,
     ),
     accessory_ids: None,
-    status: BuildStatus::Bringup { die: None },
+    status: BuildStatus::Bringup {
+        die: Some("7ec19da0ae1b6933bdfa552b1630bc83ad5131546bc10a13968fa2d9bd0d2c84"),
+    },
     ev: Ev::c(folder!(
         "builds.yaml: the build \
          1c72832b24ed1261cffabe9c5ef426d2f3a6486a273ccd771296173c4f88ba08 (MCU 5.50, 07-07-05); survey:tiku-wd2 (the \

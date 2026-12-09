@@ -27,6 +27,8 @@ pub mod cable;
 pub mod flow;
 #[cfg(feature = "content")]
 pub mod module;
+#[cfg(feature = "content")]
+pub mod tasks;
 
 /// A content kind by its name's extension ([`KINDS`]).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

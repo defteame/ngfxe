@@ -182,6 +182,12 @@ const MIDLET: &str = "javax/microedition/midlet/MIDlet";
 const DISPLAY: &str = "javax/microedition/lcdui/Display";
 const CANVAS: &str = "javax/microedition/lcdui/Canvas";
 const GRAPHICS: &str = "javax/microedition/lcdui/Graphics";
+const RMS: &str = "javax/microedition/rms/RecordStore";
+
+/// The record store a [`saving_jar`]'s MIDlet writes.
+pub const SAVED: &str = "ngfxe";
+/// How long each record it adds is.
+pub const SAVED_LEN: u8 = 120;
 
 fn op_with(op: u8, i: u16) -> Vec<u8> {
     let b = i.to_be_bytes();
@@ -190,6 +196,32 @@ fn op_with(op: u8, i: u16) -> Vec<u8> {
 
 /// The MIDlet's two classes: `NgMid` (sets an `NgCan` current at start) and `NgCan` (fills itself with `rgb`).
 pub fn midlet_classes(rgb: i32) -> Vec<(&'static str, Vec<u8>)> {
+    midlet_classes_with(rgb, false)
+}
+
+/// What [`SAVED`] adds at each start: a record of [`SAVED_LEN`] zero bytes to the suite's record store `ngfxe`.
+fn save(p: &mut Pool) -> Vec<u8> {
+    [
+        ldc(p, SAVED),
+        vec![0x04],
+        op_with(
+            0xB8,
+            p.method(
+                RMS,
+                "openRecordStore",
+                "(Ljava/lang/String;Z)Ljavax/microedition/rms/RecordStore;",
+            ),
+        ),
+        vec![0x4C, 0x2B, 0x10, SAVED_LEN, 0xBC, 8, 0x03, 0x10, SAVED_LEN],
+        op_with(0xB6, p.method(RMS, "addRecord", "([BII)I")),
+        vec![0x57, 0x2B],
+        op_with(0xB6, p.method(RMS, "closeRecordStore", "()V")),
+    ]
+    .concat()
+}
+
+/// [`midlet_classes`], which `saves` a record each time it starts ([`saving_jar`]).
+fn midlet_classes_with(rgb: i32, saves: bool) -> Vec<(&'static str, Vec<u8>)> {
     let mid = class_file(
         "NgMid",
         MIDLET,
@@ -204,10 +236,11 @@ pub fn midlet_classes(rgb: i32) -> Vec<(&'static str, Vec<u8>)> {
             Method {
                 name: "startApp",
                 desc: "()V",
-                stack: 3,
-                locals: 1,
-                code: Box::new(|p| {
+                stack: if saves { 4 } else { 3 },
+                locals: if saves { 2 } else { 1 },
+                code: Box::new(move |p| {
                     [
+                        if saves { save(p) } else { Vec::new() },
                         vec![0x2A],
                         op_with(
                             0xB8,
@@ -556,10 +589,18 @@ pub fn manifest(name: &str, extra: &str) -> String {
 
 /// The MIDlet's JAR, stored.
 pub fn jar(name: &str, rgb: i32, extra: &str) -> Vec<u8> {
-    let m = manifest(name, extra);
-    let classes = midlet_classes(rgb);
+    jar_of(&manifest(name, extra), &midlet_classes(rgb))
+}
+
+/// [`jar`] whose MIDlet saves a record each time it starts, as a game keeps its scores: the phone holds the suite's record
+/// store [`SAVED`] beside it.
+pub fn saving_jar(name: &str, rgb: i32, extra: &str) -> Vec<u8> {
+    jar_of(&manifest(name, extra), &midlet_classes_with(rgb, true))
+}
+
+fn jar_of(m: &str, classes: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut files: Vec<(&str, &[u8])> = vec![("META-INF/MANIFEST.MF", m.as_bytes())];
-    for (n, b) in &classes {
+    for (n, b) in classes {
         files.push((n, b));
     }
     build_stored(&files)

@@ -253,6 +253,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "link_guard"
+path = "fuzz_targets/link_guard.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "ws"
 path = "fuzz_targets/ws.rs"
 test = false
@@ -262,6 +269,62 @@ bench = false
 [[bin]]
 name = "content"
 path = "fuzz_targets/content.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "media"
+path = "fuzz_targets/media.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mms"
+path = "fuzz_targets/mms.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cnt"
+path = "fuzz_targets/cnt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fat"
+path = "fuzz_targets/fat.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "frames"
+path = "fuzz_targets/frames.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "personal"
+path = "fuzz_targets/personal.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "phone_media"
+path = "fuzz_targets/phone_media.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "files_followed"
+path = "fuzz_targets/files_followed.rs"
 test = false
 doc = false
 bench = false

@@ -13,6 +13,7 @@
 //! boundary.
 
 use alloc::format;
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_emu_bus::Stores;
@@ -28,6 +29,52 @@ pub const STATE_VERSION: u32 = 1;
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("nor", STATE_VERSION);
 /// The die's state version, inside the attach's section.
 pub const DIE_STATE_VERSION: u32 = 1;
+
+/// Where a `nor` section has the die's size, and where its array begins: the attach's facts, the part's and the die's
+/// state come first, each of a fixed width (`tests/nor_attach.rs` reads a saved section by them).
+const SIZE_AT: usize = 176;
+const ARRAY_AT: usize = 335;
+/// The largest die [`die_of`] takes.
+const DIE_MAX: usize = 64 << 20;
+
+/// The die a `nor` section holds, read without a machine: `laid`, the die as the run laid it, erased past its end, with
+/// the section's chunks over it. The section is a file's: any bytes are taken.
+///
+/// # Errors
+/// In words: the section is cut short or holds what no save writes, or `laid` is not the die it was saved over.
+pub fn die_of(section: &[u8], laid: &[u8]) -> Result<Vec<u8>, String> {
+    let cut = || String::from("the flash in it is cut short");
+    let long = |at: usize| {
+        let b = section.get(at..).and_then(<[u8]>::first_chunk::<8>).ok_or_else(cut)?;
+        Ok::<u64, String>(u64::from_le_bytes(*b))
+    };
+    let size = usize::try_from(long(SIZE_AT)?)
+        .ok()
+        .filter(|n| *n <= DIE_MAX)
+        .ok_or_else(|| String::from("the flash in it is larger than any this reads"))?;
+    let laid = laid.get(..size).unwrap_or(laid);
+    if long(ARRAY_AT)? != laid.len() as u64 || long(ARRAY_AT + 8)? != ngfxe_digest::fnv::fnv1a64_of(laid) {
+        return Err(String::from("it was not taken on this flash image"));
+    }
+    let mut die = laid.to_vec();
+    die.resize(size, 0xFF);
+    let (count, mut rest) = section
+        .get(ARRAY_AT + 16..)
+        .and_then(<[u8]>::split_first_chunk::<4>)
+        .ok_or_else(cut)?;
+    for _ in 0..u32::from_le_bytes(*count) {
+        let (at, after) = rest.split_first_chunk::<4>().ok_or_else(cut)?;
+        let at = u32::from_le_bytes(*at) as usize;
+        if !at.is_multiple_of(CHUNK) || at >= size {
+            return Err(format!("the flash in it has a piece at 0x{at:08X}"));
+        }
+        let to = &mut die[at..(at + CHUNK).min(size)];
+        let (bytes, after) = after.split_at_checked(to.len()).ok_or_else(cut)?;
+        to.copy_from_slice(bytes);
+        rest = after;
+    }
+    Ok(die)
+}
 
 /// The die without its array: the part as build facts, then the command and operation state, the registers and the
 /// counters.

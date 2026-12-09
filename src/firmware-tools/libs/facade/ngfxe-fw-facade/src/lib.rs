@@ -18,11 +18,16 @@
 //!   window): the decrypt chain as one operation;
 //! - [`window`]: a PPM or UCP container flattened into the window image `ngfxe run --ppm` lays;
 //! - [`pm`]: a `.pm` imported into the flat PMM of an MCU image; the virgin PMM;
-//! - [`fm`]: a die's FileManager, and a die held against a UCP's content list;
+//! - [`fm`]: a die's files, and a die held against a UCP's content list;
 //! - [`die`]: the laid die, the static die, and a finished die inspected;
 //! - [`identify`]: what `ngfxe-fw identify` says of a node, one record for every surface;
 //! - [`set`]: the files a person gives for a phone, each identified by its content;
-//! - [`rpc`]: the request dispatcher, where the core's types become the protocol's and unit data are masked.
+//! - `phone` (feature `studio`): a phone's whole flash image, its stores as views, its files, records and structure, with
+//!   what it still holds of deleted files;
+//! - `rpc` (feature `studio`): the request dispatcher, where the core's types become the protocol's.
+//!
+//! The feature `studio` is the firmware studio's alone: the emulator's factory builds phones with this crate, and no app
+//! reads a deleted file.
 //!
 //! Host services are `ngfxe-fw-host`'s (layer `fw-host`, above this crate). The vocabulary (`Error`, `NodeId`,
 //! `OpCtx`, `Limits`, …) is `ngfxe-fw-core`'s and is not re-exported.
@@ -81,7 +86,7 @@ pub mod registry {
     /// # Errors
     /// [`Error::InvalidArg`] if two families register one id (a build defect).
     pub fn default_registry() -> Result<Registry, Error> {
-        Registry::builder()
+        let families = Registry::builder()
             .with(ngfxe_fmt_installer::formats())
             .with_sets(ngfxe_fmt_installer::set_formats())
             .with(ngfxe_fmt_archive::formats())
@@ -89,19 +94,25 @@ pub mod registry {
             .with(ngfxe_fmt_phoenix::formats())
             .with(ngfxe_fmt_ppm::formats())
             .with(ngfxe_fmt_pm::formats())
-            .with(ngfxe_fmt_symbian::formats())
-            .build()
+            .with(ngfxe_fmt_symbian::formats());
+        #[cfg(feature = "studio")]
+        let families = families.with(crate::phone::formats());
+        families.build()
     }
 }
 
 pub mod census;
+mod convert;
 pub mod decrypt;
 pub mod die;
 pub mod fm;
 pub mod identify;
 pub mod package;
 pub mod phoenix;
+#[cfg(feature = "studio")]
+pub mod phone;
 pub mod pm;
+#[cfg(feature = "studio")]
 pub mod rpc;
 pub mod set;
 pub mod window;

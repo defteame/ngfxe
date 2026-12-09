@@ -27,9 +27,14 @@ pub const OPTIONS_FORMAT: u16 = 7;
 pub const REPLAY_MAGIC: [u8; 4] = *b"NGRL";
 /// The newest replay-log format. Bump it when a replay type or [`SessionOptions`] changes shape, and read the old one
 /// into the new. The writer takes the oldest format that holds the log ([`encode_replay_header`]); formats below 10
-/// are refused ([`Saved::oldest`]). A log may hold the records of every format up to its own. Format 17 adds the
-/// relay's answers ([`Command::RelayAnswer`], the internet port's [`payload::NetOutcome::Address`]).
-pub const REPLAY_FORMAT: u16 = 17;
+/// are refused ([`Saved::oldest`]). A log may hold the records of every format up to its own. Format 18 adds the kept
+/// SIM card among the header's start media ([`SIM_SLOT`]): an older build would start the phone with a new card.
+pub const REPLAY_FORMAT: u16 = 18;
+/// The slot the kept SIM card's contents are pinned under in the header's start media, as the session is given them.
+pub const SIM_SLOT: &str = "sim";
+/// Format 17 adds the relay's answers ([`Command::RelayAnswer`], the internet port's
+/// [`payload::NetOutcome::Address`]).
+const REPLAY_RELAY: u16 = 17;
 /// Format 14 adds the multimedia messages ([`Command::MmsIn`], [`Command::MmsEcho`]). Read, not written: a session
 /// with the internet for the phone is written as [`REPLAY_OTA`].
 const REPLAY_MMS: u16 = 14;
@@ -118,15 +123,21 @@ fn pop_port_on(o: &SessionOptions) -> bool {
 /// The connector an identified accessory is fitted at, and plugged into.
 const POP_PORT: &str = "pop-port";
 
+/// Whether a log's session started with a kept SIM card: it is written as [`REPLAY_FORMAT`].
+fn sim_kept(h: &ReplayHeader) -> bool {
+    h.start_media.iter().any(|(s, _)| s.0 == SIM_SLOT)
+}
+
 /// Whether a session with options `o` has the relay (`--net relay=on` with the internet through the host on a GPRS
-/// cell): its log may hold the relay's answers and the internet port's addresses, and is written as [`REPLAY_FORMAT`].
+/// cell): its log may hold the relay's answers and the internet port's addresses, and is written as [`REPLAY_RELAY`]
+/// or later.
 fn relay_on(o: &SessionOptions) -> bool {
     o.net.cell.relay_on()
 }
 
 /// The start of a replay log: [`REPLAY_MAGIC`], its format and the header. The format is the oldest that holds the
-/// log: 10 for a session with nothing fitted, no push-to-talk, no built-in sounds and no internet for the phone;
-/// otherwise 17 with the relay, 16 with the Pop-Port fitted, 15 with the internet for the phone, 13 with the built-in
+/// log: 10 for a session with nothing fitted, no push-to-talk, no built-in sounds, no internet for the phone and a new
+/// SIM card; otherwise 18 with a kept SIM card, 17 with the relay, 16 with the Pop-Port fitted, 15 with the internet for the phone, 13 with the built-in
 /// sounds, 12 with push-to-talk, else 11.
 ///
 /// # Errors
@@ -137,14 +148,17 @@ pub fn encode_replay_header(header: &ReplayHeader) -> Result<Vec<u8>, ProtoError
     let mms = mms_on(&header.options);
     let sounds = sounds_on(header);
     let relay = relay_on(&header.options);
+    let sim = sim_kept(header);
     match wire6::HeaderV10Ref::of(header) {
-        Some(v10) if !poc && !mms && !sounds => {
+        Some(v10) if !poc && !mms && !sounds && !sim => {
             out.extend_from_slice(&REPLAY_UNFITTED.to_le_bytes());
             postcard::to_extend(&v10, out)
         }
         _ => {
-            let format = if relay {
+            let format = if sim {
                 REPLAY_FORMAT
+            } else if relay {
+                REPLAY_RELAY
             } else if pop_port_on(&header.options) {
                 REPLAY_PLUG
             } else if mms {
@@ -171,7 +185,7 @@ pub fn encode_replay_record(record: &ReplayRecord) -> Result<Vec<u8>, ProtoError
     postcard::to_allocvec(record).map_err(|_| ProtoError::Encode)
 }
 
-/// A replay log's header as formats 11 to 17 write it, and the bytes after it. An option value this build does not know
+/// A replay log's header as formats 11 to 18 write it, and the bytes after it. An option value this build does not know
 /// is refused by the option's name. Not inlined: the two header readers keep separate frames.
 #[inline(never)]
 fn replay_header(rest: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
@@ -193,19 +207,7 @@ fn replay_header_10(rest: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
 /// [`ProtoError::Value`] (an option value this build does not know) or [`ProtoError::Decode`] (also a record cut
 /// short: a log whose writer died mid-record is refused, not shortened).
 pub fn decode_replay(bytes: &[u8]) -> Result<(ReplayHeader, Vec<ReplayRecord>), ProtoError> {
-    let rest = match bytes.strip_prefix(&REPLAY_MAGIC) {
-        Some(r) => r,
-        None if bytes.len() < REPLAY_MAGIC.len() => return Err(ProtoError::Truncated),
-        None => return Err(ProtoError::BadMagic),
-    };
-    let (format, rest) = format_prefix(rest)?;
-    let (header, mut rest) = match format {
-        REPLAY_FORMAT | REPLAY_PLUG | REPLAY_OTA | REPLAY_MMS | REPLAY_SOUNDS | REPLAY_POC | REPLAY_FITTED => {
-            replay_header(rest)?
-        }
-        REPLAY_UNFITTED => replay_header_10(rest)?,
-        _ => return Err(ProtoError::Format(Saved::ReplayLog, format)),
-    };
+    let (header, mut rest) = split_replay(bytes)?;
     let mut records = Vec::new();
     while !rest.is_empty() {
         let (rec, r) = postcard::take_from_bytes(rest).map_err(|_| ProtoError::Decode)?;
@@ -213,4 +215,24 @@ pub fn decode_replay(bytes: &[u8]) -> Result<(ReplayHeader, Vec<ReplayRecord>), 
         rest = r;
     }
     Ok((header, records))
+}
+
+/// A replay log's header, and its records' bytes after it, unread: what a log is written again from with another header
+/// ([`encode_replay_header`], then the same bytes).
+///
+/// # Errors
+/// As [`decode_replay`]'s, of the header alone.
+pub fn split_replay(bytes: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
+    let rest = match bytes.strip_prefix(&REPLAY_MAGIC) {
+        Some(r) => r,
+        None if bytes.len() < REPLAY_MAGIC.len() => return Err(ProtoError::Truncated),
+        None => return Err(ProtoError::BadMagic),
+    };
+    let (format, rest) = format_prefix(rest)?;
+    match format {
+        REPLAY_FORMAT | REPLAY_RELAY | REPLAY_PLUG | REPLAY_OTA | REPLAY_MMS | REPLAY_SOUNDS | REPLAY_POC
+        | REPLAY_FITTED => replay_header(rest),
+        REPLAY_UNFITTED => replay_header_10(rest),
+        _ => Err(ProtoError::Format(Saved::ReplayLog, format)),
+    }
 }

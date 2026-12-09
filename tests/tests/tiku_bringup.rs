@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The 6230's bring-up die (`ngfxe_emu_factory::procedure::dct4_tiku`), made from its package and run to its idle
-//! screen and through the menus. Firmware trials but [`tikus_pair`], skipped without `NGFXE_FIRMWARES`. Needs
-//! `--features tiku`. No firmware byte is kept.
+//! The 6230's bring-up die (`ngfxe_emu_factory::procedure::dct4_tiku::lay`: the image and the language pack, no first
+//! boot), laid from its package and run to its idle screen and through the menus. Firmware trials but [`tikus_pair`],
+//! skipped without `NGFXE_FIRMWARES`. Needs `--features tiku`. No firmware byte is kept. The factory's die, made by the
+//! first boot, is `tiku_first_boot`'s.
 
 use ngfxe_digest::fnv::fnv1a64_of;
 use ngfxe_digest::sha256_hex;
+use ngfxe_emu_factory::inputs::{Files, Package, gather};
 use ngfxe_emu_factory::procedure::dct4_tiku;
-use ngfxe_emu_factory::{Host, NoLibrary, Options, Status, die_path, ensure, pair_of};
+use ngfxe_emu_factory::{NoLibrary, pair_of};
 use ngfxe_emu_session::open::dct4::Spec;
 use ngfxe_emu_session::open::tiku::{self, DieBoard, ImageFlag, Nor};
 use ngfxe_testkit::trial::{self, Checks, Failed, Trial};
 use ngfxe_testkit::{Corpus, Root};
-use ngfxe_tests::factory_host::MemHost;
 use ngfxe_tests::fail;
 use ngfxe_tests::tiku::{ZIP, installer};
 
@@ -98,17 +99,12 @@ fn erased(b: &[u8]) -> bool {
     b.iter().all(|x| *x == 0xFF)
 }
 
-/// The bring-up die, made in an in-memory cache from 05.50's installer (found by its pins' name, checked against
-/// their digest):
+/// The bring-up die, laid from 05.50's installer (found by its pins' name, checked against their digest):
 ///
 /// - the die: the whole NOR, the MCU image the pins name at its start, the reference variant's language pack at
 ///   `0x940000`, every other byte erased;
-/// - the stamp: a bring-up stamp (lay `dct4-tiku r1`, the key naming the procedure, no content, no product file, no
-///   DSP); a second request is served from the cache;
 /// - the raw lay (`ngfxe_emu_session::open::tiku::raw`) is the die with its window erased; the opener and `ngfxe
 ///   identify` read the die as TIKU's `RH-12` 05.50, resolved to the build's first board.
-///
-/// `ngfxe factory publish` refuses such a die (the CLI's `images.rs`).
 fn bring_up(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let (product, build) = ngfxe_catalogue::CATALOGUE
         .build(BUILD)
@@ -121,57 +117,15 @@ fn bring_up(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         (package.len() as u64, sha256_hex(&package).to_string()),
         (pins.package.digest.size, pins.package.digest.sha256.to_owned()),
     )?;
-    let r = dct4_tiku::recipe(product, build, &NoLibrary).ok_or_else(|| fail("no bring-up recipe"))?;
-    let mut host = MemHost::default();
-    host.firmwares.insert(r.installer.clone(), package);
-    let opts = Options {
-        rebuild: false,
-        keep_work: true,
-    };
-    let ready = ensure(&r, &host, &opts).map_err(fail)?;
-    c.eq("made now", ready.status, Status::Built)?;
-    let s = &ready.stamp;
-    c.eq(
-        "its key's pair: the TIKU's",
-        Some((s.key.factory, s.key.machine)),
-        pair_of(&r),
-    )?;
-    c.ok("a bring-up stamp", s.is_bringup() && s.stage_c.is_none())?;
-    c.eq(
-        "its lay, its key's procedure, no DSP",
-        (
-            s.lay.as_ref().map(|l| l.procedure.clone()),
-            s.key.recipe.procedure.as_ref().map(|p| (p.id.clone(), p.revision)),
-            s.key.dsp.clone(),
-            s.key.recipe.pm.clone(),
-            s.key.recipe.ucp.clone(),
-        ),
-        (
-            Some(String::from("dct4-tiku r1")),
-            Some((String::from("dct4-tiku"), 1)),
-            None,
-            None,
-            String::new(),
-        ),
-    )?;
+    let (die, inp) = laid(product, build, package)?;
     c.eq(
         "the MCU image is the one the pins name",
-        (s.mcu.image.size, s.mcu.image.sha256.clone()),
+        (inp.mcu.len() as u64, sha256_hex(&inp.mcu).to_string()),
         (mcu_pin.size, mcu_pin.sha256.to_owned()),
     )?;
-    let die = host
-        .read(&die_path(&r.build))
-        .ok_or_else(|| fail("no die in the cache"))?;
-    let ppm = host
-        .read(&format!("{}/work/ppm.win", ngfxe_emu_factory::rev_dir(&r.build)))
-        .ok_or_else(|| fail("no ppm.win among the work files"))?;
+    let ppm = inp.ppm;
     let mcu_len = mcu_pin.size as usize;
     c.eq("the die is the whole NOR", die.len(), NOR)?;
-    c.eq(
-        "the die's SHA-256 is the stamp's",
-        sha256_hex(&die).to_string(),
-        s.die.image.sha256.clone(),
-    )?;
     c.eq(
         "the MCU image at 0",
         sha256_hex(&die[..mcu_len]).to_string(),
@@ -226,10 +180,38 @@ fn bring_up(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     )?;
     let by = tiku::resolve(&Spec::flash("final.nor", &die), None).map_err(|e| fail(e.lines.join(" ")))?;
     c.eq("resolved by its identity", by.resolved.board.id, pins.board.id)?;
-    // a second request
-    let again = ensure(&r, &host, &opts).map_err(fail)?;
-    c.eq("served from the cache", again.status, Status::Cached)?;
     Ok(())
+}
+
+/// No cell on the air (`--net off`): the network as `ngfxe run` builds it, the radio hearing the noise floor.
+fn net_off(k: &ngfxe_node_tiku::TikuOptions) -> Result<Box<dyn ngfxe_bts::Network>, Failed> {
+    let w = ngfxe_assembly::WorldOptions {
+        cell: None,
+        ..ngfxe_assembly::WorldOptions::default()
+    };
+    let net = ngfxe_assembly::world::tiku_network(&w, k, ngfxe_node_tiku::TIME_BASE.step_hz()).map_err(fail)?;
+    Ok(net)
+}
+
+/// The bring-up lay of `build`'s die from its installer `package`: the die, and the inputs it was laid from.
+fn laid(
+    product: &'static ngfxe_desc::Product,
+    build: &'static ngfxe_desc::Build,
+    package: Vec<u8>,
+) -> Result<(Vec<u8>, ngfxe_emu_factory::inputs::Inputs), Failed> {
+    let r = dct4_tiku::recipe(product, build, &NoLibrary).ok_or_else(|| fail("no recipe"))?;
+    let files = Files {
+        package: Package::One(package),
+        pm: None,
+        corpus_mcu: None,
+    };
+    let inp = gather(&r, &files).map_err(fail)?;
+    let nor = Nor {
+        base: 0,
+        size: NOR as u32,
+    };
+    let die = dct4_tiku::lay(&inp, nor, r.board.id).map_err(fail)?.die;
+    Ok((die, inp))
 }
 
 /// The bring-up die of `fw`'s library and its build's first board.
@@ -239,17 +221,7 @@ fn die_of(fw: &Corpus) -> Result<(Vec<u8>, &'static ngfxe_desc::Board), Failed> 
         .ok_or_else(|| fail(format!("{BUILD} is not registered")))?;
     let pins = build.pins.ok_or_else(|| fail("05.50 has no pins"))?;
     let package = installer(fw, pins.package.name)?;
-    let r = dct4_tiku::recipe(product, build, &NoLibrary).ok_or_else(|| fail("no bring-up recipe"))?;
-    let mut host = MemHost::default();
-    host.firmwares.insert(r.installer.clone(), package);
-    let opts = Options {
-        rebuild: false,
-        keep_work: false,
-    };
-    let _ = ensure(&r, &host, &opts).map_err(fail)?;
-    let die = host
-        .read(&die_path(&r.build))
-        .ok_or_else(|| fail("no die in the cache"))?;
+    let (die, _) = laid(product, build, package)?;
     Ok((die, pins.board))
 }
 
@@ -341,17 +313,17 @@ impl Run {
             slot: ngfxe_node_tiku::NOR_SLOT,
             bytes: die.into_boxed_slice(),
         });
+        let mut k = TikuOptions::default();
+        k.run.quiet = true;
+        let net = net_off(&k)?;
         let n = TikuBuilder::build(
             &r,
             &NodeBuildOptions {
                 power_key_held: true,
                 trace: None,
             },
-            &{
-                let mut k = TikuOptions::default();
-                k.run.quiet = true;
-                k
-            },
+            &k,
+            net,
             media,
             &Accel::default(),
         )
@@ -613,14 +585,14 @@ fn ringing(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
-/// The bring-up recipe's pair (no firmware): the TIKU lay's revision and the TIKU node crate's machine-behaviour
+/// The TIKU recipe's pair (no firmware): the TIKU procedure's revision and the TIKU node crate's machine-behaviour
 /// number, never the UPP node's, so a change to the TIKU machines moves only the TIKU die.
 fn tikus_pair() -> Result<(), Failed> {
     let mut c = Checks::new("pair");
     let (product, build) = ngfxe_catalogue::CATALOGUE
         .build(BUILD)
         .ok_or_else(|| fail(format!("{BUILD} is not registered")))?;
-    let r = dct4_tiku::recipe(product, build, &NoLibrary).ok_or_else(|| fail("no bring-up recipe"))?;
+    let r = dct4_tiku::recipe(product, build, &NoLibrary).ok_or_else(|| fail("no recipe"))?;
     let tiku = ngfxe_emu_session::behaviour(ngfxe_desc::SocKind::Tiku);
     c.ok("the TIKU node crate is linked (the feature tiku)", tiku.is_some())?;
     c.eq(

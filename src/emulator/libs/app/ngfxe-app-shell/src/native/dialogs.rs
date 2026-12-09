@@ -113,6 +113,44 @@ impl Ask {
         Ask::new("Export skin", Pick::Save(name.to_owned())).filter("Skin files", &["ngfxe-skin"])
     }
 
+    /// The dialog for one of a phone's own files (*Save…*): where it goes, `name` proposed.
+    #[must_use]
+    pub fn save_file(name: &str) -> Ask {
+        let a = Ask::new("Save file", Pick::Save(name.to_owned()));
+        match name.rsplit_once('.') {
+            Some((_, ext)) => a.filter(&format!("{} files", ext.to_uppercase()), &[ext]).any(),
+            None => a.any(),
+        }
+    }
+
+    /// The dialog for `n` of a phone's own files (*Save 3 files…*): the folder they go into.
+    #[must_use]
+    pub fn save_files(n: usize) -> Ask {
+        Ask::new(
+            &format!("Save {n} {}", if n == 1 { "file" } else { "files" }),
+            Pick::Folder,
+        )
+    }
+
+    /// The dialog for what a phone holds as files of several kinds (*Save all…* of its contacts), `name` in its title: the
+    /// folder they go into.
+    #[must_use]
+    pub fn save_as_files(name: &str) -> Ask {
+        Ask::new(&format!("Save {name}"), Pick::Folder)
+    }
+
+    /// The dialog for *Export all content…*: the folder its own goes into.
+    #[must_use]
+    pub fn export_everything() -> Ask {
+        Ask::new("Export all content", Pick::Folder)
+    }
+
+    /// The dialog for *Export all content…* as a zip: where it goes, `name` proposed.
+    #[must_use]
+    pub fn export_zip(name: &str) -> Ask {
+        Ask::new("Export all content", Pick::Save(name.to_owned())).filter("Zip archives", &["zip"])
+    }
+
     /// The dialog for *Export phone instance…*: where its zip goes, `name` proposed.
     #[must_use]
     pub fn export(name: &str) -> Ask {

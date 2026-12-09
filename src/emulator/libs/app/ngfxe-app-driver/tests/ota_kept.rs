@@ -20,7 +20,7 @@ mod support;
 
 use std::cell::Cell;
 
-use ngfxe_app_driver::driver::{FrameHeader, Host, Job, KeptSuite, Launch, PageEvent, Persist, Phone};
+use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, KeptSuite, Launch, PageEvent, Persist, Phone};
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_proto::face::Face;
@@ -65,8 +65,8 @@ impl Host for Kept {
     fn frame(&mut self, _header: &FrameHeader, _rgb: &[u8]) {}
     fn pcm(&mut self, _first: u64, _samples: &[i16]) {}
     fn audio_flush(&mut self) {}
-    fn persist(&mut self, _p: &Persist<'_>) -> Result<(), String> {
-        Ok(())
+    fn persist(&mut self, _p: &Persist<'_>) -> Result<Given, String> {
+        Ok(Given::Kept)
     }
     fn job(&mut self, job: Job) {
         if let Job::Write { path, bytes } = job {
@@ -101,6 +101,7 @@ fn open(path: &str, bytes: &[u8], dir: &str, ota: Vec<KeptSuite>, internet: bool
         map: KeyMap::builtin(),
         dir: dir.to_owned(),
         keep: None,
+        as_kept: true,
         replay: None,
         snapshots: Vec::new(),
         sound: false,
@@ -111,8 +112,9 @@ fn open(path: &str, bytes: &[u8], dir: &str, ota: Vec<KeptSuite>, internet: bool
         takes: Vec::new(),
         sounds_kept: 20,
         ota,
+        ports: ngfxe_app_driver::driver::Ports::default(),
     });
-    Phone::<TcpEndpoint>::open(*launch, [None, None], [None, None], h).expect("the phone opens")
+    Phone::<TcpEndpoint>::open(*launch, h).expect("the phone opens")
 }
 
 /// A few slices: the commands given and their answers handled.

@@ -3,8 +3,9 @@
 //! The world (`docs/architecture/machine.md#the-world`): the virtual network outside the phone, built here and reached
 //! from the host's side here.
 //!
-//! [`upp_network`] builds it from [`WorldOptions`] and the node's knobs. The node whose radio camps on it holds it as
-//! the radio layer's port (`ngfxe_bts::Network`) and names no network crate.
+//! [`upp_network`] and `tiku_network` (with the feature `node-tiku`) build it from [`WorldOptions`] and the node's
+//! knobs. The node whose radio camps on it holds it as the radio layer's port (`ngfxe_bts::Network`) and names no
+//! network crate.
 //!
 //! The network is not part of the user's surface (`PhoneIo`). The host reaches it through [`AnyNode::world`]:
 //!
@@ -30,13 +31,16 @@ use ngfxe_emu_core::internet::{Answer, Request};
 use ngfxe_emu_core::mms::MmsMessage;
 use ngfxe_emu_core::relay;
 use ngfxe_emu_core::surface::{HostEvent, Network};
-use ngfxe_vnet::{Handset, HostEv, Vnet, VnetCell};
+#[cfg(feature = "node-tiku")]
+use ngfxe_node_tiku::TikuOptions;
 #[cfg(feature = "node-upp")]
+use ngfxe_node_upp::config::UppOptions;
+use ngfxe_vnet::{Handset, HostEv, Vnet, VnetCell};
+#[cfg(any(feature = "node-upp", feature = "node-tiku"))]
 use {
     alloc::boxed::Box,
     core::any::Any,
     ngfxe_emu_core::build::NodeRefusal,
-    ngfxe_node_upp::config::UppOptions,
     ngfxe_vnet::{Codec, Cs, Lines, NetConfig},
 };
 
@@ -99,18 +103,43 @@ pub fn upp_network(w: &WorldOptions, o: &UppOptions, hz: u64) -> Result<Box<Vnet
     Ok(net)
 }
 
+/// The network a TIKU node's radio camps on, from `w` and the node's knobs `o`, on a machine clocked at `hz`, as
+/// [`upp_network`] builds the UPP's in LLE mode: the air's TCH/F codec and PDCH coding scheme with a cell on the air.
+///
+/// # Errors
+///
+/// A host's script longer than the network holds.
+#[cfg(feature = "node-tiku")]
+pub fn tiku_network(w: &WorldOptions, o: &TikuOptions, hz: u64) -> Result<Box<Vnet>, NodeRefusal> {
+    let air = w.cell.is_some().then_some(&o.air);
+    let mut net = Box::new(Vnet::new(&NetConfig {
+        lines: Lines {
+            trace: false,
+            host: !o.run.quiet,
+        },
+        speech: o.air.speech,
+        codec: air.map_or(Codec::Fr, |a| a.codec),
+        cs: air.map_or(Cs::Cs1, |a| a.cs),
+        on_air: w.cell.is_some(),
+        handset: w.handset,
+        ..NetConfig::new(w.cell.unwrap_or_default(), hz)
+    }));
+    for e in &w.host_events {
+        net.host_add(e)
+            .map_err(|_| NodeRefusal(String::from("too many --sms-in/--call-in/--hangup/--settings-in")))?;
+    }
+    Ok(net)
+}
+
 /// The world from the host's side on one node: its network, lent with the node's effects and step count for one call.
-/// On a node whose radio binds no network (a TIKU node) the lists stay empty, nothing is taken (false), and an MMS or
-/// a suite is refused.
+/// On a node whose network the assembly did not build (a test's) the lists stay empty, nothing is taken (false), and an
+/// MMS or a suite is refused.
 pub struct World<'a>(Option<Lent<'a>>);
 
 /// The network a node lends, and what its pump prints into.
 #[cfg_attr(
-    not(feature = "node-upp"),
-    allow(
-        dead_code,
-        reason = "a build without the UPP node crate holds no node with a network"
-    )
+    not(any(feature = "node-upp", feature = "node-tiku")),
+    allow(dead_code, reason = "a build without a node crate holds no node with a network")
 )]
 struct Lent<'a> {
     /// The network.
@@ -222,14 +251,18 @@ impl AnyNode {
                 World(net.downcast_mut::<Vnet>().map(|net| Lent { net, fx, steps }))
             }
             #[cfg(feature = "node-tiku")]
-            AnyNode::Tiku(_) => World(None),
+            AnyNode::Tiku(n) => {
+                let (net, fx, steps) = n.network_lent();
+                let net: &mut dyn Any = net;
+                World(net.downcast_mut::<Vnet>().map(|net| Lent { net, fx, steps }))
+            }
             #[cfg(not(any(feature = "node-upp", feature = "node-tiku")))]
             AnyNode::None(never) => match *never {},
         }
     }
 
     /// The network as a person sees it on this node's radio: the cell, the registration, the signal, the call. `None`
-    /// on a node whose radio binds no network.
+    /// on a node whose network the assembly did not build.
     #[must_use]
     pub fn network(&self) -> Option<Network> {
         match self {
@@ -249,7 +282,20 @@ impl AnyNode {
                 })
             }
             #[cfg(feature = "node-tiku")]
-            AnyNode::Tiku(_) => None,
+            AnyNode::Tiku(n) => {
+                let port = n.network();
+                let on = port.on_air();
+                let net: &dyn Any = port;
+                let s = net.downcast_ref::<Vnet>()?.status();
+                Some(Network {
+                    cell: on,
+                    registered: s.registered,
+                    rx_dbm: s.rxlev_dbm,
+                    name: String::from_utf8_lossy(s.name).into_owned(),
+                    call: s.call.into(),
+                    peer: String::from_utf8_lossy(s.peer).into_owned(),
+                })
+            }
             #[cfg(not(any(feature = "node-upp", feature = "node-tiku")))]
             AnyNode::None(never) => match *never {},
         }

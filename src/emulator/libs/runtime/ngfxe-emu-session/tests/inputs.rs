@@ -15,7 +15,7 @@
 use ngfxe_emu_testkit::synthetic;
 
 use ngfxe_emu_proto::api::{Command, Event, ReplayEntry};
-use ngfxe_emu_proto::common::{HostPath, KeyId, PlugAction, PlugAt, SensorId};
+use ngfxe_emu_proto::common::{HostPath, KeyId, MediaSlot, PlugAction, PlugAt, SensorId};
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, Session, SessionInputs};
 
@@ -431,4 +431,52 @@ end
     assert!(e.lines.iter().any(|l| l == hint), "{e}");
     let e = open(None, Some(b"not a snapshot".to_vec())).err().expect("refused");
     assert!(!e.lines.iter().any(|l| l == hint), "{e}");
+}
+
+/// A SIM card's file beside the image: laid where it holds a card, a new card where there is none or it holds none this
+/// ngfxe knows (said), and no session where it is there and did not read: the new card would be written over it.
+#[test]
+fn a_card_that_did_not_read_is_no_new_card() {
+    use ngfxe_emu_proto::api::BlobKind;
+    use ngfxe_emu_session::inputs::InputError;
+    use ngfxe_emu_session::open::media::SIM;
+    let open = |read: Result<Vec<u8>, InputError>| {
+        let mut o = SessionOptions::default();
+        o.media.image = Some(ImageSource::Firmware(HostPath(String::from("synthetic.img"))));
+        o.board.id = Some(String::from("rm37"));
+        let inputs = SessionInputs {
+            image: Some(Ok(synthetic::synthetic_image())),
+            media: vec![(MediaSlot(SIM.into()), read)],
+            ..SessionInputs::default()
+        };
+        Session::open(o, inputs).map(|mut s| {
+            let mut ev = Vec::new();
+            s.drain_events(&mut ev);
+            let lines = ev.into_iter().filter_map(|e| match e {
+                Event::Diagnostic(d) if d.line.text.starts_with("SIM card") => Some(d.line.text),
+                _ => None,
+            });
+            lines.collect::<Vec<_>>()
+        })
+    };
+    let at = "synthetic.sim";
+    let none: [&str; 0] = [];
+    assert_eq!(
+        open(Err(InputError::missing(BlobKind::Image, at))).expect("a new card"),
+        none
+    );
+    assert_eq!(
+        open(Ok(b"NGSC\x01".to_vec())).expect("its card"),
+        ["SIM card  laid from synthetic.sim (5 bytes)"]
+    );
+    let later = open(Ok(b"NGSC\x02".to_vec())).expect("a new card, said");
+    assert!(
+        matches!(later.as_slice(), [l] if l.ends_with("; a new card")),
+        "{later:?}"
+    );
+    let Err(e) = open(Err(InputError::cannot_open(BlobKind::Image, at))) else {
+        panic!("a session over a card that did not read")
+    };
+    let why = format!("{e:?}");
+    assert!(why.contains("the SIM card's file synthetic.sim"), "{why}");
 }

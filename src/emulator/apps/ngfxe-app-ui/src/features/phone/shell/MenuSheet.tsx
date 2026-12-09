@@ -4,10 +4,10 @@
 // closes). Its head is the desktop panel's (`PanelHeader`, the small size): the way Home first, as the desktop's and
 // the tablet's bars have it (← Home, asking as Stop asks), then the phone's name and state, and ⋯ (the registry's
 // `more` placement: key map, About, credits, Privacy, palette, links), `bar` controls (44 px hit area under a
-// finger), ← Home a ghost with its word, ⋯ a ghost icon standing as far from the right as the name from the left. Below, the sections as a tab strip (`../registry/sections.ts`, menu order, icon
-// over a short word; under a finger alone Keyboard is the ⋯'s *Keyboard map*, a sub-page with a way back, `sheetTabs`)
-// and the section shown, scrolling inside the sheet; the notices the immersive view held at its top. One overlay at a
-// time: a head action's dialog or sheet opens as this closes.
+// finger), ← Home a ghost with its word, ⋯ a ghost icon standing as far from the right as the name from the left. Below,
+// the sections as a tab strip (`../registry/sections.ts`, menu order, icon over a short word; five at most, `sheetTabs`,
+// the rest under the ⋯, each a sub-page with a way back) and the section shown, scrolling inside the sheet; the notices
+// the immersive view held at its top. One overlay at a time: a head action's dialog or sheet opens as this closes.
 
 import { ArrowLeftIcon, ChevronLeftIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
@@ -24,7 +24,7 @@ import type { MenuSection, PhoneSession } from "../../../store/store";
 import { HeldNotices } from "../menu/HeldNotices";
 import { Scroller } from "../menu/Scroller";
 import { SectionBody } from "../menu/SectionBody";
-import { useSections } from "../menu/useSections";
+import { useSections, useSectionShown } from "../menu/useSections";
 import { sectionOf, sheetTabs } from "../registry/sections";
 import { PlacedItems } from "./PlacedItems";
 import { phoneState, STATE_TONE } from "./phoneState";
@@ -38,13 +38,12 @@ const TURNED = [1] as const;
 export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusStage: () => void }) {
   const store = useAppStore();
   const open = useApp((s) => s.menu.sheetOpen);
-  const { turned, fingerOnly } = useShellLayout();
-  const section = useApp((s) => s.menu.section) ?? "actions";
+  const { turned } = useShellLayout();
+  const section = useSectionShown();
   const name = useApp((s) => s.library?.phones.find((x) => x.key === phone.key)?.name ?? null);
-  // the tabs: the menu's sections, the key map under the ⋯ where the pointer is a finger alone
-  const tabs = sheetTabs(useSections(), fingerOnly);
+  const tabs = sheetTabs(useSections());
   const tab = tabs.some((t) => t.id === section);
-  // the tab shown before a sub-page (the key map, from the ⋯): where its way back goes
+  // the tab shown before a sub-page (a section from the ⋯): where its way back goes
   const [lastTab, setLastTab] = useState<MenuSection>("actions");
   if (tab && lastTab !== section) setLastTab(section);
   const back = sectionOf(lastTab);

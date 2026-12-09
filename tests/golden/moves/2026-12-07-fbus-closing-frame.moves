@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-07): every session of ngfxe's own PC on the cable ends with one frame that leaves the phone
+# expecting sequence number 0 (`ngfxe_pc::fbus::link::closing_frame`), so Gammu is answered next. What the PC sends
+# after an install, a read or an `ngfxe fbus` command gains that frame, and the phone its refusal of it (ACK 87). A
+# replay recorded before carries its own bytes and is unchanged. Measured on RH-20 04.08 and 06.34, RM-37 04.40, NHL-4JX
+# 05.41, RH-37 06.22 and NPL-5 03.17 [C:run].
+#
+# A session that hears nothing for 1.5 s from its start also sends `AT*NOKIAFBUS` once and opens again: Nokia PC Suite
+# leaves the phone's cable a serial port, and a phone that speaks FBUS takes no notice of the line. Only a phone that is
+# still starting, off or left like that meets it.
+#
+# Fails without it: ngfxe-pc's `however_a_job_ends_the_phone_expects_the_next_tool_at_0` and
+# `a_cable_left_a_serial_port_is_brought_back`, and the trial `cable_serial` on every build. No A/B leg runs the PC, so no
+# A/B output moves.

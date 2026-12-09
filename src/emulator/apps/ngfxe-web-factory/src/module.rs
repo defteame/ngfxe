@@ -100,7 +100,22 @@ impl Host for MemCache<'_> {
     }
 
     fn progress(&self, reached: ngfxe_emu_factory::Progress) {
+        // a build told by the phone's steps has its parts told in place of the stage counts
+        #[cfg(feature = "tiku")]
+        if ngfxe_emu_factory::watch::watching() {
+            return;
+        }
         (self.progress)(reached.words(), reached.done(), STAGES);
+    }
+
+    /// In the browser, the module's own progress callback (`crate::web`), so a TIKU first boot is told by the phone's
+    /// steps (`ngfxe_emu_factory::watch`); the worker ends a build it cancels, so the build never stops itself.
+    #[cfg(all(feature = "tiku", target_arch = "wasm32"))]
+    fn teller(&self) -> Option<ngfxe_emu_factory::watch::Teller> {
+        Some(Box::new(|words: &str, done, of| {
+            crate::web::tell(words, done, of);
+            true
+        }))
     }
 }
 
@@ -121,6 +136,10 @@ pub struct Output {
     pub sha256: String,
     /// It is the recipe's reference image, byte for byte.
     pub reference: bool,
+    /// The image's other media, each by its path beside it (`<die id>/r<N>/final.nand`, the 6230's NAND: [`beside`]);
+    /// none for a die of one medium.
+    #[cfg(feature = "tiku")]
+    pub media: Vec<(String, Vec<u8>)>,
 }
 
 /// Builds the image of `build` from the files a person gave (`ngfxe_emu_factory::personal::build_given`), each
@@ -165,6 +184,8 @@ pub fn build(
     let stamp = files
         .remove(&stamp_rel)
         .ok_or_else(|| format!("{stamp_rel}: the build left no stamp"))?;
+    #[cfg(feature = "tiku")]
+    let media = beside(&built.die, files);
     Ok(Output {
         die_rel: built.die,
         die,
@@ -172,7 +193,25 @@ pub fn build(
         stamp,
         sha256: built.sha256,
         reference: built.reference,
+        #[cfg(feature = "tiku")]
+        media,
     })
+}
+
+/// The die `die_rel`'s other media among the files a build left: those that share its stem in its folder
+/// (`final.nand` beside `final.nor`), by the session's rule for a die's other media
+/// (`ngfxe_emu_session::open::media::beside`; the factory writes each there, `ngfxe_emu_factory::medium_path`).
+#[cfg(feature = "tiku")]
+fn beside(die_rel: &str, files: BTreeMap<String, Vec<u8>>) -> Vec<(String, Vec<u8>)> {
+    let (dir, name) = die_rel.rsplit_once('/').unwrap_or(("", die_rel));
+    let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
+    files
+        .into_iter()
+        .filter(|(p, _)| {
+            let (d, n) = p.rsplit_once('/').unwrap_or(("", p));
+            d == dir && n != name && n.rsplit_once('.').is_some_and(|(s, _)| s == stem)
+        })
+        .collect()
 }
 
 #[cfg(test)]

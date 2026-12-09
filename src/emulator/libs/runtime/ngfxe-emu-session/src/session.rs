@@ -127,6 +127,8 @@ pub struct Session {
     pub(crate) end_snapshot_error: Option<String>,
     /// The node's speed switches as the frontend set them ([`SessionInputs::speed`](crate::SessionInputs::speed)): set again after every load.
     pub(crate) speed: Vec<(String, bool)>,
+    /// What the SIM card held as made ([`Session::sim_card`]), before a kept one was laid on it.
+    pub(crate) sim_made: Option<Vec<u8>>,
 }
 
 // The session moves whole to a session thread or a worker, so it is `Send`. Natively only: on wasm32 it is made in its
@@ -787,7 +789,15 @@ impl Session {
         }
     }
 
-    /// What a finished session leaves: the die as the guest left it, the RTC's backup domain, the report, the exit.
+    /// What is on the SIM card now, from the first node whose holder has one (`PhoneIo::sim_card`): what a kept phone
+    /// saves beside its die ([`crate::open::media::SIM`]). `None` with the holder empty.
+    #[must_use]
+    pub fn sim_card(&self) -> Option<Vec<u8>> {
+        self.assembled.machine.nodes().iter().find_map(PhoneIo::sim_card)
+    }
+
+    /// What a finished session leaves: the die as the guest left it, the RTC's backup domain, the SIM card where
+    /// something was put on it, the report, the exit.
     /// Runs the end of the run first when [`Session::end`] has not (its events are then dropped).
     #[must_use]
     pub fn finish(mut self) -> Finish {
@@ -806,6 +816,9 @@ impl Session {
                     .collect()
             },
             rtc: broken.is_none().then(|| self.rtc()),
+            sim: self
+                .sim_card()
+                .filter(|c| broken.is_none() && self.sim_made.as_ref() != Some(c)),
             report: self.report,
             exit: self.exit,
             broken,

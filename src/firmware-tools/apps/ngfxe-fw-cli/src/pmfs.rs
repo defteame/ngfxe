@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! `pm read|import` and `fs list|extract|compare`: permanent memory and the FileManager.
+//! `pm read|import` and `fs list|extract|compare`: permanent memory, and a phone's files from every store it keeps them in.
 //!
 //! A `.pm`'s values are unit data: `pm read` prints each record's area, sub-index, length and shape, never its value,
-//! and `pm import` writes them into the flat PMM only (the explicit `--pm` is the consent). A factory die's FileManager
-//! holds a data package's content, which is private: `fs` lists and writes it locally.
+//! and `pm import` writes them into the flat PMM only (the explicit `--pm` is the consent). A factory die's files are a data
+//! package's content, which is private: `fs` lists and writes them locally. `fs list --json` has them twice: the listing's
+//! rows, and each file as `ngfxe files list --json` prints it (`ngfxe.files.entry/1`). A line about one file names it by
+//! its number, never by its name: a phone's dump names a message by its sender's number.
 
 use std::path::{Path, PathBuf};
 
 use clap::{Args, Subcommand};
 use ngfxe_fw_core::Limits;
 use ngfxe_fw_core::vocab::count;
-use ngfxe_fw_facade::{ExtractSink, SafePath};
+use ngfxe_fw_facade::{ExtractSink, SafePath, fm};
 use ngfxe_fw_host::{FsSink, FsSinkOptions};
 use serde_json::{Value, json};
 
@@ -62,13 +64,13 @@ pub(crate) struct ImportArgs {
 /// `fs`'s commands.
 #[derive(Subcommand, Debug)]
 pub(crate) enum FsCmd {
-    /// The FileManager's objects: paths, types, sizes
+    /// The files and folders: paths, types, sizes
     List {
         /// A die (a host path or a VFS path)
         #[arg(value_name = "DIE")]
         die: String,
     },
-    /// The FileManager's files written under a directory (never overwriting)
+    /// The files written under a directory (never overwriting)
     Extract {
         /// A die
         #[arg(value_name = "DIE")]
@@ -77,7 +79,7 @@ pub(crate) enum FsCmd {
         #[arg(short, long, value_name = "DIR")]
         out: PathBuf,
     },
-    /// The FileManager held against a UCP's content list, file by file
+    /// The files held against a UCP's content list, one by one
     Compare {
         /// A die
         #[arg(value_name = "DIE")]
@@ -212,10 +214,15 @@ fn import(cx: &mut Ctx<'_>, a: &ImportArgs) -> u8 {
     exit::OK
 }
 
-/// A die's bytes and its FileManager.
-fn filemanager(cx: &mut Ctx<'_>, die: &str) -> Result<ngfxe_fw_facade::fm::FileManager, u8> {
-    let b = io::read_input(cx, die)?;
-    ngfxe_fw_facade::fm::filemanager(&b).map_err(|e| cx.fail(exit_of(&e), &format!("{die}: {e}")))
+/// The files of `bytes`, read from `die`.
+fn media<'b>(cx: &mut Ctx<'_>, die: &str, bytes: &'b [u8]) -> Result<fm::Files<'b>, u8> {
+    fm::media(bytes).map_err(|e| cx.fail(exit_of(&e), &format!("{die}: {e}")))
+}
+
+/// What a line calls the file of `id`, which is never its name.
+fn nameless(id: fm::EntryId) -> String {
+    let what = if id.is_in_volume() { "file" } else { "object" };
+    format!("{what} {}", fm::number(id))
 }
 
 /// `fs …`.
@@ -228,22 +235,28 @@ pub(crate) fn fs(cx: &mut Ctx<'_>, cmd: &FsCmd) -> u8 {
 }
 
 fn list(cx: &mut Ctx<'_>, die: &str) -> u8 {
-    let fm = match filemanager(cx, die) {
+    let bytes = match io::read_input(cx, die) {
+        Ok(b) => b,
+        Err(code) => return code,
+    };
+    let files = match media(cx, die, &bytes) {
         Ok(f) => f,
         Err(code) => return code,
     };
-    let rows = fm.listing();
+    let rows = fm::listing(&files);
     if cx.json {
+        let files: Vec<fm::Listed> = files.entries().iter().map(Into::into).collect();
         cx.doc(&json!({
             "schema": "ngfxe.fw.fs-list/1",
             "die": die,
-            "objects": rows.iter().map(|(p, o)| json!({"id": o.id, "path": p, "folder": o.is_folder(),
-                "size": o.size, "type": o.typ, "time": o.time.map(|t| t.to_string())})).collect::<Vec<_>>(),
+            "objects": rows.iter().map(|r| json!({"id": r.id, "path": r.path, "folder": r.folder,
+                "size": r.size, "type": r.typ, "time": r.time.map(|t| t.to_string())})).collect::<Vec<_>>(),
+            "files": files,
         }));
     } else {
-        for (p, o) in &rows {
-            let kind = if o.is_folder() { "dir " } else { "file" };
-            cx.line(&format!("{kind} {:>8}  {p}", o.size));
+        for r in &rows {
+            let kind = if r.folder { "dir " } else { "file" };
+            cx.line(&format!("{kind} {:>8}  {}", r.size, r.path));
         }
         cx.line(&count(rows.len(), "object"));
     }
@@ -251,11 +264,15 @@ fn list(cx: &mut Ctx<'_>, die: &str) -> u8 {
 }
 
 fn extract(cx: &mut Ctx<'_>, die: &str, out: &Path) -> u8 {
-    let fm = match filemanager(cx, die) {
+    let bytes = match io::read_input(cx, die) {
+        Ok(b) => b,
+        Err(code) => return code,
+    };
+    let files = match media(cx, die, &bytes) {
         Ok(f) => f,
         Err(code) => return code,
     };
-    let (files, bad) = fm.extraction();
+    let (files, bad) = fm::extraction(&files);
     let mut sink = match FsSink::new(
         out,
         FsSinkOptions {
@@ -267,7 +284,8 @@ fn extract(cx: &mut Ctx<'_>, die: &str, out: &Path) -> u8 {
     };
     let mut written = 0usize;
     let mut failed = Vec::new();
-    for (path, data) in &files {
+    let bad: Vec<String> = bad.into_iter().map(nameless).collect();
+    for fm::Good { path, id, data } in &files {
         let parts: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
         let r = SafePath::new(parts).and_then(|sp| {
             let mut w = sink.create_file(&sp, data.len() as u64)?;
@@ -276,7 +294,7 @@ fn extract(cx: &mut Ctx<'_>, die: &str, out: &Path) -> u8 {
         });
         match r {
             Ok(()) => written += 1,
-            Err(e) => failed.push(format!("{path}: {e}")),
+            Err(e) => failed.push(format!("{}: {e}", nameless(*id))),
         }
     }
     if cx.json {
@@ -319,7 +337,7 @@ fn compare(cx: &mut Ctx<'_>, die: &str, ucp: &str) -> u8 {
         Ok(w) => w,
         Err(e) => return cx.fail(exit_of(&e), &format!("{ucp}: {e}")),
     };
-    let cmp = match ngfxe_fw_facade::fm::compare(&die_b, &win.bytes) {
+    let cmp = match fm::compare(&die_b, &win.bytes) {
         Ok(c) => c,
         Err(e) => return cx.fail(exit_of(&e), &format!("{e}")),
     };

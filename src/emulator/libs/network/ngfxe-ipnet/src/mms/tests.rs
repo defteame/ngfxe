@@ -7,9 +7,9 @@ use alloc::vec::Vec;
 
 use ngfxe_transcode::image::{self, Image};
 
-use super::pdu::{self, Envelope, Part, status, ty};
-use super::{ECHO_DELAY_S, EXPIRY_S, INBOX_MAX, MESSAGE_MAX, Mmsc, PICTURE, SECTION, location};
+use super::{ECHO_DELAY_S, EXPIRY_S, INBOX_MAX, MESSAGE_MAX, Mmsc, PARTS_MAX, PICTURE, SECTION, location};
 use crate::gate::{Req, Resp};
+use ngfxe_media::mms::{self as pdu, Envelope, Part, status, ty};
 
 fn text_part(s: &str) -> Part {
     Part {
@@ -77,7 +77,7 @@ fn a_notification_is_written_as_the_specification_says() {
     ]);
     want.extend_from_slice(b"http://mms.operator/m/7\0");
     assert_eq!(n, want);
-    let p = pdu::read(&n).unwrap();
+    let p = pdu::read(&n, PARTS_MAX).unwrap();
     assert_eq!(
         (
             p.kind,
@@ -140,7 +140,7 @@ fn a_phones_send_request_reads() {
         b.extend_from_slice(h);
         b.extend_from_slice(d);
     }
-    let p = pdu::read(&b).unwrap();
+    let p = pdu::read(&b, PARTS_MAX).unwrap();
     assert_eq!((p.kind, p.tid.as_str(), p.from.as_str()), (ty::SEND_REQ, "Tx01", ""));
     assert_eq!(p.to, ["5550100"]);
     assert_eq!(p.content_type, "application/vnd.wap.multipart.related");
@@ -161,7 +161,7 @@ fn a_phones_send_request_reads() {
     assert_eq!(p.parts[1].data, jpeg);
     // truncated anywhere: no panic
     for n in 0..b.len() {
-        let _ = pdu::read(&b[..n]);
+        let _ = pdu::read(&b[..n], PARTS_MAX);
     }
 }
 
@@ -195,7 +195,7 @@ fn what_is_written_reads_back() {
         },
         &parts,
     );
-    let p = pdu::read(&r).unwrap();
+    let p = pdu::read(&r, PARTS_MAX).unwrap();
     assert_eq!(
         (p.kind, p.from.as_str(), p.subject.as_str()),
         (ty::RETRIEVE_CONF, "+15551234", "Gr\u{fc}\u{df}e")
@@ -203,7 +203,7 @@ fn what_is_written_reads_back() {
     assert_eq!(p.content_type, "application/vnd.wap.multipart.related");
     assert_eq!(p.parts, parts);
     let s = pdu::send_req("T9", &to, "", &parts[1..]);
-    let q = pdu::read(&s).unwrap();
+    let q = pdu::read(&s, PARTS_MAX).unwrap();
     assert_eq!(
         (q.kind, q.content_type.as_str()),
         (ty::SEND_REQ, "application/vnd.wap.multipart.mixed")
@@ -231,7 +231,7 @@ fn a_message_for_the_phone_is_notified_fetched_and_retrieved() {
     assert_eq!(id, 1);
     let pushes = m.take_pushes(4);
     assert_eq!(pushes.len(), 1);
-    let n = pdu::read(&pushes[0]).unwrap();
+    let n = pdu::read(&pushes[0], PARTS_MAX).unwrap();
     assert_eq!(
         (n.kind, n.location.as_str()),
         (ty::NOTIFICATION_IND, location(1).as_str())
@@ -239,7 +239,7 @@ fn a_message_for_the_phone_is_notified_fetched_and_retrieved() {
     let a: Resp = m.serve(&get(&location(1)));
     assert_eq!((a.status, a.content_type.as_str()), (200, pdu::MEDIA));
     assert_eq!(a.body.len() as u32, n.size, "the notification's size is the message's");
-    let r = pdu::read(&a.body).unwrap();
+    let r = pdu::read(&a.body, PARTS_MAX).unwrap();
     assert_eq!(r.parts.len(), 3, "the SMIL, the picture, the text");
     assert_eq!(r.parts[0].media(), pdu::SMIL);
     let smil = String::from_utf8(r.parts[0].data.clone()).unwrap();
@@ -282,7 +282,7 @@ fn a_message_the_phone_sends_is_kept_and_echoed() {
     ];
     let to = [String::from("5550100")];
     let a = m.serve(&post(pdu::send_req("T1", &to, "S", &parts)));
-    let c = pdu::read(&a.body).unwrap();
+    let c = pdu::read(&a.body, PARTS_MAX).unwrap();
     assert_eq!((c.kind, c.tid.as_str()), (ty::SEND_CONF, "T1"));
     assert!(m.pushes.is_empty(), "no echo: nothing for the phone");
     let sent = m.take_sent();
@@ -328,7 +328,7 @@ fn a_parts_charset_reads_back_by_its_name() {
     let to = [String::from("5550100")];
     let one = core::slice::from_ref(&text);
     let s = pdu::send_req("T1", &to, "", one);
-    assert_eq!(pdu::read(&s).unwrap().parts, one);
+    assert_eq!(pdu::read(&s, PARTS_MAX).unwrap().parts, one);
     let mut m = Mmsc {
         echo: true,
         ..Mmsc::default()
@@ -338,7 +338,7 @@ fn a_parts_charset_reads_back_by_its_name() {
     m.clock += ECHO_DELAY_S;
     assert_eq!(m.take_pushes(4).len(), 1);
     let id = m.inbox[0].msg.id;
-    let r = pdu::read(&m.serve(&get(&location(id))).body).unwrap();
+    let r = pdu::read(&m.serve(&get(&location(id))).body, PARTS_MAX).unwrap();
     let echoed = r.parts.last().unwrap();
     assert_eq!(
         (echoed.content_type.as_str(), echoed.data.as_slice()),

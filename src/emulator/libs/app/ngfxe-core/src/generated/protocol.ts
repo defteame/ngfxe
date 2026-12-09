@@ -246,6 +246,25 @@ name: string,
 what: string, };
 
 /**
+ * A Java app of the phone's as it was listed: what is in its folder. All of it is compared before any is deleted, and an
+ * app that was used since, or has one file more, is left alone.
+ */
+export type AppHeld = {
+/**
+ * Its name, as it may be shown.
+ */
+name: string,
+/**
+ * Every file in its folder, in the order they go.
+ */
+files: Array<FileHeld>, };
+
+/**
+ * What an app is, by the phone's folder it lies in.
+ */
+export type AppKind = "game" | "app";
+
+/**
  * A gap in the sound as a listener hears it: its start (the driver's wall clock), its length and what it was.
  */
 export type AudioGap = {
@@ -381,6 +400,155 @@ dsp: Array<string>,
 trial?: Trial, };
 
 /**
+ * What a kind was decided by.
+ */
+export type By = "magic" | "store-type" | "extension";
+
+/**
+ * The calendar, the to-do list and the notes, which the phone keeps as one.
+ */
+export type Calendar = {
+/**
+ * The calendar's entries.
+ */
+events: Array<CalendarEvent>,
+/**
+ * The to-do list.
+ */
+todos: Array<CalendarTodo>,
+/**
+ * The notes; a phone without any has none.
+ */
+notes: Array<CalendarNote>, };
+
+/**
+ * A calendar entry.
+ */
+export type CalendarEvent = {
+/**
+ * Its number in the phone.
+ */
+location: number,
+/**
+ * What it is.
+ */
+kind: CalendarEventKind,
+/**
+ * What it says.
+ */
+text: string,
+/**
+ * Where, for a meeting; the number, for a call.
+ */
+detail: string,
+/**
+ * When it begins.
+ */
+start: When | null,
+/**
+ * When it ends.
+ */
+end: When | null,
+/**
+ * How many minutes before it the phone calls; none without an alarm.
+ */
+alarm: number | null,
+/**
+ * How often it comes again.
+ */
+repeat: CalendarRepeat | null,
+/**
+ * How many times it comes again; 0 without an end.
+ */
+times: number,
+/**
+ * The year of birth.
+ */
+born: number | null, };
+
+/**
+ * What a calendar entry is.
+ */
+export type CalendarEventKind = "meeting" | "call" | "birthday" | "memo" | "reminder";
+
+/**
+ * A note.
+ */
+export type CalendarNote = {
+/**
+ * Its number in the phone.
+ */
+location: number,
+/**
+ * What it says.
+ */
+text: string, };
+
+/**
+ * How often an entry comes again.
+ */
+export type CalendarRepeat = { "hours": number } | "monthly" | "yearly";
+
+/**
+ * A to-do.
+ */
+export type CalendarTodo = {
+/**
+ * Its number in the phone.
+ */
+location: number,
+/**
+ * What is to be done.
+ */
+text: string,
+/**
+ * When it is due.
+ */
+due: When | null,
+/**
+ * How much it matters.
+ */
+priority: TodoPriority,
+/**
+ * Done.
+ */
+done: boolean,
+/**
+ * How many minutes before it is due the phone calls; none without an alarm.
+ */
+alarm: number | null, };
+
+/**
+ * A call in one of the phone's lists, the newest first in each. The lists do not say how long a call was.
+ */
+export type Call = {
+/**
+ * Its list.
+ */
+list: CallList,
+/**
+ * Its place there, from 1.
+ */
+location: number,
+/**
+ * The number; empty for one that was withheld.
+ */
+number: string,
+/**
+ * The name the phone shows for it; may be empty.
+ */
+name: string,
+/**
+ * When; none from before the phone's clock was set.
+ */
+time: When | null, };
+
+/**
+ * Which list a call is in.
+ */
+export type CallList = "missed" | "received" | "dialled";
+
+/**
  * The call as the network sees it.
  */
 export type CallView = "none" | "ringing" | "calling" | "active" | "clearing";
@@ -395,7 +563,7 @@ export type CameraChoice = "ask" | "pattern" | "none" | "file" | "live";
  * (`docs/architecture/apps.md#one-ui-two-hosts`). The app shows what the host has; no page code asks which host it
  * runs on.
  */
-export type Capability = "page_audio" | "host_audio" | "page_capture" | "downloads" | "host_files" | "import" | "export" | "premade" | "content" | "probe" | "persist_storage" | "host_links" | "host_dialogs" | "host_capture" | "host_dsp" | "image_server" | "tcp_links" | "internet" | "relay" | "build_images";
+export type Capability = "page_audio" | "host_audio" | "page_capture" | "downloads" | "host_files" | "import" | "export" | "premade" | "content" | "probe" | "persist_storage" | "host_links" | "host_dialogs" | "host_capture" | "host_dsp" | "image_server" | "tcp_links" | "internet" | "relay" | "build_images" | "phone_files";
 
 /**
  * What a page asks of the core: `{ type: … }` on the wire.
@@ -464,15 +632,23 @@ key: string, } | { "type": "export",
 /**
  * The row's key, or empty.
  */
-key: string, } | { "type": "export_image",
+key: string,
 /**
- * The image's key (as the library lists it).
+ * *Leave out snapshots and replays*: they keep files the person deleted since.
+ */
+without_history?: boolean, } | { "type": "export_image",
+/**
+ * The image's key (as the library lists it); with `snapshot`, the phone's (an empty key: the running phone's).
  */
 key: string,
 /**
  * The file's name proposed (`RH-20 V 04.08.nor`).
  */
-name: string, } | { "type": "open",
+name: string,
+/**
+ * The snapshot's file ([`crate::library::SnapshotInfo::file`]).
+ */
+snapshot?: string, } | { "type": "open",
 /**
  * The row's key.
  */
@@ -768,7 +944,12 @@ id: string, } | { "type": "install",
 /**
  * The files' names (a JAD and its JAR go together: `Game.jad`, `Game.jar`).
  */
-names: Array<string>, } | { "type": "content",
+names: Array<string>,
+/**
+ * The folder of the phone's they were put into, where the person chose one: a picture or a sound goes there,
+ * over the cable; anything else where the phone keeps its kind.
+ */
+folder?: FolderHeld, } | { "type": "content",
 /**
  * What.
  */
@@ -776,11 +957,19 @@ cmd: QueueCmd, } | { "type": "pick",
 /**
  * What for.
  */
-what: PickFor, } | { "type": "drop",
+what: PickFor,
+/**
+ * With [`PickFor::Content`], the folder of the phone's they go into ([`Command::Install`]).
+ */
+folder?: FolderHeld, } | { "type": "drop",
 /**
  * Their paths, as the host's window was given them.
  */
-paths: Array<string>, } | { "type": "open_folder",
+paths: Array<string>, } | { "type": "drop_into",
+/**
+ * The folder.
+ */
+folder?: FolderHeld, } | { "type": "open_folder",
 /**
  * The row's key, empty, or [`DATA_FOLDER`].
  */
@@ -885,7 +1074,85 @@ paths: Array<string>, } | { "type": "cancel_build",
 /**
  * The factory's build.
  */
-build: string, } | { "type": "close_window" } | { "type": "hold_close",
+build: string, } | { "type": "open_files",
+/**
+ * The phone's key, or empty.
+ */
+key: string, } | { "type": "refresh_files",
+/**
+ * The phone's key, or empty.
+ */
+key: string, } | { "type": "close_files",
+/**
+ * The phone's key, or empty.
+ */
+key: string, } | { "type": "file_bytes",
+/**
+ * The phone's key, or empty.
+ */
+key: string,
+/**
+ * The file's id ([`super::FileView::id`]).
+ */
+id: string,
+/**
+ * At most this many of its first bytes; left out: the whole file.
+ */
+max?: number,
+/**
+ * Its picture instead, decoded by the host (an animated GIF's frames, a wireless bitmap): the bytes
+ * `ngfxe_media_image`'s `Picture::pack` gives; refused with one of its words (`kind`, `too-large`, `damaged`). A
+ * browser's page has a decoder of its own for them.
+ */
+picture?: boolean, } | { "type": "save_files",
+/**
+ * The phone's key, or empty.
+ */
+key: string,
+/**
+ * The files' ids, in the order shown: files, multimedia messages and their parts.
+ */
+ids: Array<string>,
+/**
+ * A list or some messages of its personal data beside them, as the page was given them
+ * ([`Event::PersonalFound`]), in the forms address books, calendars and browsers open. Contacts beside messages or
+ * calls are there for the names alone.
+ */
+personal?: PersonalData, } | { "type": "export_files",
+/**
+ * The phone's key, or empty.
+ */
+key: string,
+/**
+ * The kinds.
+ */
+groups: Array<FileGroup>,
+/**
+ * The files that came with the phone too (*Include pre-built content*).
+ */
+prebuilt: boolean,
+/**
+ * A zip where the host would write a folder.
+ */
+zip?: boolean,
+/**
+ * Its contacts, messages, calendar and calls, as the page was given them ([`Event::PersonalFound`]): written
+ * beside the files in the forms address books, calendars and browsers open. The page leaves out what the person
+ * did not choose.
+ */
+personal?: PersonalData, } | { "type": "read_personal",
+/**
+ * The lists, in the order they are read.
+ */
+lists: Array<PersonalList>, } | { "type": "stop_personal" } | { "type": "delete_files",
+/**
+ * The files ([`super::PhoneFile::held`]) and the apps ([`super::PhoneApp::held`]).
+ */
+files: Array<FileHeld>, } | { "type": "stop_delete" } | { "type": "cancel_files",
+/**
+ * The phone's key, or empty.
+ */
+key: string, } | { "type": "close_window" } | { "type": "hold_close",
 /**
  * Held, or released.
  */
@@ -899,7 +1166,7 @@ export type CompassView = "none" | "off" | "calibrating" | "measuring";
 /**
  * How a Live option reaches a running phone.
  */
-export type ConfigApplies = "view" | "record" | "plug" | "live_camera" | "live_mic" | "keymap" | "camera_source" | "sensor" | "sounds";
+export type ConfigApplies = "view" | "record" | "plug" | "live_camera" | "live_mic" | "links" | "keymap" | "camera_source" | "sensor" | "sounds";
 
 /**
  * The configuration's groups, in the order the app shows them.
@@ -944,6 +1211,73 @@ applies?: ConfigApplies | null, };
  * When a change to an option takes effect.
  */
 export type ConfigKind = "live" | "on_restart" | "fixed";
+
+/**
+ * A contact.
+ */
+export type Contact = {
+/**
+ * Where it is kept.
+ */
+keeper: Keeper,
+/**
+ * Its place there.
+ */
+location: number,
+/**
+ * The name; may be empty.
+ */
+name: string,
+/**
+ * The numbers, the phone's default one first.
+ */
+numbers: Array<ContactNumber>,
+/**
+ * E-mail addresses.
+ */
+emails: Array<string>,
+/**
+ * Postal addresses, each as one text.
+ */
+addresses: Array<string>,
+/**
+ * Web addresses.
+ */
+urls: Array<string>,
+/**
+ * Chat and push-to-talk addresses.
+ */
+chats: Array<string>,
+/**
+ * Notes.
+ */
+notes: Array<string>,
+/**
+ * The caller group's name; empty with none.
+ */
+group: string,
+/**
+ * The picture shown when they call, as the phone's file holds it (Base64 in JSON); empty with none.
+ */
+picture?: string, };
+
+/**
+ * One of a contact's numbers.
+ */
+export type ContactNumber = {
+/**
+ * What it is.
+ */
+kind: ContactNumberKind,
+/**
+ * As the phone keeps it.
+ */
+number: string, };
+
+/**
+ * What a contact's number is.
+ */
+export type ContactNumberKind = "general" | "mobile" | "home" | "work" | "fax";
 
 /**
  * What the operator's gateway does with a page: *Convert pages to be viewable on the phone*, On (adapted) or Off (as
@@ -1225,7 +1559,8 @@ flags?: Record<string, boolean | string | number>,
  */
 internet?: Relay | null,
 /**
- * The host links' WebSockets: that origin; `null` — off; absent — the bridge's default port.
+ * The PC tools' links: `"bridge"` — `ngfxe bridge` on the visitor's computer, at its ports; a WebSocket origin —
+ * that one; `null` — off; absent — as `"bridge"`, outside the policy.
  */
 links?: string | null,
 /**
@@ -1552,7 +1887,27 @@ internet_off?: string | null,
 /**
  * Why the phone's own connections are not, if they are not ([`Capability::Relay`]).
  */
-relay_off?: string | null, } | { "type": "close_asked" };
+relay_off?: string | null, } | { "type": "files" } & FilesView | { "type": "file_bytes",
+/**
+ * The phone's key, as it was asked.
+ */
+key: string,
+/**
+ * The file's id.
+ */
+id: string,
+/**
+ * Its media type, where the bytes beside do not have it (the desktop's; a browser's `Blob` does).
+ */
+mime?: string,
+/**
+ * The file's whole length, where the bytes beside are its first ones only (the request's `max`).
+ */
+total?: number,
+/**
+ * Why there are no bytes.
+ */
+error?: string, } | { "type": "files_saving" } & FilesSaving | { "type": "files_saved" } & FilesSaved | { "type": "personal" } & PersonalView | { "type": "personal_found" } & PersonalFound | { "type": "files_deleting" } & FilesDeleting | { "type": "files_deleted" } & FilesDeleted | { "type": "close_asked" };
 
 /**
  * The phone as the window draws it.
@@ -1638,7 +1993,11 @@ browser_home?: string,
  * person does on the phone first: what the install queue's *Send by* offers before anything is queued. Omitted
  * where the build's are not known.
  */
-send_ways?: Array<SendWay>, };
+send_ways?: Array<SendWay>,
+/**
+ * Its own files can be read from its flash (*Phone content*, *Export all content…*).
+ */
+files?: boolean, };
 
 /**
  * An accessory a connector takes: its id, its name, the key that carries it, and the words for it while plugged in.
@@ -1826,15 +2185,257 @@ step: number,
 default: number, };
 
 /**
+ * Where a file came from, by the folder it lies in (the browser's two filters).
+ */
+export type FileFrom = "camera" | "received";
+
+/**
+ * A kind of the apps' file browser and of *Export all content…*, by what a file is, wherever it lies.
+ */
+export type FileGroup = "photos" | "pictures" | "sounds" | "music" | "apps" | "themes" | "messages" | "other";
+
+/**
+ * A file of the phone's as it was listed. The phone gives a deleted file's number to the next one it makes, so a delete
+ * compares all of this first and leaves another file alone. What is left out was not known and is not compared.
+ */
+export type FileHeld = {
+/**
+ * Its number in the phone's file system; none where files are named by path alone.
+ */
+id?: number,
+/**
+ * The names of the folders it is in, from the top, as the phone has them.
+ */
+folder: Array<string>,
+/**
+ * Its name, as the phone has it.
+ */
+name: string,
+/**
+ * The type the phone's store gives it.
+ */
+store_type?: number,
+/**
+ * The size the phone recorded.
+ */
+size?: number,
+/**
+ * The time the phone gave it.
+ */
+time?: When,
+/**
+ * Its bytes' checksum, as the phone computes it.
+ */
+crc?: number,
+/**
+ * Where it is a Java app's folder: the app, which goes whole.
+ */
+app?: AppHeld, };
+
+/**
  * What a file offered for a build is, by its content ([`FirmwareFile::kind`]), beside its role, so a file in a form
  * the factory does not take can say what it is and what to give instead.
  */
 export type FileKind = "installer" | "archive" | "product_file" | "flash_file" | "pack" | "update_package" | "flash_image" | "unknown";
 
 /**
+ * A fact about a file, shown as a badge or a line. The apps never send `deleted` and `older-copy`: only the firmware
+ * studio reads those.
+ */
+export type FileMark = "prebuilt" | "forward-locked" | "being-written" | "cut-short" | "deleted" | "older-copy";
+
+/**
  * A file of a firmware package a build needs.
  */
 export type FileRole = "installer" | "product_file" | "flash_file";
+
+/**
+ * A file as a preview takes it, in the apps and the firmware studio alike.
+ */
+export type FileView = {
+/**
+ * Its id: what [`Command::FileBytes`] and [`Command::SaveFiles`] take. A file keeps it while it keeps its place
+ * and its name.
+ */
+id: string,
+/**
+ * Its name as it may be shown (no control or direction characters); left out by the studio before its reveal.
+ */
+name?: string,
+/**
+ * What it is.
+ */
+kind: Kind,
+/**
+ * What told its kind.
+ */
+kind_by: By,
+/**
+ * Its data's length, bytes.
+ */
+size: number,
+/**
+ * The time the phone gave it, in the phone's own clock, which has no zone (`2004-12-07T18:03:00`).
+ */
+time?: string,
+/**
+ * The type the phone's store gives it, a number of the phone's own.
+ */
+store_type?: number,
+/**
+ * The kind that type names, where it names another than the bytes do (an AMR recording stored as a MIDI tone).
+ */
+stored_as?: Kind,
+/**
+ * Its marks.
+ */
+marks: Array<FileMark>, };
+
+/**
+ * What a delete did.
+ */
+export type FilesDeleted = {
+/**
+ * The files deleted, a Java app one of them.
+ */
+files: number,
+/**
+ * The files left as they are, each with why.
+ */
+left_out?: Array<LeftOut>,
+/**
+ * Why it ended before its end: files before it may be deleted, which the listing shows.
+ */
+error?: string, };
+
+/**
+ * A delete that waits or is under way. A Java app counts as one file.
+ */
+export type FilesDeleting = {
+/**
+ * The files done with so far.
+ */
+done: number,
+/**
+ * The files to delete.
+ */
+of: number,
+/**
+ * What it waits for, for people.
+ */
+why?: string, };
+
+/**
+ * What a save or an export did ([`Event::FilesSaved`]): the answer to [`Command::SaveFiles`] and
+ * [`Command::ExportFiles`].
+ */
+export type FilesSaved = {
+/**
+ * The phone's key, as it was asked.
+ */
+key: string,
+/**
+ * What was written: a file's name, a zip's, or a folder's. Empty with `cancelled`.
+ */
+name: string,
+/**
+ * Where it was written, for people; none in a browser, whose download has it.
+ */
+path?: string,
+/**
+ * The person cancelled it, in the host's dialog or with [`Command::CancelFiles`]. Files already written into a
+ * folder stay there.
+ */
+cancelled?: boolean,
+/**
+ * The files written (an export's README not counted).
+ */
+files: number,
+/**
+ * Their bytes.
+ */
+bytes: number,
+/**
+ * The files asked for and not written, each with why.
+ */
+left_out?: Array<LeftOut>, };
+
+/**
+ * A save or an export under way ([`Event::FilesSaving`]).
+ */
+export type FilesSaving = {
+/**
+ * The phone's key, as it was asked.
+ */
+key: string,
+/**
+ * The files written so far.
+ */
+done: number,
+/**
+ * The files to write.
+ */
+of: number,
+/**
+ * The files it waits for, by name: the phone is writing them, and they are taken at a later keep.
+ */
+waiting?: Array<string>, };
+
+/**
+ * Where a listing's flash came from, for the words beside its time.
+ */
+export type FilesSource = "kept" | "session" | "other_tab" | "image";
+
+/**
+ * Where a listing stands.
+ */
+export type FilesState = "reading" | "after_snapshot" | "after_restart" | "ready" | "failed";
+
+/**
+ * A phone's files ([`Event::Files`]), whole, whenever they change while they are open ([`Command::OpenFiles`]).
+ */
+export type FilesView = {
+/**
+ * The phone's key, as it was asked (empty: the running phone's).
+ */
+key: string,
+/**
+ * Where the listing stands.
+ */
+state: FilesState,
+/**
+ * Where its flash came from.
+ */
+source: FilesSource,
+/**
+ * When the phone's memory was kept, or read, milliseconds since 1970; none where no time is known.
+ */
+at?: number,
+/**
+ * The files that came with the phone are known ([`FileMark::Prebuilt`]); false: the page leaves the switch *Include
+ * pre-built content* out and says they can't be told apart.
+ */
+prebuilt: boolean,
+/**
+ * The files, folder by folder, by name. The message store's are `messages`.
+ */
+files: Array<PhoneFile>,
+/**
+ * The multimedia messages, oldest first.
+ */
+messages?: Array<MultimediaMessage>,
+/**
+ * The Java apps, by name.
+ */
+apps?: Array<PhoneApp>,
+/**
+ * The Gallery's folders, by path.
+ */
+folders?: Array<PhoneFolder>,
+/**
+ * Why it could not be read, with [`FilesState::Failed`].
+ */
+error?: string, };
 
 /**
  * A file offered for a build, identified ([`crate::protocol::Event::FirmwareFiles`]).
@@ -2045,6 +2646,23 @@ pack?: string,
  * whose name gives no id) or not a pack.
  */
 reference?: boolean, };
+
+/**
+ * A folder of the phone's that files can be put into.
+ */
+export type FolderHeld = {
+/**
+ * Its number in the phone's file system; none where folders are named by path alone.
+ */
+id?: number,
+/**
+ * Its path: the names from the top, its own the last, as the phone has them.
+ */
+path: Array<string>,
+/**
+ * The same for a person (`Gallery › Graphics`).
+ */
+words: string, };
 
 /**
  * A form a firmware package comes in, and whether a build takes it ([`Support::forms`]).
@@ -2537,6 +3155,11 @@ stage: Stage,
 warnings: Array<string>, };
 
 /**
+ * Where a contact or a message is kept.
+ */
+export type Keeper = "phone" | "sim";
+
+/**
  * The key map as the page needs it: which keys to keep from the browser and which are the window's shortcuts; the map
  * in use, with the errors and notes of the text last read.
  */
@@ -2618,7 +3241,13 @@ shortcut: string | null,
 send: Array<PhoneCommand>, };
 
 /**
- * A file an import did not take in ([`ImportReport::left_out`]).
+ * What a file is. Its name in the protocols is [`Kind::name`]; its extension on a person's computer
+ * [`Kind::extension`].
+ */
+export type Kind = "jpeg" | "gif" | "png" | "bmp" | "wbmp" | "midi" | "nokia-tone" | "amr" | "amr-wb" | "mp3" | "aac" | "wav" | "3gp" | "mp4" | "jar" | "jad" | "java-data" | "theme" | "zip" | "mms" | "settings" | "vcard" | "vcalendar" | "html" | "wml" | "smil" | "xml" | "text" | "unknown";
+
+/**
+ * A file that was left out of something, and why.
  */
 export type LeftOut = {
 /**
@@ -2657,6 +3286,69 @@ export type LightsReport = {
 levels: Array<LightLevel>, };
 
 /**
+ * What a link is doing.
+ */
+export type LinkStatus = { "is": "off" } | { "is": "missing" } | { "is": "looking" } | { "is": "asking" } | { "is": "denied" } | { "is": "unanswered" } | { "is": "no_bridge" } | { "is": "bridge_gone" } | { "is": "listening",
+/**
+ * Where it connects: `127.0.0.1:6000`.
+ */
+addr: string, } | { "is": "connected",
+/**
+ * Its address.
+ */
+peer: string,
+/**
+ * What it has sent, kilobytes, rounded up.
+ */
+kb_in: number,
+/**
+ * What the phone has sent it, kilobytes, rounded up.
+ */
+kb_out: number, } | { "is": "pc_using" } | { "is": "port_taken",
+/**
+ * The port.
+ */
+port: number, } | { "is": "port_shared",
+/**
+ * The port.
+ */
+port: number, } | { "is": "failed",
+/**
+ * Why.
+ */
+why: string, };
+
+/**
+ * One link.
+ */
+export type LinkView = {
+/**
+ * What it is doing.
+ */
+state: LinkStatus,
+/**
+ * The connections closed because a browser made them (a web request, WebRTC), not a PC tool.
+ */
+web_requests: number,
+/**
+ * The last PC tool stopped answering and was let go, and none has connected since.
+ */
+tool_stopped: boolean, };
+
+/**
+ * Both links.
+ */
+export type LinksView = {
+/**
+ * The cable.
+ */
+fbus: LinkView,
+/**
+ * Infrared.
+ */
+ir: LinkView, };
+
+/**
  * How the window shows the phone (`docs/architecture/apps.md#phone-skins`).
  */
 export type Look = "photo" | "drawn";
@@ -2665,6 +3357,46 @@ export type Look = "photo" | "drawn";
  * What a member of a package's files given loose is, by its content ([`FlashMember`]).
  */
 export type MemberKind = "main_image" | "language_pack" | "content_pack" | "content_image" | "product_type" | "product_code";
+
+/**
+ * What a text message is to the phone.
+ */
+export type MessageKind = "received" | "sent" | "draft" | "report";
+
+/**
+ * A text's place in a longer one sent in parts.
+ */
+export type MessagePart = {
+/**
+ * The number the parts share.
+ */
+reference: number,
+/**
+ * Which part, from 1.
+ */
+number: number,
+/**
+ * How many there are.
+ */
+of: number, };
+
+/**
+ * A picture of two colours in a message (a picture message's): rows of bits from the top, each row's first bit the
+ * highest, a set bit dark.
+ */
+export type MessagePicture = {
+/**
+ * Pixels across.
+ */
+width: number,
+/**
+ * Pixels down.
+ */
+height: number,
+/**
+ * The rows, each of whole bytes (Base64 in JSON).
+ */
+rows: string, };
 
 /**
  * A part of a multimedia message as a page shows it ([`Event::MmsSent`]).
@@ -2767,9 +3499,114 @@ revisions: Array<RevisionSupport>,
 builds: Array<BuildSupport>, };
 
 /**
+ * A multimedia message of the phone's own store, read from its flash as its files are. [`Command::SaveFiles`] takes its
+ * id too: its parts and a text of its facts, in a folder of their own.
+ */
+export type MultimediaMessage = {
+/**
+ * Its id.
+ */
+id: string,
+/**
+ * The phone's folder it is in, as the phone's menus call it (`Inbox`).
+ */
+folder: string,
+/**
+ * Who it is from: a number or an address; none in one the phone sends.
+ */
+from?: string,
+/**
+ * Who it is to.
+ */
+to: Array<string>,
+/**
+ * Who it goes to as well.
+ */
+cc: Array<string>,
+/**
+ * Its subject.
+ */
+subject?: string,
+/**
+ * When it was sent by the network's clock, milliseconds since 1970.
+ */
+at?: number,
+/**
+ * The time the phone gave it, in the phone's own clock, which has no zone.
+ */
+time?: string,
+/**
+ * Its length, bytes.
+ */
+size: number,
+/**
+ * Its marks.
+ */
+marks: Array<FileMark>,
+/**
+ * A checksum of its bytes: another one, and what was made of its parts before is stale.
+ */
+crc: number,
+/**
+ * Its parts, in the order the phone shows them; one that does not read is its file, as its only part.
+ */
+parts: Array<MultimediaPart>, };
+
+/**
+ * A part of a multimedia message: a file of its own, previewed and saved by its own id.
+ */
+export type MultimediaPart = {
+/**
+ * What it says, of a text.
+ */
+text?: string,
+/**
+ * Its id: what [`Command::FileBytes`] and [`Command::SaveFiles`] take. A file keeps it while it keeps its place
+ * and its name.
+ */
+id: string,
+/**
+ * Its name as it may be shown (no control or direction characters); left out by the studio before its reveal.
+ */
+name?: string,
+/**
+ * What it is.
+ */
+kind: Kind,
+/**
+ * What told its kind.
+ */
+kind_by: By,
+/**
+ * Its data's length, bytes.
+ */
+size: number,
+/**
+ * The time the phone gave it, in the phone's own clock, which has no zone (`2004-12-07T18:03:00`).
+ */
+time?: string,
+/**
+ * The type the phone's store gives it, a number of the phone's own.
+ */
+store_type?: number,
+/**
+ * The kind that type names, where it names another than the bytes do (an AMR recording stored as a MIDI tone).
+ */
+stored_as?: Kind,
+/**
+ * Its marks.
+ */
+marks: Array<FileMark>, };
+
+/**
  * The network as the status shows it.
  */
 export type NetView = "off" | "searching" | "registered";
+
+/**
+ * Why a read of a phone lacks what its SIM card keeps.
+ */
+export type NoSim = "out" | "pin" | "unread";
 
 /**
  * A delete the core refused ([`Notice::not_deleted`]): a phone instance or a flash image, and why.
@@ -2917,6 +3754,176 @@ links: number,
 phone: number, };
 
 /**
+ * What was read of a phone's personal data. A part that was not asked for is `None`; one that was and holds nothing is
+ * empty.
+ */
+export type Personal = {
+/**
+ * The contacts, the phone's and the SIM card's.
+ */
+contacts: Array<Contact> | null,
+/**
+ * The text messages, by folder.
+ */
+messages: Array<TextMessage> | null,
+/**
+ * The calendar, the to-do list and the notes.
+ */
+calendar: Calendar | null,
+/**
+ * The calls, by list.
+ */
+calls: Array<Call> | null, };
+
+/**
+ * What a person exports of it ([`PersonalFound`]'s lists together).
+ */
+export type PersonalData = {
+/**
+ * The records; a list that was not asked for, or not read, is left out.
+ */
+found: Personal,
+/**
+ * Why what the SIM card keeps is not here ([`PersonalFound::no_sim`]).
+ */
+no_sim?: NoSim,
+/**
+ * Entries the phone holds that could not be read.
+ */
+lost: number, };
+
+/**
+ * A list, read.
+ */
+export type PersonalFound = {
+/**
+ * The list.
+ */
+list: PersonalList,
+/**
+ * Its records; the other lists are left out.
+ */
+found: Personal,
+/**
+ * Why what the SIM card keeps is not here; absent where it is. What the phone itself holds is.
+ */
+no_sim?: NoSim,
+/**
+ * Entries the phone holds that could not be read.
+ */
+lost: number, };
+
+/**
+ * One of a phone's lists.
+ */
+export type PersonalList = "contacts" | "messages" | "calendar" | "calls";
+
+/**
+ * A list's read.
+ */
+export type PersonalRow = {
+/**
+ * The list.
+ */
+list: PersonalList,
+/**
+ * Where it stands.
+ */
+state: PersonalState,
+/**
+ * The entries read so far.
+ */
+done: number,
+/**
+ * The entries there are; 0 until the phone has said.
+ */
+total: number,
+/**
+ * What it waits for, or why it failed, for people.
+ */
+why?: string, };
+
+/**
+ * Where a list's read stands.
+ */
+export type PersonalState = "waiting" | "reading" | "ready" | "stopped" | "failed";
+
+/**
+ * The reads asked for last, whenever one moves.
+ */
+export type PersonalView = {
+/**
+ * A row a list, in the order they are read.
+ */
+rows: Array<PersonalRow>, };
+
+/**
+ * A Java app of the phone's, made of its files: a row of *Apps and games*. Every file of [`FileGroup::Apps`] is in one
+ * app's `files`, and in no other's.
+ */
+export type PhoneApp = {
+/**
+ * Its id: that of the first of its `files`, which [`Command::SaveFiles`] takes.
+ */
+id: string,
+/**
+ * Its name as it may be shown: the suite's own, else its first app's, else a file's name.
+ */
+name: string,
+/**
+ * Who made it.
+ */
+vendor?: string,
+/**
+ * Its version, as its maker wrote it.
+ */
+version?: string,
+/**
+ * A game or an application, where its folder says.
+ */
+kind?: AppKind,
+/**
+ * Its files' ids among [`FilesView::files`]: its JAR, its descriptor, then what it saved.
+ */
+files: Array<string>,
+/**
+ * Its JAR's id, where it has one.
+ */
+jar?: string,
+/**
+ * Its descriptor's id (the JAD's), where it has one.
+ */
+jad?: string,
+/**
+ * The length of its files together, bytes.
+ */
+size: number,
+/**
+ * The time the phone gave it, in the phone's own clock, which has no zone.
+ */
+time?: string,
+/**
+ * Its marks. It came with the phone where its JAR did: the phone writes a descriptor again when the app is used.
+ */
+marks: Array<FileMark>,
+/**
+ * A checksum of the first of its files, its JAR where it has one: another one, and what was made of its icon before is
+ * stale.
+ */
+crc: number,
+/**
+ * Its icon, a PNG picture inside its JAR: a file of its own for [`Command::FileBytes`], in no listing. None where it
+ * names none or the JAR has none by that name.
+ */
+icon?: FileView,
+/**
+ * What [`Command::DeleteFiles`] names it by: its folder, with every file in it. Only an app among the phone's games or
+ * applications has it, none of whose files is being written, on a phone that keeps no list of its apps beside their
+ * files: there the app's entry would stay, where the phone's own *Delete* removes it.
+ */
+held?: FileHeld, };
+
+/**
  * A phone as *Phone instances* lists it: every phone folder, named.
  */
 export type PhoneCard = {
@@ -2981,7 +3988,11 @@ why?: string | null,
  * The DSP choices a launcher offers (`hle`, `lle`), its default first, when its flash image is known
  * ([`ImageCard::dsp`]).
  */
-dsp?: Array<string> | null, };
+dsp?: Array<string> | null,
+/**
+ * Its own files can be read from its flash (*Phone content…*, *Export all content…*).
+ */
+files?: boolean, };
 
 /**
  * A command for the running phone (`{ type: "phone", cmd: … }`), applied between slices.
@@ -3074,7 +4085,19 @@ ms: number, } | { "cmd": "full_speed",
 /**
  * As fast as it goes.
  */
-on: boolean, } | { "cmd": "save_snapshot",
+on: boolean, } | { "cmd": "links",
+/**
+ * The cable's `PORT` or `ADDR:PORT`; empty: off.
+ */
+fbus: string,
+/**
+ * Infrared's.
+ */
+ir: string,
+/**
+ * Their frames written to the phone's log.
+ */
+log: boolean, } | { "cmd": "save_snapshot",
 /**
  * The name the person gave it; null or left out: none (shown by its time).
  */
@@ -3103,6 +4126,83 @@ value: number, } | { "cmd": "keep_sounds",
  * How many.
  */
 count: number, } | { "cmd": "persist" } | { "cmd": "close" };
+
+/**
+ * A row of the apps' file browser: the file, with what the browser groups it by.
+ */
+export type PhoneFile = {
+/**
+ * Its kind in the browser.
+ */
+group: FileGroup,
+/**
+ * The folder it lies in, by the phone's names from the top (`["Gallery", "Graphics"]`), as they may be shown.
+ */
+folder: Array<string>,
+/**
+ * Where it came from, where its folder says.
+ */
+from?: FileFrom,
+/**
+ * A checksum of its bytes: another one, and a thumbnail or preview made before is stale.
+ */
+crc: number,
+/**
+ * What [`Command::DeleteFiles`] names it by. Only a file in one of the Gallery's folders that is
+ * not being written has it.
+ */
+held?: FileHeld,
+/**
+ * Its id: what [`Command::FileBytes`] and [`Command::SaveFiles`] take. A file keeps it while it keeps its place
+ * and its name.
+ */
+id: string,
+/**
+ * Its name as it may be shown (no control or direction characters); left out by the studio before its reveal.
+ */
+name?: string,
+/**
+ * What it is.
+ */
+kind: Kind,
+/**
+ * What told its kind.
+ */
+kind_by: By,
+/**
+ * Its data's length, bytes.
+ */
+size: number,
+/**
+ * The time the phone gave it, in the phone's own clock, which has no zone (`2004-12-07T18:03:00`).
+ */
+time?: string,
+/**
+ * The type the phone's store gives it, a number of the phone's own.
+ */
+store_type?: number,
+/**
+ * The kind that type names, where it names another than the bytes do (an AMR recording stored as a MIDI tone).
+ */
+stored_as?: Kind,
+/**
+ * Its marks.
+ */
+marks: Array<FileMark>, };
+
+/**
+ * A folder of the Gallery, empty or not.
+ */
+export type PhoneFolder = {
+/**
+ * Its path by the phone's names from the top (`["Gallery", "Graphics"]`), as they may be shown: what
+ * [`PhoneFile::folder`] says of the files in it.
+ */
+folder: Array<string>,
+/**
+ * What an install names it by ([`Command::Install`], [`Command::Pick`]): files put here go into it.
+ */
+held: FolderHeld, };
 
 /**
  * A phone's options.
@@ -3304,7 +4404,11 @@ keep_sounds?: boolean, };
 /**
  * Where a phone's session stands.
  */
-export type PhoneState = "opening" | "running" | { "refused": Array<string> } | { "ended": string } | { "broken": string } | { "panicked": string } | "closed";
+export type PhoneState = "opening" | "running" | { "refused": Array<string> } | { "ended": string } | { "reset": {
+/**
+ * A PC had just told it something (a tool, or ngfxe's own PC).
+ */
+tool: boolean, } } | { "broken": string } | { "panicked": string } | "closed";
 
 /**
  * The machine at a glance, for the window.
@@ -3459,6 +4563,10 @@ internet: InternetView | null,
  * shows meanwhile. Empty while the state is kept.
  */
 not_kept: string,
+/**
+ * The PC tools' links: what each is doing.
+ */
+links: LinksView,
 /**
  * The phone's compass, where it has one: whether it is calibrating (the page asks the person to turn the phone).
  */
@@ -4817,6 +5925,69 @@ models: Array<ModelSupport>,
 forms: Array<FormSupport>, };
 
 /**
+ * A text message.
+ */
+export type TextMessage = {
+/**
+ * Where it is kept.
+ */
+keeper: Keeper,
+/**
+ * The phone's folder, by the phone's own name.
+ */
+folder: string,
+/**
+ * Its place there.
+ */
+location: number,
+/**
+ * What it is.
+ */
+kind: MessageKind,
+/**
+ * Received and not opened on the phone yet.
+ */
+unread: boolean,
+/**
+ * When the network took it, or when the phone saved it; none for one that came with the phone.
+ */
+time: When | null,
+/**
+ * Who it is from, or to; empty for a draft without one.
+ */
+number: string,
+/**
+ * The text; empty for one that holds data.
+ */
+text: string,
+/**
+ * It holds data, not text: a tone, a logo or a card sent as a message.
+ */
+data: boolean,
+/**
+ * Its picture, in a picture message.
+ */
+picture: MessagePicture | null,
+/**
+ * Its place in a longer text; none in a whole one.
+ */
+part: MessagePart | null,
+/**
+ * It is in the phone's folder of templates, whatever that is called in the phone's language: a text or a picture to
+ * begin a message with, and no message itself.
+ */
+template: boolean,
+/**
+ * It came with the phone (a template nobody changed).
+ */
+prebuilt: boolean, };
+
+/**
+ * How much a to-do matters.
+ */
+export type TodoPriority = "high" | "medium" | "low";
+
+/**
  * A tenth of a second of the driver's wall time: what the slices ran in it, what was shown and how late, and what the
  * worker did beside the run. Times in microseconds; `t` the driver's wall clock (since the core started), `g` the
  * guest's.
@@ -4985,6 +6156,11 @@ kind?: OfferKind, };
  * A way to the phone, for people.
  */
 export type Via = "cable" | "infrared";
+
+/**
+ * A date and time on the phone's own clock, which has no zone. Written as `2026-12-07T10:30:00`.
+ */
+export type When = string;
 
 /** The web's built-in key bindings (keymap.ini with its web sections), not macOS: what the core sends before a stored map is read, and the mock's. */
 export const WEB_DEFAULT_KEYS: KeyBindings = {
@@ -5437,7 +6613,8 @@ export const DESKTOP_CAPABILITIES: readonly Capability[] = [
   "tcp_links",
   "internet",
   "relay",
-  "build_images"
+  "build_images",
+  "phone_files"
 ];
 
 /** The desktop's binary messages beside its envelopes (`protocol::envelope::desktop`): a frame message's first byte and its header's length, then a blob message's (the JSON's length is its header's last four bytes). */
@@ -5852,27 +7029,27 @@ export const CONFIG_ITEMS: readonly ConfigItem[] = [
     "field": true,
     "group": "pc_tools",
     "label": "FBUS cable",
-    "kind": "on_restart",
+    "kind": "live",
     "why": "",
-    "applies": null
+    "applies": "links"
   },
   {
     "id": "ir_tcp",
     "field": true,
     "group": "pc_tools",
     "label": "Infrared (IrDA)",
-    "kind": "on_restart",
+    "kind": "live",
     "why": "",
-    "applies": null
+    "applies": "links"
   },
   {
     "id": "link_log",
     "field": true,
     "group": "pc_tools",
     "label": "Log their traffic",
-    "kind": "on_restart",
+    "kind": "live",
     "why": "",
-    "applies": null
+    "applies": "links"
   },
   {
     "id": "send_by",
@@ -5998,6 +7175,25 @@ export const FLAGS: readonly Flag[] = [
     "owner": "the maintainers",
     "added": "2026-11-17",
     "expires": "2027-05-16"
+  },
+  {
+    "key": "models.early",
+    "kind": "release",
+    "stage": "preview",
+    "value": {
+      "type": "bool",
+      "default": false
+    },
+    "reach": "page",
+    "hosts": [
+      "web"
+    ],
+    "carrier": "page",
+    "overridable": "gated",
+    "description": "Models still being brought up: listed on Home marked Early, built from your own firmware files and run on their family's own modules, which only they download. The desktop app offers what its build has.",
+    "owner": "the maintainers",
+    "added": "2026-12-07",
+    "expires": "2027-06-05"
   },
   {
     "key": "dsp.xlat_maker",
@@ -6234,7 +7430,7 @@ export const FLAGS: readonly Flag[] = [
 ];
 
 /** A flag's key. */
-export type FlagKey = "images.premade" | "dsp.xlat" | "skins.editor" | "dsp.xlat_maker" | "dsp.xlat_makers" | "dsp.xlat_ring" | "mcu.xlat" | "debug.trace_ports" | "debug.store" | "debug.links" | "debug.images" | "debug.core" | "debug.measure" | "debug.touch";
+export type FlagKey = "images.premade" | "dsp.xlat" | "skins.editor" | "models.early" | "dsp.xlat_maker" | "dsp.xlat_makers" | "dsp.xlat_ring" | "mcu.xlat" | "debug.trace_ports" | "debug.store" | "debug.links" | "debug.images" | "debug.core" | "debug.measure" | "debug.touch";
 
 /** The address's other parameters (`ngfxe_app_model::flags::PARAMS`): every name the address may carry is a flag's alias, `flag.<key>`, or one of these. */
 export const PARAMS: readonly AddressParam[] = [
@@ -6305,6 +7501,22 @@ export const PARAMS: readonly AddressParam[] = [
   {
     "name": "fetch",
     "what": "the demo core: how a flash image of the registry downloads (slow, or failing part way)"
+  },
+  {
+    "name": "phonefiles",
+    "what": "the demo core: the phone's own files in another state (none, being read, not read, one being written)"
+  },
+  {
+    "name": "personal",
+    "what": "the demo core: the phone's contacts, messages, calendar and calls read in another state (held half way, waiting, failed, empty, cut short)"
+  },
+  {
+    "name": "save",
+    "what": "the demo core: a save of the phone's files that stops half way (`held`)"
+  },
+  {
+    "name": "host",
+    "what": "the demo core as the desktop app's host (`desktop`): a save asks where first"
   },
   {
     "name": "queue",

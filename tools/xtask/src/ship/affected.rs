@@ -112,6 +112,7 @@ pub(crate) const DEPLOYABLES: [Deployable; 4] = [
             "src/emulator/apps/ngfxe-app-ui/public/favicon.svg",
             "src/emulator/apps/ngfxe-app-ui/public/apple-touch-icon.png",
             // ngfxe's schemas, served at their `$id`s (its build copies them under schemas/)
+            "schemas/ngfxe.files.entry-1.schema.json",
             "schemas/ngfxe.registry-1.schema.json",
             "schemas/ngfxe.skin-5.schema.json",
         ],

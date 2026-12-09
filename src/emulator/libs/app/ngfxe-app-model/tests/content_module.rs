@@ -46,7 +46,7 @@ const MS: Duration = Duration::from_millis(1);
 #[test]
 fn nothing_queued_nothing_wanted() {
     let mut m = PcModule::new(&phone());
-    let x = m.exchange(MS, 26_000, &idle());
+    let x = m.exchange(MS, 26_000, &idle(), true);
     assert_eq!((x.want, x.out.clone()), ([false, false], [Vec::new(), Vec::new()]));
     assert!(x.lines.is_empty() && !m.busy());
     assert!(m.view_changed().is_none(), "no view before anything was added");
@@ -62,7 +62,7 @@ fn a_picture_wants_the_cable_and_speaks_only_once_it_holds_it() {
     assert_eq!(v.items[0].stage, Stage::Checked);
     assert!(m.busy());
     // the first exchange: the flow's first job queued (who the phone is, on FBUS), the cable wanted, nothing sent yet
-    let x = m.exchange(MS, 100, &idle());
+    let x = m.exchange(MS, 100, &idle(), true);
     assert_eq!(x.want, [true, false]);
     assert!(x.out[0].is_empty(), "the PC does not hold the cable yet");
     assert!(
@@ -75,7 +75,7 @@ fn a_picture_wants_the_cable_and_speaks_only_once_it_holds_it() {
     assert!(!x.lines.iter().any(|l| l.starts_with("PC  ")), "{:#?}", x.lines);
     // the far end gave it the cable: the job starts, its request goes out framed as FBUS frames it (0x1E, to the phone
     // 0x00 from the PC 0x0C)
-    let x = m.exchange(2 * MS, 200, &held_fbus());
+    let x = m.exchange(2 * MS, 200, &held_fbus(), true);
     assert_eq!(x.want, [true, false]);
     assert!(x.out[0].starts_with(&[0x1E, 0x00, 0x0C]), "{:02X?}", x.out[0]);
     assert!(x.out[1].is_empty());
@@ -92,7 +92,7 @@ fn a_picture_wants_the_cable_and_speaks_only_once_it_holds_it() {
 fn a_tool_s_hold_is_said_and_a_restore_stops_the_job_with_the_reason() {
     let mut m = PcModule::new(&phone());
     let _ = m.add(vec![ContentFile::new("NgPic.gif", synth::gif())]);
-    let _ = m.exchange(MS, 100, &idle());
+    let _ = m.exchange(MS, 100, &idle(), true);
     let waiting = [
         Seen {
             notes: vec![String::from(
@@ -102,7 +102,7 @@ fn a_tool_s_hold_is_said_and_a_restore_stops_the_job_with_the_reason() {
         },
         Seen::default(),
     ];
-    let x = m.exchange(2 * MS, 200, &waiting);
+    let x = m.exchange(2 * MS, 200, &waiting, true);
     assert!(
         x.lines
             .iter()
@@ -110,7 +110,7 @@ fn a_tool_s_hold_is_said_and_a_restore_stops_the_job_with_the_reason() {
         "{:#?}",
         x.lines
     );
-    let _ = m.exchange(3 * MS, 300, &held_fbus());
+    let _ = m.exchange(3 * MS, 300, &held_fbus(), true);
     let restored = [
         Seen {
             held: true,
@@ -119,7 +119,7 @@ fn a_tool_s_hold_is_said_and_a_restore_stops_the_job_with_the_reason() {
         },
         Seen::default(),
     ];
-    let x = m.exchange(4 * MS, 400, &restored);
+    let x = m.exchange(4 * MS, 400, &restored, true);
     assert!(
         x.lines
             .iter()
@@ -137,7 +137,7 @@ fn a_phone_whose_caps_are_not_known_is_refused_in_words() {
         links: [true, false],
     });
     let _ = m.add(vec![ContentFile::new("NgPic.gif", synth::gif())]);
-    let x = m.exchange(MS, 100, &idle());
+    let x = m.exchange(MS, 100, &idle(), true);
     assert_eq!(x.want, [false, false], "nothing to send");
     let v = m.view();
     assert!(
@@ -177,12 +177,12 @@ fn a_job_of_its_own_wants_its_link_and_its_steps_are_said() {
             boot_timeout: Duration::from_secs(1),
         })
         .expect("the FBUS link takes it");
-    let x = m.exchange(MS, 100, &idle());
+    let x = m.exchange(MS, 100, &idle(), true);
     assert_eq!(x.want, [true, false], "{x:?}");
     assert!(x.out[0].is_empty(), "nothing sent before the PC holds the cable");
     assert!(m.busy());
     let mut lines = x.lines;
-    let x = m.exchange(2 * MS, 200, &held_fbus());
+    let x = m.exchange(2 * MS, 200, &held_fbus(), true);
     assert!(!x.out[0].is_empty(), "its first request, once the PC holds the cable");
     lines.extend(x.lines);
     let restored = [
@@ -193,7 +193,7 @@ fn a_job_of_its_own_wants_its_link_and_its_steps_are_said() {
         },
         Seen::default(),
     ];
-    lines.extend(m.exchange(3 * MS, 300, &restored).lines);
+    lines.extend(m.exchange(3 * MS, 300, &restored, true).lines);
     assert!(
         lines
             .iter()

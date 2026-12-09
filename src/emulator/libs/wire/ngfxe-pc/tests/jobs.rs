@@ -8,14 +8,18 @@
 //! - IrDA: [`Pc`] finds, connects to and pushes to `ngfxe-pc`'s own receiver over one simulated air; the discovery's
 //!   slots take seconds of the clock, not of the test.
 //! - The queue refuses a job for the other link, runs the rest one at a time, and stops them with a reason.
+//! - However an FBUS job ends, a phone that never forgives a wrong sequence number takes the next tool's 0.
+//! - A cable left a serial port is brought back, by a session that hears nothing and on request.
 
+#[path = "support/phone.rs"]
+mod phone;
 #[path = "support/updates.rs"]
 mod updates;
 
-use std::collections::VecDeque;
 use std::time::Duration;
 
-use ngfxe_pc::fbus::frame::{DEV_PC, DEV_PHONE, FRAME_ID, TYPE_ACK, build_frame_to, checksum};
+use ngfxe_pc::fbus::frame::TYPE_ACK;
+use ngfxe_pc::fbus::link::closing_frame;
 use ngfxe_pc::fbus::seq::{Script, Step};
 use ngfxe_pc::fbus::{Dialect, Memory};
 use ngfxe_pc::io::{Io, Task};
@@ -23,149 +27,8 @@ use ngfxe_pc::irda::session::receive;
 use ngfxe_pc::irda::{Options, Peer};
 use ngfxe_pc::job::JobError;
 use ngfxe_pc::{Job, Outcome, Pc, Transport, Update};
+use phone::{Got, MS, Phone, Script_, run_fbus};
 use updates::finished;
-
-const MS: Duration = Duration::from_millis(1);
-
-/// A frame the PC sent, as the phone read it.
-#[derive(Clone, Debug)]
-struct Got {
-    typ: u8,
-    block: Vec<u8>,
-    t: Duration,
-}
-
-impl Got {
-    fn seq(&self) -> u8 {
-        self.block[self.block.len() - 1]
-    }
-    fn payload(&self) -> &[u8] {
-        &self.block[..self.block.len() - 2]
-    }
-}
-
-/// What the phone answers a request with (type, payload), or `None` to ignore it (no ACK either).
-type Script_ = Box<dyn FnMut(u8, &[u8], usize) -> Option<Vec<(u8, Vec<u8>)>>>;
-
-/// A scripted phone on the test's clock: ACKs 1 ms after a request, answers 2 ms after.
-struct Phone {
-    out: VecDeque<(Duration, Vec<u8>)>,
-    rx: Vec<u8>,
-    seq: u8,
-    script: Script_,
-    requests: usize,
-    got: Vec<Got>,
-}
-
-impl Phone {
-    fn new(script: Script_) -> Phone {
-        Phone {
-            out: VecDeque::new(),
-            rx: Vec::new(),
-            seq: 0,
-            script,
-            requests: 0,
-            got: Vec::new(),
-        }
-    }
-
-    fn say(&mut self, at: Duration, typ: u8, payload: &[u8]) {
-        let chunks: Vec<&[u8]> = if payload.is_empty() {
-            vec![&[][..]]
-        } else {
-            payload.chunks(120).collect()
-        };
-        let n = chunks.len();
-        for (k, c) in chunks.iter().enumerate() {
-            let mut s = self.seq & 7;
-            self.seq = (self.seq + 1) & 7;
-            if k == 0 {
-                s |= 0x40;
-            }
-            let mut b = c.to_vec();
-            b.push((n - k) as u8);
-            b.push(s);
-            self.out.push_back((at, build_frame_to(typ, &b, DEV_PC, DEV_PHONE)));
-        }
-    }
-
-    /// Bytes from the PC at `now`.
-    fn hear(&mut self, now: Duration, bytes: &[u8]) {
-        self.rx.extend_from_slice(bytes);
-        loop {
-            let Some(i) = self.rx.iter().position(|&b| b == FRAME_ID) else {
-                self.rx.clear();
-                return;
-            };
-            self.rx.drain(..i);
-            if self.rx.len() < 6 {
-                return;
-            }
-            let n = (usize::from(self.rx[4]) << 8) | usize::from(self.rx[5]);
-            let total = 6 + n + (n & 1) + 2;
-            if self.rx.len() < total {
-                return;
-            }
-            let f: Vec<u8> = self.rx.drain(..total).collect();
-            assert_eq!((f[1], f[2]), (DEV_PHONE, DEV_PC));
-            assert_eq!(checksum(&f[..total - 2]), (f[total - 2], f[total - 1]));
-            let g = Got {
-                typ: f[3],
-                block: f[6..6 + n].to_vec(),
-                t: now,
-            };
-            self.got.push(g.clone());
-            if g.typ == TYPE_ACK {
-                continue;
-            }
-            self.requests += 1;
-            let Some(answers) = (self.script)(g.typ, g.payload(), self.requests) else {
-                continue;
-            };
-            self.out.push_back((
-                now + MS,
-                build_frame_to(TYPE_ACK, &[g.typ, g.seq() & 0x0F], DEV_PC, DEV_PHONE),
-            ));
-            for (typ, p) in answers {
-                self.say(now + 2 * MS, typ, &p);
-            }
-        }
-    }
-
-    fn sent(&self, typ: u8) -> Vec<&Got> {
-        self.got.iter().filter(|g| g.typ == typ).collect()
-    }
-}
-
-/// Runs the engine against the phone until every job has finished (or `limit` of clock), stepping to the earlier of
-/// the engine's deadline and the phone's next frame. Returns the updates in order.
-fn run_fbus(pc: &mut Pc, phone: &mut Phone, limit: Duration) -> Vec<Update> {
-    let mut now = Duration::ZERO;
-    let mut ups = Vec::new();
-    loop {
-        let out = pc.output(now);
-        if !out.is_empty() {
-            phone.hear(now, &out);
-        }
-        pc.drain(&mut ups);
-        if !pc.busy() || now > limit {
-            return ups;
-        }
-        let next_phone = phone.out.front().map(|(t, _)| *t);
-        let next = [pc.deadline(), next_phone]
-            .into_iter()
-            .flatten()
-            .min()
-            .expect("something is due");
-        now = next.max(now);
-        if next_phone.is_some_and(|t| t <= now) {
-            let (_, b) = phone.out.pop_front().unwrap();
-            pc.input(now, &b);
-        } else {
-            pc.tick(now);
-        }
-    }
-}
 
 const VERSION: &[u8] = b"V 9.99\n01-01-26\nXX-99\nPhone\n(c) Test\nZ";
 
@@ -213,16 +76,18 @@ fn an_identify_job_asks_until_the_phone_answers() {
         "both answers 2 ms after the requests, on the test's clock"
     );
     let seqs: Vec<(u8, Duration)> = phone.sent(0x1B).iter().map(|g| (g.seq(), g.t)).collect();
+    let again = Duration::from_millis(2_200);
     assert_eq!(
         seqs,
         [
             (0x60, Duration::ZERO),
-            (0x61, Duration::from_secs(3)),
-            (0x42, Duration::from_secs(3) + 2 * MS),
-            (0x43, Duration::from_secs(3) + 2 * MS)
+            (0x60, again),
+            (0x41, again + 2 * MS),
+            (0x42, again + 2 * MS)
         ],
-        "the ignored attempt, 3 s later the answered one (a new gnokii link again), the IMEI and the version"
+        "the ignored attempt, the opening again after the line for a cable left a serial port, the IMEI and the version"
     );
+    assert_eq!(phone.lines, 1);
     assert_eq!(phone.sent(TYPE_ACK).len(), 3, "every answer ACKed");
     assert!(matches!(ups.first(), Some(Update::Started { id: i, .. }) if *i == id));
     assert!(!pc.busy() && pc.deadline().is_none());
@@ -309,7 +174,140 @@ fn the_queue_runs_one_job_at_a_time_and_refuses_the_other_link() {
     );
     assert!(finished(&ups, b).is_err());
     assert!(!pc.busy());
-    assert!(pc.output(Duration::from_secs(1)).is_empty());
+    assert_eq!(
+        pc.output(Duration::from_secs(1)),
+        closing_frame(),
+        "the session that had begun is closed; the one that had not says nothing"
+    );
+    assert!(pc.output(Duration::from_secs(2)).is_empty());
+}
+
+/// The sequence number a phone expects after `frames`, as RH-20 06.34 and NPL-5 03.17 keep it: bit 0x20 sets it to 0,
+/// the number expected moves it on, and any other changes nothing.
+fn expected_after(frames: &[Got]) -> u8 {
+    let mut want = 0u8;
+    for g in frames.iter().filter(|g| g.typ != TYPE_ACK) {
+        if g.seq() & 0x20 != 0 {
+            want = 0;
+        }
+        if g.seq() & 7 == want {
+            want = (want + 1) & 7;
+        }
+    }
+    want
+}
+
+#[test]
+fn however_a_job_ends_the_phone_expects_the_next_tool_at_0() {
+    let model = || Job::Exchange {
+        typ: 0x1B,
+        payload: vec![0x00, 0x01, 0x00, 0x07, 0x01, 0x00],
+    };
+    // done, and left unanswered
+    for answers in [true, false] {
+        let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 1);
+        let id = pc.push(model()).unwrap();
+        let mut phone = Phone::new(Box::new(move |typ, _, _| {
+            Some(if answers && typ == 0x1B {
+                vec![(0x1B, vec![0x01, 0x00, 0x00, 0x08])]
+            } else {
+                Vec::new()
+            })
+        }));
+        let ups = run_fbus(&mut pc, &mut phone, Duration::from_secs(60));
+        assert_eq!(finished(&ups, id).is_ok(), answers);
+        phone.hear(Duration::from_secs(60), &pc.output(Duration::from_secs(60)));
+        assert_eq!(expected_after(&phone.got), 0, "answered: {answers}");
+        let before = phone.got.len() - 1;
+        assert_ne!(expected_after(&phone.got[..before]), 0, "its last frame did that");
+    }
+    // stopped with a request on its way
+    let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 1);
+    let _ = pc.push(model()).unwrap();
+    let mut phone = Phone::new(Box::new(|_, _, _| None));
+    phone.hear(Duration::ZERO, &pc.output(Duration::ZERO));
+    assert_eq!(expected_after(&phone.got), 1);
+    pc.stop_running("stopped by the person");
+    phone.hear(MS, &pc.output(MS));
+    assert_eq!(expected_after(&phone.got), 0);
+}
+
+#[test]
+fn one_job_is_stopped_whether_it_runs_or_waits() {
+    let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 1);
+    let ids = [0; 3].map(|_| pc.push(Job::Reset).unwrap());
+    let _ = pc.output(Duration::ZERO);
+    assert_eq!(pc.running(), Some(ids[0]));
+    pc.stop(ids[1], "stopped by the person");
+    pc.stop(ids[0], "stopped by the person");
+    let _ = pc.output(MS);
+    assert_eq!(pc.running(), Some(ids[2]), "the others go on");
+    let mut ups = Vec::new();
+    pc.drain(&mut ups);
+    for id in &ids[..2] {
+        let want = Err(JobError::Stopped(String::from("stopped by the person")));
+        assert_eq!(finished(&ups, *id), &want);
+    }
+}
+
+/// Nokia PC Suite leaves the phone's cable a serial port, where an FBUS frame gets only its own bytes back. A session that
+/// hears nothing sends the line that ends it, once, and opens again; a phone that speaks FBUS never hears the line.
+#[test]
+fn a_cable_left_a_serial_port_is_brought_back() {
+    let answers = || -> Script_ {
+        Box::new(|typ, _, _| {
+            Some(if typ == 0x1B {
+                vec![(0x1B, vec![0x01, 0, 0, 0x08])]
+            } else {
+                Vec::new()
+            })
+        })
+    };
+    let model = || Job::Exchange {
+        typ: 0x1B,
+        payload: vec![0x00, 0x01, 0x00, 0x07, 0x01, 0x00],
+    };
+    for serial in [true, false] {
+        let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 1);
+        let id = pc.push(model()).unwrap();
+        let mut phone = Phone::new(answers());
+        phone.serial = serial;
+        let ups = run_fbus(&mut pc, &mut phone, Duration::from_secs(60));
+        assert!(finished(&ups, id).is_ok(), "{ups:?}");
+        assert_eq!(phone.lines, usize::from(serial), "only a phone that says nothing");
+        let first = phone.sent(0x1B)[0];
+        assert_eq!(first.seq(), 0x60, "the session opens from its start");
+        assert!(first.t < Duration::from_secs(3), "{:?}", first.t);
+    }
+    // a phone that is off: the line once, then the failure it always was
+    let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 1);
+    let id = pc.push(model()).unwrap();
+    let mut phone = Phone::new(Box::new(|_, _, _| None));
+    let ups = run_fbus(&mut pc, &mut phone, Duration::from_secs(60));
+    assert!(matches!(finished(&ups, id), Err(JobError::Fbus(_))), "{ups:?}");
+    assert_eq!((phone.lines, phone.sent(0x1B).len()), (1, 2));
+}
+
+#[test]
+fn a_phone_is_made_ready_for_any_tool_on_request() {
+    for serial in [false, true] {
+        let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 1);
+        let id = pc.push(Job::Reset).unwrap();
+        // the phone ACKs and answers nothing
+        let mut phone = Phone::new(Box::new(|_, _, _| Some(Vec::new())));
+        phone.serial = serial;
+        let ups = run_fbus(&mut pc, &mut phone, Duration::from_secs(60));
+        assert_eq!(finished(&ups, id), &Ok(Outcome::Reset));
+        assert_eq!(phone.lines, 1, "serial: {serial}");
+        assert_eq!(phone.sent(0x10)[0].payload(), [0x00, 0x01, 0x00, 0x10, 0x00]);
+        assert_eq!(expected_after(&phone.got), 0);
+    }
+    // a phone that says nothing fails the job
+    let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 1);
+    let id = pc.push(Job::Reset).unwrap();
+    let mut silent = Phone::new(Box::new(|_, _, _| None));
+    let ups = run_fbus(&mut pc, &mut silent, Duration::from_secs(120));
+    assert!(matches!(finished(&ups, id), Err(JobError::Fbus(_))), "{ups:?}");
 }
 
 /// One simulated air between the PC's engine and a station running `receive` (the phone's stand-in): bytes cross at

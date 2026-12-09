@@ -1,0 +1,660 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! One phone's files, followed ([`Reader`]): its flash whole, then the blocks that change while it runs; the listing the
+//! page shows ([`FilesView`]); a file's bytes. The host feeds it ([`Reader::flash`], [`Reader::dropped`]) and asks it.
+//!
+//! The stability rule. A running phone writes a file over seconds, and answers before its flash holds it, so a file is
+//! taken only once it is settled: none of its records lies in a block that changed in the last [`QUIET_US`] of the
+//! phone's own time, or its bytes have been the same that long. Until then its row says it is being written, and a save
+//! waits for it. A recording or a clip stays in the phone's working memory until it is stopped: meanwhile its file is
+//! there with nothing in it, or an AMR file's first bytes alone, so such a file waits for [`BEGUN_US`], longer than a
+//! recording lasts. A file with two live copies of one record (the phone moving its pages) is not settled either. A file
+//! that reaches its format's end is a sign, never proof: a file pieced from two writings can end in the new one. A file
+//! that came with the phone is settled as soon as its bytes are the factory's.
+//!
+//! A phone that does not run is at rest: a file that is not whole there was cut short, and is taken as it is.
+
+use std::collections::BTreeMap;
+use std::ops::Range;
+
+use ngfxe_app_proto::protocol::{
+    AppHeld, FileFrom, FileGroup, FileHeld, FileMark, FileView, FilesSource, FilesState, FilesView, FolderHeld,
+    PhoneFile, PhoneFolder,
+};
+use ngfxe_media::Kind;
+use ngfxe_media::names::display_name;
+use ngfxe_media::personal::When;
+
+use ngfxe_fw_media::{Entry, Folder, Mark, Media, PhoneTime, PrebuiltSet, Store};
+
+use crate::apps::{self, App};
+use crate::messages::{self, Message};
+use crate::places::{self, Place};
+
+/// The flash's blocks, bytes: what a running phone's changes are told in.
+pub const BLOCK: usize = 64 * 1024;
+
+/// How long nothing of a file may have changed before it is taken from a running phone, microseconds of the phone's own
+/// time. \[C:run\]: the phone answers a file written over its cable 2.2 to 6.8 s before its flash holds the last of it.
+pub const QUIET_US: u64 = 7_000_000;
+
+/// How long a file that is only begun (empty, or an AMR file without a sound) may stay so before it is taken as it is: the
+/// phones record for three minutes at most, by their guides, and write none of it before its end \[C:run\].
+pub const BEGUN_US: u64 = 200_000_000;
+
+/// The largest flash read, bytes.
+pub const FLASH_MAX: usize = 64 << 20;
+
+/// The most bytes of files held at once: more than any phone's file store.
+const DATA_MAX: usize = 64 << 20;
+
+/// What a piece of the phone's flash is ([`Reader::flash`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Head {
+    /// Where it came from.
+    pub source: FilesSource,
+    /// When it was kept or read, milliseconds since 1970.
+    pub at: Option<u64>,
+    /// It is the whole flash; else the blocks named.
+    pub whole: bool,
+    /// The blocks its bytes are, in order (with `whole`, nothing is looked up in it).
+    pub blocks: Vec<u32>,
+    /// The phone runs, and may write on.
+    pub running: bool,
+    /// It is paused: what it is writing stays as it is.
+    pub paused: bool,
+    /// The blocks' changes are known since the phone started, not only since its files were opened.
+    pub followed: bool,
+    /// The phone's own time, microseconds.
+    pub guest_us: u64,
+    /// The blocks seen to change, each with the phone's own time it was last seen to.
+    pub changed: Vec<(u32, u64)>,
+}
+
+/// A file of the phone as it was last read.
+#[derive(Clone, Debug)]
+pub struct Row {
+    /// Its id for the page.
+    pub id: String,
+    /// The file as its store has it.
+    pub entry: Entry,
+    /// Its bytes.
+    pub data: Vec<u8>,
+    /// Its kind in the browser.
+    pub group: FileGroup,
+    /// What its folder is for.
+    pub place: Place,
+    /// Where it came from.
+    pub from: Option<FileFrom>,
+    /// It came with the phone, a Java app's descriptor where its JAR did ([`apps`]).
+    pub prebuilt: bool,
+    /// Its bytes are those it came with.
+    factory: bool,
+    /// It does not reach its format's end, or its length is not the one recorded.
+    pub cut: bool,
+    /// It no longer changes: it can be taken.
+    pub settled: bool,
+    /// The blocks its records lie in.
+    blocks: Vec<u32>,
+    /// The phone's own time its bytes were first seen as they are, microseconds.
+    since: u64,
+}
+
+impl Row {
+    /// Whether it is only begun: nothing in it yet, or an AMR file's magic number alone.
+    fn begun(&self) -> bool {
+        self.data.is_empty() || matches!(self.entry.kind.kind, Kind::Amr | Kind::AmrWb) && self.data.len() <= 9
+    }
+
+    /// Its name as it may be shown.
+    #[must_use]
+    pub fn shown(&self) -> String {
+        let n = display_name(&self.entry.name);
+        if n.is_empty() { String::from("(no name)") } else { n }
+    }
+}
+
+/// What is said of a file that is not in the listing (any more).
+pub(crate) const GONE: &str = "This file is no longer on the phone as it was listed";
+
+/// A file as a batch or a preview takes it: the phone's own, a part of a message, or an app's icon.
+#[derive(Clone, Copy, Debug)]
+pub struct Held<'r> {
+    /// What it is.
+    pub kind: Kind,
+    /// Its bytes.
+    pub data: &'r [u8],
+    /// It no longer changes: it can be taken.
+    pub settled: bool,
+}
+
+/// The time as a page reads it (`2004-12-07T18:03:00`); none where the phone's clock was never set or is no date.
+#[must_use]
+pub fn time_text(t: &PhoneTime) -> Option<String> {
+    let ok = (1980..=2107).contains(&t.year)
+        && (1..=12).contains(&t.month)
+        && (1..=31).contains(&t.day)
+        && t.hour < 24
+        && t.minute < 60
+        && t.second < 60;
+    ok.then(|| {
+        format!(
+            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+            t.year, t.month, t.day, t.hour, t.minute, t.second
+        )
+    })
+}
+
+/// A file's kind in the browser, by what it is.
+#[must_use]
+pub const fn group_of(kind: Kind) -> FileGroup {
+    match kind {
+        Kind::Jpeg | Kind::ThreeGp | Kind::Mp4 => FileGroup::Photos,
+        Kind::Gif | Kind::Png | Kind::Bmp | Kind::Wbmp => FileGroup::Pictures,
+        Kind::Midi | Kind::NokiaTone | Kind::Amr | Kind::AmrWb | Kind::Wav => FileGroup::Sounds,
+        Kind::Mp3 | Kind::Aac => FileGroup::Music,
+        Kind::Jar | Kind::Jad | Kind::JavaData => FileGroup::Apps,
+        Kind::Theme => FileGroup::Themes,
+        Kind::Mms => FileGroup::Messages,
+        Kind::Zip
+        | Kind::Settings
+        | Kind::VCard
+        | Kind::VCalendar
+        | Kind::Html
+        | Kind::Wml
+        | Kind::Smil
+        | Kind::Xml
+        | Kind::Text
+        | Kind::Unknown => FileGroup::Other,
+    }
+}
+
+/// The blocks `extents` lie in.
+fn blocks_of(extents: &[Range<usize>]) -> Vec<u32> {
+    let mut out: Vec<u32> = extents
+        .iter()
+        .filter(|r| !r.is_empty())
+        .flat_map(|r| (r.start / BLOCK) as u32..=((r.end - 1) / BLOCK) as u32)
+        .collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// What a delete names the file `e` by, its bytes `data`.
+fn held(e: &Entry, data: &[u8]) -> FileHeld {
+    FileHeld {
+        id: (e.store == Store::FileManager).then_some(e.id.0),
+        folder: e.folder.clone(),
+        name: e.name.clone(),
+        store_type: e.store_type,
+        size: e.recorded_size,
+        time: e.time.as_ref().and_then(time_text).and_then(|t| When::parse(&t)),
+        // a file with nothing in it has none
+        crc: (!data.is_empty()).then_some(e.crc16),
+        app: None,
+    }
+}
+
+/// A folder's names from the top, its own the last.
+fn path_of(f: &Folder) -> Vec<String> {
+    let mut path = f.folder.clone();
+    path.push(f.name.clone());
+    path
+}
+
+/// A folder of the Gallery as the page lists it; `None` for another, and for the Gallery itself, which holds folders.
+fn gallery_folder(f: &Folder) -> Option<PhoneFolder> {
+    let path = path_of(f);
+    if path.len() < 2 || places::place(&path) != Place::Gallery {
+        return None;
+    }
+    let folder: Vec<String> = path.iter().map(|f| places::shown(f)).collect();
+    let held = FolderHeld {
+        id: (f.store == Store::FileManager).then_some(f.id.0),
+        words: folder.join(" › "),
+        path,
+    };
+    Some(PhoneFolder { folder, held })
+}
+
+/// A phone's files, followed.
+#[derive(Default)]
+pub struct Reader {
+    key: String,
+    die: Vec<u8>,
+    state: FilesState,
+    source: FilesSource,
+    at: Option<u64>,
+    error: Option<String>,
+    prebuilt: Option<PrebuiltSet>,
+    rows: Vec<Row>,
+    messages: Vec<Message>,
+    apps: Vec<App>,
+    /// The Gallery's folders.
+    folders: Vec<PhoneFolder>,
+    /// The apps' folders, of a phone whose apps a delete may take.
+    app_folders: Vec<Folder>,
+    /// Where the file stores lie, as blocks: a change elsewhere needs no reading.
+    spans: Vec<u32>,
+    running: bool,
+    paused: bool,
+    /// The phone's own time the flash was first handed over at, of a phone whose changes were not followed before.
+    looked_from: Option<u64>,
+    guest_us: u64,
+    changed: BTreeMap<u32, u64>,
+    /// The listing changed since [`Reader::view`].
+    news: bool,
+}
+
+impl Reader {
+    /// The files of the phone the page calls `key`, not read yet.
+    #[must_use]
+    pub fn new(key: &str) -> Reader {
+        Reader {
+            key: key.to_owned(),
+            news: true,
+            ..Reader::default()
+        }
+    }
+
+    /// The files that came with the phone, as its folder keeps them ([`PrebuiltSet::to_tsv`]).
+    pub fn prebuilt(&mut self, tsv: &str) {
+        // a list that does not read tells nothing apart, and the listing says so
+        if let Some(set) = PrebuiltSet::from_tsv(tsv) {
+            self.prebuilt_set(set);
+        }
+    }
+
+    /// The files that came with the phone, read from the flash image it was made from, without what is a person's by its
+    /// folder ([`places::own`]: an image read from a used phone has its owner's photos); the text to keep for it.
+    ///
+    /// # Errors
+    /// Why the image's files could not be read.
+    pub fn prebuilt_of(&mut self, image: &[u8]) -> Result<String, String> {
+        let media = Media::open(image).map_err(|e| e.to_string())?;
+        let set = PrebuiltSet::of_those(&media, |e| !places::own(&e.folder));
+        let tsv = set.to_tsv();
+        self.prebuilt_set(set);
+        Ok(tsv)
+    }
+
+    fn prebuilt_set(&mut self, set: PrebuiltSet) {
+        self.prebuilt = Some(set);
+        if !self.die.is_empty() {
+            self.read();
+        }
+        self.news = true;
+    }
+
+    /// Whether the files that came with the phone are known.
+    #[must_use]
+    pub const fn knows_prebuilt(&self) -> bool {
+        self.prebuilt.is_some()
+    }
+
+    /// What was read is no longer the phone's (it went back to a snapshot, or restarted): its flash whole follows.
+    pub fn dropped(&mut self, state: FilesState) {
+        self.die = Vec::new();
+        self.rows.clear();
+        self.messages.clear();
+        self.apps.clear();
+        self.folders.clear();
+        self.app_folders.clear();
+        self.spans.clear();
+        self.changed.clear();
+        self.looked_from = None;
+        self.state = state;
+        self.error = None;
+        self.news = true;
+    }
+
+    /// The flash could not be had, and why.
+    pub fn failed(&mut self, why: &str) {
+        self.dropped(FilesState::Failed);
+        self.error = Some(why.to_owned());
+    }
+
+    /// The phone's flash, or the blocks of it that changed.
+    pub fn flash(&mut self, head: Head, bytes: Vec<u8>) {
+        if head.whole {
+            if bytes.len() > FLASH_MAX {
+                self.failed("This phone's memory is larger than any phone's");
+                return;
+            }
+            self.die = bytes;
+        } else if self.die.is_empty() || !self.lay(&head.blocks, &bytes) {
+            // blocks of a flash never handed over, or of another size
+            self.failed("This phone's memory was not handed over whole");
+            return;
+        }
+        if head.whole {
+            self.looked_from = (head.running && !head.followed).then_some(head.guest_us);
+            self.changed.clear();
+        }
+        self.source = head.source;
+        self.at = head.at;
+        self.running = head.running;
+        self.paused = head.paused;
+        self.guest_us = head.guest_us;
+        self.changed.extend(head.changed.iter().copied());
+        // a change outside the file stores costs no reading; the rows' state follows the phone's time either way
+        let met = head.blocks.iter().any(|b| self.spans.binary_search(b).is_ok());
+        if head.whole || met || self.spans.is_empty() {
+            self.read();
+        } else {
+            self.settle();
+        }
+        // the time beside the list is news by itself
+        self.news = true;
+    }
+
+    /// `bytes` laid into the flash as `blocks`; `false` where they do not fit.
+    fn lay(&mut self, blocks: &[u32], bytes: &[u8]) -> bool {
+        let mut rest = bytes;
+        for b in blocks {
+            let at = (*b as usize).saturating_mul(BLOCK);
+            let Some(to) = self.die.get_mut(at..) else { return false };
+            let n = to.len().min(BLOCK);
+            if n == 0 || rest.len() < n {
+                return false;
+            }
+            let (block, more) = rest.split_at(n);
+            to[..n].copy_from_slice(block);
+            rest = more;
+        }
+        rest.is_empty()
+    }
+
+    /// The listing read from the flash.
+    fn read(&mut self) {
+        // the stores are read in the flash where it lies
+        let die = std::mem::take(&mut self.die);
+        let read = Media::open(&die).map(|m| self.list(m));
+        if let Err(e) = read {
+            // a running phone's store may be between two states (its pages being moved): the last listing stands
+            if !(self.running && !(self.rows.is_empty() && self.messages.is_empty())) {
+                self.failed(&e.to_string());
+            }
+        }
+        // kept whatever was read: a later change may mend it
+        self.die = die;
+    }
+
+    /// The listing of `media`.
+    fn list(&mut self, mut media: Media<'_>) {
+        if let Some(set) = &self.prebuilt {
+            media.mark(set);
+        }
+        self.spans = blocks_of(media.spans());
+        self.folders = media.folders().iter().filter_map(gallery_folder).collect();
+        self.folders.sort_by(|a, b| a.folder.cmp(&b.folder));
+        let listed = media.entries().iter().any(|e| places::list_of_apps(&e.folder, &e.name));
+        let of_an_app = |f: &&Folder| !listed && f.store == Store::FileManager && places::one_app(&path_of(f));
+        self.app_folders = media.folders().iter().filter(of_an_app).cloned().collect();
+        let before: BTreeMap<String, (u16, usize, u64)> = self
+            .rows
+            .drain(..)
+            .chain(self.messages.drain(..).map(|m| m.row))
+            .map(|r| (r.id, (r.entry.crc16, r.data.len(), r.since)))
+            .collect();
+        let mut held = 0_usize;
+        for e in media.entries() {
+            let place = places::place(&e.folder);
+            let data = media.read(e.id).unwrap_or_default();
+            held = held.saturating_add(data.len());
+            if held > DATA_MAX {
+                break;
+            }
+            let id = format!("{:x}-{:08x}", e.id.0, ngfxe_digest::crc32(e.path().as_bytes()));
+            let since = match before.get(&id) {
+                Some((crc, len, since)) if *crc == e.crc16 && *len == data.len() => *since,
+                _ => self.guest_us,
+            };
+            let message = place == Place::Messages;
+            let factory = !message && e.marks.has(Mark::Prebuilt);
+            let row = Row {
+                group: if message {
+                    FileGroup::Messages
+                } else if apps::part(e).is_some() {
+                    FileGroup::Apps
+                } else {
+                    group_of(e.kind.kind)
+                },
+                place,
+                from: places::from(&e.folder),
+                // a message in an image someone used is a person's, whatever it was imported with
+                prebuilt: factory,
+                factory,
+                // a write that was interrupted leaves a file with nothing in it
+                cut: e.marks.has(Mark::CutShort) || e.marks.has(Mark::NoData) || data.is_empty(),
+                settled: true,
+                blocks: blocks_of(&media.extents(e.id)),
+                since,
+                data: data.into_owned(),
+                entry: e.clone(),
+                id,
+            };
+            // the message store's names hold the senders' numbers: shown as messages, never as files
+            if message {
+                self.messages.push(Message::of(row));
+            } else {
+                self.rows.push(row);
+            }
+        }
+        messages::label(&mut self.messages);
+        self.apps = apps::of(&mut self.rows, std::mem::take(&mut self.apps));
+        self.state = FilesState::Ready;
+        self.error = None;
+        self.settle();
+    }
+
+    /// Which files can be taken now, by the stability rule.
+    fn settle(&mut self) {
+        let now = self.guest_us;
+        for r in self.rows.iter_mut().chain(self.messages.iter_mut().map(|m| &mut m.row)) {
+            let enough = if r.begun() { BEGUN_US } else { QUIET_US };
+            let quiet = |since: u64| now.saturating_sub(since) >= enough;
+            // a file that is the factory's byte for byte is whole, whatever its blocks do
+            r.settled = if !self.running || r.factory {
+                true
+            } else if r.entry.marks.has(Mark::TwoCopies) {
+                false
+            } else {
+                let touched = r.blocks.iter().filter_map(|b| self.changed.get(b)).max();
+                // before the flash was first looked at, nothing is known of a phone that keeps nothing
+                let still = touched.copied().max(self.looked_from).is_none_or(quiet);
+                still || quiet(r.since)
+            };
+        }
+    }
+
+    /// What the page calls the phone.
+    #[must_use]
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    /// The files as last read, folder by folder.
+    #[must_use]
+    pub fn rows(&self) -> &[Row] {
+        &self.rows
+    }
+
+    /// The multimedia messages as last read, oldest first.
+    #[must_use]
+    pub fn messages(&self) -> &[Message] {
+        &self.messages
+    }
+
+    /// The Java apps as last read, by name.
+    #[must_use]
+    pub fn apps(&self) -> &[App] {
+        &self.apps
+    }
+
+    /// The file `id`.
+    #[must_use]
+    pub fn row(&self, id: &str) -> Option<&Row> {
+        self.rows.iter().find(|r| r.id == id)
+    }
+
+    /// The file `id`, a message's part, or an app's icon.
+    #[must_use]
+    pub fn held(&self, id: &str) -> Option<Held<'_>> {
+        if let Some(r) = self.row(id) {
+            return Some(Held {
+                kind: r.entry.kind.kind,
+                data: &r.data,
+                settled: r.settled,
+            });
+        }
+        let part = self.messages.iter().find_map(|m| {
+            m.piece(id).map(|p| Held {
+                kind: p.kind.kind,
+                data: &p.data,
+                settled: m.row.settled,
+            })
+        });
+        part.or_else(|| apps::icon(&self.apps, &self.rows, id))
+    }
+
+    /// Where the listing stands.
+    #[must_use]
+    pub const fn state(&self) -> FilesState {
+        self.state
+    }
+
+    /// Whether the phone runs, and a file that is being written may settle yet.
+    #[must_use]
+    pub const fn running(&self) -> bool {
+        self.running
+    }
+
+    /// Whether the phone is paused: a file it is writing cannot settle until it runs again.
+    #[must_use]
+    pub const fn paused(&self) -> bool {
+        self.paused
+    }
+
+    /// Why the files could not be read.
+    #[must_use]
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    /// The listing as the page shows it, where it changed since it was last asked for.
+    pub fn news(&mut self) -> Option<FilesView> {
+        std::mem::take(&mut self.news).then(|| self.view())
+    }
+
+    /// The listing as the page shows it.
+    #[must_use]
+    pub fn view(&self) -> FilesView {
+        FilesView {
+            key: self.key.clone(),
+            state: self.state,
+            source: self.source,
+            at: self.at,
+            prebuilt: self.prebuilt.is_some(),
+            files: self.rows.iter().map(|r| self.file_of(r)).collect(),
+            messages: self.messages.iter().map(|m| m.view(self.view_of(&m.row))).collect(),
+            apps: self
+                .apps
+                .iter()
+                .map(|a| a.view(&self.rows, |r| self.view_of(r), self.app_held(a)))
+                .collect(),
+            folders: self.folders.clone(),
+            error: self.error.clone(),
+        }
+    }
+
+    /// A file of [`Reader::rows`] as the page shows it.
+    #[must_use]
+    pub fn file_of(&self, r: &Row) -> PhoneFile {
+        PhoneFile {
+            view: self.view_of(r),
+            group: r.group,
+            folder: r.entry.folder.iter().map(|f| places::shown(f)).collect(),
+            from: r.from,
+            crc: r.entry.crc16,
+            // what lies beside the Gallery's folders is the phone's own (its content package, which it does not delete)
+            held: (r.place == Place::Gallery && r.entry.folder.len() > 1 && r.settled).then(|| held(&r.entry, &r.data)),
+        }
+    }
+
+    /// What a delete names the app `a` by: its folder with every file in it, whatever it is, where it is the only app there
+    /// and nothing of it is being written. Its descriptor goes first and its JAR last: what is left of an app whose JAR is
+    /// gone, the phone shows crossed out, while one without its descriptor is there as before \[C:run\].
+    fn app_held(&self, a: &App) -> Option<FileHeld> {
+        let folder = &self.rows.get(*a.files.first()?)?.entry.folder;
+        let f = self.app_folders.iter().find(|f| path_of(f) == *folder)?;
+        let mut all: Vec<&Row> = self.rows.iter().filter(|r| r.entry.folder == *folder).collect();
+        let parts = all.iter().filter(|r| r.group == FileGroup::Apps).count();
+        if parts != a.files.len() || all.iter().any(|r| !r.settled) {
+            return None;
+        }
+        all.sort_by_key(|r| match apps::part(&r.entry) {
+            Some(Kind::Jad) => 0,
+            Some(Kind::Jar) => 2,
+            _ => 1,
+        });
+        Some(FileHeld {
+            id: Some(f.id.0),
+            folder: f.folder.clone(),
+            name: f.name.clone(),
+            store_type: None,
+            size: None,
+            time: None,
+            crc: None,
+            app: Some(AppHeld {
+                name: a.name(&self.rows),
+                files: all.iter().map(|r| held(&r.entry, &r.data)).collect(),
+            }),
+        })
+    }
+
+    fn view_of(&self, r: &Row) -> FileView {
+        let e = &r.entry;
+        let mut marks = Vec::new();
+        if r.prebuilt {
+            marks.push(FileMark::Prebuilt);
+        }
+        if e.marks.has(Mark::ForwardLocked) {
+            marks.push(FileMark::ForwardLocked);
+        }
+        // a phone whose changes are not known yet shows only the files that are visibly unfinished as being written
+        let unknown = self
+            .looked_from
+            .is_some_and(|f| self.guest_us.saturating_sub(f) < QUIET_US);
+        if !r.settled && (r.cut || r.begun() || e.marks.has(Mark::TwoCopies) || !unknown) {
+            marks.push(FileMark::BeingWritten);
+        } else if r.settled && r.cut {
+            marks.push(FileMark::CutShort);
+        }
+        let stored = e.store_type.and_then(Kind::of_store_type);
+        FileView {
+            id: r.id.clone(),
+            name: Some(r.shown()),
+            kind: e.kind.kind,
+            kind_by: e.kind.by,
+            size: r.data.len() as u64,
+            time: e.time.as_ref().and_then(time_text),
+            store_type: e.store_type,
+            stored_as: stored.filter(|k| *k != e.kind.kind && e.kind.kind != Kind::Unknown),
+            marks,
+        }
+    }
+
+    /// A file's bytes for a preview: at most `max` of its first ones, and its whole length where they are not all.
+    ///
+    /// # Errors
+    /// The file is not in the listing (any more).
+    pub fn bytes(&self, id: &str, max: Option<u32>) -> Result<(&[u8], Option<u64>), String> {
+        let data = self.held(id).ok_or(GONE)?.data;
+        match max.map(|m| m as usize) {
+            Some(m) if m < data.len() => Ok((&data[..m], Some(data.len() as u64))),
+            _ => Ok((data, None)),
+        }
+    }
+}

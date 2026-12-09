@@ -2,6 +2,8 @@
 
 //! The TIKU node built from its descriptors on a test die.
 
+mod support;
+
 use ngfxe_cpu_arm::ArmBus;
 use ngfxe_cpu_c55x::C55xBus;
 use ngfxe_desc::soc::tiku::{PinUse, TikuPoint};
@@ -43,6 +45,7 @@ fn build(die: Option<&[u8]>) -> Result<TikuNode, NodeRefusal> {
         &board(),
         &NodeBuildOptions::default(),
         &TikuOptions::default(),
+        support::Quiet::off(),
         media(die),
         &Accel::default(),
     )
@@ -106,6 +109,7 @@ fn two_nets_on_one_mbus_line_refuse_the_board() {
         &twice,
         &NodeBuildOptions::default(),
         &TikuOptions::default(),
+        support::Quiet::off(),
         media(Some(&die)),
         &Accel::default(),
     );
@@ -529,6 +533,7 @@ fn build_on(r: &ResolvedNode) -> Result<TikuNode, NodeRefusal> {
         r,
         &NodeBuildOptions::default(),
         &TikuOptions::default(),
+        support::Quiet::off(),
         media(Some(&d)),
         &Accel::default(),
     )

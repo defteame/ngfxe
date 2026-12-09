@@ -35,6 +35,8 @@ struct Port {
     notes: Option<Vec<String>>,
     /// Content bytes the far end has taken, and the total.
     progress: Option<(u64, u64)>,
+    /// Entries done, and how many there are.
+    counted: Option<(u64, u64)>,
 }
 
 /// A handle to the port the caller and the engine share.
@@ -142,6 +144,12 @@ impl Io {
         self.0.borrow_mut().progress.take()
     }
 
+    /// The latest count since the last call: entries done, and how many there are.
+    #[must_use]
+    pub fn take_counted(&self) -> Option<(u64, u64)> {
+        self.0.borrow_mut().counted.take()
+    }
+
     // --- the engine's side ------------------------------------------------------------------------------------------
 
     /// The clock.
@@ -177,6 +185,11 @@ impl Io {
     /// The far end has taken `done` of the content's `total` bytes.
     pub fn progress(&self, done: u64, total: u64) {
         self.0.borrow_mut().progress = Some((done, total));
+    }
+
+    /// `done` of `total` entries are read, or files dealt with.
+    pub fn counted(&self, done: u64, total: u64) {
+        self.0.borrow_mut().counted = Some((done, total));
     }
 
     /// Waits for bytes, the far end's close, or `deadline`.

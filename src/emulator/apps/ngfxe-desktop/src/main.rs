@@ -13,6 +13,8 @@
 //!   (`RfdDialogs`). Tauri's drag-and-drop gives the paths of files dragged over the window and hides the page's own
 //!   drag events, so the core tells the page what a drop would do and takes the dropped paths as the protocol's `drop`
 //!   ([`drag`]).
+//! - **A phone's own files** are read and saved by this program started again as their helper ([`FILES_HELPER`]), a process
+//!   for each phone whose files are open, so nothing in a phone's flash can take the app or a running phone with it.
 //! - **Folders**, decided by `ngfxe_host::portable::home`: under `--data DIR` (`NGFXE_DESKTOP_DATA`): `data/`,
 //!   `config/`, `dies/` and the web view's profile in `webview/`. A portable copy (`portable.txt` beside the program, or
 //!   `--portable`) keeps the same in `data\` beside the program. Otherwise the user's folders (`%LOCALAPPDATA%\ngfxe`,
@@ -53,6 +55,7 @@ use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use ngfxe_app_driver::native::files_helper;
 #[cfg(not(feature = "test-host"))]
 use ngfxe_app_driver::native::{Ask, Pick};
 use ngfxe_app_driver::native::{
@@ -646,7 +649,21 @@ fn outside(desktop: &Desktop) -> Opener {
     Arc::new(move |u: &Url| script.outside(u))
 }
 
+/// What tells this program to be the files helper, not the app: the process the app reads a phone's own files in, so a
+/// flash that breaks a reader ends that process alone.
+const FILES_HELPER: &str = "--files-helper";
+
+/// How the app starts its files helper: this program again.
+fn files_program() -> Option<files_helper::Program> {
+    Some(files_helper::Program::new(std::env::current_exe().ok()?, FILES_HELPER))
+}
+
 fn main() -> std::process::ExitCode {
+    // before anything else of the app: no window, no folders, no update
+    if std::env::args().nth(1).is_some_and(|a| a == FILES_HELPER) {
+        files_helper::serve();
+        return std::process::ExitCode::SUCCESS;
+    }
     let cli = match cli() {
         Ok(c) => c,
         Err(e) => {
@@ -693,6 +710,7 @@ fn main() -> std::process::ExitCode {
         }),
         images: image_defaults(),
         page_file: Some(page_file),
+        files: files_program(),
         ..Options::new(roots, true)
     };
     let builder = tauri::Builder::default()

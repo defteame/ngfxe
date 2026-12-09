@@ -522,7 +522,7 @@ export async function touchApp({ page, url, devices: ids, shots }) {
       );
       row(
         "Menu: five tabs under a finger",
-        sheetTabs.join() === ["actions", "config", "snapshots", "status", "logs"].join(),
+        sheetTabs.join() === ["actions", "files", "config", "snapshots", "status"].join(),
         { tabs: sheetTabs },
       );
       await fingerPress(p, await touchTarget(p, `${sheetMenu} [data-sheet-more]`));
@@ -562,7 +562,7 @@ export async function touchApp({ page, url, devices: ids, shots }) {
         await tab("actions");
       }
       // a finger on the menu's sheet over the phone presses no key; on the phone, its key once
-      const plain = await touchTarget(p, `${sheetMenu} [data-menu-group="files"] h3`);
+      const plain = await touchTarget(p, `${sheetMenu} [data-menu-group="phone-files"] h3`);
       const k0 = await touchFacts(p);
       await fingerPress(p, plain, 60);
       await sleep(200);

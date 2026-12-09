@@ -44,6 +44,24 @@ describe("the commands' registry", () => {
     }
   });
 
+  it("has the phone's content onto it, then off it, and finds both by their former names", async () => {
+    const s = await phone();
+    s.store.setState({ content: { ...s.store.getState().content, available: true } });
+    for (const p of ["menubar", "palette"] as const) {
+      const all = itemsFor(p, ctx(s)).flatMap((g) => g.items);
+      const at = all.findIndex((i) => i.id === "install");
+      const four = all.slice(at, at + 4);
+      expect(four.map((i) => i.words)).toEqual([
+        "Install content…",
+        "Install queue",
+        "Export all content…",
+        "Phone content",
+      ]);
+      expect(four[2]?.keywords).toContain("export everything");
+      expect(four[3]?.keywords).toContain("phone files");
+    }
+  });
+
   it("feeds each placement it names from one registration: the same words, the same action", async () => {
     const s = await phone();
     const c = ctx(s);
@@ -155,7 +173,7 @@ describe("the commands' registry", () => {
     // on a narrow window the menus have no submenu: the scales are left out
     expect(ids("menubar", ctx(s, { narrow: true })).some((i) => i.startsWith("scale-"))).toBe(false);
     // the palette's sections are its own
-    expect(ids("palette", c)).toEqual(expect.arrayContaining(sectionsShown(false).map((x) => `menu-${x.id}`)));
+    expect(ids("palette", c)).toEqual(expect.arrayContaining(sectionsShown(false, true).map((x) => `menu-${x.id}`)));
     expect(ids("menubar", c).some((i) => i.startsWith("menu-"))).toBe(false);
   });
 

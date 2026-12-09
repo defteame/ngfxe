@@ -12,8 +12,9 @@ mod power;
 mod scan;
 
 pub(super) use self::config::check_keymap;
+pub(super) use self::files::{Kept, kept_state};
 pub(super) use self::power::{closed, load_snapshot, taken_over};
-pub(super) use self::scan::{identify, image_folders, refresh};
+pub(super) use self::scan::{identify, image_folders, image_key, phone_dir, refresh};
 
 use std::future::Future;
 use std::pin::Pin;
@@ -104,8 +105,10 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         },
         Command::Remove { key } => remove(w, &key).await,
         Command::Reset { key } => reset(w, &key).await,
-        Command::Export { key } => Box::pin(export(w, &key)).await,
-        Command::ExportImage { key, name } => Box::pin(files::export_image(w, &key, &name)).await,
+        Command::Export { key, without_history } => Box::pin(export(w, &key, !without_history)).await,
+        Command::ExportImage { key, name, snapshot } => {
+            Box::pin(files::export_image(w, &key, &name, snapshot.as_deref())).await;
+        }
         Command::Open {
             key,
             options,
@@ -220,6 +223,9 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         Command::Storage => Box::pin(super::storage::storage(w)).await,
         Command::RemoveLeftovers => Box::pin(super::storage::remove_leftovers(w)).await,
         Command::ClearData => Box::pin(super::storage::clear(w)).await,
+        // a phone's own files: its flash to the page's files worker (`super::phone_files`)
+        Command::OpenFiles { key } => Box::pin(super::phone_files::open(w, &key, x.port)).await,
+        Command::RefreshFiles { key } => Box::pin(super::phone_files::read(w, &key)).await,
         // the firmware table and the builds are the worker script's (`@ngfxe/core`), before the core's module
         Command::Firmware
         | Command::FirmwareFiles { .. }
@@ -255,12 +261,22 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         | Command::CancelImage { .. }
         | Command::Install { .. }
         | Command::Content { .. }
+        | Command::ReadPersonal { .. }
+        | Command::StopPersonal
+        | Command::DeleteFiles { .. }
+        | Command::StopDelete
         | Command::Pick { .. }
         | Command::Drop { .. }
         | Command::OpenFolder { .. }
         | Command::Devices
         | Command::CloseWindow
         | Command::HoldClose { .. }
+        | Command::DropInto { .. }
+        | Command::CloseFiles { .. }
+        | Command::FileBytes { .. }
+        | Command::SaveFiles { .. }
+        | Command::ExportFiles { .. }
+        | Command::CancelFiles { .. }
         | Command::Dsp { .. }
         | Command::AudioQueue { .. }
         | Command::Online { .. } => {}
@@ -363,3 +379,6 @@ pub async fn sleep_ms(ms: i32) {
     });
     let _ = wasm_bindgen_futures::JsFuture::from(p).await;
 }
+
+/// What lies beside a die, read for a phone's start: the SIM card's contents, the 6230's NAND.
+mod media;

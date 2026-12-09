@@ -14,8 +14,9 @@ enough. `deploy/` holds the ways to run both ([its index](../../deploy/README.md
 | the gateway | a stateless server on an origin of its own, called with CORS | its image, from `src/hosting/apps/ngfxe-gateway` |
 | flash images (optional) | a published folder at `/images/` or on another host, which `env.json` names | `ngfxe factory publish --out DIR` |
 
-Without a registry of your own, the app lists ngfxe's public registry. The flash images are Nokia's firmware: a
-registry of your own is for you, or for people you know have the right to them.
+Without a registry of your own, the app offers no flash images to download: ngfxe's registry answers ngfxe's own sites
+only. People still build theirs from firmware or import them. The flash images are Nokia's firmware: a registry of your
+own is for you, or for people you know have the right to them.
 
 ## The local stack
 
@@ -69,11 +70,11 @@ writes them as the local stack's nginx server block.
 ## The environment files
 
 `env.json` (`ngfxe.env/1`) holds what differs between sites; the build is the same. Start from a small file for a site
-open to all -- `{ "schema": "ngfxe.env/1", "env": "mine", "public": true, "links": null }`, a site that reads ngfxe's
-public registry, offers no PC tools and gives the phones no internet beyond the operator -- and add the fields below
-as your site has them: its own origins (`app`, `site`), its gateway (`internet`), `ngfxe bridge`'s origin (`links`)
+open to all -- `{ "schema": "ngfxe.env/1", "env": "mine", "public": true, "registry": null, "links": null }`, a site
+with no registry, no PC tools and no internet for the phones beyond the operator -- and add the fields below
+as your site has them: its own origins (`app`, `site`), its gateway (`internet`), its PC tools (`links`: `"bridge"`)
 and, behind an access code, its `gate` in place of `"public": true`. Without `public` its Diagnostics say it is
-behind an access code; without `links` its pages aim at `ngfxe bridge` on the visitor's computer, an origin its
+behind an access code; without `links` its pages aim at `ngfxe bridge` on the visitor's computer, whose addresses its
 content security policy leaves out. `deploy/env/` holds ngfxe's own three files (`prod.json`, the public release's)
 to compare with.
 
@@ -82,12 +83,12 @@ to compare with.
 | `env` | the environment's name, lower case; shown as a badge unless it is `prod` |
 | `public` | open to all, with no `gate` |
 | `internet` | the gateway: `relay`, its HTTPS URL ending in `/api/internet/v1`; `wire`, 1; `cookie`, the access code's cookie or `null`. Absent: the phones have no internet beyond the operator |
-| `links` | `ngfxe bridge`'s WebSocket origin, or `null`: no PC tools |
+| `links` | `"bridge"`: `ngfxe bridge` on the visitor's own computer, whose four loopback addresses then join `connect-src`. The visitor starts it with `--allow-origin` and your site's origin; the page says so. Nothing is reached before they turn a link on. Or the WebSocket origin of a bridge of yours; or `null`: no PC tools |
 | `gate` | the access code's `cookie` (a `__Secure-` name), the `domain` it is set for, its lifetime in `days` |
 | `flags`, `overrides` | the feature flags the site sets ([the flags](../reference/flags.md)), and which overrides it allows: `any`, or `listed` (always for `prod`) |
 | `app` | the app's own origin (`https://…`, no path), which a landing site built for the environment opens |
 | `site` | the landing site's origin (`https://…`, no path); the app's name and *Help* link back to it. Absent: no link |
-| `registry` | the registry the app lists: its index's URL (`https://files.example/registry.json`), its folder (ending in `/`), or a path on the site's own origin (`/images/`), asked with the site's cookies ([serving](../formats/registry.md#serving)); `null`: none. Absent: ngfxe's public registry. Its origin joins `connect-src` |
+| `registry` | the registry the app lists: its index's URL (`https://files.example/registry.json`), its folder (ending in `/`), or a path on the site's own origin (`/images/`), asked with the site's cookies ([serving](../formats/registry.md#serving)); `null`: none. Absent: ngfxe's registry, which answers ngfxe's own sites only. Its origin joins `connect-src` |
 | `diag` | a development build's diagnostics, sent to the gateway; its `note` is the Privacy notice's line. Never in `prod` |
 
 ## The gateway

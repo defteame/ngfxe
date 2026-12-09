@@ -14,6 +14,16 @@ export function imageName(i: ImageCard, short = false, support: Support | null =
   return short ? rest : `${i.model} · ${rest}`;
 }
 
+/** The file name *Export flash image* proposes for a snapshot: the phone's name and the snapshot's, without what no file
+ *  name takes (`My 6220 Snapshot of 2026-09-30 14-13 UTC.nor`). */
+export function snapshotImageName(phone: string, snapshot: string): string {
+  const safe = `${phone} ${snapshot}`
+    .replace(/[<>:"/\\|?*\p{Cc}]+/gu, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+  return `${safe === "" ? "image" : safe}.nor`;
+}
+
 /** The file name *Export flash image* proposes: product, firmware (as the pages spell it) and variant
  *  (`RH-20 V 04.08.nor`), else the image's own file name; letters, digits, spaces, dots, dashes and underscores only.
  */

@@ -36,7 +36,7 @@ function must2(v: number | undefined): number {
   return v;
 }
 
-const NAMES = ["Actions", "Configuration", "Keyboard", "Snapshots", "Status", "Logs"];
+const NAMES = ["Actions", "Phone content", "Configuration", "Keyboard", "Snapshots", "Status", "Logs"];
 
 /** The rail. */
 function rail(): HTMLElement {
@@ -72,10 +72,10 @@ afterEach(() => {
 describe("the menu's rail and panel", () => {
   it("stands before the stage — at its left — the rail's icons in the sections' order, the panel at Actions", async () => {
     const h = await phone();
-    // (the developer's, a seventh and the last, is the menu's only while the developer options are shown:
+    // (the developer's, an eighth and the last, is the menu's only while the developer options are shown:
     // `../../developer/Developer.test.tsx`)
-    expect(sectionsShown(false).map((s) => s.words)).toEqual(NAMES);
-    expect(sectionsShown(false).map((s) => s.id)).toEqual([...menuSections(false)]);
+    expect(sectionsShown(false, true).map((s) => s.words)).toEqual(NAMES);
+    expect(sectionsShown(false, true).map((s) => s.id)).toEqual([...menuSections(false)]);
     expect(SECTIONS.map((s) => s.id)).toEqual([...MENU_SECTIONS]);
     const menu = screen.getByRole("complementary", { name: "Menu" });
     const stage = screen.getByRole("application", { name: /the phone/i });
@@ -88,7 +88,7 @@ describe("the menu's rail and panel", () => {
     expect(rail().nextElementSibling).toHaveAttribute("data-slot", "slide-panel");
     // the icons: named, their words their tooltips', the panel's toggle first
     expect(icons().map((b) => b.getAttribute("aria-label"))).toEqual(NAMES);
-    expect(icons().map((b) => b.textContent)).toEqual(Array(6).fill(""));
+    expect(icons().map((b) => b.textContent)).toEqual(Array(7).fill(""));
     expect(rail().querySelector("button")).toHaveAttribute("data-menu-toggle");
     expect(marked()).toEqual(["Actions"]);
     expect(shown()).toBe("Actions");
@@ -99,7 +99,7 @@ describe("the menu's rail and panel", () => {
     expect(must(within(menu).getAllByRole("region")[0]).querySelector("[aria-expanded]")).toBeNull();
   });
 
-  it("shows one section at a time: an icon shows its own, and the choice is kept", async () => {
+  it("shows one section at a time: an icon shows its own", async () => {
     const h = await phone();
     const user = userEvent.setup();
     for (const name of ["Status", "Logs", "Configuration", "Keyboard", "Snapshots", "Actions"]) {
@@ -112,8 +112,6 @@ describe("the menu's rail and panel", () => {
       expect(screen.getByRole("region", { name })).toBe(bodies[0]);
     }
     expect(h.store.getState().menu.panelOpen).toBe(true);
-    await user.click(within(rail()).getByRole("button", { name: "Logs" }));
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBe("logs");
   });
 
   it("opens each section at its top, and keeps a section's place while it stays open", async () => {
@@ -188,12 +186,12 @@ describe("the menu's rail and panel", () => {
   it("moves between its icons with Up and Down, Home and End, and shows one with Enter or Space", async () => {
     await phone();
     const user = userEvent.setup();
-    const [actions, configuration, , , , logs] = icons();
+    const [actions, files, configuration, , , , logs] = icons();
     act(() => {
       actions?.focus();
     });
     await user.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(configuration);
+    expect(document.activeElement).toBe(files);
     await user.keyboard("{End}");
     expect(document.activeElement).toBe(logs);
     // round the ends
@@ -201,7 +199,7 @@ describe("the menu's rail and panel", () => {
     expect(document.activeElement).toBe(actions);
     await user.keyboard("{ArrowUp}");
     expect(document.activeElement).toBe(logs);
-    await user.keyboard("{Home}{ArrowDown}");
+    await user.keyboard("{Home}{ArrowDown}{ArrowDown}");
     expect(document.activeElement).toBe(configuration);
     // moving shows nothing; Enter shows the icon's section
     expect(shown()).toBe("Actions");
@@ -437,8 +435,8 @@ describe("the connectors, a group of Actions", () => {
       within(actions)
         .getAllByRole("heading", { level: 3 })
         .map((g) => g.textContent)
-        .slice(0, 5),
-    ).toEqual(["Emulator", "Power", "Connectors", "Files", "Network"]);
+        .slice(0, 6),
+    ).toEqual(["Emulator", "Power", "Connectors", "Save and export", "Phone content", "Network"]);
     const group = within(actions).getByRole("region", { name: "Connectors" });
     expect(group).toHaveAttribute("data-menu-group", "connectors");
     const rows = within(group).getAllByRole("button");
@@ -625,16 +623,26 @@ describe("the connectors, a group of Actions", () => {
     ).toEqual(["camera", "slide"]);
   });
 
-  it("wraps no button's words: Files is a column, the files' long words are their tooltip", async () => {
-    await phone();
-    const files = within(screen.getByRole("region", { name: "Actions" })).getByRole("region", { name: "Files" });
-    expect(
-      within(files)
+  it("wraps no button's words: Save and export is a column, and so is the phone's content, onto it and off it", async () => {
+    const h = await phone();
+    const actions = within(screen.getByRole("region", { name: "Actions" }));
+    const rows = (name: string) =>
+      within(actions.getByRole("region", { name }))
         .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Screenshot", "Snapshots", "Export phone instance"]);
+        .map((b) => b.textContent);
+    expect(rows("Save and export")).toEqual(["Screenshot", "Snapshots", "Export phone instance…"]);
+    act(() => {
+      h.store.setState({ content: { ...h.store.getState().content, available: true } });
+    });
+    expect(rows("Phone content")).toEqual([
+      "Install content…",
+      "Install queue",
+      "Export all content…",
+      "Phone content",
+    ]);
     // each a row of its own: the group is one column
-    expect(files.querySelector(".grid-cols-2")).toBeNull();
+    for (const name of ["Save and export", "Phone content"])
+      expect(actions.getByRole("region", { name }).querySelector(".grid-cols-2")).toBeNull();
   });
 });
 
@@ -670,7 +678,7 @@ describe("what the phone can reach, a group of Actions", () => {
 });
 
 describe("a section asked for by its group", () => {
-  it("shows Status at its camera and microphone where the Media section was asked for: the palette's, a kept one", async () => {
+  it("shows Status at its camera and microphone where the Media section was asked for: the palette's", async () => {
     // (the test's page lays nothing out: the boxes the menu's scroller measures, given by hand; the page's own
     // scrolling, noted)
     const intoView: Element[] = [];
@@ -744,10 +752,10 @@ describe("the menu kept", () => {
     return store;
   }
 
-  it("starts as it was left: the panel hidden, the rail at the section it had", async () => {
+  it("starts with the panel as it was left, at Actions whatever section an earlier version kept", async () => {
     const store = await kept({ "ngfxe.menu": "collapsed", "ngfxe.menu.section": "logs" });
-    expect(store.getState().menu).toMatchObject({ panelOpen: false, section: "logs" });
-    expect(marked()).toEqual(["Logs"]);
+    expect(store.getState().menu).toMatchObject({ panelOpen: false, section: "actions" });
+    expect(marked()).toEqual(["Actions"]);
     expect(shown()).toBeNull();
   });
 
@@ -758,13 +766,11 @@ describe("the menu kept", () => {
     expect(marked()).toEqual(["Actions"]);
   });
 
-  it("reads a kept section of the old tabs' names as the section of that name", async () => {
-    await kept({ "ngfxe.inspector": "open", "ngfxe.menu.section": "keyboard" });
-    expect(shown()).toBe("Keyboard");
-  });
-
-  it("shows the first section where none was left open (the accordion's every section closed)", async () => {
-    const store = await kept({ "ngfxe.menu": "expanded", "ngfxe.menu.section": "none" });
+  it("shows the first section where none is open", async () => {
+    const store = await kept({ "ngfxe.menu": "expanded" });
+    act(() => {
+      store.getState().toggleSection("actions");
+    });
     expect(store.getState().menu).toMatchObject({ panelOpen: true, section: null });
     expect(shown()).toBe("Actions");
     expect(marked()).toEqual(["Actions"]);

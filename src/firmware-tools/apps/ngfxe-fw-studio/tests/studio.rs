@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The explorer over the real native backend on synthesised inputs (`support`): a die's regions as its children, the
-//! hex view's pages with unit data masked until revealed, a deep link through an installer's graph, an export.
+//! hex view's pages, a deep link through an installer's graph, an export.
 //! `core.rs` drives the core over the same backend.
 
 #![cfg(all(feature = "engine", not(target_arch = "wasm32")))]
@@ -79,7 +79,7 @@ fn a_synthetic_die_opens_to_its_regions_and_its_checks() {
 }
 
 #[test]
-fn the_hex_view_reads_pages_and_masks_unit_data_until_revealed() {
+fn the_hex_view_reads_a_region_s_pages() {
     let mut e = explorer();
     e.open(RootSpec::HostPath {
         path: "synthetic.nor".into(),
@@ -107,25 +107,11 @@ fn the_hex_view_reads_pages_and_masks_unit_data_until_revealed() {
     );
     e.want_bytes(0..0x2000);
     settle(&mut e);
-    let mut masked = 0;
-    for off in 0..0x2000u64 {
-        match e.hex.byte(off) {
-            Byte::Data(b) => assert_eq!(b, die[(t.start + off) as usize], "at 0x{off:X}"),
-            Byte::Masked => masked += 1,
-            other => panic!("0x{off:X}: {other:?}"),
-        }
-    }
-    assert!(masked > 0, "the PMM's record data are masked");
-    // revealed: every byte as the die holds it
-    e.set_reveal("synthetic.nor", true);
-    assert!(e.hex.target().unwrap().reveal);
-    e.want_bytes(0..0x2000);
-    settle(&mut e);
     for off in 0..0x2000u64 {
         assert_eq!(
             e.hex.byte(off),
             Byte::Data(die[(t.start + off) as usize]),
-            "revealed at 0x{off:X}"
+            "at 0x{off:X}"
         );
     }
 }
@@ -160,31 +146,22 @@ fn a_deep_link_walks_an_installers_graph_to_its_node() {
 }
 
 #[test]
-fn an_export_is_a_job_that_masks_unless_revealed() {
+fn an_export_is_a_job_with_the_file_s_own_bytes() {
     let mut e = explorer();
     e.open(RootSpec::HostPath {
         path: "synthetic.nor".into(),
     });
     settle(&mut e);
     let die = support::die();
-    let id = e.export(Dest::File("masked.nor".into()), false).unwrap();
+    let id = e.export(Dest::File("out.nor".into())).unwrap();
     settle(&mut e);
     let f = e.take_finished();
     assert_eq!(f.len(), 1);
     assert_eq!(f[0].id, id);
-    assert_eq!(f[0].bytes.len(), die.len());
-    assert!(f[0].masked > 0 && f[0].bytes != die, "unit data masked in the file");
+    assert!(f[0].bytes == die, "the export is the die");
+    assert_eq!(f[0].sha256, ngfxe_digest::Hex(&ngfxe_digest::sha256(&die)).to_string());
     e.saved(id, Ok("written".into()));
     assert!(matches!(&e.jobs[0].state, JobState::Done { text, written: true } if text == "written"));
-    // revealed, and the second confirmation given: the die as it is
-    e.set_reveal("synthetic.nor", true);
-    let id = e.export(Dest::File("open.nor".into()), true).unwrap();
-    settle(&mut e);
-    let f = e.take_finished();
-    assert_eq!(f[0].id, id);
-    assert_eq!(f[0].masked, 0);
-    assert!(f[0].bytes == die, "the revealed export is the die");
-    assert_eq!(f[0].sha256, ngfxe_digest::Hex(&ngfxe_digest::sha256(&die)).to_string());
     // a region exports as its range
     let k = e
         .die("synthetic.nor")
@@ -195,7 +172,7 @@ fn an_export_is_a_job_that_masks_unless_revealed() {
         .unwrap();
     let r = e.die("synthetic.nor").unwrap().regions[k].range;
     e.select(Sel::Region("synthetic.nor".into(), k));
-    let _ = e.export(Dest::File("win.bin".into()), false).unwrap();
+    let _ = e.export(Dest::File("win.bin".into())).unwrap();
     settle(&mut e);
     let f = e.take_finished();
     assert!(f[0].bytes == die[r.start as usize..r.end as usize]);

@@ -19,6 +19,8 @@ ngfxe-bytes = { workspace = true }
 ngfxe-digest = { workspace = true }
 # JPEG encoder tables, quality scale, Huffman codes and bit writer
 ngfxe-jpeg = { workspace = true }
+# the pictures' types, and GIF and WBMP read
+ngfxe-media-image = { workspace = true }
 # PNG and gzip inflate: no_std with alloc, already in the graph
 miniz_oxide.workspace = true
 # JPEG decoding: no_std without default features (no SIMD, so native and wasm run the same integer code)

@@ -76,7 +76,7 @@ use alloc::vec::Vec;
 
 use ngfxe_digest::hmac_sha1;
 use ngfxe_gsm::ie;
-use ngfxe_ipnet::wsph;
+use ngfxe_media::wsp as encodings;
 
 use super::Settings;
 use super::wbxml::{self, Writer};
@@ -87,7 +87,7 @@ pub const PORT: u16 = 2948;
 /// The originator port: the connectionless WSP server's (WAP-259 Appendix B).
 pub const SRC_PORT: u16 = 9200;
 /// `application/vnd.wap.connectivity-wbxml`'s well-known code (the OMNA registry; ProvCont Appendix C).
-pub const MEDIA: u8 = wsph::CONNECTIVITY_WBXML;
+pub const MEDIA: u8 = encodings::CONNECTIVITY_WBXML;
 /// WBXML 1.3 (ProvCont Appendix C).
 pub const WBXML_VERSION: u8 = 0x03;
 /// The public identifier `-//WAPFORUM//DTD PROV 1.0//EN` (ProvCont §4.1.1; WAP-192 Table 5).

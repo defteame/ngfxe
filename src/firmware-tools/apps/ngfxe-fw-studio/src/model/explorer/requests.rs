@@ -54,7 +54,10 @@ impl Explorer {
             self.nodes.remove(p);
         }
         self.expanded.retain(|p| !under(p));
-        self.reveal.retain(|p| !under(p));
+        if self.compared.as_ref().is_some_and(|c| under(&c.a) || under(&c.b)) {
+            self.compared = None;
+            self.phone_changes += 1;
+        }
         if self.selection.as_ref().is_some_and(|s| under(s.path())) {
             self.selection = None;
             let cancel = self.hex.set_target(None);
@@ -144,7 +147,6 @@ impl Explorer {
                 Request::Read {
                     path: t.path.clone(),
                     range,
-                    reveal: t.reveal,
                 },
                 Pending::Read(p),
             );

@@ -43,10 +43,12 @@ took from that registry.
 ## The apps
 
 - The web app reads one registry: the one its environment file names (`env.json`'s `registry`), asked with the
-  site's cookies; else ngfxe's public registry, `https://files.ngfxe.com/registry.json`, which any origin may read,
-  so a build of one's own with no environment file lists ngfxe's flash images. Its policy's `connect-src` names that
-  registry's origin and no other registry's. ngfxe's production site reads it from its own `/images/`, same-origin;
-  its development site reads `registry-dev.json` from files.ngfxe.com. The web app checks no signature.
+  site's cookies; else ngfxe's own, `https://files.ngfxe.com/registry.json`. Its policy's `connect-src` names that
+  registry's origin and no other registry's. ngfxe's production site names `registry.json` and its development site
+  `registry-dev.json`, both read straight from files.ngfxe.com, which answers those two sites' origins with CORS and
+  credentials, and no other page's. So a web app hosted elsewhere lists no flash images from it, and names a registry
+  of its own. The desktop app and the command line are no web pages and read it as they are. The web app checks no
+  signature.
 - The desktop app lists several registries, in the order the person keeps them (`registries.toml`), after the
   data folder's own `images/` folder, which is always asked first:
   - ngfxe's own, first by default and asked nothing until the person turns it on: a banner over a model's list of

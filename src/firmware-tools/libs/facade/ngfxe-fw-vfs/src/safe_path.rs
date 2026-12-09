@@ -4,28 +4,26 @@
 //! platform-independent:
 //!
 //! 1. components come from names, never from an escaped `NodePath`; `.` and `..` become `%2E`, `%2E%2E`;
-//! 2. C0 controls, DEL, `<>:"|?*\/` and `%` are percent-encoded (UTF-8 bytes, upper-case hex);
+//! 2. controls, Unicode's format characters, `<>:"|?*\/` and `%` are percent-encoded (UTF-8 bytes, upper-case hex);
 //! 3. trailing dots and spaces are percent-encoded;
-//! 4. the first character of a Windows reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`,
-//!    `LPT1`–`LPT9`, with or without an extension, any case) is percent-encoded: `CON.ini` → `%43ON.ini`;
+//! 4. the first character of a Windows reserved device name (`CON`, `COM1` and kin, with or without an extension, any
+//!    case) is percent-encoded: `CON.ini` → `%43ON.ini`;
 //! 5. a component longer than 255 UTF-16 units keeps its first 200, then `~` and the first 8 hex digits of the
 //!    SHA-256 of the whole component, then its extension.
+//!
+//! Which characters and names those are is `ngfxe_media::names`' to say, for the apps' saved files too.
 
 use std::fmt;
 
 use ngfxe_digest::{Hex, sha256};
 use ngfxe_fw_core::Error;
+use ngfxe_media::names::{Class, class, reserved};
 
 /// A sanitised relative path: `/`-separated components, each safe on every host OS.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SafePath {
     comps: Vec<String>,
 }
-
-const RESERVED: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2",
-    "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-];
 
 fn pct(out: &mut String, c: char) {
     let mut buf = [0u8; 4];
@@ -47,8 +45,7 @@ pub fn sanitize_component(c: &str) -> String {
         .map_or(0, |p| p.saturating_add(1));
     let mut out = String::with_capacity(c.len());
     for (i, &ch) in chars.iter().enumerate() {
-        let bad = ch.is_control() || matches!(ch, '<' | '>' | ':' | '"' | '|' | '?' | '*' | '\\' | '/' | '%');
-        if bad || i >= keep {
+        if class(ch) != Class::Plain || ch == '%' || i >= keep {
             pct(&mut out, ch);
         } else {
             out.push(ch);
@@ -63,12 +60,6 @@ pub fn sanitize_component(c: &str) -> String {
         out = fixed;
     }
     cut(out, c)
-}
-
-/// Whether a name's stem (up to its first dot) is a Windows reserved device name.
-fn reserved(name: &str) -> bool {
-    let stem = name.split('.').next().unwrap_or_default();
-    RESERVED.iter().any(|r| r.eq_ignore_ascii_case(stem))
 }
 
 /// `out` cut to 255 UTF-16 units by rule 5, the hash taken of `whole`.
@@ -94,19 +85,17 @@ fn cut(out: String, whole: &str) -> String {
     format!("{head}~{tag}{ext}")
 }
 
-/// `name` as a file name on every host OS, replaced where [`sanitize_component`] encodes: a forbidden character becomes
-/// `_`, leading and trailing dots and spaces go, a reserved device name gets a leading `_`, and a long name is cut by
-/// rule 5. `None` when nothing is left.
+/// `name` as a file name on every host OS, replaced where [`sanitize_component`] encodes: a control or a forbidden
+/// character becomes `_`, format characters and leading and trailing dots and spaces go, a reserved device name gets a
+/// leading `_`, and a long name is cut by rule 5. `None` when nothing is left.
 #[must_use]
 pub fn file_name(name: &str) -> Option<String> {
     let out: String = name
         .chars()
-        .map(|ch| {
-            if ch.is_control() || matches!(ch, '<' | '>' | ':' | '"' | '|' | '?' | '*' | '\\' | '/') {
-                '_'
-            } else {
-                ch
-            }
+        .filter_map(|ch| match class(ch) {
+            Class::Plain => Some(ch),
+            Class::Hidden if !ch.is_control() => None,
+            Class::Hidden | Class::Refused => Some('_'),
         })
         .collect();
     let out = out.trim_matches(['.', ' ']);
@@ -198,6 +187,9 @@ mod tests {
         assert_eq!(sanitize_component("name. . "), "name%2E%20%2E%20");
         assert_eq!(sanitize_component("CON.ini"), "%43ON.ini");
         assert_eq!(sanitize_component("lpt9"), "%6Cpt9");
+        assert_eq!(sanitize_component("com\u{B9}.txt"), "%63om\u{B9}.txt");
+        assert_eq!(sanitize_component("con .jpg"), "%63on .jpg");
+        assert_eq!(sanitize_component("a\u{202E}gpj"), "a%E2%80%AEgpj");
         assert_eq!(sanitize_component("console.ini"), "console.ini");
         assert_eq!(sanitize_component("é"), "é");
         let long = format!("{}.fls", "x".repeat(300));
@@ -215,6 +207,7 @@ mod tests {
         assert_eq!(file_name("aux.bin").as_deref(), Some("_aux.bin"));
         assert_eq!(file_name("com1.TXT").as_deref(), Some("_com1.TXT"));
         assert_eq!(file_name("LPT9").as_deref(), Some("_LPT9"));
+        assert_eq!(file_name("a\u{202E}b").as_deref(), Some("ab"));
         assert_eq!(file_name("console.ini").as_deref(), Some("console.ini"));
         assert_eq!(file_name(" .name. . ").as_deref(), Some("name"));
         assert_eq!(file_name(""), None);

@@ -2,8 +2,8 @@
 
 //! FBUS v2 frames as the PC's sessions write and read them.
 //!
-//! The framing is the FBUS codec's (`ngfxe_phonet::fbus`); this module adds owned frames ([`build_frame`]) and the
-//! receive scan ([`Scan`]). The scripted PC (`ngfxe_emu_script::fbus::pc`) uses the codec's `FbusTx` and `FbusRx`
+//! The framing is the FBUS codec's (`ngfxe_phonet::fbus`), and so is the receive scan ([`Scan`]); this module adds owned
+//! frames ([`build_frame`]). The scripted PC (`ngfxe_emu_script::fbus::pc`) uses the codec's `FbusTx` and `FbusRx`
 //! instead. Where the two differ, each choice is deliberate:
 //!
 //! | | this session | the codec's `FbusTx` and `FbusRx` |
@@ -32,8 +32,8 @@ pub use ngfxe_phonet::fbus::{DEV_PC, DEV_PHONE, FRAME_ID, TYPE_ACK};
 pub const BLOCK_MAX: usize = fbus::SPLIT_NORMAL as usize;
 /// gnokii's `FBUS_FRAME_HEADER`: the three bytes that open most requests (the codec's ISI PC header).
 pub use ngfxe_phonet::isi::PC_HEADER as HEADER;
-/// The longest counted block the scan accepts: the loader's split.
-pub const LEN_MAX: usize = fbus::SPLIT_LOADER as usize;
+/// The receive scan, and what it takes ([`ngfxe_phonet::scan`]); the PC's is [`pc_scan`].
+pub use ngfxe_phonet::scan::{LEN_MAX, RawFrame, Scan};
 
 /// FBUS v2's checksums: the XOR of the even-indexed bytes and the XOR of the odd-indexed ones, frame id included.
 pub use ngfxe_phonet::fbus::checksum;
@@ -54,70 +54,10 @@ pub fn build_frame_to(typ: u8, block: &[u8], dest: u8, src: u8) -> Vec<u8> {
     f
 }
 
-/// A frame the scan took.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct RawFrame {
-    /// The message type.
-    pub typ: u8,
-    /// The counted block (for a message: the payload, then frames-to-go and the sequence byte).
-    pub block: Vec<u8>,
-    /// The whole frame, checksums included.
-    pub raw: Vec<u8>,
-}
-
-/// The PC's receive scan: bytes in, frames for the PC out.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Scan {
-    buf: Vec<u8>,
-    /// Frames dropped for a failed checksum.
-    pub bad: u32,
-}
-
-impl Scan {
-    /// An empty scan.
-    #[must_use]
-    pub fn new() -> Scan {
-        Scan::default()
-    }
-
-    /// Buffers bytes that arrived.
-    pub fn push(&mut self, data: &[u8]) {
-        self.buf.extend_from_slice(data);
-    }
-
-    /// The next whole frame addressed to the PC, if buffered.
-    pub fn next_frame(&mut self) -> Option<RawFrame> {
-        loop {
-            let Some(i) = self.buf.iter().position(|&b| b == FRAME_ID) else {
-                self.buf.clear();
-                return None;
-            };
-            self.buf.drain(..i);
-            if self.buf.len() < 6 {
-                return None;
-            }
-            let n = (usize::from(self.buf[4]) << 8) | usize::from(self.buf[5]);
-            let total = 6 + n + (n & 1) + 2;
-            if n > LEN_MAX || self.buf[1] != DEV_PC {
-                self.buf.remove(0); // not a frame for us: resynchronise
-                continue;
-            }
-            if self.buf.len() < total {
-                return None;
-            }
-            if checksum(&self.buf[..total - 2]) != (self.buf[total - 2], self.buf[total - 1]) {
-                self.bad += 1;
-                self.buf.remove(0);
-                continue;
-            }
-            let raw: Vec<u8> = self.buf.drain(..total).collect();
-            return Some(RawFrame {
-                typ: raw[3],
-                block: raw[6..6 + n].to_vec(),
-                raw,
-            });
-        }
-    }
+/// The scan of the frames for the PC.
+#[must_use]
+pub fn pc_scan() -> Scan {
+    Scan::of(DEV_PC)
 }
 
 #[cfg(test)]
@@ -153,7 +93,7 @@ mod tests {
         let k = bad.len() - 1;
         bad[k] ^= 0xFF;
         let other = build_frame_to(0x1B, &[1, 0x01, 0x42], 0x10, DEV_PHONE);
-        let mut s = Scan::new();
+        let mut s = pc_scan();
         s.push(&[0x55, 0x55]);
         s.push(&other);
         s.push(&bad);

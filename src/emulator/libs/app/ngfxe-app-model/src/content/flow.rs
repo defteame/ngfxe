@@ -11,25 +11,30 @@
 //! machine: the phone's firmware installs, and the virtual PC plays the PC on its own cable
 //! (`docs/architecture/apps.md#content-install`).
 //!
-//! One item at a time, one job at a time, as a PC tool installs, each job a new tool session. An item whose route needs
-//! the person first (turning infrared on) waits in [`Stage::WaitingLink`] with the step while the virtual PC looks for
-//! the phone ([`FlowOptions::jobs`]' patience, 60 s of guest time by default \[S\]). An item over the cable first asks
-//! the phone who it is (gnokii's identify, `ngfxe-pc`'s `Job::Identify`: GetModel every 3 s until the phone answers, up
-//! to [`FlowOptions::boot`]), as a PC tool connects before it writes, so an install queued while the phone starts waits
-//! for it \[S\].
+//! One item at a time on each link, one job at a time, as a PC tool installs, each job a new tool session. The two links
+//! do not wait for each other: the phones take content by infrared and answer on their cable at the same time \[C:run, on
+//! 6220 06.34, 6610i 04.40, 7250i 05.41 and 5140 03.17\]. An item whose route needs the person first (turning infrared on)
+//! waits in [`Stage::WaitingLink`] with the step while the virtual PC looks for the phone ([`FlowOptions::jobs`]' patience,
+//! 60 s of guest time by default \[S\]), and what goes over the cable goes on meanwhile.
+//!
+//! An item over the cable first asks the phone who it is (gnokii's identify, `ngfxe-pc`'s `Job::Identify`), as a PC tool
+//! connects before it writes. A phone that is still starting is asked again every few seconds, up to
+//! [`FlowOptions::boot`] \[S\], with the cable let go between, so a PC tool can have it.
 
 use std::time::Duration;
 
 use ngfxe_content::{
-    Content, Install, InstallPlan, Item, JobOptions, Next, Options, Refusal, gather_from, no_route, plan_route,
-    routes_for,
+    Content, Install, InstallPlan, Item, JobOptions, Next, Options, PutInto, Refusal, gather_from, goes_into, no_route,
+    plan_route, routes_for,
 };
 use ngfxe_desc::content::{ContentCaps, Route, Transport as Link};
 use ngfxe_pc::fbus::Dialect;
 use ngfxe_pc::job::{Job, JobError, Outcome};
 use ngfxe_pc::{JobId, Transport, Update, irda};
 
+use super::tasks::BETWEEN;
 use super::{ContentFile, ContentView, ItemView, QueueCmd, RefusedBy, RouteView, Stage, Via};
+use crate::files::FolderHeld;
 
 /// The virtual PC as the flow sees it: natively the frontend's host links and the session (`ngfxe_hostlink`'s
 /// `Links::job`, the `Command::OpenLink` it may hand back given to the session), in the browser the PC module.
@@ -85,6 +90,8 @@ struct Entry {
     content: Option<Content>,
     routes: Vec<&'static Route>,
     route: Option<usize>,
+    /// The folder a person put it into.
+    into: Option<PutInto>,
     plan: Option<InstallPlan>,
     stage: Stage,
     warnings: Vec<String>,
@@ -105,6 +112,9 @@ struct Current {
     install: Install,
     /// Whether the install's jobs have begun (over the cable, the phone is asked who it is first).
     installing: bool,
+    /// Over the cable: when the phone was first asked, and when it is asked again.
+    asked: Option<Duration>,
+    again: Option<Duration>,
     /// The job running: its link and its number there.
     job: Option<(Transport, JobId)>,
     /// Whether that job has started (the link is its).
@@ -119,6 +129,43 @@ struct Current {
     tenth: Option<u64>,
 }
 
+/// Who has the cable.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum OnCable {
+    /// An item waits for a phone that did not answer; the cable is let go between its questions.
+    Starting,
+    /// An item is being installed.
+    Installing,
+}
+
+/// The links in order.
+const LANES: [Transport; 2] = [Transport::Fbus, Transport::Irda];
+
+/// A link's place in [`LANES`].
+const fn lane(t: Transport) -> usize {
+    match t {
+        Transport::Fbus => 0,
+        Transport::Irda => 1,
+    }
+}
+
+/// The link a route goes by.
+const fn transport_of(l: Link) -> Transport {
+    match l {
+        Link::Fbus => Transport::Fbus,
+        Link::Irda => Transport::Irda,
+    }
+}
+
+/// The question who the phone is, once: one still starting is asked again after a pause.
+const ASK: Next = Next::Run(Job::Identify {
+    dialect: Dialect::Gnokii,
+    boot_timeout: Duration::ZERO,
+});
+
+/// What an item over the cable waits for while the phone does not answer yet.
+const STARTING: &str = "the phone is still starting";
+
 /// The flow.
 #[derive(Debug)]
 pub struct Flow {
@@ -127,7 +174,10 @@ pub struct Flow {
     items: Vec<Entry>,
     next_id: u32,
     seq: u64,
-    current: Option<Current>,
+    /// The item being installed on each link.
+    current: [Option<Box<Current>>; 2],
+    /// No item begins on the cable: another has its turn.
+    held: bool,
     lines: Vec<String>,
     changed: bool,
 }
@@ -183,7 +233,8 @@ impl Flow {
             items: Vec::new(),
             next_id: 1,
             seq: 0,
-            current: None,
+            current: [None, None],
+            held: false,
             lines: Vec::new(),
             changed: false,
         }
@@ -202,22 +253,37 @@ impl Flow {
             QueueCmd::Route { item, route } => self.choose(item, usize::try_from(route).unwrap_or(usize::MAX)),
             QueueCmd::Retry { item } => self.retry(item),
             QueueCmd::Remove { item } => {
-                if self.current.as_ref().map(|c| c.item) != Some(item) {
+                if !self.installs(item) {
                     self.items.retain(|e| e.id != item);
                     self.changed = true;
                 }
             }
             QueueCmd::Clear => {
-                let running = self.current.as_ref().map(|c| c.item);
-                self.items.retain(|e| !e.stage.ended() || Some(e.id) == running);
+                self.items.retain(|e| !e.stage.ended());
                 self.changed = true;
             }
         }
     }
 
+    /// Whether `item` is being installed.
+    fn installs(&self, item: u32) -> bool {
+        self.current.iter().flatten().any(|c| c.item == item)
+    }
+
     /// Files dropped or picked: gathered (a JAD with its JAR is one item), each checked and planned on the build's
     /// caps, and queued. Returns the items' numbers.
     pub fn add(&mut self, files: Vec<ContentFile>) -> Vec<u32> {
+        self.add_into(files, None)
+    }
+
+    /// [`Flow::add`], into a folder of the phone's a person chose: a file that can go into one goes by the cable, and the
+    /// others where the phone keeps their kind.
+    pub fn add_into(&mut self, files: Vec<ContentFile>, folder: Option<&FolderHeld>) -> Vec<u32> {
+        let into = folder.map(|f| PutInto {
+            id: f.id,
+            path: f.path.clone(),
+            words: f.words.clone(),
+        });
         // each file's name and bytes moved into the plan's item, never copied
         let items: Vec<Item> = files
             .into_iter()
@@ -243,6 +309,7 @@ impl Flow {
                 content: None,
                 routes: Vec::new(),
                 route: None,
+                into: None,
                 plan: None,
                 stage: Stage::Checked,
                 warnings: Vec::new(),
@@ -254,6 +321,10 @@ impl Flow {
                     e.kind = content.kind().words().to_owned();
                     if let Some(caps) = self.caps {
                         e.routes = routes_for(caps, content.kind(), &self.opts.links);
+                        if into.is_some() && e.routes.iter().any(|r| goes_into(&r.recipe)) {
+                            e.routes.retain(|r| goes_into(&r.recipe));
+                            e.into.clone_from(&into);
+                        }
                         let preferred = self
                             .opts
                             .prefer
@@ -315,6 +386,7 @@ impl Flow {
         let opts = Options {
             transports: &self.opts.links,
             chunk: self.opts.chunk,
+            into: e.into.as_ref(),
         };
         match plan_route(content, caps, route, &opts) {
             Ok(p) => {
@@ -331,7 +403,7 @@ impl Flow {
 
     /// Another route for an item that is not running ([`crate::content`]).
     fn choose(&mut self, item: u32, route: usize) {
-        if self.current.as_ref().map(|c| c.item) == Some(item) {
+        if self.installs(item) {
             return;
         }
         let Some(k) = self.items.iter().position(|e| e.id == item) else {
@@ -376,13 +448,16 @@ impl Flow {
 
     /// A job's update from the virtual PC on `link` (the others' are not the flow's).
     pub fn update(&mut self, link: Transport, u: &Update) {
-        let Some(cur) = self.current.as_mut() else { return };
+        let Some(cur) = self.current[lane(link)].as_mut() else {
+            return;
+        };
         let Some((jl, jid)) = cur.job else { return };
         let id = match u {
             Update::Queued { id, .. }
             | Update::Started { id, .. }
             | Update::Note { id, .. }
             | Update::Progress { id, .. }
+            | Update::Counted { id, .. }
             | Update::Finished { id, .. } => *id,
         };
         if link != jl || id != jid {
@@ -406,7 +481,7 @@ impl Flow {
                 e.stage = match jl {
                     // the virtual PC asks the phone who it is (a phone still starting is waited for)
                     Transport::Fbus if !cur.installing => Stage::WaitingLink {
-                        words: String::from("identifying"),
+                        words: String::from(if cur.asked.is_some() { STARTING } else { "identifying" }),
                     },
                     Transport::Fbus => Stage::Sending {
                         done: cur.sent_before,
@@ -444,6 +519,8 @@ impl Flow {
                     ));
                 }
             }
+            // no install counts entries
+            Update::Counted { .. } => {}
             Update::Finished { result, .. } => {
                 if result.is_ok() {
                     cur.sent_before = cur.sent_before.saturating_add(cur.job_total);
@@ -472,79 +549,129 @@ impl Flow {
         }
     }
 
-    /// Runs what can run now: the job after one that finished, the next item when none is being installed.
-    pub fn pump(&mut self, port: &mut dyn PcPort) {
-        loop {
-            if let Some(cur) = self.current.as_mut() {
-                let Some(r) = cur.result.take() else {
-                    return; // a job runs
-                };
-                if !cur.installing {
-                    // the phone answered who it is (or not): the install's own jobs now
-                    cur.installing = true;
-                    let next = match &r {
-                        Ok(_) => cur.install.start(),
-                        Err(e) => Next::Stopped(format!("the phone did not answer on the cable: {e}")),
-                    };
-                    self.follow(next, port, RefusedBy::Link);
-                    continue;
-                }
-                let next = cur.install.next(&r);
-                self.follow(next, port, refused_by(&r));
-                continue;
+    /// Runs what can run at the phone's time `now`, on each link: the job after one that finished, the next item when none is
+    /// being installed there.
+    pub fn pump(&mut self, port: &mut dyn PcPort, now: Duration) {
+        for link in LANES {
+            while self.pump_link(link, port, now) {}
+        }
+    }
+
+    /// What can run on `link`; whether there may be more.
+    fn pump_link(&mut self, link: Transport, port: &mut dyn PcPort, now: Duration) -> bool {
+        if let Some(cur) = self.current[lane(link)].as_mut() {
+            if cur.again.is_some_and(|t| now >= t) {
+                cur.again = None;
+                self.follow(link, ASK, port, RefusedBy::Link);
+                return true;
             }
-            let Some(k) = self
-                .items
-                .iter()
-                .enumerate()
-                .filter(|(_, e)| e.stage == Stage::Checked && e.plan.is_some())
-                .min_by_key(|(_, e)| e.seq)
-                .map(|(k, _)| k)
-            else {
-                return;
+            let Some(r) = cur.result.take() else {
+                return false; // a job runs, or the phone is let start
             };
-            let e = &mut self.items[k];
-            let Some(plan) = e.plan.clone() else { return };
-            let cable = plan.transport == Link::Fbus;
-            let mut install = Install::new(plan, self.opts.jobs);
-            let first = if cable {
-                // who the phone is, first; a failed start is the install's own refusal
-                Next::Run(Job::Identify {
-                    dialect: Dialect::Gnokii,
-                    boot_timeout: self.opts.boot,
-                })
-            } else {
-                install.start()
+            if cur.installing {
+                let next = cur.install.next(&r);
+                self.follow(link, next, port, refused_by(&r));
+                return true;
+            }
+            let next = match &r {
+                // the phone answered who it is: the install's own jobs now
+                Ok(_) => {
+                    cur.installing = true;
+                    cur.install.start()
+                }
+                Err(JobError::Fbus(_)) if now.saturating_sub(*cur.asked.get_or_insert(now)) < self.opts.boot => {
+                    cur.again = Some(now + BETWEEN);
+                    let item = cur.item;
+                    self.waits(item, STARTING);
+                    return false;
+                }
+                Err(e) => Next::Stopped(format!("the phone did not answer on the cable: {e}")),
             };
-            let line = format!(
-                "{} {}: installing {}",
-                e.id,
-                e.title,
-                e.route
-                    .and_then(|r| e.routes.get(r))
-                    .map_or_else(String::new, |r| route_words(r))
-            );
-            self.lines.push(line);
-            self.current = Some(Current {
-                item: e.id,
-                install,
-                installing: !cable,
-                job: None,
-                started: false,
-                result: None,
-                sent_before: 0,
-                job_total: 0,
-                tenth: None,
-            });
-            self.follow(first, port, RefusedBy::Check);
+            self.follow(link, next, port, RefusedBy::Link);
+            return true;
+        }
+        if self.held && link == Transport::Fbus {
+            return false;
+        }
+        let Some(k) = self.next_on(link) else {
+            return false;
+        };
+        let e = &mut self.items[k];
+        let Some(plan) = e.plan.clone() else { return false };
+        let cable = link == Transport::Fbus;
+        let mut install = Install::new(plan, self.opts.jobs);
+        // who the phone is, first; a failed start is the install's own refusal
+        let first = if cable { ASK } else { install.start() };
+        let line = format!(
+            "{} {}: installing {}",
+            e.id,
+            e.title,
+            e.route
+                .and_then(|r| e.routes.get(r))
+                .map_or_else(String::new, |r| route_words(r))
+        );
+        self.lines.push(line);
+        self.current[lane(link)] = Some(Box::new(Current {
+            item: e.id,
+            install,
+            installing: !cable,
+            asked: None,
+            again: None,
+            job: None,
+            started: false,
+            result: None,
+            sent_before: 0,
+            job_total: 0,
+            tenth: None,
+        }));
+        self.follow(link, first, port, RefusedBy::Check);
+        true
+    }
+
+    /// The next item that goes by `link`.
+    fn next_on(&self, link: Transport) -> Option<usize> {
+        let here = |p: &InstallPlan| transport_of(p.transport) == link;
+        self.items
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.stage == Stage::Checked && e.plan.as_ref().is_some_and(here))
+            .min_by_key(|(_, e)| e.seq)
+            .map(|(k, _)| k)
+    }
+
+    /// The phone went back to a snapshot, and its time with it. A job under way is stopped by its link; an item between two
+    /// questions to a starting phone ends as one whose question was.
+    pub fn restored(&mut self, why: &str) {
+        for cur in self.current.iter_mut().flatten() {
+            if cur.again.take().is_some() {
+                cur.result = Some(Err(JobError::Stopped(why.to_owned())));
+            }
+        }
+    }
+
+    /// `item` waits for `words`, said once.
+    fn waits(&mut self, item: u32, words: &str) {
+        let Some(e) = self.items.iter_mut().find(|e| e.id == item) else {
+            return;
+        };
+        let stage = Stage::WaitingLink {
+            words: words.to_owned(),
+        };
+        if e.stage != stage {
+            e.stage = stage;
+            self.changed = true;
+            self.lines
+                .push(format!("{} {}: waiting for the link: {words}", e.id, e.title));
         }
     }
 
     /// What the install said next: its job to the port, or its end.
-    fn follow(&mut self, next: Next, port: &mut dyn PcPort, by: RefusedBy) {
-        let Some(cur) = self.current.as_mut() else { return };
+    fn follow(&mut self, on: Transport, next: Next, port: &mut dyn PcPort, by: RefusedBy) {
+        let Some(cur) = self.current[lane(on)].as_mut() else {
+            return;
+        };
         let Some(k) = self.items.iter().position(|e| e.id == cur.item) else {
-            self.current = None;
+            self.current[lane(on)] = None;
             return;
         };
         let end = match next {
@@ -580,7 +707,7 @@ impl Flow {
         e.stage = end;
         let line = format!("{} {}: {}", e.id, e.title, e.stage.words());
         self.lines.push(line);
-        self.current = None;
+        self.current[lane(on)] = None;
         self.changed = true;
     }
 
@@ -631,10 +758,33 @@ impl Flow {
         core::mem::take(&mut self.lines)
     }
 
+    /// Holds the cable's next item back, or lets it begin; the one being installed goes on.
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
+    }
+
+    /// Who has the cable; `None` while no item has begun there.
+    #[must_use]
+    pub fn on_cable(&self) -> Option<OnCable> {
+        let cur = self.current[lane(Transport::Fbus)].as_ref()?;
+        // a phone that answers is asked once, as a part of the install
+        Some(if cur.installing || cur.asked.is_none() {
+            OnCable::Installing
+        } else {
+            OnCable::Starting
+        })
+    }
+
+    /// Whether an item waits for the cable, or has it.
+    #[must_use]
+    pub fn wants_cable(&self) -> bool {
+        self.on_cable().is_some() || self.next_on(Transport::Fbus).is_some()
+    }
+
     /// Whether an item waits or is being installed.
     #[must_use]
     pub fn busy(&self) -> bool {
-        self.current.is_some() || self.items.iter().any(|e| e.stage == Stage::Checked)
+        self.current.iter().any(Option::is_some) || self.items.iter().any(|e| e.stage == Stage::Checked)
     }
 
     /// The items installed and refused so far.

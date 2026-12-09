@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/app-ui",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "description": "The emulator's web UI: the launcher, the phone, its menus, keys and dialogs over the wasm core",
   "license": "MPL-2.0",
@@ -26,12 +26,13 @@
     "check": "npm run typecheck && npm run static && npm run test"
   },
   "dependencies": {
-    "@ngfxe/brand": "0.3.1",
-    "@ngfxe/core": "0.3.1",
-    "@ngfxe/host-web": "0.3.1",
-    "@ngfxe/theme-default": "0.3.1",
-    "@ngfxe/ui-kit": "0.3.1",
-    "@ngfxe/ui-tokens": "0.3.1",
+    "@ngfxe/brand": "0.4.0",
+    "@ngfxe/core": "0.4.0",
+    "@ngfxe/host-web": "0.4.0",
+    "@ngfxe/preview": "0.4.0",
+    "@ngfxe/theme-default": "0.4.0",
+    "@ngfxe/ui-kit": "0.4.0",
+    "@ngfxe/ui-tokens": "0.4.0",
     "lucide-react": "1.48.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

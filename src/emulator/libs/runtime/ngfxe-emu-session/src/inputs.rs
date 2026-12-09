@@ -34,6 +34,9 @@ pub struct InputError {
 pub enum InputWhy {
     /// The file did not open: `cannot open`.
     CannotOpen,
+    /// There is no such file: `no such file`. Said apart only of a file that may be missing (what lies beside a die); of
+    /// one the options name it is [`InputWhy::CannotOpen`].
+    Missing,
     /// The file opened and is this many bytes long, but its bytes are missing: `unread <length>`.
     Unread(u64),
     /// The frontend refused what it read, with its reason (`not a mono 16-bit PCM WAV`, …).
@@ -44,6 +47,7 @@ impl fmt::Display for InputWhy {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             InputWhy::CannotOpen => f.write_str("cannot open"),
+            InputWhy::Missing => f.write_str("no such file"),
             InputWhy::Unread(len) => write!(f, "unread {len}"),
             InputWhy::Refused(words) => f.write_str(words),
         }
@@ -58,6 +62,16 @@ impl InputError {
             kind,
             path: String::from(path),
             why: InputWhy::CannotOpen,
+        }
+    }
+
+    /// There is no such file ([`InputWhy::Missing`]).
+    #[must_use]
+    pub fn missing(kind: BlobKind, path: &str) -> InputError {
+        InputError {
+            kind,
+            path: String::from(path),
+            why: InputWhy::Missing,
         }
     }
 
@@ -102,7 +116,8 @@ pub struct SessionInputs {
     pub ppm: Option<Input<Vec<u8>>>,
     /// `--pmm`'s flat PMM image.
     pub pmm: Option<Input<Vec<u8>>>,
-    /// Media given per slot instead of an image (a kept phone's `media/`): the slot's bytes.
+    /// What lies beside the image, by slot ([`media_beside`](crate::open::media::media_beside)): a die's other media and
+    /// the kept SIM card's contents.
     pub media: Vec<(MediaSlot, Input<Vec<u8>>)>,
     /// `--rtc`: the backup cell the file held, advanced by the host time that passed; an inner `None`: no file, a new
     /// cell.

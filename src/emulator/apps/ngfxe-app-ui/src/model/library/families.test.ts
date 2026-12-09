@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: MPL-2.0
+// The families of models still being brought up, as the library and the gallery meet them: a model's family where the
+// page offers it, whether the library holds the family's phones or images (by model, or by the build of an image the
+// family's factory made, which today's core lists unidentified), a phone's family, and *Early* on the family's model's
+// card.
+
+import { describe, expect, it } from "vitest";
+
+import { FAMILIES } from "@ngfxe/core";
+
+import type { ImageCard, Library, PhoneCard } from "../../core/types";
+import { familyHeld, familyModel, familyOfPhone, familyOfferedFor, isEarly } from "./families";
+import { modelChip, modelsOf, modelSummary } from "./models";
+
+const FAMILY = FAMILIES[0]?.name ?? "";
+const TABLE = FAMILIES[0]?.table ?? { models: [], forms: [] };
+const PRODUCT = TABLE.models[0]?.product ?? "";
+const BUILD = TABLE.models[0]?.builds[0]?.build ?? "";
+
+const image = (key: string, product: string, build: string): ImageCard =>
+  ({ key, product, build, model: "", why: product === "" ? "cannot run" : null }) as unknown as ImageCard;
+const phone = (key: string, product: string, img: string | null): PhoneCard =>
+  ({ key, product, image: img, name: key, model: "" }) as unknown as PhoneCard;
+const lib = (images: ImageCard[], phones: PhoneCard[]): Library => ({ images, phones }) as unknown as Library;
+
+describe("the families of models still being brought up", () => {
+  it("name a model's family only where the page offers it", () => {
+    expect(FAMILY).not.toBe("");
+    expect(familyOfferedFor(PRODUCT, [FAMILY])).toBe(FAMILY);
+    expect(familyOfferedFor(PRODUCT, [])).toBeNull();
+    expect(familyOfferedFor("RH-20", [FAMILY])).toBeNull();
+    expect(familyOfferedFor(null, [FAMILY])).toBeNull();
+    expect(isEarly(PRODUCT)).toBe(true);
+    expect(isEarly("RH-20")).toBe(false);
+  });
+
+  it("find the family's phones and images by model, or by the build its factory made", () => {
+    expect(familyHeld(lib([], []), FAMILY)).toBe(false);
+    expect(familyHeld(lib([image("a", "RH-20", "rh20-0408")], []), FAMILY)).toBe(false);
+    expect(familyHeld(lib([image("a", PRODUCT, BUILD)], []), FAMILY)).toBe(true);
+    // today's core lists the family's image unidentified, its build from its stamp
+    const unknown = lib([image("dies/x/r1/final.nor", "", BUILD)], [phone("phone:p", "", "dies/x/r1/final.nor")]);
+    expect(familyHeld(unknown, FAMILY)).toBe(true);
+    expect(familyOfPhone(unknown, "phone:p", [FAMILY])).toBe(FAMILY);
+    expect(familyOfPhone(unknown, "phone:p", [])).toBeNull();
+    expect(familyOfPhone(lib([], [phone("phone:q", PRODUCT, null)]), "phone:q", [FAMILY])).toBe(FAMILY);
+    expect(familyOfPhone(lib([], [phone("phone:r", "RH-20", null)]), "phone:r", [FAMILY])).toBeNull();
+  });
+
+  it("word the family by its model's name", () => {
+    expect(familyModel(TABLE, FAMILY)).toBe(TABLE.models[0]?.model);
+    expect(familyModel(null, FAMILY)).toBe(TABLE.models[0]?.model);
+    expect(familyModel(null, "none")).toBe("none");
+  });
+
+  it("mark the family's model Early on its card, its other chips after", () => {
+    const [o] = modelsOf({ support: TABLE, images: { catalog: null }, library: null });
+    if (!o) throw new Error("no model");
+    expect(o.early).toBe(true);
+    expect(modelChip(o)?.text).toBe("Early");
+    expect(modelChip(o)?.tip).toMatch(/slower than real time/);
+    expect(modelSummary(o)).toBe("Early · Build your own");
+  });
+});

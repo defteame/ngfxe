@@ -34,6 +34,7 @@ pub fn line(steps: u64, on: Transport, u: &Update) -> String {
             "PC        step {steps} {on} job {id}: {} % ({done} of {total} bytes taken)",
             tenth(*done, *total) * 10
         ),
+        Update::Counted { id, done, total } => format!("PC        step {steps} {on} job {id}: {done} of {total}"),
         Update::Finished { id, result: Ok(o) } => format!("PC        step {steps} {on} job {id} done: {o:?}"),
         Update::Finished { id, result: Err(e) } => format!("PC        step {steps} {on} job {id} failed: {e}"),
     }

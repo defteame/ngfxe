@@ -5,6 +5,7 @@
 
 #[cfg(doc)]
 use super::{Capability, Command, Event};
+pub use ngfxe_app_model::files::LeftOut;
 use serde::{Deserialize, Serialize};
 
 /// What the files of an import are for.
@@ -51,27 +52,6 @@ impl ImportReport {
         ImportReport {
             notes,
             ..ImportReport::default()
-        }
-    }
-}
-
-/// A file an import did not take in ([`ImportReport::left_out`]).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct LeftOut {
-    /// The file: its name, or its path in what was picked or dropped.
-    pub name: String,
-    /// Why.
-    pub why: String,
-}
-
-impl LeftOut {
-    /// The file `name`, left out for `why`.
-    #[must_use]
-    pub fn new(name: impl Into<String>, why: impl Into<String>) -> LeftOut {
-        LeftOut {
-            name: name.into(),
-            why: why.into(),
         }
     }
 }

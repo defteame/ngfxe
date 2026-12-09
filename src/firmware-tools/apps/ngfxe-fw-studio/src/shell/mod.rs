@@ -147,6 +147,10 @@ impl Window for ShellWindow {
 struct ChannelSink(Channel<InvokeResponseBody>);
 
 impl Sink for ChannelSink {
+    fn bytes(&self, message: Vec<u8>) {
+        let _ = self.0.send(InvokeResponseBody::Raw(message));
+    }
+
     fn event(&self, json: String) {
         let _ = self.0.send(InvokeResponseBody::Json(json));
     }

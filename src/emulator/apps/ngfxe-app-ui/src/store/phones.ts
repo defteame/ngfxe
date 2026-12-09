@@ -28,6 +28,7 @@ import { chosenEntry, referenceOf, variantName } from "../model/library/variants
 import { DEFAULT_DSP } from "../model/options/dsp";
 import { inDesktop } from "../core/env";
 import { internetViaServer } from "../core/flags";
+import { readListen, samePort, writeListen } from "../model/options/links";
 import { checkOptions, defaultOptions } from "../model/options/options";
 import { overSaved, save, startedOrStopped } from "../model/options/saved";
 import { isMediaField, mediaSplit } from "../model/options/mediaLive";
@@ -37,6 +38,7 @@ import { hostCan } from "./can";
 import type { AppState, Flow, PhonesSlice } from "./state";
 import { where } from "../model/library/words";
 import type { SummaryHost } from "../model/options/summary";
+import { familyOfPhone, familyOfferedFor } from "../model/library/families";
 
 /** How long *Switch off and stop* waits for the phone to switch itself off, in the machine's time (the power key held
  *  1.5 s, then the firmware's own shutdown). */
@@ -294,6 +296,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     offered: [],
     offeredForms: {},
     builds: {},
+    buildsSince: {},
     builtFrom: {},
     variants: {},
     chosenVariant: {},
@@ -447,6 +450,9 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         set({ flow: { ...flow0(), product, board: firstRuns(product) } });
       }
       set({ route: "model", sheet: null, ask: null, ...(f.product !== product ? { lastImport: null } : {}) });
+      // a model of a family the page offers apart: its family's module, so its images and its files are known
+      const family = familyOfferedFor(product, core.families?.() ?? []);
+      if (family !== null && family !== get().family) void get().setFamily(family);
       void get()
         .loadSupport()
         .then(() => {
@@ -532,8 +538,17 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       // made before the core kept it
       const until = Date.now() + START_CLOSE_MS;
       while (get().closing && Date.now() < until) await new Promise((ok) => setTimeout(ok, 25));
-      const s = get();
+      let s = get();
       if (s.phone) return;
+      // a phone of a family the page offers apart runs on its family's module: that module first (its card read again
+      // from the library it lists)
+      const family = s.library ? familyOfPhone(s.library, key, core.families?.() ?? []) : null;
+      if (family !== null && family !== s.family) {
+        await s.setFamily(family);
+        if (get().family !== family) return;
+        set({ library: await core.library() });
+        s = get();
+      }
       const card = cardOf(s, key);
       if (card?.why != null) {
         s.say(`${card.name} cannot start: ${card.why}`, true);
@@ -753,6 +768,21 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
           if (on && !kept.sounds.some((x) => x.name === on.name)) get().stopSound();
         }
       }
+      // the PC tools' links: opened, moved or closed at once, kept with the phone
+      if (nowPatch.fbus_tcp !== undefined || nowPatch.ir_tcp !== undefined || nowPatch.link_log !== undefined) {
+        const phone = get().phone;
+        if (phone) {
+          const options = {
+            ...phone.options,
+            fbus_tcp: nowPatch.fbus_tcp ?? phone.options.fbus_tcp,
+            ir_tcp: nowPatch.ir_tcp ?? phone.options.ir_tcp,
+            link_log: nowPatch.link_log ?? phone.options.link_log,
+          };
+          core.remember(phone.key, options);
+          set({ phone: { ...phone, options } });
+          get().retryLinks();
+        }
+      }
       if (nowPatch.scale !== undefined) {
         // the phone's own size from now on: no size kept in this browser overrides it
         get().setScale(nowPatch.scale === 0 ? "fit" : nowPatch.scale, true);
@@ -766,6 +796,24 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       const running: DspMode = get().dsp;
       const d = dsp === undefined ? get().pending.dsp : dsp === running ? null : dsp;
       set({ pending: { options: later, dsp: d } });
+    },
+
+    retryLinks() {
+      const p = get().phone;
+      if (!p) return;
+      const { fbus_tcp: fbus, ir_tcp: ir, link_log: log } = p.options;
+      // a link and its twin on one port: the form says so, and neither moves until it is put right
+      if (samePort(fbus, ir)) return;
+      get().phoneCommand({ cmd: "links", fbus, ir, log });
+    },
+
+    freeLinkPort(link) {
+      const p = get().phone;
+      if (!p) return;
+      const field = link === "fbus" ? "fbus_tcp" : "ir_tcp";
+      const addr = readListen(p.options[field])?.addr ?? null;
+      set({ phone: { ...p, options: { ...p.options, [field]: writeListen({ port: 0, addr }) } } });
+      get().retryLinks();
     },
 
     async restartNow(force = false) {
@@ -853,7 +901,8 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         return;
       }
       try {
-        const found = await core.firmwareFiles(files);
+        // the model whose page offers them: a family's model's files go to its own factory
+        const found = await core.firmwareFiles(files, get().flow.product ?? undefined);
         // what no build takes, told by its first bytes where they say what it is (an archive's signature)
         const again = new Set(found.map((f) => f.name));
         const forms = Object.fromEntries(Object.entries(get().offeredForms).filter(([k]) => !again.has(k)));
@@ -908,6 +957,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       set({
         builtVariant,
         builds: { ...get().builds, [build]: { kind: "running", stage: "starting", done: 0, of: 1 } },
+        buildsSince: { ...get().buildsSince, [build]: Date.now() },
         builtFrom: {
           ...get().builtFrom,
           [build]: given.some((f) => f.role === "product_file") ? "product_file" : "installer",

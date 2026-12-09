@@ -44,11 +44,10 @@ export const SECTIONS: readonly { id: SectionId; title: string; fields: readonly
   { id: "pc", title: "PC tools", fields: ["fbus_tcp", "ir_tcp", "link_log"] },
 ];
 
-/** What *PC tools* is for, at its top: the programs it serves and what to do (the hint under its fields says each
- *  host's address form). Nokia PC Suite is not named: it is not tried with ngfxe, and wants a COM port. */
+/** What *PC tools* is for, at its top: the programs it serves and what to do. */
 export const PC_TOOLS_NOTE =
-  "For PC programs that talk to a Nokia by its cable or infrared, such as Gammu or gnokii. Give a link a port, then " +
-  "point the program at it.";
+  "For PC programs that talk to a Nokia by its cable or infrared, such as Gammu or gnokii. Turn a link on, then point " +
+  "the program at its port.";
 
 /** The options no section holds: the hardware revision, chosen above the form, and Send by, chosen in the install
  *  queue's head. */

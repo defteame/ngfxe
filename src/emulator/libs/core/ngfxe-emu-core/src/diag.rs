@@ -96,6 +96,8 @@ pub enum Diag {
         /// The step it failed at (the context's step count, or the abort's step); a drained event's step is the
         /// drain's.
         step: u64,
+        /// The firmware reset the phone by itself, for a reason of its own: no assert and no abort.
+        reset: bool,
     },
 }
 
@@ -123,7 +125,7 @@ impl fmt::Display for Diag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Diag::Line { ref text, .. } => f.write_str(text),
-            Diag::Rewind { ref what, step } => write!(f, "rewind trigger: {what} at step {step}"),
+            Diag::Rewind { ref what, step, .. } => write!(f, "rewind trigger: {what} at step {step}"),
             Diag::Invariant { what } => write!(f, "INVARIANT machine: {what} (step ?)"),
             Diag::RegReserved {
                 dev,

@@ -82,8 +82,11 @@ impl ngfxe_app_driver::driver::Host for PageHost {
     fn frame(&mut self, _: &ngfxe_app_driver::driver::FrameHeader, _: &[u8]) {}
     fn pcm(&mut self, _: u64, _: &[i16]) {}
     fn audio_flush(&mut self) {}
-    fn persist(&mut self, _: &ngfxe_app_driver::driver::Persist<'_>) -> Result<(), String> {
-        Ok(())
+    fn persist(
+        &mut self,
+        _: &ngfxe_app_driver::driver::Persist<'_>,
+    ) -> Result<ngfxe_app_driver::driver::Given, String> {
+        Ok(ngfxe_app_driver::driver::Given::Kept)
     }
     fn job(&mut self, j: ngfxe_app_driver::driver::Job) {
         use ngfxe_app_driver::driver::Job;
@@ -152,6 +155,7 @@ fn the_web_cores_lle_phone_names_its_artefacts_and_keeps_its_sounds_as_the_deskt
         map: ngfxe_app_model::keymap::KeyMap::builtin(),
         dir: String::from("phone"),
         keep: None,
+        as_kept: true,
         replay: Some(String::from("phone/replays/1/session.ngrl")),
         snapshots: Vec::new(),
         sound: false,
@@ -162,10 +166,10 @@ fn the_web_cores_lle_phone_names_its_artefacts_and_keeps_its_sounds_as_the_deskt
         takes: Vec::new(),
         sounds_kept: 20,
         ota: Vec::new(),
+        ports: ngfxe_app_driver::driver::Ports::default(),
     };
     let mut h = PageHost::default();
-    let mut p: Phone<TcpEndpoint> =
-        Phone::open(launch, [None, None], [None, None], &mut h).unwrap_or_else(|e| panic!("{test}: {e:?}"));
+    let mut p: Phone<TcpEndpoint> = Phone::open(launch, &mut h).unwrap_or_else(|e| panic!("{test}: {e:?}"));
     assert_eq!(p.dsp(), &DspChoice::Lle);
     p.command(PhoneCmd::FullSpeed(true), &mut h);
     // a slice at a time; a phone that stops running (its run over, broken) ends the loops
@@ -481,6 +485,7 @@ fn the_web_cores_settings_command_answers_what_is_true_of_the_phone() {
             map: ngfxe_app_model::keymap::KeyMap::builtin(),
             dir: String::from("phone"),
             keep: None,
+            as_kept: true,
             replay: None,
             snapshots: Vec::new(),
             sound: false,
@@ -491,10 +496,10 @@ fn the_web_cores_settings_command_answers_what_is_true_of_the_phone() {
             takes: Vec::new(),
             sounds_kept: 20,
             ota: Vec::new(),
+            ports: ngfxe_app_driver::driver::Ports::default(),
         };
         let mut h = PageHost::default();
-        let mut p: Phone<TcpEndpoint> =
-            Phone::open(launch, [None, None], [None, None], &mut h).unwrap_or_else(|e| panic!("{test}: {what}: {e:?}"));
+        let mut p: Phone<TcpEndpoint> = Phone::open(launch, &mut h).unwrap_or_else(|e| panic!("{test}: {what}: {e:?}"));
         p.command(PhoneCmd::FullSpeed(true), &mut h);
         let step = |p: &mut Phone<TcpEndpoint>, h: &mut PageHost| -> bool {
             match p.step(h) {
@@ -602,6 +607,7 @@ fn the_web_cores_lle_log_replays_to_its_machine_natively() {
         map: ngfxe_app_model::keymap::KeyMap::builtin(),
         dir: String::from("phone"),
         keep: None,
+        as_kept: true,
         replay: Some(String::from("phone/replays/1/session.ngrl")),
         snapshots: Vec::new(),
         sound: false,
@@ -612,10 +618,10 @@ fn the_web_cores_lle_log_replays_to_its_machine_natively() {
         takes: Vec::new(),
         sounds_kept: 20,
         ota: Vec::new(),
+        ports: ngfxe_app_driver::driver::Ports::default(),
     };
     let mut h = PageHost::default();
-    let mut p: Phone<TcpEndpoint> =
-        Phone::open(launch, [None, None], [None, None], &mut h).unwrap_or_else(|e| panic!("{test}: {e:?}"));
+    let mut p: Phone<TcpEndpoint> = Phone::open(launch, &mut h).unwrap_or_else(|e| panic!("{test}: {e:?}"));
     p.command(PhoneCmd::FullSpeed(true), &mut h);
     let to = |p: &mut Phone<TcpEndpoint>, h: &mut PageHost, steps: u64| {
         while p.session().steps() < steps {

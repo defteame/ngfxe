@@ -127,6 +127,28 @@ describe("the environment file", () => {
     expect(imagesOf(older, resolveFlags("", older, null), page)).toEqual({ images: NGFXE_REGISTRY });
   });
 
+  it("reads prod's registry straight from files.ngfxe.com, as dev's", () => {
+    const read = (name: string) => {
+      const file = join(import.meta.dirname, "..", "..", "..", "..", "..", "..", "deploy", "env", `${name}.json`);
+      return parseEnv(JSON.parse(readFileSync(file, "utf8")));
+    };
+    const prod = read("prod");
+    expect(prod?.public).toBe(true);
+    expect(prod?.gate).toBeUndefined();
+    expect(prod?.registry).toBe(NGFXE_REGISTRY);
+    // asked with the site's cookies, as every registry an environment names (files. names the app's origin and allows
+    // them); prod has no gate, so it sets no cookie for them to carry
+    expect(imagesOf(prod, resolveFlags("", prod, null), "https://app.ngfxe.com/")).toEqual({
+      images: "https://files.ngfxe.com/registry.json",
+      imagesCredentials: "include",
+    });
+    const dev = read("dev");
+    expect(imagesOf(dev, resolveFlags("", dev, null), "https://app-dev.ngfxe.com/")).toEqual({
+      images: "https://files.ngfxe.com/registry-dev.json",
+      imagesCredentials: "include",
+    });
+  });
+
   it("is none where the server serves none", async () => {
     const missing = (() => Promise.resolve(new Response("no such file", { status: 404 }))) as typeof fetch;
     expect(await loadEnv(missing, "http://127.0.0.1:8431/app/")).toBeNull();

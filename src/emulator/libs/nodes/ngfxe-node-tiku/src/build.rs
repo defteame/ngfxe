@@ -7,6 +7,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use ngfxe_bts::Network;
 use ngfxe_cpu_arm::{Arm, Ti925tLe};
 use ngfxe_desc::companion::uem::StatusBits;
 use ngfxe_desc::soc::tiku::{PinUse, TikuBank, TikuPin, TikuPoint};
@@ -517,6 +518,47 @@ fn stwire(n: &ResolvedNode) -> Result<Option<(PinWiring, StatusBits)>, NodeRefus
     Ok(Some((wiring, backup)))
 }
 
+/// The RF die on the RF control bus, where the board fits one: its model by key, its version and transmit lead, its
+/// reset line and the power amplifier's mode line (GENIO pins). The transmit lead is the MFI's first chain's where the
+/// part states none.
+#[expect(clippy::type_complexity, reason = "the die and its three wires, read once a build")]
+fn rf(n: &ResolvedNode) -> Result<(Option<ngfxe_part_rf::Helgo>, Option<u32>, Option<u32>, u64), NodeRefusal> {
+    const RF: &str = "the RF control bus";
+    let first = ngfxe_ip_upp::mfi::tx::FIRST_SAMPLE;
+    let Some((part, (reset, pa_mode))) = at(n, RF, |p| match p {
+        TikuPoint::RfBus { reset, pa_mode } => Some((*reset, *pa_mode)),
+        _ => None,
+    })?
+    else {
+        return Ok((None, None, None, first));
+    };
+    let rf = match fitted(part, RF)? {
+        None => return Ok((None, None, None, first)),
+        Some(PartRef::Rf(rf)) => rf,
+        Some(_) => return Err(err("the part on the RF control bus is not an RF die")),
+    };
+    let model = need(&rf.model, "the RF die's model")?;
+    if model.0 != ngfxe_part_rf::helgo::MODEL_KEY {
+        return Err(err(format!("no RF die model {:?} in this build", model.0)));
+    }
+    let version = need(&rf.version, "the RF die's version field")?;
+    let lead = match rf.tx_lead {
+        Some(f) => u64::from(need(&f, "the radio chain's transmit lead")?),
+        None => first,
+    };
+    let genio = |f: &Fact<TikuPin>, what: &'static str| -> Result<u32, NodeRefusal> {
+        let pin = need(f, what)?;
+        if pin.bank != TikuBank::Genio {
+            return Err(err(format!("{what} is on a bank this node does not wire it from")));
+        }
+        Ok(u32::from(pin.line))
+    };
+    let reset = genio(&reset, "the RF die's reset")?;
+    let pa_mode = genio(&pa_mode, "the power amplifier's mode line")?;
+    let h = ngfxe_part_rf::Helgo::new(&ngfxe_part_rf::HelgoConfig { version });
+    Ok((Some(h), Some(reset), Some(pa_mode), lead))
+}
+
 /// The die's id at `DMIFIDR`.
 fn asic_id(n: &ResolvedNode) -> Result<u16, NodeRefusal> {
     let SocFacts::Tiku(t) = n.silicon().facts else {
@@ -536,6 +578,7 @@ fn models(
     nor: NorAttach,
     nand: StoreId,
     o: &TikuOptions,
+    net: Box<dyn Network>,
 ) -> Result<Box<Devs>, NodeRefusal> {
     let hz = TIME_BASE.step_hz();
     let master = TIME_BASE.master_hz();
@@ -603,6 +646,13 @@ fn models(
     let cfg = OsmoConfig::new(map::TRACE_BASE, map::TRACE_STRIDE, map::TRACE_PORTS, TPS)
         .ok_or_else(|| err("the trace window's geometry"))?;
     let (kd, ka) = (crate::masters::CDSP, crate::masters::ADSP);
+    // the radio: the board's RF die, and the cell's air when a cell is on the air (`crate::radio`)
+    let (helgo, reset, pa_mode, tx_lead) = rf(n)?;
+    let cell = net.on_air().then(|| {
+        let layout = ngfxe_bts::Engine::layout(&*net);
+        Box::new(crate::radio::CellAir::new(&layout, &o.air))
+    });
+    let mfi = Mfi::with_clocks(kd, ctsi.ctsi.machine_hz, u64::from(ctsi.ctsi.sys_hz), tx_lead);
     let mut audio = Box::new(
         ngfxe_part_audio::Audio::new(u32::try_from(hz).unwrap_or(u32::MAX))
             .map_err(|e| err(format!("the mixer: {e:?}")))?,
@@ -644,13 +694,19 @@ fn models(
         },
         ccp: Ccp::new(),
         dif: Dif::new(),
-        mfi: Box::new(Mfi::new(kd)),
+        mfi: Box::new(mfi),
         dbus: Dbus::new(),
         scu: Scu::new(kd),
+        coder: ngfxe_ip_upp::coder::Coder::new(kd),
+        radio: Box::new(crate::radio::Radio::new(helgo, reset, pa_mode, cell)),
+        net,
+        sounds: ngfxe_emu_core::surface::SoundStore::default(),
         api_ram: [StoreId(0); 2],
         mail: Default::default(),
+        dsps_mail: Default::default(),
         latches,
         uem,
+        lights: crate::outputs::Lights::of(n)?,
         zocus: zocus(n)?,
         tuner: tuner(n)?,
         ir: ir(n)?,
@@ -677,6 +733,7 @@ fn models(
     if let Some(ir) = dv.ir {
         ir.apply(&dv.pup, &mut dv.accif);
     }
+    dv.radio.resample(&dv.pup);
     if let Some((w, backup)) = stwire(n)? {
         dv.stwire = Some(Box::new(StWire::new(w)));
         dv.uem.status_set = backup.set;
@@ -806,12 +863,13 @@ fn memories_and_models(
     (cfg, die): (NorAttachConfig, Box<[u8]>),
     media: &mut LaidMedia,
     o: &TikuOptions,
+    net: Box<dyn Network>,
 ) -> Result<Box<Devs>, NodeRefusal> {
     let nor = NorAttach::new(cfg, Some(die), stores, ids.nor, id::NOR)
         .map_err(|e| err(format!("NOR attach failed: {e:?}")))?;
     let nand = nand_store(media, stores)?;
     crate::bootrom::lay(stores.bytes_mut(ids.rom));
-    let mut d = models(n, cx, nor, nand, o)?;
+    let mut d = models(n, cx, nor, nand, o, net)?;
     d.api_ram = [ids.api_c, ids.api_a];
     Ok(d)
 }
@@ -874,6 +932,7 @@ impl TikuNode {
         n: &ResolvedNode,
         machine: &NodeBuildOptions,
         o: &TikuOptions,
+        net: Box<dyn Network>,
         mut media: LaidMedia,
     ) -> Result<TikuNode, NodeRefusal> {
         let die = media
@@ -906,7 +965,7 @@ impl TikuNode {
             nor: stores.add_zeroed("nor", cfg.image_bytes),
             rom: stores.add_zeroed("rom", ROM_BYTES as usize),
         };
-        let d = memories_and_models(n, (&mut cx, &mut stores), ids, (cfg, die), &mut media, o)?;
+        let d = memories_and_models(n, (&mut cx, &mut stores), ids, (cfg, die), &mut media, o, net)?;
         let probes = Probes::arm(&o.run.probes).map_err(|e| err(format!("{e}")))?;
         let mut obs = Observer::with_probe(probes);
         // a threshold of 0 keeps the detector's default (`polldet::DEFAULT_K`, also the run knobs')

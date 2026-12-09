@@ -257,6 +257,7 @@ fn fold_face() -> Face {
         sensors: Vec::new(),
         browser_home: None,
         send_ways: Vec::new(),
+        files: false,
     }
 }
 

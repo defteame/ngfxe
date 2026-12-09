@@ -23,15 +23,43 @@ pub(crate) fn placement() -> Policy {
 /// The session's inputs for `options` as `ngfxe run` reads them: the host's side by every frontend's reader
 /// (`--signatures`' file, `--camera FILE`'s picture, `--mic`'s WAV, `--rtc`'s backup cell advanced by the host time
 /// since it was written, the threads LLE mode's translator compiles on; the asking thread is the core's, where the
-/// session opens), then the app's own: the image's bytes (read by the caller) and the built-in landmark set when no
-/// file names one.
+/// session opens), then the app's own: the image's bytes (read by the caller), what lies beside its die as `ngfxe run`
+/// reads it (the files beside the image named by their slots: the SIM card's contents, a 6230's NAND beside its NOR;
+/// without one, the session starts with a new SIM card, and lays a medium erased and says so) and the built-in landmark
+/// set when no file names one.
 #[must_use]
 pub(crate) fn host_inputs(options: &SessionOptions, image: Vec<u8>) -> SessionInputs {
     let now = i64::try_from(unix_now()).unwrap_or(i64::MAX);
     let mut i = ngfxe_hostlink::frontend::inputs::host_side(options, now, placement());
     i.image = Some(Ok(image));
+    for (slot, path) in ngfxe_emu_session::open::media::media_beside(options, &i) {
+        let m = ngfxe_hostlink::frontend::inputs::file_beside(&path, Some(ngfxe_app_shell::image::STAGE_MAX));
+        i.media.push((slot, m));
+    }
     i.builtin_signatures = options.instruments.signatures.is_none();
     i
+}
+
+/// What lies beside the die for a session that opens from a copy of the die it starts from (the replay folder's
+/// `start.nor`, `copy` in `options`; `from` the die copied): each read from beside `from` and written beside the copy,
+/// in place of what [`host_inputs`] found beside the copy, so the session's log names files that stay. One not beside
+/// `from` stays missing.
+pub(crate) fn media_from(inputs: &mut SessionInputs, options: &SessionOptions, from: &Path) {
+    let from = from.display().to_string();
+    for (slot, at) in ngfxe_emu_session::open::media::media_beside(options, inputs) {
+        let own = slot.0.rsplit_once('.').map_or(slot.0.as_str(), |(_, s)| s);
+        let src = ngfxe_emu_session::open::media::beside(&from, own);
+        if src == at {
+            continue;
+        }
+        let m = ngfxe_hostlink::frontend::inputs::file_beside(&src, Some(ngfxe_app_shell::image::STAGE_MAX));
+        if let Ok(b) = &m {
+            let _ = ngfxe_app_shell::native::folders::write_atomic(Path::new(&at), b);
+        }
+        if let Some(given) = inputs.media.iter_mut().find(|(s, _)| *s == slot) {
+            given.1 = m;
+        }
+    }
 }
 
 /// LLE mode's DSP translator profiles for a session (the same for the web and native cores, for every phone:

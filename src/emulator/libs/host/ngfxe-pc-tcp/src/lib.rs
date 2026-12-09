@@ -13,6 +13,13 @@
 //! themselves run in their Docker kit (`tools/xtask/docker/phonetools/`, `cargo xtask phonetools`).
 
 pub mod drive;
+/// The infrared PC itself, for a program that holds the link and drives it in its own way (`ngfxe irda gateway`).
+pub mod engine {
+    pub use ngfxe_pc::io::Io;
+    pub use ngfxe_pc::irda::lmp::OUR_CLIENT_LSAP;
+    pub use ngfxe_pc::irda::stream::{Framing, Stream};
+    pub use ngfxe_pc::irda::{Error, Options, Peer, session};
+}
 pub mod fbus;
 pub mod irda;
 pub mod wire;

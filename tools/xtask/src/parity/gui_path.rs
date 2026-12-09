@@ -29,12 +29,13 @@ use crate::parity::inputs::{self, Asked, Range, Touch};
 use crate::util::workspace::{self, DepKind};
 
 /// The files the GUI path names whole, wherever they are: globs over repository-relative paths.
-pub(crate) const FILES: [&str; 30] = [
+pub(crate) const FILES: [&str; 31] = [
     // the npm workspace (its packages by product, its root the repository's) and the browser drivers
     "src/emulator/apps/ngfxe-app-ui/**",
     "src/emulator/libs/app/ngfxe-core/**",
     "src/firmware-tools/apps/ngfxe-fw-studio-ui/**",
     "src/shared/libs/ui/ngfxe-ui-kit/**",
+    "src/shared/libs/ui/ngfxe-preview/**",
     "src/shared/libs/host/ngfxe-host-web/**",
     "src/firmware-tools/libs/facade/ngfxe-fw-studio-client/**",
     "src/product-catalog/apps/ngfxe-catalog-browser/**",

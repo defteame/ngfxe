@@ -273,6 +273,7 @@ fn phone_card(f: &FolderFacts, images: &[ImageFacts]) -> PhoneCard {
         memory: f.die.is_some(),
         why,
         dsp: img.filter(|i| !i.dsp.is_empty()).map(|i| i.dsp.clone()),
+        files: img.and_then(|i| i.machine.as_ref()).is_some_and(|m| m.face.files),
     }
 }
 
@@ -283,7 +284,8 @@ pub fn persons_snapshot(name: &str) -> bool {
 }
 
 /// The files a duplicate of a phone takes, both hosts' rule (`rel`: a `/`-separated path in its folder): the memory,
-/// the clock, the configuration, the image record, the machine behaviour its memory was written under, the snapshots
+/// the clock, the configuration, the image record, the list of its pre-built files, the machine behaviour its memory was
+/// written under, the snapshots
 /// (and their names), LLE mode's DSP translator profile (the duplicate's warm start); not its logs, replays,
 /// screenshots or sounds.
 #[must_use]
@@ -291,8 +293,15 @@ pub fn duplicated(rel: &str) -> bool {
     match rel.split_once('/') {
         None => matches!(
             rel,
-            folder::RTC_FILE | folder::OPTIONS_FILE | folder::STAMP_FILE | crate::kept::FILE | folder::XLAT_PROFILE
+            folder::RTC_FILE
+                | folder::OPTIONS_FILE
+                | folder::STAMP_FILE
+                | folder::PREBUILT_FILE
+                | crate::kept::FILE
+                | folder::XLAT_PROFILE
         ),
+        // and what is kept beside it (the SIM card's contents, the 6230's NAND)
+        Some((folder::MEDIA_DIR, name)) if folder::beside_die(name) => true,
         Some((folder::MEDIA_DIR, name)) => name == folder::NOR_FILE,
         Some((folder::SNAPSHOTS_DIR, name)) => !name.contains('/'),
         Some(_) => false,
@@ -371,6 +380,8 @@ mod tests {
     fn a_duplicate_takes_the_memory_the_snapshots_and_the_translators_profile() {
         for rel in [
             "media/upp.nor",
+            "media/upp.sim",
+            "media/upp.nand",
             "rtc.txt",
             "options.toml",
             "image.stamp",

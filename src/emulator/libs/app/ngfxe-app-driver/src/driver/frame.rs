@@ -4,7 +4,7 @@
 //! [`FRAME_EVERY_US`] of wall time while the phone runs, at once before a sleep, at a pause and at the run's end), and
 //! only when its picture changed: the newest picture is always the one shown.
 
-use ngfxe_hostlink::Endpoint;
+use ngfxe_hostlink::Opens;
 
 use super::host::Host;
 use super::{FRAME_EVERY_US, FrameHeader, Phone};
@@ -74,7 +74,7 @@ impl FrameOut {
     }
 }
 
-impl<E: Endpoint> Phone<E> {
+impl<E: Opens> Phone<E> {
     /// The session's newest frame to the host ([`Host::frame`]) when `show`'s rule says it goes.
     pub(super) fn publish_frame<H: Host>(&mut self, h: &mut H, show: Show) {
         let Some(f) = self.s.frames().into_iter().next() else {

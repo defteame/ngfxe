@@ -10,10 +10,9 @@
 //!   browser `File` in the worker); the dispatcher touches nothing.
 //! - Conversions from the core's types are total over the core's variant lists: a core variant without its DTO
 //!   fails to build here.
-//! - Privacy at the boundary: [`Request::Read`] and [`Request::Export`] mask a node's unit data unless the request
-//!   reveals that node (a `.pm` file or flat PMM whole; a die's PMM record data and programmed hole,
-//!   [`crate::die::inspect`]) and its credentials always (an NFP header's password, a `.psw` list), and list what they
-//!   masked.
+//! - A file is answered whole, its names and its bytes: what a person opened, they see. A node that holds a phone's own data
+//!   (whatever is in a phone's stores, [`crate::phone`]; a `.pm` file, a flat PMM) says so in its record's class, a label.
+//! - A refusal and a diagnostic inside a phone's store name no path: a log keeps them, and people paste logs into reports.
 //! - Diagnostics the request's work emitted are attached to its terminal, once, with their node paths.
 
 use std::collections::BTreeMap;
@@ -21,29 +20,29 @@ use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use ngfxe_bytes::{Extent, MaybeSendSync, Source};
-use ngfxe_fmt_dp::ids::NFP_HEADER;
 use ngfxe_fmt_pm::ids::{PM_FILE, PMM_PAGES};
 use ngfxe_fw_core::ctx::Stage;
 use ngfxe_fw_core::vocab::count;
 use ngfxe_fw_core::{
-    Check, DiagSink, Diagnostic, Error, FacetKind, Integrity, IntegrityState, KeyState, NodeId, OpCtx, Outcome,
-    Privacy, ProbeFit, Progress, Severity, StatusCode, Verdict,
+    Check, DiagSink, Diagnostic, Error, FacetKind, Integrity, IntegrityState, NodeId, OpCtx, Outcome, Privacy,
+    ProbeFit, Progress, Severity, StatusCode,
 };
 use ngfxe_fw_mcu::header::McuHeader;
-use ngfxe_fw_proto::frame::{
-    Body, Capabilities, ErrorDoc, Event, ExportBody, Listing, Masked, ReadBody, Reply, Status,
-};
+use ngfxe_fw_media::{Media, PrebuiltSet};
+use ngfxe_fw_proto::frame::{Body, Capabilities, ErrorDoc, Event, ExportBody, Listing, ReadBody, Reply, Status};
 use ngfxe_fw_proto::node::{
     CheckDto, DiagnosticDto, EvidenceDto, FacetDto, FitDto, FormatDto, GapDto, IntegrityDto, IntegrityStateDto,
     NodeInfoDto, NodeKindDto, NodeRecord, OriginDto, OriginKindDto, OutcomeDto, PrivacyDto, SeverityDto, SpanDto,
-    VerdictDto,
 };
-use ngfxe_fw_proto::request::{ByteRange, Request, RootSpec};
+use ngfxe_fw_proto::phone::{HexSpan, PhoneFiles, Structure};
+use ngfxe_fw_proto::request::{ByteRange, Page, Request, RootSpec};
 use ngfxe_fw_proto::{Answer, Terminal, schema};
 use ngfxe_fw_vfs::{NodeKind, Origin, safe_path};
 
 use crate::Session;
-use crate::die::{Inspection, inspect};
+use crate::convert::{key_state, verdict};
+use crate::die::inspect;
+use crate::phone::{self, Image, Side};
 
 /// The largest [`Request::Read`] answered, bytes (a hex view's page is 64 KiB).
 pub const MAX_READ: u64 = 1 << 20;
@@ -52,14 +51,29 @@ pub const MAX_CHILDREN: u32 = 10_000;
 /// An export reads and reports progress this many bytes at a time.
 const EXPORT_BLOCK: u64 = 1 << 20;
 
+/// A root opened.
+pub struct Opened {
+    /// Its bytes.
+    pub source: Source,
+    /// The name the root takes (private: a host path is shown locally, never exported).
+    pub name: String,
+}
+
 /// Opens the roots requests name: the surface's host side (a host file natively, a browser `File` in a worker).
 pub trait Opener: MaybeSendSync {
-    /// The bytes of `root` and the name the root takes (private: a host path is shown locally, never exported).
+    /// The bytes of `root`, and its name.
     ///
     /// # Errors
     /// What opening it fails with (`NotFound`, the host's I/O error, `InvalidArg` for a spec this surface does not
     /// open).
-    fn open(&self, root: &RootSpec) -> Result<(Source, String), Error>;
+    fn open(&self, root: &RootSpec) -> Result<Opened, Error>;
+
+    /// The factory image of the firmware in `image`, a phone's flash image, where this host keeps one: it tells the files
+    /// the phone came with.
+    fn factory_of(&self, image: &[u8]) -> Option<Vec<u8>> {
+        let _ = image;
+        None
+    }
 }
 
 /// The events callback: natively it may be called from the core's worker threads, so it must be `Send`.
@@ -69,20 +83,34 @@ pub type EventFn<'a> = dyn FnMut(Event) + Send + 'a;
 #[cfg(target_arch = "wasm32")]
 pub type EventFn<'a> = dyn FnMut(Event) + 'a;
 
-/// What of a node is withheld at the boundary: ranges of its bytes with their class and why (`0..u64::MAX` for all of
-/// it), and a die's inspection when it is one.
-#[derive(Debug, Default)]
-struct UnitData {
-    ranges: Vec<(Range<u64>, Privacy, String)>,
-    die: Option<Arc<Inspection>>,
-}
-
 /// Answers requests over one session. `Send + Sync` natively: a surface may run several requests at once from several
 /// threads (an `OpCtx` stays with one thread).
 pub struct Server {
     session: Session,
     opener: Box<dyn Opener>,
-    unit: Mutex<BTreeMap<NodeId, Arc<UnitData>>>,
+    /// The files of the flash images asked about.
+    files: Mutex<BTreeMap<NodeId, Arc<PhoneFiles>>>,
+    /// The last flash images read for their records and structure.
+    images: Mutex<Vec<(NodeId, Arc<Image>)>>,
+}
+
+/// The flash images kept read: the one looked at, and one beside it.
+const IMAGES_KEPT: usize = 2;
+
+/// The most bytes whose structure one [`Request::Structure`] answers.
+const MAX_STRUCTURE: u64 = 0x1_0000;
+
+/// Where a node is in a phone's flash image.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct InPhone {
+    /// The image's node.
+    image: NodeId,
+    /// The node is in one of the stores a person's files are in, not in the permanent memory's records.
+    files: bool,
+}
+
+fn locked<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl std::fmt::Debug for Server {
@@ -162,15 +190,6 @@ fn range_dto(r: &Range<u64>) -> ByteRange {
     ByteRange::new(r.start, r.end)
 }
 
-/// A key's state, never a key (`recovered:anchor4`, `required`, …).
-pub(crate) fn key_state(k: &KeyState) -> String {
-    match k {
-        KeyState::Recovered(m) => format!("{}:{}", k.id(), m.id()),
-        KeyState::NotRecovered { tried } => format!("{} ({} tried)", k.id(), count(tried.len(), "method")),
-        _ => k.id().to_owned(),
-    }
-}
-
 /// An outcome as the protocol carries it: total over the core's variant list, the `Unknown` magic left out (it is the
 /// node's own first bytes, private).
 #[must_use]
@@ -238,16 +257,6 @@ fn facet(k: FacetKind) -> FacetDto {
     }
 }
 
-/// A verdict as the protocol carries it: a node's integrity check's and a die check's.
-pub(crate) fn verdict(v: Verdict) -> VerdictDto {
-    match v {
-        Verdict::Pass => VerdictDto::Pass,
-        Verdict::Fail => VerdictDto::Fail,
-        Verdict::NotApplicable => VerdictDto::NotApplicable,
-        Verdict::Unverifiable => VerdictDto::Unverifiable,
-    }
-}
-
 /// Every facet kind, from the core's list.
 fn all_facets() -> Vec<FacetKind> {
     macro_rules! all {
@@ -267,6 +276,14 @@ fn file_name(name: &str, range: Option<(u64, u64)>) -> String {
     }
 }
 
+fn structure_of(path: &str, range: ByteRange, spans: Vec<HexSpan>) -> Structure {
+    Structure {
+        path: path.to_owned(),
+        range,
+        spans,
+    }
+}
+
 impl Server {
     /// A server over `session`, opening roots through `opener`.
     #[must_use]
@@ -274,7 +291,8 @@ impl Server {
         Server {
             session,
             opener,
-            unit: Mutex::new(BTreeMap::new()),
+            files: Mutex::new(BTreeMap::new()),
+            images: Mutex::new(Vec::new()),
         }
     }
 
@@ -338,7 +356,7 @@ impl Server {
                 terminal: Terminal::Err(ErrorDoc {
                     status: status(e.status()),
                     message: e.to_string(),
-                    path: req.path().map(str::to_owned),
+                    path: req.path().filter(|p| !self.names_a_file(p)).map(str::to_owned),
                     diagnostics: dtos,
                 }),
                 data: Vec::new(),
@@ -346,65 +364,265 @@ impl Server {
         }
     }
 
+    /// `req`'s body, and the bytes of one that carries any.
     fn run(&self, req: &Request, cx: &OpCtx<'_>, fwd: &Forward<'_, '_>) -> Result<(Body, Vec<Vec<u8>>), Error> {
-        let none = Vec::new;
-        match req {
-            Request::Capabilities => Ok((Body::Capabilities(self.capabilities()), none())),
-            Request::Open { root } => {
-                let (src, name) = self.opener.open(root)?;
-                let n = self.session.open_source(src, &name, cx)?;
-                Ok((Body::Node(Box::new(self.record(n, true, cx)?)), none()))
+        let body = match req {
+            Request::Read { path, range } => return self.read(path, *range, cx),
+            Request::SaveAll { path, prebuilt } => return self.save_all(path, *prebuilt, cx),
+            Request::Export { path, range } => return self.export(path, *range, cx, fwd),
+            Request::Capabilities => Body::Capabilities(self.capabilities()),
+            Request::Open { root } => self.open(root, cx)?,
+            Request::Close { path } => self.close(path, cx)?,
+            Request::Info { path } => self.info(path, cx)?,
+            Request::Children { path, page } => self.children(path, *page, cx)?,
+            Request::Identify { path } => self.identify(path, cx)?,
+            Request::Die { path } => self.die(path, cx)?,
+            Request::Files { path } => self.files(path, cx)?,
+            Request::Records { path } => self.records(path, cx)?,
+            Request::Structure { path, range } => self.structure(path, *range, cx)?,
+            Request::Compare { a, b } => self.compare(a, b, cx)?,
+        };
+        Ok((body, Vec::new()))
+    }
+
+    fn open(&self, root: &RootSpec, cx: &OpCtx<'_>) -> Result<Body, Error> {
+        let opened = self.opener.open(root)?;
+        let n = self.session.open_source(opened.source, &opened.name, cx)?;
+        Ok(Body::Node(Box::new(self.record(n, true, cx)?)))
+    }
+
+    fn close(&self, path: &str, cx: &OpCtx<'_>) -> Result<Body, Error> {
+        let n = self.session.resolve(path, cx)?;
+        self.session.close(n)?;
+        locked(&self.files).clear();
+        locked(&self.images).clear();
+        Ok(Body::Ack)
+    }
+
+    fn info(&self, path: &str, cx: &OpCtx<'_>) -> Result<Body, Error> {
+        let n = self.session.resolve(path, cx)?;
+        Ok(Body::Node(Box::new(self.record(n, true, cx)?)))
+    }
+
+    fn identify(&self, path: &str, cx: &OpCtx<'_>) -> Result<Body, Error> {
+        let n = self.session.resolve(path, cx)?;
+        let record = crate::identify::record(&self.session, n, path, cx)?;
+        Ok(Body::Identify(Box::new(record)))
+    }
+
+    fn die(&self, path: &str, cx: &OpCtx<'_>) -> Result<Body, Error> {
+        let n = self.session.resolve(path, cx)?;
+        let mut report = None;
+        if let Some(src) = &self.session.node(n)?.source {
+            // its header first: the rest is read for an image alone
+            let mut head = [0u8; McuHeader::LEN];
+            let len = src.read_at(0, &mut head)?;
+            let looks = McuHeader::parse(head.get(..len).unwrap_or_default())
+                .is_some_and(|h| h.has_peak() || h.entry_word >> 24 == 0xEA);
+            if looks {
+                report = inspect(&crate::package::bytes(&self.session, n)?);
             }
-            Request::Close { path } => {
-                let n = self.session.resolve(path, cx)?;
-                self.session.close(n)?;
-                self.unit.lock().unwrap_or_else(PoisonError::into_inner).clear();
-                Ok((Body::Ack, none()))
-            }
-            Request::Info { path } => {
-                let n = self.session.resolve(path, cx)?;
-                Ok((Body::Node(Box::new(self.record(n, true, cx)?)), none()))
-            }
-            Request::Children { path, page } => {
-                let n = self.session.resolve(path, cx)?;
-                let p = self
-                    .session
-                    .children_page(n, page.offset, page.limit.min(MAX_CHILDREN), cx)?;
-                let mut records = Vec::with_capacity(p.ids.len());
-                for k in p.ids.iter() {
-                    records.push(self.record(*k, false, cx)?);
-                }
-                Ok((
-                    Body::Listing(Listing {
-                        path: path.clone(),
-                        total: p.total,
-                        offset: p.offset,
-                        records,
-                    }),
-                    none(),
-                ))
-            }
-            Request::Read { path, range, reveal } => self.read(path, *range, *reveal, cx),
-            Request::Identify { path } => {
-                let n = self.session.resolve(path, cx)?;
-                Ok((
-                    Body::Identify(Box::new(crate::identify::record(&self.session, n, path, cx)?)),
-                    none(),
-                ))
-            }
-            Request::Die { path } => {
-                let n = self.session.resolve(path, cx)?;
-                match &self.unit_data(n, cx)?.die {
-                    Some(i) => Ok((Body::Die(Box::new(i.report.clone())), none())),
-                    None => Err(Error::Unsupported {
-                        format: None,
-                        what: "not a DCT-4 MCU image or die".into(),
-                        missing_feature: None,
-                    }),
-                }
-            }
-            Request::Export { path, range, reveal } => self.export(path, *range, *reveal, cx, fwd),
         }
+        match report {
+            Some(r) => Ok(Body::Die(Box::new(r))),
+            None => Err(Error::Unsupported {
+                format: None,
+                what: "not a DCT-4 MCU image or die".into(),
+                missing_feature: None,
+            }),
+        }
+    }
+
+    /// A page of the children of `path`.
+    fn children(&self, path: &str, page: Page, cx: &OpCtx<'_>) -> Result<Body, Error> {
+        let n = self.session.resolve(path, cx)?;
+        let p = self
+            .session
+            .children_page(n, page.offset, page.limit.min(MAX_CHILDREN), cx)?;
+        let mut records = Vec::with_capacity(p.ids.len());
+        for k in p.ids.iter() {
+            records.push(self.record(*k, false, cx)?);
+        }
+        Ok(Body::Listing(Listing {
+            path: path.to_owned(),
+            total: p.total,
+            offset: p.offset,
+            records,
+        }))
+    }
+
+    /// The files of the flash image at `path`.
+    fn files(&self, path: &str, cx: &OpCtx<'_>) -> Result<Body, Error> {
+        let n = self.session.resolve(path, cx)?;
+        Ok(Body::Files(Box::new((*self.phone_files(n, cx)?).clone())))
+    }
+
+    /// The flash image `n`, read once for what is asked of it.
+    fn image(&self, n: NodeId) -> Result<Arc<Image>, Error> {
+        if let Some((_, i)) = locked(&self.images).iter().find(|(k, _)| *k == n) {
+            return Ok(Arc::clone(i));
+        }
+        let image = Arc::new(Image::read(crate::package::bytes(&self.session, n)?)?);
+        let mut kept = locked(&self.images);
+        kept.truncate(IMAGES_KEPT.saturating_sub(1));
+        kept.insert(0, (n, Arc::clone(&image)));
+        Ok(image)
+    }
+
+    /// The records and pages of the flash image at `path`.
+    fn records(&self, path: &str, cx: &OpCtx<'_>) -> Result<Body, Error> {
+        let n = self.session.resolve(path, cx)?;
+        let table = phone::records(&*self.image(n)?, self.session.path_of(n)?.as_str());
+        Ok(Body::Records(Box::new(table)))
+    }
+
+    /// The flash image `b` held against `a`.
+    fn compare(&self, a: &str, b: &str, cx: &OpCtx<'_>) -> Result<Body, Error> {
+        let (x, y) = (self.session.resolve(a, cx)?, self.session.resolve(b, cx)?);
+        let (image_a, image_b) = (self.image(x)?, self.image(y)?);
+        let report = phone::compare(
+            &Side {
+                image: &image_a,
+                path: a,
+            },
+            &Side {
+                image: &image_b,
+                path: b,
+            },
+        );
+        Ok(Body::Compare(Box::new(report)))
+    }
+
+    /// What `range` of the node at `path` is made of: a flash image, or one of its records.
+    fn structure(&self, path: &str, range: ByteRange, cx: &OpCtx<'_>) -> Result<Body, Error> {
+        let n = self.session.resolve(path, cx)?;
+        let node = self.session.node(n)?;
+        // a record is a window of its image: what is known of it is the image's, at its place
+        let (image, from) = match (self.in_phone(n, cx)?, &node.origin) {
+            (Some(p), Origin::Window { offset, .. }) if !p.files => (p.image, *offset),
+            (None, _) => (n, 0),
+            _ => return Ok(Body::Structure(structure_of(path, range, Vec::new()))),
+        };
+        let size = node.source.as_ref().map_or(0, |s| s.len());
+        let start = range.start.min(size);
+        let end = range.end.min(size).min(start.saturating_add(MAX_STRUCTURE));
+        let want = start.saturating_add(from)..end.saturating_add(from);
+        let whole = from..size.saturating_add(from);
+        let mut spans = self.image(image)?.structure(want);
+        for s in &mut spans {
+            // the runs round a record are not its own
+            s.range = ByteRange::new(
+                s.range.start.clamp(whole.start, whole.end).saturating_sub(from),
+                s.range.end.clamp(whole.start, whole.end).saturating_sub(from),
+            );
+        }
+        spans.retain(|s| !s.range.is_empty());
+        Ok(Body::Structure(structure_of(path, range, spans)))
+    }
+
+    /// Where `n` is in a phone's flash image: the nearest view of a store above it, or itself.
+    fn in_phone(&self, n: NodeId, cx: &OpCtx<'_>) -> Result<Option<InPhone>, Error> {
+        let mut at = Some(n);
+        while let Some(id) = at {
+            let node = self.session.node(id)?;
+            if node.kind == NodeKind::View
+                && let Some(image) = node.parent
+                && let view = node.name.to_string()
+                && let view = view.strip_prefix('@').unwrap_or_default()
+                && let view = view.split_once(':').map_or(view, |(v, _)| v)
+                && let Some(files) = [(phone::FM, true), (phone::CNT, true), (phone::PMM, false)]
+                    .iter()
+                    .find(|(v, _)| view == *v)
+                    .map(|(_, files)| *files)
+                && self
+                    .session
+                    .interpretation(image, cx)?
+                    .is_some_and(|c| c.format == phone::DCT4_NOR)
+            {
+                return Ok(Some(InPhone { image, files }));
+            }
+            at = node.parent;
+        }
+        Ok(None)
+    }
+
+    /// Whether `path` goes on into a store of a person's phone, where its steps are the person's names: such a path is
+    /// left out of errors and diagnostics, which a log keeps.
+    fn names_a_file(&self, path: &str) -> bool {
+        [phone::FM, phone::CNT].iter().any(|v| {
+            let Some((_, rest)) = path.split_once(phone::view_path("", v, None).as_str()) else {
+                return false;
+            };
+            // past the view's argument
+            let rest = match rest.strip_prefix(':') {
+                Some(arg) => arg.find(['/', '!']).and_then(|at| arg.get(at..)).unwrap_or_default(),
+                None => rest,
+            };
+            rest.starts_with(['/', '!']) && rest.len() > 2
+        })
+    }
+
+    /// The files of the flash image `n` (kept for the next request), marked with those its phone came with where
+    /// something says which they are.
+    fn phone_files(&self, n: NodeId, cx: &OpCtx<'_>) -> Result<Arc<PhoneFiles>, Error> {
+        if let Some(f) = locked(&self.files).get(&n) {
+            return Ok(Arc::clone(f));
+        }
+        let image = crate::package::bytes(&self.session, n)?;
+        let path = self.session.path_of(n)?;
+        let came_with = self.prebuilt(n, &image, cx);
+        let files = Arc::new(phone::files(&image, path.as_str(), came_with.as_ref())?);
+        locked(&self.files).insert(n, Arc::clone(&files));
+        Ok(files)
+    }
+
+    /// The files the phone of the flash image `n` came with: from the list its exported folder keeps beside the image
+    /// (`prebuilt.tsv` over `media/`), else from its build's factory image, where the host keeps one.
+    fn prebuilt(&self, n: NodeId, image: &[u8], cx: &OpCtx<'_>) -> Option<PrebuiltSet> {
+        let kept = self.session.path_of(n).ok().and_then(|p| {
+            let (folder, _) = p.as_str().rsplit_once('/')?;
+            let (phone, media) = folder.rsplit_once('/')?;
+            media
+                .eq_ignore_ascii_case("media")
+                .then(|| format!("{phone}/prebuilt.tsv"))
+        });
+        let list = kept.and_then(|p| {
+            // a folder opened by itself has none: no diagnostic for that
+            let quiet = ngfxe_fw_core::ctx::DefaultCtx::default();
+            let cx = OpCtx {
+                diags: quiet.ctx().diags,
+                ..*cx
+            };
+            let n = self.session.resolve(&p, &cx).ok()?;
+            let text = crate::package::bytes(&self.session, n).ok()?;
+            PrebuiltSet::from_tsv(std::str::from_utf8(&text).ok()?)
+        });
+        list.or_else(|| {
+            let factory = self.opener.factory_of(image)?;
+            Media::open(&factory).ok().map(|m| PrebuiltSet::of(&m))
+        })
+    }
+
+    fn save_all(&self, path: &str, prebuilt: bool, cx: &OpCtx<'_>) -> Result<(Body, Vec<Vec<u8>>), Error> {
+        let n = self.session.resolve(path, cx)?;
+        let image = crate::package::bytes(&self.session, n)?;
+        let came_with = self.prebuilt(n, &image, cx);
+        let zip = phone::archive(&image, came_with.as_ref(), prebuilt, |done, of| {
+            cx.checkpoint(Stage("phone.save"), done, Some(of))
+        })?;
+        let name = crate::package::last_segment(path);
+        let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
+        let sha256 = ngfxe_digest::Hex(&ngfxe_digest::sha256(&zip)).to_string();
+        Ok((
+            Body::Export(ExportBody {
+                path: path.to_owned(),
+                range: ByteRange::new(0, zip.len() as u64),
+                name: file_name(&format!("{stem} files.zip"), None),
+                time: None,
+                sha256,
+            }),
+            vec![zip],
+        ))
     }
 
     fn diagnostic(&self, d: &Diagnostic) -> DiagnosticDto {
@@ -416,9 +634,15 @@ impl Server {
                 .span
                 .as_ref()
                 .and_then(|s| self.session.path_of(s.node).ok())
-                .map(|p| p.as_str().to_owned()),
+                .map(|p| p.as_str().to_owned())
+                .filter(|p| !self.names_a_file(p)),
             range: d.span.as_ref().map(|s| range_dto(&s.range)),
-            notes: d.notes.iter().map(|n| n.to_string()).collect(),
+            notes: d
+                .notes
+                .iter()
+                .map(|n| n.to_string())
+                .filter(|n| !self.names_a_file(n))
+                .collect(),
         }
     }
 
@@ -447,8 +671,15 @@ impl Server {
     fn record(&self, n: NodeId, force: bool, cx: &OpCtx<'_>) -> Result<NodeRecord, Error> {
         let node = self.session.node(n)?;
         let known = force || self.session.outcome_if_known(n)?.is_some();
-        let info = if known {
-            let i = self.session.info(n, cx)?;
+        let info = known.then(|| self.session.info(n, cx)).transpose()?;
+        let format = info.as_ref().and_then(|i| i.format.as_ref()).map(|c| c.format);
+        // a phone's own data: whatever is in its stores, a `.pm` file, a flat PMM
+        let class = if matches!(format, Some(PM_FILE | PMM_PAGES)) || self.in_phone(n, cx)?.is_some() {
+            node.privacy.max(Privacy::UnitData)
+        } else {
+            node.privacy
+        };
+        let info = if let Some(i) = info {
             let facets = all_facets().into_iter().filter(|k| i.facets.contains(*k));
             Some(NodeInfoDto {
                 format: i.format.as_ref().map(|c| FormatDto {
@@ -473,7 +704,7 @@ impl Server {
                 } else {
                     None
                 },
-                privacy: privacy(i.node.privacy),
+                privacy: privacy(class),
             })
         } else {
             None
@@ -537,124 +768,14 @@ impl Server {
                 NodeKind::Alias => NodeKindDto::Alias,
             },
             size: node.source.as_ref().map(|s| s.len()),
-            privacy: privacy(node.privacy),
+            privacy: privacy(class),
             origin,
             depth: node.depth,
             info,
         })
     }
 
-    /// What of node `n` is withheld at the boundary (cached per node): unit data masked unless a request reveals the
-    /// node; secrets always.
-    fn unit_data(&self, n: NodeId, cx: &OpCtx<'_>) -> Result<Arc<UnitData>, Error> {
-        if let Some(u) = self.unit.lock().unwrap_or_else(PoisonError::into_inner).get(&n) {
-            return Ok(Arc::clone(u));
-        }
-        let node = self.session.node(n)?;
-        let format = self.session.interpretation(n, cx)?.map(|c| c.format);
-        let whole = |class, why: &str| UnitData {
-            ranges: vec![(0..u64::MAX, class, String::from(why))],
-            die: None,
-        };
-        let psw = node
-            .name
-            .to_string()
-            .rsplit('.')
-            .next()
-            .is_some_and(|e| e.eq_ignore_ascii_case("psw"));
-        let u = match (format, &node.source) {
-            (_, None) => UnitData::default(),
-            (Some(PM_FILE), _) => whole(Privacy::UnitData, "a .pm file: per-unit values"),
-            (Some(PMM_PAGES), _) => whole(Privacy::UnitData, "a flat PMM: record data"),
-            (_, _) if psw => whole(Privacy::Secret, "a .psw list: IMEIs and security codes (secret)"),
-            (Some(NFP_HEADER), _) => {
-                let text = crate::package::bytes(&self.session, n)?;
-                match ngfxe_fmt_dp::nfp::password_values(&text) {
-                    Some(v) => UnitData {
-                        ranges: v
-                            .into_iter()
-                            .map(|r| {
-                                (
-                                    r.start as u64..r.end as u64,
-                                    Privacy::Secret,
-                                    String::from("the NFP header's password (secret)"),
-                                )
-                            })
-                            .collect(),
-                        die: None,
-                    },
-                    None => whole(
-                        Privacy::Secret,
-                        "an NFP header this rule cannot walk: its password (secret)",
-                    ),
-                }
-            }
-            (_, Some(src)) => {
-                let mut head = [0u8; McuHeader::LEN];
-                let n_head = src.read_at(0, &mut head)?;
-                let looks = McuHeader::parse(head.get(..n_head).unwrap_or_default())
-                    .is_some_and(|h| h.has_peak() || h.entry_word >> 24 == 0xEA);
-                match looks.then(|| crate::package::bytes(&self.session, n)).transpose()? {
-                    Some(bytes) => match inspect(&bytes) {
-                        Some(i) => UnitData {
-                            ranges: i
-                                .unit_data
-                                .iter()
-                                .map(|r| (r.range.clone(), Privacy::UnitData, r.why.clone()))
-                                .collect(),
-                            die: Some(Arc::new(i)),
-                        },
-                        None => UnitData::default(),
-                    },
-                    None => UnitData::default(),
-                }
-            }
-        };
-        let u = Arc::new(u);
-        self.unit
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(n, Arc::clone(&u));
-        Ok(u)
-    }
-
-    /// Masks what of node `n` is withheld in `buf` (its bytes `at..at + buf.len()`): secret always, unit data unless
-    /// `reveal`; the ranges masked.
-    fn mask(&self, n: NodeId, at: u64, buf: &mut [u8], reveal: bool, cx: &OpCtx<'_>) -> Result<Vec<Masked>, Error> {
-        if buf.is_empty() {
-            return Ok(Vec::new());
-        }
-        let window = at..at.saturating_add(buf.len() as u64);
-        let u = self.unit_data(n, cx)?;
-        let mut out = Vec::new();
-        for (r, class, why) in &u.ranges {
-            if reveal && *class == Privacy::UnitData {
-                continue;
-            }
-            let s = r.start.max(window.start);
-            let e = r.end.min(window.end);
-            if s >= e {
-                continue;
-            }
-            let (Ok(a), Ok(b)) = (
-                usize::try_from(s.saturating_sub(at)),
-                usize::try_from(e.saturating_sub(at)),
-            ) else {
-                continue;
-            };
-            if let Some(dst) = buf.get_mut(a..b) {
-                dst.fill(0);
-            }
-            out.push(Masked {
-                range: ByteRange::new(s, e),
-                class: privacy(*class),
-                why: why.clone(),
-            });
-        }
-        Ok(out)
-    }
-
-    fn read(&self, path: &str, range: ByteRange, reveal: bool, cx: &OpCtx<'_>) -> Result<(Body, Vec<Vec<u8>>), Error> {
+    fn read(&self, path: &str, range: ByteRange, cx: &OpCtx<'_>) -> Result<(Body, Vec<Vec<u8>>), Error> {
         let n = self.session.resolve(path, cx)?;
         let node = self.session.node(n)?;
         let src = node.source.as_ref().ok_or(Error::InvalidArg {
@@ -677,14 +798,12 @@ impl Server {
             }
             at = run_end;
         }
-        let masked = self.mask(n, start, &mut buf, reveal, cx)?;
         Ok((
             Body::Read(ReadBody {
                 path: path.to_owned(),
                 range: ByteRange::new(start, end),
                 size,
                 holes,
-                masked,
             }),
             vec![buf],
         ))
@@ -694,7 +813,6 @@ impl Server {
         &self,
         path: &str,
         range: Option<ByteRange>,
-        reveal: bool,
         cx: &OpCtx<'_>,
         fwd: &Forward<'_, '_>,
     ) -> Result<(Body, Vec<Vec<u8>>), Error> {
@@ -725,10 +843,20 @@ impl Server {
             done = done.saturating_add(step);
             cx.checkpoint(stage, done, Some(total))?;
         }
-        let masked = self.mask(n, r.start, &mut out, reveal, cx)?;
-        let name = file_name(
-            crate::package::last_segment(node.path.as_str()),
-            range.map(|_| (r.start, r.end)),
+        // a phone's file has a name and a time of its own
+        let file = match self.in_phone(n, cx)? {
+            Some(p) if p.files && range.is_none() => {
+                let files = self.phone_files(p.image, cx)?;
+                files.files.iter().find(|f| f.path == node.path.as_str()).cloned()
+            }
+            _ => None,
+        };
+        let name = file.as_ref().map_or_else(
+            || {
+                let node = crate::package::last_segment(node.path.as_str());
+                file_name(node, range.map(|_| (r.start, r.end)))
+            },
+            |f| f.save_as.clone(),
         );
         let sha256 = ngfxe_digest::Hex(&ngfxe_digest::sha256(&out)).to_string();
         Ok((
@@ -736,8 +864,8 @@ impl Server {
                 path: path.to_owned(),
                 range: ByteRange::new(r.start, r.end),
                 name,
+                time: file.and_then(|f| f.time),
                 sha256,
-                masked,
             }),
             vec![out],
         ))

@@ -17,9 +17,10 @@
 //!   [`FRAME_EVERY_US`]); sound to the audio worklet's port ([`Host::pcm`]), flushed on a pause and a restore; status
 //!   four times a second or on a change; the lights' report while they change, at most every 20 ms (`lights`); the
 //!   session's lines to the page and to `session.log`.
-//! - Kept state: the die's changed 64 KiB blocks (found against a copy) and `rtc.txt`, written synchronously
-//!   ([`Host::persist`]) every 10 s of wall time, at a pause, at power-off and at close: what a power cut at that step
-//!   would leave. Snapshots, screenshots and the logs go to the folder in order through the keeper ([`Host::job`]); a
+//! - Kept state: the die's changed 64 KiB blocks (found against a copy), the SIM card and the clock, given to the host as
+//!   one ([`Host::persist`]) every 10 s of wall time, at a pause, at power-off and at close: what a power cut at that step
+//!   would leave. A refusal, of it or of any other file, is said once (`keep`). While the phone's files are open, the same blocks go to their reader ([`Host::files`], `files`).
+//!   Snapshots, screenshots and the logs go to the folder in order through the keeper ([`Host::job`]); a
 //!   screenshot and a snapshot also download at once ([`Host::download`]).
 //! - The timeline (`census`): a row every tenth of a second of wall time and the sound's gaps a listener hears, in the
 //!   counters' report ([`CoreStats`]'s `rows` and `gaps`).
@@ -56,6 +57,7 @@
 mod card;
 mod census;
 mod events;
+mod files;
 mod frame;
 mod host;
 mod internet;
@@ -64,6 +66,7 @@ mod lights;
 mod live;
 mod ota;
 mod pc;
+mod ports;
 mod snapshots;
 mod sounds;
 mod status;
@@ -71,10 +74,14 @@ pub mod takes;
 mod uses;
 mod vibra;
 
-pub use self::host::{FrameHeader, Host, Job, Makings, Persist};
+pub use self::files::{FilesFeed, Flash};
+pub use self::host::{FrameHeader, Given, Host, Job, Makings, Persist};
+#[cfg(target_arch = "wasm32")]
+pub use self::keep::last_changes_not_kept;
 pub use self::live::{Live, OwnScene, OwnSceneChoice, picture_unread};
 pub use self::ota::KeptSuite;
 pub use self::pc::{Far, PcIn, PcOut};
+pub use self::ports::Ports;
 pub use self::uses::{CAMERA_IDLE_US, CAMERA_PICTURES, CAMERA_WINDOW_US, MIC_IDLE_US, MIC_SETTLE_US, Uses};
 pub use ngfxe_app_proto::protocol::AudioGap;
 
@@ -101,7 +108,7 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_host::pace::{PaceRule, Pacer};
 use ngfxe_hostlink::frontend::guest_of;
 use ngfxe_hostlink::links::PUMP;
-use ngfxe_hostlink::{Endpoint, Links, PcCable};
+use ngfxe_hostlink::{Links, Opens, SliceAsk};
 
 use crate::dsp;
 
@@ -186,6 +193,9 @@ pub struct Launch {
     pub dir: String,
     /// The kept die's and backup domain's paths, when the state is kept.
     pub keep: Option<(String, String)>,
+    /// The folder's die is the one the phone starts from, or the host writes it whole as the phone opens. Else the first
+    /// write of the kept state is of the whole die.
+    pub as_kept: bool,
     /// A replay log's path for this session, when one is kept.
     pub replay: Option<String>,
     /// The snapshots the folder holds, oldest first (Load the last snapshot).
@@ -218,6 +228,8 @@ pub struct Launch {
     /// again to the operator's server before the first slice, whether or not the phone restores a snapshot, since the
     /// server's suites are in none.
     pub ota: Vec<KeptSuite>,
+    /// The PC tools' links it starts with.
+    pub ports: Ports,
 }
 
 /// The `--keys` default hold is 3 M steps; a plug is one press, toggling the accessory its key carries at its connector
@@ -239,13 +251,19 @@ fn edge_command(face: &Face, e: KeyEdge) -> Option<Command> {
 }
 
 /// A running phone, its host links' far ends a tool's endpoint `E` and the PC's side.
-pub struct Phone<E: Endpoint> {
+pub struct Phone<E: Opens> {
     s: Box<Session>,
     face: Face,
     dir: String,
     input: Input,
     pacer: Pacer,
     links: Links<Far<E>>,
+    /// The PC tools' links: what the person asked for, and the ones still opening.
+    ports: ports::ToolPorts<E>,
+    /// The firmware has reset the phone by itself: it starts again from its kept memory.
+    reset: bool,
+    /// The guest tick at which a PC last told the phone something, over the cable or infrared.
+    told_at: Option<u64>,
     /// The PC module has work, or was just given some: the next slice exchanges with it ([`Host::pc`]).
     pc_awake: bool,
     fast: bool,
@@ -309,25 +327,26 @@ pub struct Phone<E: Endpoint> {
     trace_ports: bool,
     /// The suites offered over the air and not answered yet (`ota`).
     offers: ota::Offers,
+    /// The die's other media as last kept (the 6230's NAND).
+    beside: crate::kept::Beside,
+    /// The reader of the phone's files, while they are open (`files`).
+    files: Option<files::Watch>,
 }
+
+/// A phone this young is still starting, microseconds of its own time.
+const STARTING_US: u64 = 30_000_000;
 
 /// The firmware trace transport's message ports whose traffic a host may leave out of the log: `0xED`/`0xEE`, some 200
 /// lines a second of a running phone (96 % of a session log's lines).
 pub const TRACE_PORTS: [u8; 2] = [0xED, 0xEE];
 
-impl<E: Endpoint> Phone<E> {
-    /// Opens the session and starts the phone, posting its first frame and status. `endpoints` are the host links'
-    /// (FBUS, IrDA), already listening where `listening` says (the session prints the links' lines, or refuses, as
-    /// `ngfxe run` does). The PC's side of each far end is the cable lent to the PC's module.
+impl<E: Opens> Phone<E> {
+    /// Opens the session and starts the phone, posting its first frame and status, then opens the PC tools' links it was
+    /// launched with (`ports`), which never holds the phone up.
     ///
     /// # Errors
     /// The session's refusal: the lines it printed, then its refusal's (the window shows them).
-    pub fn open<H: Host>(
-        launch: Launch,
-        endpoints: [Option<E>; 2],
-        listening: ngfxe_hostlink::links::Listening,
-        h: &mut H,
-    ) -> Result<Phone<E>, Vec<String>> {
+    pub fn open<H: Host>(launch: Launch, h: &mut H) -> Result<Phone<E>, Vec<String>> {
         let Launch {
             mut options,
             mut inputs,
@@ -335,6 +354,7 @@ impl<E: Endpoint> Phone<E> {
             map,
             dir,
             keep,
+            as_kept,
             replay,
             snapshots,
             sound,
@@ -345,6 +365,7 @@ impl<E: Endpoint> Phone<E> {
             takes: folder_takes,
             sounds_kept,
             ota: kept,
+            ports: wanted,
         } = launch;
         // every window's phone keeps a rewind ring unless its options name one, so a failure leaves a capture to start
         // from; LLE mode's captures are marked with their mode
@@ -355,7 +376,6 @@ impl<E: Endpoint> Phone<E> {
                 ngfxe_emu_proto::common::HostPath(format!("{dir}/snapshots/rewind{}.snap", dsp::mark(&dsp_choice)));
         }
         options.run.interactive = true;
-        inputs.listening = listening;
         // the built-in sounds: given by the host that can
         inputs.sounds = h.sounds_given();
         let mut s = match Session::open(options.clone(), inputs) {
@@ -385,21 +405,17 @@ impl<E: Endpoint> Phone<E> {
         let internet = s.options().net.cell.mms_on();
         let offered = offers.again(&mut s, kept, internet);
         let hz = s.machine_hz();
-        // each link's far end: the tool's endpoint the session listens with, and the cable lent to the PC's own module
-        let endpoints = {
-            let [f, i] = endpoints;
-            [
-                f.map(|e| Far::with(Some(e), PcCable::new("FBUS"))),
-                i.map(|e| Far::with(Some(e), PcCable::new("IrDA"))),
-            ]
-        };
-        let links = Links::with(endpoints, options.links.link_log, options.outputs.quiet, hz);
+        // no link yet: each joins the session once it listens, a tool's or the PC's own
+        let links = Links::with([None, None], wanted.log, options.outputs.quiet, hz);
         let mut p = Phone {
             input: Input::new(&face.name_refs(), &face.kinds, map),
             face,
             dir,
             pacer: Pacer::new(PaceRule::WINDOW, 1_000_000),
             links,
+            ports: ports::ToolPorts::new(&wanted),
+            reset: false,
+            told_at: None,
             pc_awake: false,
             fast: false,
             paused: false,
@@ -414,7 +430,7 @@ impl<E: Endpoint> Phone<E> {
             pcm_out: Vec::with_capacity(4_096),
             pcm_first: 0,
             vibra_said: vibra::VibraSaid::default(),
-            kept: Kept::new(keep, xlat_profiles, h.wall_us(), h.unix()),
+            kept: Kept::new(keep, xlat_profiles, (h.wall_us(), h.unix()), as_kept),
             frame: FrameOut::default(),
             last_status: PhoneStatus::default(),
             last_status_at: 0,
@@ -445,6 +461,8 @@ impl<E: Endpoint> Phone<E> {
             tl: Box::default(),
             trace_ports: true,
             offers,
+            beside: crate::kept::Beside::default(),
+            files: None,
             s,
         };
         p.s.keep_live_inputs(p.live.media_kept());
@@ -461,6 +479,9 @@ impl<E: Endpoint> Phone<E> {
         p.publish_frame(h, Show::Always);
         p.set_state(h, PhoneState::Running);
         p.publish_status(h, true);
+        if wanted.listen.iter().any(|l| !l.is_empty()) {
+            p.set_links(wanted.listen, wanted.log, h);
+        }
         Ok(p)
     }
 
@@ -785,6 +806,7 @@ impl<E: Endpoint> Phone<E> {
                 self.set_paused(p, h);
             }
             PhoneCmd::RunFor(ms) => self.run_for(ms, h),
+            PhoneCmd::Links { listen, log } => self.set_links(listen, log, h),
             PhoneCmd::FullSpeed(f) => {
                 self.fast = f;
                 self.anchor(h);
@@ -895,6 +917,7 @@ impl<E: Endpoint> Phone<E> {
             let steps = self.s.steps();
             self.log(h, vec![format!("restored  {path} at step {steps} (the window)")]);
             Self::notice(h, Notice::info("Snapshot loaded"));
+            self.files_restored(h);
         } else if let Some(b) = self.s.status().broken {
             self.set_state(h, PhoneState::Broken(b));
             self.ended = true;
@@ -915,7 +938,11 @@ impl<E: Endpoint> Phone<E> {
     pub fn step<H: Host>(&mut self, h: &mut H) -> Next {
         if self.closed || self.ended || self.paused {
             self.step_end = None;
-            return Next::Wait;
+            return self.paused_next(h);
+        }
+        self.open_links(h);
+        if let Some(next) = self.held(h) {
+            return next;
         }
         let start = h.wall_us();
         // the time since the step before ended: its yield's or its sleep's, and what the worker did meanwhile
@@ -937,10 +964,10 @@ impl<E: Endpoint> Phone<E> {
                 }
             }
         }
-        // the virtual PC answers at a link pump's pace, unpaced: 1 ms slices at full speed too; blocks made on a second
-        // worker come back between slices
+        // the links' slice first, at full speed too: a tool or ngfxe's own PC is answered at a link pump's pace; blocks
+        // made on a second worker come back between slices
         let makings = h.makings();
-        let budget = if self.pc_active() {
+        let budget = if self.links.plan(SliceAsk::default()).pump {
             PUMP
         } else if self.fast {
             GuestDuration::Steps(match makings {
@@ -949,8 +976,6 @@ impl<E: Endpoint> Phone<E> {
                 Makings::Away => SLICE_MAKER,
                 Makings::Waiting => SLICE_MAKING,
             })
-        } else if self.links.pacing() {
-            PUMP
         } else if makings == Makings::Waiting {
             GuestDuration::Micros(SLICE_MAKING_US)
         } else {
@@ -980,6 +1005,7 @@ impl<E: Endpoint> Phone<E> {
         }
         let mut wall = h.wall_us();
         let mut persisted = 0;
+        self.look_kept(h);
         if self.kept.due(wall) {
             self.persist(h, keep::PERIODIC);
             let now = h.wall_us();
@@ -987,6 +1013,7 @@ impl<E: Endpoint> Phone<E> {
             self.stats.parts.persist_us += persisted;
             wall = now;
         }
+        self.files_due(h);
         if wall.saturating_sub(self.last_stats_at) >= STATS_EVERY_US {
             self.last_stats_at = wall;
             self.publish_stats(h);
@@ -1034,8 +1061,7 @@ impl<E: Endpoint> Phone<E> {
             || self.paused
             || self.ended
             || self.closed
-            || self.pc_active()
-            || self.links.pacing()
+            || !self.links.plan(SliceAsk::default()).run_on
             || h.storage_waits())
             && h.makings() != Makings::Waiting
     }
@@ -1120,7 +1146,10 @@ impl<E: Endpoint> Phone<E> {
         self.publish_frame(h, Show::Due);
         self.stats.parts.frame_us += h.wall_us().saturating_sub(events);
         match stop {
+            // a reset the machine goes on from, which a PC's request brought: its warm start is not the phone's own
+            RunStop::Budget if self.reset => self.restart_after_reset(h),
             RunStop::Budget | RunStop::Paused | RunStop::Off | RunStop::Need(_) => {}
+            RunStop::Ended(_) if self.reset => self.restart_after_reset(h),
             RunStop::Ended(why) => {
                 self.s.end();
                 self.drain(h);
@@ -1133,9 +1162,9 @@ impl<E: Endpoint> Phone<E> {
                     RunEnd::ModelStop(w) | RunEnd::Halted(w) => w,
                 };
                 self.close_take(h);
+                self.ended = true;
                 self.persist(h, "power-off");
                 self.set_state(h, PhoneState::Ended(text));
-                self.ended = true;
             }
             RunStop::Broken(why) => {
                 self.set_state(h, PhoneState::Broken(why));
@@ -1168,12 +1197,41 @@ impl<E: Endpoint> Phone<E> {
         );
     }
 
+    /// Whether a PC told the phone something within the last second of its time.
+    fn told_lately(&self) -> bool {
+        self.told_at
+            .is_some_and(|t| self.s.tick().saturating_sub(t) <= self.s.machine_hz())
+    }
+
+    /// The firmware has reset the phone by itself, as it does at a request it cannot take: its memory is kept as it is
+    /// and the page starts the phone instance again, as the phone would have started. The machine's own warm start is
+    /// not used: it is not stable on every phone. One that resets as it starts, with nobody asking, would do so again: it
+    /// has failed.
+    fn restart_after_reset<H: Host>(&mut self, h: &mut H) {
+        let tool = self.told_lately();
+        let young = self.s.status().guest_us < STARTING_US;
+        self.s.end();
+        self.drain(h);
+        self.close_take(h);
+        self.persist(h, "reset");
+        self.set_state(
+            h,
+            if young && !tool {
+                PhoneState::Ended(String::from("the phone reset itself as it started"))
+            } else {
+                PhoneState::Reset { tool }
+            },
+        );
+        self.ended = true;
+    }
+
     fn publish_status<H: Host>(&mut self, h: &mut H, force: bool) {
         let mut st = phone_status(&self.s);
         st.speed_pct = self.pacer.speed_pct().unwrap_or(0);
         st.paused = self.paused;
         st.fast = self.fast;
         st.keys_down = self.input.down_bits();
+        st.links = self.links_view();
         // the live sources while the phone has them: the page's indicator
         self.live.say(&mut st);
         // the state not kept, while it is not: the bar's mark

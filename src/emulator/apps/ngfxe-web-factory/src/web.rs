@@ -21,7 +21,7 @@ thread_local! {
 }
 
 /// Reports a build's progress to its callback.
-fn tell(stage: &str, done: u32, of: u32) {
+pub(crate) fn tell(stage: &str, done: u32, of: u32) {
     PROGRESS.with(|p| {
         if let Some(f) = p.borrow().as_ref() {
             let _ = f.call3(
@@ -107,5 +107,22 @@ pub fn build(
     set(&o, "stamp", &Uint8Array::from(out.stamp.as_slice()).into());
     set(&o, "sha256", &JsValue::from_str(&out.sha256));
     set(&o, "reference", &JsValue::from_bool(out.reference));
+    #[cfg(feature = "tiku")]
+    set(&o, "media", &media(out.media));
     Ok(o)
+}
+
+/// The image's other media (`module::Output::media`) as an array of `{ rel, bytes }`, each path beside the die's
+/// (`<die id>/r<N>/final.nand`); empty for a die of one medium. With the family, `build`'s result carries it as
+/// `media` (its doc comment, which the glue keeps, stays today's).
+#[cfg(feature = "tiku")]
+fn media(m: Vec<(String, Vec<u8>)>) -> JsValue {
+    let out = js_sys::Array::new();
+    for (rel, bytes) in m {
+        let o = Object::new();
+        set(&o, "rel", &JsValue::from_str(&rel));
+        set(&o, "bytes", &Uint8Array::from(bytes.as_slice()).into());
+        out.push(&o);
+    }
+    out.into()
 }

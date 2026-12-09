@@ -55,6 +55,27 @@ fn poll_line(name: &str, m: &ngfxe_assembly::Assembled) {
     }
 }
 
+/// The held state `name`'s start for a class on the die at `die`: its snapshot's path, bytes and step, and the state's
+/// options (`prep::start`). Apart from [`exact`], whose frame would pass the stack-size lint's 16 KiB with it.
+///
+/// # Errors
+///
+/// As `prep::start`; the snapshot unreadable or not a D4SN.
+fn held_start(
+    all: &Classes,
+    name: &str,
+    die: &std::path::Path,
+    cache: &std::path::Path,
+    scene: &std::path::Path,
+    ngfxe: Option<&std::path::Path>,
+) -> Result<(PathBuf, Vec<u8>, u64, Vec<String>), String> {
+    let s = prep::start(all, name, die, cache, scene, ngfxe, |l| println!("  {l}"))?;
+    let bytes = std::fs::read(&s.snap).map_err(|e| format!("{}: {e}", s.snap.display()))?;
+    let info = ngfxe_emu_state::d4sn::read_header(&bytes, "the held snapshot")
+        .map_err(|e| format!("{}: {}", s.snap.display(), e.why))?;
+    Ok((s.snap, bytes, info.steps, s.args))
+}
+
 /// `exact`: `Ok(true)` when every class's every point is the same.
 ///
 /// # Errors
@@ -102,15 +123,9 @@ pub(crate) fn exact(ask: &Ask) -> Result<bool, String> {
         let mut args = c.args.clone();
         let mut start: Option<(PathBuf, Vec<u8>, u64)> = None;
         if let Some(h) = &c.held {
-            let state = &all.held[h];
-            let snap = prep::held_snapshot(state, &die_path, &cache, &scene, ask.ngfxe.as_deref(), |l| {
-                println!("  {l}")
-            })?;
-            let bytes = std::fs::read(&snap).map_err(|e| format!("{}: {e}", snap.display()))?;
-            let info = ngfxe_emu_state::d4sn::read_header(&bytes, "the held snapshot")
-                .map_err(|e| format!("{}: {}", snap.display(), e.why))?;
-            args.extend(held::expand(&state.args, &scene));
-            start = Some((snap, bytes, info.steps));
+            let (snap, bytes, steps, held_args) = held_start(&all, h, &die_path, &cache, &scene, ask.ngfxe.as_deref())?;
+            args.extend(held_args);
+            start = Some((snap, bytes, steps));
         }
         let args = held::expand(&args, &scene);
         let keys = c.keys_spec(start.as_ref().map_or(0, |s| s.2));

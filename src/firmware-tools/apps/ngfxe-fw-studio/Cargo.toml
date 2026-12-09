@@ -28,7 +28,14 @@ workspace = true
 [features]
 default = ["engine", "shell"]
 # the facade and its dispatcher (natively the LocalBackend's; on wasm32 the worker module's)
-engine = ["dep:ngfxe-fw-facade", "dep:ngfxe-fw-core", "dep:ngfxe-bytes", "dep:ngfxe-fw-host", "dep:crossbeam-channel"]
+engine = [
+  "dep:ngfxe-fw-facade",
+  "dep:ngfxe-fw-core",
+  "dep:ngfxe-bytes",
+  "dep:ngfxe-digest",
+  "dep:ngfxe-fw-host",
+  "dep:crossbeam-channel",
+]
 # the desktop program's window, native only; the build script embeds the studio's page and what it loads
 shell = ["engine", "dep:tauri", "dep:rfd", "dep:tauri-build", "dep:ngfxe-update"]
 # the desktop tier's host: scripted dialog answers, drops played; never in a package
@@ -39,13 +46,15 @@ test-host = ["shell"]
 ngfxe-fw-proto = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-ngfxe-fw-facade = { workspace = true, optional = true }
+ngfxe-fw-facade = { workspace = true, features = ["studio"], optional = true }
 ngfxe-fw-core = { workspace = true, optional = true }
 ngfxe-bytes = { workspace = true, optional = true }
 
 # Native: the engine's host side, the core thread's channel, the settings folder, the command line.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ngfxe-fw-host = { workspace = true, optional = true }
+# whether a flash image is the one its stamp names
+ngfxe-digest = { workspace = true, optional = true }
 crossbeam-channel = { workspace = true, optional = true }
 directories = { workspace = true }
 clap = { workspace = true }

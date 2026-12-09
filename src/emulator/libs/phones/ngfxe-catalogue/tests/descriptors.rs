@@ -806,7 +806,10 @@ impl Walker {
                     self.fact(&format!("{what}.ccp.shutdown"), shutdown);
                 }
                 TikuPoint::Usb { control } => self.fact(&format!("{what}.usb.control"), control),
-                TikuPoint::RfBus { reset } => self.fact(&format!("{what}.rfbus.reset"), reset),
+                TikuPoint::RfBus { reset, pa_mode } => {
+                    self.fact(&format!("{what}.rfbus.reset"), reset);
+                    self.fact(&format!("{what}.rfbus.pa-mode"), pa_mode);
+                }
                 TikuPoint::Cbus { device } => self.fact(&format!("{what}.cbus.device"), device),
                 TikuPoint::Pins { carries: _, pins } => self.fact(&format!("{what}.pins"), pins),
             },

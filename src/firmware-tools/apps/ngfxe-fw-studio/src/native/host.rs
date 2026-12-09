@@ -33,18 +33,11 @@ pub fn cached_dies(cache: Option<&Path>) -> Vec<(String, String)> {
 /// Writes `bytes` to `path` with the tools' export write (`ngfxe_fw_host::write_file`).
 pub use ngfxe_fw_host::write_file;
 
-/// What an export's delivery says: the bytes, where, and how many ranges of unit data were masked.
+/// An export written to `to`: a phone's file dated as the phone dated it, and what is said of it, the bytes and where.
 #[must_use]
 pub fn delivered(f: &Finished, to: &str) -> String {
-    format!("Wrote {} B to {to}{}", f.bytes.len(), masked_words(f.masked))
-}
-
-/// ` (3 unit data ranges masked)` after an export's or a download's words; nothing where none was masked.
-#[must_use]
-pub fn masked_words(masked: usize) -> String {
-    match masked {
-        0 => String::new(),
-        1 => String::from(" (1 unit data range masked)"),
-        n => format!(" ({n} unit data ranges masked)"),
+    if let Some(t) = f.time.as_deref() {
+        ngfxe_fw_host::set_time(Path::new(to), t);
     }
+    format!("Wrote {} B to {to}", f.bytes.len())
 }

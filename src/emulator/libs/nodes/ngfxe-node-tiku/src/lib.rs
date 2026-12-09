@@ -9,19 +9,19 @@
 //!
 //! Private modules: `build` (the node from its descriptors, and [`board_facts`]), `builder` ([`TikuBuilder`]), `config`
 //! ([`TikuOptions`]), `keys` (the board's keys), `latches` (latch blocks for blocks with no model), `node`
-//! ([`TikuNode`]: `Node`, `StepNode`, the sections), `ports` (the adapters between the models) and `surface` (`PhoneIo`
-//! and `Inspect`).
+//! ([`TikuNode`]: `Node`, `StepNode`, the sections), `ports` (the adapters between the models), `sounds` (the call's far
+//! end from the host's built-in sounds) and `surface` (`PhoneIo` and `Inspect`). The radio is [`radio`]'s: the RF die,
+//! MFI's paths and the cell's air, on the network the builder is handed.
 //!
 //! The boot seam: the core starts at the header's entry ([`ENTRY`]) in Supervisor mode, IRQ and FIQ masked, MMU off,
 //! which is what the firmware's reset stub needs of the on-chip boot stage \[C:run\]. The stage's other effects are
 //! unread; what it leaves in BRAIN is `crate::fabric`'s `boot_stage`. The MCU's clock is fixed ([`MCU_HZ`]). The ROM
 //! entries the firmware has reached return at once ([`bootrom`]).
 //!
-//! The idle gate is not modelled (known-limitations row `ngfxe-node-tiku::idle-gate`): the MCU runs through its idle
-//! path. The firmware has no wait-for-interrupt; its idle task masks the core's interrupts, unmasks only the CTSI's two
-//! cascades and pulses `CCR` bit 23 in BRAIN, as the clock switch in on-chip RAM also does, so `CCR.CLEAR` bit 23 is
-//! where the core stops \[D: a run shows the stores and their order, not the stop\]. A gate there would move the
-//! firmware's later steps.
+//! The idle gate (`idle`, known-limitations row `ngfxe-node-tiku::idle-gate`): the firmware has no wait-for-interrupt;
+//! its idle routine masks the core's interrupts, enables the CTSI's two cascades in the controllers and stores
+//! `CCR.CLEAR` ← bit 23 in BRAIN, where the MCU's clock stops (`ngfxe_ip_wd2::brain::CCR_MCU_STOP`) until an interrupt
+//! either controller would deliver. The machine's sleep skip jumps the steps it sleeps through.
 
 #![no_std]
 
@@ -42,14 +42,20 @@ pub mod dsp;
 pub mod dsp_bus;
 pub mod dsp_views;
 pub mod fabric;
+mod idle;
 mod keys;
 mod latches;
+pub mod levers;
 pub mod mail;
 pub mod map;
 mod node;
+mod outputs;
+mod plain;
 mod ports;
+pub mod radio;
 pub mod rhea_latch;
 pub mod runner;
+mod sounds;
 mod surface;
 pub mod wiring;
 
@@ -89,11 +95,11 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
-    // the idle gate, not modelled: the MCU runs through its idle path
+    // the idle gate: the stop's store derived, the wake at once
     Fidelity {
         device: "idle-gate",
-        rung: Rung::L0,
-        target: Rung::L1,
+        rung: Rung::L1,
+        target: Rung::L2,
     },
 ];
 
@@ -132,4 +138,4 @@ pub mod masters {
 /// behaviour, so that a die, snapshot, replay log or image made under another number is not taken for this one. Keep it
 /// one `pub const` line: `cargo xtask images` reads it as text. What each number changed:
 /// `docs/architecture/machine.md#the-tiku-nodes-numbers`.
-pub const BEHAVIOUR: u32 = 6;
+pub const BEHAVIOUR: u32 = 9;

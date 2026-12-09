@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-phonet"
-description = "FBUS v2 framing (the codec under the PC's engines), the ISI header, and the Phonet file system's messages"
+description = "FBUS v2 framing (the codec under the PC's engines), the ISI header, and the messages of the phone's services a PC asks: the file system's, the phonebook's, the text messages', the calendar's and the security service's"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,10 +13,12 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-# the file system's big-endian fields
+# the messages' big-endian fields
 ngfxe-bytes = { workspace = true }
 # the file's CRC that `0x42` answers (`fs::fs_crc16`)
 ngfxe-digest = { workspace = true }
+# the records contacts, messages, the calendar and calls are read into (`pbk`, `sms`, `cal`)
+ngfxe-media = { workspace = true }
 
 [dev-dependencies]
 proptest.workspace = true

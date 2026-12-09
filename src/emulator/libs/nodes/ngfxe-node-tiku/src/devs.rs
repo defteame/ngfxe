@@ -6,7 +6,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use ngfxe_emu_bus::{BusFault, BusFaultKind, DevId, Device, DeviceSet, Fidelity, Le, Rung, Stores, View};
+use ngfxe_emu_bus::{BusFault, BusFaultKind, DevId, Device, DeviceSet, Le, Stores, View};
 use ngfxe_emu_core::{Access, AccessCtx, BusChange, Diag, EffectSink, Effects, NetId, Stream, Width};
 use ngfxe_ip_lead3::api::Api;
 use ngfxe_ip_lead3::dspsio::DspSio;
@@ -24,7 +24,7 @@ use ngfxe_ip_upp::mfi::{self, Mfi};
 use ngfxe_ip_upp::pll::Pll;
 use ngfxe_ip_upp::pup::Pup;
 use ngfxe_ip_upp::reset_latch::ResetLatch;
-use ngfxe_ip_upp::scu::{self, Scu};
+use ngfxe_ip_upp::scu::Scu;
 use ngfxe_ip_upp::simif::Simif;
 use ngfxe_ip_upp::sti::tiku::TikuSti;
 use ngfxe_ip_upp::uif::{Uif, UifPorts};
@@ -47,23 +47,6 @@ use crate::latches::Latches;
 use crate::map::{Answer, BLOCKS};
 use crate::ports::{Genio, IrPins, PanelOnDif, PanelPort, TunerPins};
 use crate::wiring::{self, Net};
-
-/// The known-limitations rows of the UPP models used on TIKU by assumption.
-#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
-const DEBT: &[Fidelity] = &[
-    // MFI (`Devs::mfi`)
-    Fidelity {
-        device: "mfi",
-        rung: Rung::L0,
-        target: Rung::L1,
-    },
-    // SCU, with no RF die (`Devs::scu`)
-    Fidelity {
-        device: "scu",
-        rung: Rung::L0,
-        target: Rung::L1,
-    },
-];
 
 /// The device ids past the blocks': a block's id is its index in [`BLOCKS`].
 pub mod id {
@@ -187,24 +170,38 @@ pub struct Devs {
     pub dif: Dif,
     /// MFI, the C-DSP's modem front end: the UPP's model (`ngfxe_ip_upp::mfi`), 92 bytes at the 2G body's `+0x900`
     /// \[D: ESIM's size; the C-DSP polls `MFISIOAAR` bit 12, the UPP's idle flag, before each SIO-A transfer (05.50
-    /// `0x020435`) \[C:fw\]\]. SIO-A reaches [`Devs::dbus`]; the rest is the UPP's by assumption \[S\] and never runs
-    /// (known-limitations row `ngfxe-node-tiku::mfi`).
+    /// `0x020435`) \[C:fw\]\]. SIO-A reaches [`Devs::dbus`]; its receive and transmit paths and FSMs run on the
+    /// timing engine's windows (`crate::radio`).
     pub mfi: Box<Mfi>,
     /// The power chip's DBUS target behind MFI's SIO-A: the UPP's model (`ngfxe_pmic_uem::dbus`) \[S\].
     pub dbus: Dbus,
     /// SCU, the C-DSP's RF-bus master: the UPP's model (`ngfxe_ip_upp::scu`) at the 2G body's `+0x700`, beside RXM at
     /// `+0x600` as on the UPP \[D: the C-DSP polls `+0x002` bit 12, the UPP's ready flag, before its first RF frame
-    /// (05.50 `0x806220`) \[C:fw\]\]. Its frames go unanswered: no RF die (known-limitations row
-    /// `ngfxe-node-tiku::scu`).
+    /// (05.50 `0x806220`) \[C:fw\]\]. Its frames reach the board's RF die (`crate::radio`).
     pub scu: Scu,
+    /// CODER, the C-DSP's coder: the UPP's model (`ngfxe_ip_upp::coder`), its fire code both ways, at the 2G body's
+    /// `+0x300` \[C:run: 05.50's C-DSP writes `CODERCR` at `0x800DF2` and codes its uplink blocks through it; with a
+    /// latch block every SDCCH block the network heard failed its check\].
+    pub coder: ngfxe_ip_upp::coder::Coder,
+    /// The radio beside the 2G body's blocks: the RF die, the noise floor, the cell's air (`crate::radio`).
+    pub radio: Box<crate::radio::Radio>,
+    /// The network the radio camps on: the world's, handed to the node as the radio layer's port. Whether the radio
+    /// hears a cell is [`Devs::on_air`]'s: `--net off` still builds the network.
+    pub net: Box<dyn ngfxe_bts::Network>,
+    /// The built-in sounds the host gave (`crate::sounds`): never state.
+    pub sounds: ngfxe_emu_core::surface::SoundStore,
     /// The two API RAMs' stores, C-DSP first ([`ApiWindow`]).
     pub api_ram: [ngfxe_emu_core::StoreId; 2],
     /// Each DSP's mail lines (`crate::mail`).
     pub mail: [crate::mail::MailLines; 2],
+    /// The lines each DSP's runs raised on the DSPs' mailbox (`crate::mail::DSPS`).
+    pub dsps_mail: [crate::mail::DspsLines; 2],
     /// The latch blocks.
     pub(crate) latches: Vec<Latches>,
     /// The power chip.
     pub uem: Uem,
+    /// The board's lights on the power chip's outputs (`crate::outputs`): wiring, not state.
+    pub(crate) lights: crate::outputs::Lights,
     /// The current gauge on the power chip's CBUS lines.
     pub zocus: Option<Zocus>,
     /// The FM tuner on the GPIO pins.
@@ -305,6 +302,7 @@ impl Devs {
             panel: self.panel.as_deref_mut(),
             stwire: self.stwire.as_deref_mut(),
             uem: &self.uem,
+            radio: &mut self.radio,
         };
         match value {
             Some(v) => {
@@ -382,6 +380,7 @@ impl Devs {
             Answer::C349 => Device::read(&mut *self.c349, a, fx),
             Answer::Mfi => Device::read(&mut *self.mfi, a, fx),
             Answer::Scu => Device::read(&mut self.scu, a, fx),
+            Answer::Coder => Device::read(&mut self.coder, a, fx),
             Answer::Latches(k) => Device::read(&mut self.latches[usize::from(k)], a, fx),
             Answer::Refused(what) => self.refuse(b.name, what, a, false),
         }
@@ -448,6 +447,12 @@ impl Devs {
             }
             id::RHEA_ADSP => {
                 ngfxe_ip_lead3::rhea::tiku::write(&mut self.rhea[1], a, value, fx);
+                // the A-DSP's idle configuration with the clock generator's domain: the C-DSP's event
+                // (`crate::dsp::CLOCK_IDLE`)
+                if a.off & !1 == ngfxe_ip_lead3::rhea::ICR && self.rhea[1].icr() & crate::dsp::CLOCK_DOMAIN != 0 {
+                    let (bank, bit) = crate::dsp::CLOCK_IDLE;
+                    let _ = self.ctsi.raise_at(bank, bit);
+                }
                 return;
             }
             _ => {}
@@ -458,6 +463,17 @@ impl Devs {
         match b.answer {
             Answer::Ctsi => {
                 self.ctsi_io(a, Some(value), fx);
+                // the C-DSP acknowledging its sleep handshake's event: the A-DSP's wake (`crate::dsp::CLOCK_ASK`)
+                let (bank, bit) = crate::dsp::CLOCK_IDLE;
+                if a.master == crate::masters::CDSP
+                    && a.off & !1 == ctsi::tiku::IIDR9
+                    && bank == 8
+                    && value & (1 << bit) != 0
+                {
+                    let (bank, bit) = crate::dsp::CLOCK_ASK;
+                    let _ = self.ctsi.raise_at(bank, bit);
+                    fx.touch();
+                }
             }
             Answer::Pup => {
                 self.pup_io(a, Some(value), fx);
@@ -513,10 +529,21 @@ impl Devs {
             }
             Answer::Gprscip => Device::write(&mut self.gprscip, a, value, fx),
             Answer::C349 => Device::write(&mut *self.c349, a, value, fx),
-            // a SIO-A frame to the power chip's DBUS target
-            Answer::Mfi => self.mfi.write_bus(a, value, fx, &mut DbusPort(&mut self.dbus)),
-            // a frame on the RF bus, no die behind it
-            Answer::Scu => self.scu.write_bus(a, value, fx, &mut scu::NoDie),
+            // a SIO-A frame to the power chip's DBUS target, or a write the FSMs see: hear up to the write first and
+            // take the transmit window's samples before it
+            Answer::Mfi => {
+                let now = ngfxe_ip_upp::clock::ticks(a.time);
+                self.before_rf_write(now, fx);
+                self.radio_tx_take(now.saturating_sub(1));
+                self.mfi.write_bus(a, value, fx, &mut DbusPort(&mut self.dbus));
+            }
+            // a frame on the RF bus to the board's RF die: hear up to the write first
+            Answer::Scu => {
+                self.before_rf_write(ngfxe_ip_upp::clock::ticks(a.time), fx);
+                self.scu
+                    .write_bus(a, value, fx, &mut crate::radio::RfPort(self.radio.helgo.as_mut()));
+            }
+            Answer::Coder => Device::write(&mut self.coder, a, value, fx),
             Answer::Latches(k) => Device::write(&mut self.latches[usize::from(k)], a, value, fx),
             Answer::Refused(what) => {
                 self.refuse(b.name, what, a, true);
@@ -567,6 +594,7 @@ impl Devs {
             Answer::C349 => Device::peek(&*self.c349, off, w),
             Answer::Mfi => Device::peek(&*self.mfi, off, w),
             Answer::Scu => Device::peek(&self.scu, off, w),
+            Answer::Coder => Device::peek(&self.coder, off, w),
             Answer::Latches(k) => Device::peek(&self.latches[usize::from(k)], off, w),
             Answer::Refused(_) => None,
         }

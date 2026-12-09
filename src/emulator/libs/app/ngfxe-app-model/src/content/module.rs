@@ -11,12 +11,18 @@
 //! do (`ngfxe_hostlink::virtual_pc`; shared code in `ngfxe_pc::virtual_pc`): made when a job first needs one, with the
 //! same seed; ticked with guest time and given the phone's bytes only while holding the cable; a job interrupted by a
 //! restore stopped with the same reason; its steps in the same words.
+//!
+//! What else a person asks of the phone's cable ([`Tasks`]: its personal data read, files deleted) shares it with the
+//! installs that go over it, a task and an item in turn. An item by infrared holds neither up.
 
 use std::time::Duration;
 
 use crate::content::cable::{Exchanged, PcIdent, Seen};
-use crate::content::flow::{Flow, FlowOptions, PcPort};
+use crate::content::flow::{Flow, FlowOptions, OnCable, PcPort};
+use crate::content::tasks::Tasks;
 use crate::content::{ContentFile, ContentView, QueueCmd};
+use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld};
+use crate::personal::{PersonalFound, PersonalList, PersonalView, words};
 use ngfxe_desc::content::Transport as Link;
 use ngfxe_pc::virtual_pc::{RESTORED, SEED};
 use ngfxe_pc::{Job, JobId, Pc, Transport, Update};
@@ -58,6 +64,9 @@ impl PcPort for Engines {
 #[derive(Debug)]
 pub struct PcModule {
     flow: Flow,
+    tasks: Tasks,
+    /// A task ran since the last item: the next turn at the cable is an install's.
+    task_last: bool,
     engines: Engines,
     /// The steps not handed back yet.
     lines: Vec<String>,
@@ -86,6 +95,8 @@ impl PcModule {
                     ..FlowOptions::default()
                 },
             ),
+            tasks: Tasks::default(),
+            task_last: false,
             engines: Engines {
                 pcs: [None, None],
                 now: Duration::ZERO,
@@ -101,6 +112,79 @@ impl PcModule {
     /// flow's lines about them go to the log with the next exchange.
     pub fn add(&mut self, files: Vec<ContentFile>) -> Vec<u32> {
         self.flow.add(files)
+    }
+
+    /// [`PcModule::add`], into a folder of the phone's a person chose ([`Flow::add_into`]).
+    pub fn add_into(&mut self, files: Vec<ContentFile>, folder: Option<&FolderHeld>) -> Vec<u32> {
+        self.flow.add_into(files, folder)
+    }
+
+    /// Lists of the phone's personal data to read ([`Tasks::read`]).
+    pub fn read_personal(&mut self, lists: &[PersonalList]) {
+        self.tasks.read(lists);
+    }
+
+    /// The person stopped those reads.
+    pub fn stop_personal(&mut self) {
+        let id = self.tasks.stop_reads();
+        self.stop(id);
+    }
+
+    /// How far the reads of personal data are, when that changed since the last call.
+    pub fn personal_changed(&mut self) -> Option<PersonalView> {
+        self.tasks.view_changed()
+    }
+
+    /// The lists read since the last call.
+    pub fn personal_found(&mut self) -> Vec<PersonalFound> {
+        self.tasks.take_found()
+    }
+
+    /// Files to delete from the phone ([`Tasks::delete`]).
+    pub fn delete_files(&mut self, files: Vec<FileHeld>) {
+        self.tasks.delete(files);
+    }
+
+    /// The person stopped the delete.
+    pub fn stop_delete(&mut self) {
+        let id = self.tasks.stop_delete();
+        self.stop(id);
+    }
+
+    /// The delete that waits or is under way, when it moved since the last call.
+    pub fn files_deleting(&mut self) -> Option<FilesDeleting> {
+        self.tasks.deleting_changed()
+    }
+
+    /// The deletes that ended since the last call.
+    pub fn files_deleted(&mut self) -> Vec<FilesDeleted> {
+        self.tasks.take_deleted()
+    }
+
+    fn stop(&mut self, id: Option<JobId>) {
+        if let (Some(id), Some(pc)) = (id, self.engines.pcs[index(Transport::Fbus)].as_mut()) {
+            pc.stop(id, "stopped by the person");
+        }
+    }
+
+    /// The next turns at the cable: an install's item and a task, one after the other where both wait. `card`: there is a
+    /// SIM card in the phone.
+    fn turns(&mut self, card: bool) {
+        let now = self.engines.now;
+        let mine = self.tasks.wants(now) && !(self.task_last && self.flow.wants_cable());
+        self.flow.hold(self.tasks.running() || mine);
+        self.flow.pump(&mut self.engines, now);
+        let taken = self.flow.on_cable().map(|c| match c {
+            OnCable::Starting => words::STARTING,
+            OnCable::Installing => words::INSTALL,
+        });
+        if taken.is_some() {
+            self.task_last = false;
+        }
+        if let Some(id) = self.tasks.pump(&mut self.engines, now, taken, card) {
+            self.task_last = true;
+            self.own.push((Transport::Fbus, id));
+        }
     }
 
     /// A job of its own outside the flow (the driver's test: `tests/tests/virtual_pc.rs`) on its link's engine; returns
@@ -121,9 +205,9 @@ impl PcModule {
         self.flow.command(c);
     }
 
-    /// One slice's exchange: the machine's guest time and step and what each link's far end saw in; the PC's bytes, the
-    /// links it wants and the step lines out.
-    pub fn exchange(&mut self, guest: Duration, steps: u64, seen: &[Seen; 2]) -> Exchanged {
+    /// One slice's exchange: the machine's guest time and step, what each link's far end saw and whether there is a SIM `card`
+    /// in the phone in; the PC's bytes, the links it wants and the step lines out.
+    pub fn exchange(&mut self, guest: Duration, steps: u64, seen: &[Seen; 2], card: bool) -> Exchanged {
         // the guest time went back: a snapshot was loaded (its restore says so too, `Seen::replugged`)
         let back = guest < self.engines.now;
         self.engines.now = guest;
@@ -151,7 +235,11 @@ impl PcModule {
             ups.extend(u.into_iter().map(|u| (LINKS[k], u)));
         }
         self.updates(&ups);
-        self.flow.pump(&mut self.engines);
+        if back || seen[index(Transport::Fbus)].replugged {
+            self.tasks.restored();
+            self.flow.restored(RESTORED);
+        }
+        self.turns(card);
         let mut x = Exchanged::default();
         ups.clear();
         for (k, s) in seen.iter().enumerate() {
@@ -178,6 +266,7 @@ impl PcModule {
         for (t, u) in ups {
             self.note(*t, u);
             self.flow.update(*t, u);
+            self.tasks.update(*t, u, self.engines.now);
         }
     }
 
@@ -228,6 +317,8 @@ impl PcModule {
     /// Whether an item waits or is being installed: the PC wants its exchanges.
     #[must_use]
     pub fn busy(&self) -> bool {
-        self.flow.busy() || self.engines.pcs.iter().flatten().any(|pc| pc.busy() || pc.has_output())
+        self.flow.busy()
+            || self.tasks.busy()
+            || self.engines.pcs.iter().flatten().any(|pc| pc.busy() || pc.has_output())
     }
 }

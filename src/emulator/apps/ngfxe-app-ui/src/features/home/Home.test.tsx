@@ -95,7 +95,7 @@ describe("Home", () => {
     const user = userEvent.setup();
     expect(screen.getByRole("button", { name: "Import phone instance…" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Actions for Everyday phone" }));
-    expect(await screen.findByRole("menuitem", { name: "Export phone instance" })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: "Export phone instance…" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await model(user, "Demo Phone (AB-12)");
     expect(await screen.findByRole("button", { name: "Choose a file…" })).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe("Home", () => {
     expect(screen.getByRole("button", { name: "Start Everyday phone" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Actions for Everyday phone" }));
     expect(await screen.findByRole("menuitem", { name: "Open folder" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Export phone instance" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Export phone instance…" })).toBeNull();
     await user.keyboard("{Escape}");
     // the skin packages' pickers too, the look's choice kept
     const sheet = await configure(user, "Everyday phone");
@@ -394,10 +394,23 @@ describe("Home", () => {
   it("resets a kept phone after asking, and exports it", async () => {
     const h = await home();
     const user = userEvent.setup();
-    await menu(user, "Everyday phone", "Export phone instance");
+    const exported = vi.spyOn(h.core, "exportPhone");
+    await menu(user, "Everyday phone", "Export phone instance…");
+    const dialog = within(await screen.findByRole("dialog", { name: "Export phone instance" }));
+    const recoverable = "Files deleted on the phone can still be recovered from its memory.";
+    expect(dialog.getByText(`Snapshots and replays keep files deleted since. ${recoverable}`)).toBeInTheDocument();
+    const without = "Leave out snapshots, replays, screenshots, captured sounds and sent multimedia messages";
+    await user.click(dialog.getByRole("checkbox", { name: without }));
+    expect(dialog.getByText(recoverable)).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Export" }));
     await waitFor(() => {
       expect(h.deps.saved).toHaveLength(1);
     });
+    expect(exported).toHaveBeenLastCalledWith("phone:everyday", { history: false });
+    // opened again, it takes everything along
+    await menu(user, "Everyday phone", "Export phone instance…");
+    await user.click(await screen.findByRole("button", { name: "Export" }));
+    expect(exported).toHaveBeenLastCalledWith("phone:everyday", { history: true });
     await menu(user, "Everyday phone", /Reset to factory state/);
     const ask = await screen.findByRole("alertdialog", { name: "Reset this phone instance to its factory state?" });
     // asked as Delete asks: the instance named on a line of its own
@@ -708,6 +721,20 @@ describe("Home", () => {
     await user.click(within(newest).getByRole("button", { name: /^Start from / }));
     await running(h);
     expect(h.store.getState().phone?.key).toBe("phone:everyday");
+  });
+
+  it("exports a snapshot's flash image, named after the phone and the snapshot", async () => {
+    const h = await home();
+    const files: string[] = [];
+    h.core.on("download", (d) => files.push(d.name));
+    const user = userEvent.setup();
+    await menu(user, "Everyday phone", /Snapshots/);
+    const sheet = await screen.findByRole("dialog", { name: "Snapshots of Everyday phone" });
+    await user.click(await within(sheet).findByRole("button", { name: "Actions for Before the update" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Export flash image" }));
+    await waitFor(() => {
+      expect(files).toEqual(["Everyday phone Before the update.nor"]);
+    });
   });
 
   it("asks at Start about a phone another ngfxe kept, and keeps it on the person's word", async () => {

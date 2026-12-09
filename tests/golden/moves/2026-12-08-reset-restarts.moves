@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-08): in the apps a phone that its firmware resets is started again from its kept memory, with a
+# notice, instead of ending as failed. No rewind capture is made for it; an assert still makes one. On the 3220, whose
+# reset the machine performs, the same happens when a PC had just told the phone something. A phone that resets as it
+# starts, with nobody asking, still ends as failed, so it cannot go round for ever. `ngfxe run` halts as before.
+#
+# The page: "The phone restarted after a request from a PC tool." and "The phone restarted after a reset." *Stop* keeps a
+# change that waits for a restart.
+#
+# `Event::Rewind` and the node's `Diag::Rewind` carry whether the failure was a reset. `halt_on_reset` stays a snapshot
+# fact at its value, so earlier snapshots load. Held by ngfxe-app-driver's `tool_links` on five phones (150 s of the
+# phone's time after the restart, past the 100 s at which a warm start resets again) and the app's restart.test.ts. No A/B
+# output moves.

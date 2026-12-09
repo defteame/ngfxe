@@ -1159,6 +1159,69 @@ fn the_app_keeps_the_phone_through_a_reload() {
     }
 }
 
+/// A phone's own files in the page (`test/phone-files.mjs`): listed by kind beside the running phone, a picture's thumbnail
+/// and preview drawn, a file saved alone the same bytes as in *Export all content*, which holds them all with a README; a
+/// text from the network read from the phone, its conversation saved and exported; the Java apps by their names and icons, one
+/// deleted whole where the phone can; pictures added from the first screen and in a folder, and deleted; and as many files
+/// again from the stopped phone's window over Home.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phones_own_files_are_listed_shown_and_saved() {
+    checked(
+        "web_app::a_phones_own_files_are_listed_shown_and_saved",
+        "",
+        "phone-files",
+        &[
+            "lists_files",
+            "says_when",
+            "prebuilt_told",
+            "preview_drawn",
+            "saved_by_its_name",
+            "same_bytes_in_the_export",
+            "export_is_everything",
+            "readme_names_no_path",
+            "text_read_from_the_phone",
+            "conversation_saved",
+            "text_in_the_export",
+            "apps_by_name",
+            "app_deleted_whole",
+            "added_and_deleted",
+            "install_queue_in_sight",
+            "the_next_row_after_a_delete",
+            "stopped_as_many",
+            "stopped_says_when",
+            "no_errors",
+        ],
+    );
+}
+
+/// What a person asks of a phone's cable while something else waits (`test/cable-turns.mjs`): the contacts read while cards
+/// wait for infrared; the messages, and an export, asked for as the phone starts, with the text on its SIM card; the
+/// templates apart from the messages.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn what_waits_holds_up_nothing_on_the_cable() {
+    checked(
+        "web_app::what_waits_holds_up_nothing_on_the_cable",
+        "",
+        "cable-turns",
+        &[
+            "contacts_read_while_cards_wait",
+            "nothing_says_an_install_has_the_cable",
+            "the_cards_still_wait",
+            "says_the_phone_is_starting",
+            "the_text_on_the_card_is_there",
+            "nothing_said_of_the_card",
+            "templates_apart",
+            "none_without_a_number",
+            "export_has_the_text",
+            "export_has_the_templates_last",
+            "export_misses_nothing",
+            "no_errors",
+        ],
+    );
+}
+
 /// The running phone's tab closed (`Target.closeTarget`) between two commits, then the app reopened: the folder holds
 /// the last committed state (never older, never a mix), *Export phone instance* holds it with no journal file, the
 /// phone powers on from it, and a clean stop leaves no journal.
@@ -1245,10 +1308,24 @@ fn two_pages_opened_at_once_on_one_phone_run_it_once() {
     );
 }
 
-/// In IndexedDB (`?store=idb`; OPFS's journal writes into space no quota takes back, which `ngfxe-app-shell`'s journal
-/// tests cover), commits refused by the origin's quota (`Storage.overrideQuotaForOrigin`) are reported once with how to
-/// keep a moment; once the quota is lifted the next commit is kept and reported once; after a reload, *Export phone
-/// instance* holds the committed state and no journal.
+/// What `kept-refused` checks, in either storage.
+const REFUSED: [&str; 11] = [
+    "refused_said_once",
+    "nothing_raw",
+    "still_whole",
+    "not_kept_again_while_refused",
+    "kept_again_said_once",
+    "record_after",
+    "export_committed",
+    "export_of_one_moment",
+    "export_has_no_journal",
+    "plain_words",
+    "no_errors",
+];
+
+/// In IndexedDB (`?store=idb`), commits refused by the origin's quota (`Storage.overrideQuotaForOrigin`) are reported once
+/// with how to keep a moment, in plain words; once the quota is lifted the next commit is kept and reported once; after a
+/// reload, *Export phone instance* holds the committed state, its card and its clock of that moment, and no journal.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_refused_kept_state_is_said_once_and_kept_again_once_the_storage_takes_it() {
@@ -1256,16 +1333,20 @@ fn a_refused_kept_state_is_said_once_and_kept_again_once_the_storage_takes_it() 
         "web_app::a_refused_kept_state_is_said_once_and_kept_again_once_the_storage_takes_it",
         "?store=idb",
         "kept-refused",
-        &[
-            "refused_said_once",
-            "not_kept_again_while_refused",
-            "kept_again_said_once",
-            "record_after",
-            "export_committed",
-            "export_has_no_journal",
-            "plain_words",
-            "no_errors",
-        ],
+        &REFUSED,
+    );
+}
+
+/// The same in OPFS, whose journal writes into space no quota takes back (a commit cut short there is
+/// `ngfxe-app-shell`'s journal tests'): the phone's log and its replay are refused first, and that is the same one notice.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_s_files_refused_by_a_full_storage_are_said_once() {
+    checked(
+        "web_app::a_phone_s_files_refused_by_a_full_storage_are_said_once",
+        "",
+        "kept-refused",
+        &REFUSED,
     );
 }
 
@@ -1285,6 +1366,7 @@ fn a_phone_whose_state_cannot_be_kept_runs_marked_and_is_kept_once_it_can() {
             "said_once",
             "snapshot_downloaded",
             "kept_from_now_on_once",
+            "nothing_more",
             "mark_gone",
             "kept_after",
             "plain_words",
@@ -1468,9 +1550,9 @@ fn the_links_reach_a_pc_tool_through_the_bridge_from_the_app() {
         return;
     };
     let url = ngfxe_tests::web::serve_with_env(&dist, |page| {
-        let bridge = ngfxe_hostlink::bridge::Server::bind(
+        let bridge = ngfxe_hostlink::bridge::Server::open(
             ngfxe_hostlink::bridge::Options {
-                port: 0,
+                ports: vec![0],
                 origins: vec![page.to_owned()],
             },
             std::sync::Arc::new(|l: &str| say(&format!("bridge: {l}"))),
@@ -1488,6 +1570,65 @@ fn the_links_reach_a_pc_tool_through_the_bridge_from_the_app() {
         say(&format!("{test}: {r}"));
         assert_eq!(r["ok"], true, "{test}: {r}");
     }
+}
+
+/// A page aimed at `ngfxe bridge` on the person's own computer (as the hosted site's is) reaches none of its ports while it
+/// loads, makes a phone, shows its PC tools before and beside the running phone, and starts it. The FBUS cable turned on,
+/// it tries the ports in order, past a program that hangs up and a web server, to the bridge on the third, and a PC tool
+/// gets the phone's answer through it.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_page_reaches_for_this_computer_only_once_a_link_is_on() {
+    let test = "web_app::a_page_reaches_for_this_computer_only_once_a_link_is_on";
+    let Some((dist, die, node)) = die_inputs(test) else {
+        return;
+    };
+    let ports = ngfxe_site_policy::BRIDGE_PORTS;
+    if let Some(p) = ports
+        .iter()
+        .find(|p| std::net::TcpListener::bind(("127.0.0.1", **p)).is_err())
+    {
+        skip(test, &format!("port {p} is in use (`ngfxe bridge` running?)"));
+        return;
+    }
+    let lines = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let url = ngfxe_tests::web::serve_with_env(&dist, |page| {
+        let seen = std::sync::Arc::clone(&lines);
+        let _ = ngfxe_hostlink::bridge::Server::open(
+            ngfxe_hostlink::bridge::Options {
+                ports: vec![ports[2]],
+                origins: vec![page.to_owned()],
+            },
+            std::sync::Arc::new(move |l: &str| {
+                say(&format!("bridge: {l}"));
+                seen.lock().unwrap().push(l.to_owned());
+            }),
+        )
+        .expect("the bridge on its third port")
+        .spawn();
+        (
+            String::from(r#"{"schema": "ngfxe.env/1", "env": "local", "links": "bridge"}"#),
+            ngfxe_site_policy::bridge_origins(),
+        )
+    });
+    let die_s = die.display().to_string();
+    let all = ports.map(|p| p.to_string()).join(",");
+    let at = ports[2].to_string();
+    let args = ["--die", die_s.as_str(), "--ports", &all, "--bridge-at", &at];
+    for r in e2e(&node, &url, &args, &["links-reach"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+    let lines = lines.lock().unwrap();
+    assert_eq!(
+        lines.iter().filter(|l| l.contains("listening on")).count(),
+        2,
+        "{test}: the link as it came on, and at the port typed: {lines:?}"
+    );
+    assert!(
+        lines.iter().all(|l| l.starts_with("link fbus")),
+        "{test}: nothing else reached the bridge: {lines:?}"
+    );
 }
 
 /// A first visit (no DSP asked or kept) runs the RH-20 04.08 die's own DSP code (LLE): the status bar names it, the

@@ -325,6 +325,9 @@ pub struct ImageMachine {
     pub browser_home: Option<&'static str>,
     /// The ways its build takes content by ([`send_ways`]); none for a build the catalogue does not list.
     pub send_ways: Vec<SendWay>,
+    /// Its own files can be read from its flash (*Phone content*): a build whose content facts the catalogue lists and
+    /// whose stores are read.
+    pub files: bool,
 }
 
 /// The ways a build's content caps take content by, the cable first, each with the person's steps on the phone first
@@ -370,6 +373,10 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         content: Content::Bytes(bytes),
     })
     .map_err(|r| ResolveError::Other(r.to_string()))?;
+    #[cfg(feature = "tiku")]
+    if let Some(m) = little_endian::image_machine(name, staged) {
+        return m;
+    }
     let facts = ngfxe_fw_mcu::image_facts(staged);
     let identity = match &facts.identity {
         Ok(id) => FirmwareIdentity {
@@ -411,6 +418,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
             .collect(),
         browser_home: r.build.and_then(|b| b.content).and_then(|c| c.browser_home.value()),
         send_ways: r.build.and_then(|b| b.content).map(send_ways).unwrap_or_default(),
+        files: r.build.and_then(|b| b.content).is_some(),
     })
 }
 
@@ -498,9 +506,14 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     known_accessories(&mut machine.face, &res.identified);
     machine.face.browser_home = res.browser_home.map(str::to_owned);
     machine.face.send_ways.clone_from(&res.send_ways);
+    machine.face.files = res.files;
     out.machine = Some(machine);
     out.ok = true;
 }
+
+// the little-endian image platform's reading (the TIKU family's images), with the family
+#[cfg(feature = "tiku")]
+mod little_endian;
 
 #[cfg(test)]
 mod tests {

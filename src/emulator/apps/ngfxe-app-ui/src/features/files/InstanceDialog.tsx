@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MPL-2.0
+// *Export phone instance…*: the phone as one file, to import again. What it did goes along unless it is left out (to give the
+// phone to someone else): its snapshots and replays keep files deleted since. Its memory keeps some too, always, and it says so.
+
+import { useId, useState } from "react";
+
+import { Button } from "@ngfxe/ui-kit/components/button";
+import { CheckRow } from "@ngfxe/ui-kit/components/form-row";
+import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
+
+import { EXPORT_INSTANCE, HOLDS_HISTORY, LEAVE_HISTORY, RECOVERABLE } from "../../model/files/words";
+import { hostCan } from "../../store/can";
+import { useApp, useAppStore } from "../../store/context";
+import { cardOf } from "../../store/phones";
+
+function Instance({ phone, open, onClose }: { phone: string; open: boolean; onClose: () => void }) {
+  const store = useAppStore();
+  const name = useApp((s) => cardOf(s, phone === "" ? (s.phone?.key ?? null) : phone)?.name ?? "");
+  const asks = useApp((s) => hostCan(s, "host_dialogs"));
+  const [without, setWithout] = useState(false);
+  const said = useId();
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={EXPORT_INSTANCE}
+      description={`${name === "" ? "The phone" : name} as one file, with its memory and its settings. Import it to have the phone back.`}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            data-export-instance-run=""
+            onClick={() => {
+              onClose();
+              void store.getState().exportPhone(phone, { history: !without });
+            }}
+          >
+            {asks ? "Export…" : "Export"}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-1" data-export-instance="">
+        <CheckRow
+          checked={without}
+          aria-describedby={said}
+          data-without-history=""
+          onCheckedChange={(on) => {
+            setWithout(on === true);
+          }}
+        >
+          {LEAVE_HISTORY}
+        </CheckRow>
+        <p id={said} className="text-note text-muted-foreground">
+          {without ? RECOVERABLE : `${HOLDS_HISTORY} ${RECOVERABLE}`}
+        </p>
+      </div>
+    </Dialog>
+  );
+}
+
+/** The dialog, made anew each time it opens, and kept while it closes with its own motion. */
+export function InstanceDialog() {
+  const store = useAppStore();
+  const open = useApp((s) => s.instanceOpen);
+  const [last, setLast] = useState<{ phone: string; turn: number; open: boolean } | null>(null);
+  if (open !== null && last?.open !== true) setLast({ phone: open, turn: (last?.turn ?? 0) + 1, open: true });
+  if (open === null && last?.open === true) setLast({ ...last, open: false });
+  if (last === null) return null;
+  return (
+    <Instance
+      key={last.turn}
+      phone={last.phone}
+      open={open !== null}
+      onClose={() => {
+        store.getState().showInstance(null);
+      }}
+    />
+  );
+}

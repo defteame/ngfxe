@@ -111,27 +111,24 @@ async function form(mode: ConfigMode, feel: Feel = NO_FEEL, options: Partial<Pho
 }
 
 describe("the configuration form", () => {
-  it("says at PC tools' top what it is for, the host's address hint still under its fields", async () => {
+  it("says at PC tools' top what it is for, before a switch for each link", async () => {
     const doc = await form("stopped");
     const pc = doc.querySelector<HTMLElement>('[data-config-section="pc"]');
     if (pc === null) throw new Error("no PC tools");
     const note = pc.querySelector('[data-section-note="pc"]');
     expect(note).toHaveTextContent(PC_TOOLS_NOTE);
     expect(PC_TOOLS_NOTE).toBe(
-      "For PC programs that talk to a Nokia by its cable or infrared, such as Gammu or gnokii. Give a link a port, " +
-        "then point the program at it.",
+      "For PC programs that talk to a Nokia by its cable or infrared, such as Gammu or gnokii. Turn a link on, then " +
+        "point the program at its port.",
     );
-    // a muted note, first in the section, before its rows; no PC Suite named
     expect(note).toHaveClass("text-note", "text-muted-foreground", "text-pretty");
-    expect(note?.compareDocumentPosition(within(pc).getByLabelText("FBUS cable"))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(pc.textContent).not.toMatch(/PC Suite/);
-    // the host's address hint as it was, under the fields, after the note
-    const hint = pc.querySelector('[id$="links-note"]');
-    if (hint === null) throw new Error("no address hint");
-    expect(note?.compareDocumentPosition(hint)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(hint.textContent).not.toBe(PC_TOOLS_NOTE);
+    for (const name of ["FBUS cable", "Infrared (IrDA)"]) {
+      const link = within(pc).getByRole("switch", { name });
+      expect(link).not.toBeChecked();
+      expect(note?.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+    // off: no port, no line, nothing to copy
+    expect(pc.querySelector("[data-link-line], [data-tool-settings], input[name=fbus_tcp]")).toBeNull();
     // the other sections have no such note
     expect(doc.querySelectorAll("[data-section-note]")).toHaveLength(1);
   });

@@ -23,6 +23,8 @@ ngfxe-um.workspace = true
 # LLE mode's burst front end: the network is its engine (`ngfxe_bts::Engine`)
 ngfxe-bts.workspace = true
 ngfxe-ipnet.workspace = true
+# WSP's encodings, which the pushes write
+ngfxe-media.workspace = true
 # the provisioning bootstrap's MAC (`ota::prov`): HMAC-SHA1
 ngfxe-digest.workspace = true
 # the built-in sounds a call's far end plays: the set's identities (no decoder)

@@ -701,9 +701,15 @@ impl Threads {
     }
 }
 
+/// The features a package's trials are built with, beyond its own defaults: the desktop's core is one of the driver's.
+const TRIAL_FEATURES: [(&str, &str); 1] = [("ngfxe-app-driver", "native")];
+
 /// The row's cargo arguments, `threads` its thread count: `--` only when something follows it.
 fn trial_args(t: &Trial, threads: Option<usize>) -> Vec<String> {
     let mut a = s(&["test", "--profile", "gate", "--locked", "-p", t.package]);
+    for (_, f) in TRIAL_FEATURES.iter().filter(|(p, _)| *p == t.package) {
+        a.extend(s(&["--features", f]));
+    }
     for test in t.tests {
         a.extend(s(&["--test", test]));
     }

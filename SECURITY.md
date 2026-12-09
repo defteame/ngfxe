@@ -8,8 +8,8 @@ Report a vulnerability privately, through GitHub's private vulnerability reporti
 (*Security* → *Report a vulnerability*), not in a public issue: what is affected, how to reproduce it, and what it lets
 an attacker do. You will get an answer there; the fix is released, and credited if you wish, once it is ready.
 
-Never attach firmware, a phone image, a snapshot or a replay log to a report: describe the input instead, or give a
-small synthetic one.
+Never attach firmware, a phone image, a snapshot, a replay log or an export of a phone's contacts or messages to a
+report: describe the input instead, or give a small synthetic one.
 
 ## What is in scope
 

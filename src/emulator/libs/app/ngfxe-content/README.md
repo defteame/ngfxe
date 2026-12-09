@@ -8,10 +8,10 @@ its ordered PC operations as data. Layer `app-lib`, `no_std`; the apps' model ru
 (`ngfxe-pc`) carries them over the phone's own cable or infrared. The phone's firmware does the installing: nothing here
 writes the phone.
 
-- `sniff`: what a file is, from its bytes.
-- `zip`, `manifest`, `midlet`: a JAR read with every size bounded (`ngfxe-zip`'s reader on a JAR's rules), its
-  manifest and JAD, and a MIDlet suite checked as the phone's Java manager judges it.
-- `media`, `versit`: picture, MIDI, ringing-tone and AMR headers; vCard and vCalendar.
+- `sniff`: what of the phones' content a file is (`ngfxe-media`'s kinds, narrowed to what an install knows).
+- `zip`, `midlet`: a JAR read with every size bounded (`ngfxe-zip`'s reader on a JAR's rules), and a MIDlet suite
+  checked as the phone's Java manager judges it.
+- `versit`: vCard and vCalendar. The pictures' and tones' headers, the manifest and the JAD are `ngfxe-media`'s.
 - `plan`: files gathered into content and matched with a build's content caps (`ngfxe-desc`), the plan or a refusal in
   words.
 - `install`: a plan as `ngfxe-pc` jobs, judged answer by answer.

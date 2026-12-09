@@ -10,7 +10,7 @@ use ngfxe_emu_bus::Device;
 use ngfxe_emu_instruments::coverage::Block;
 use ngfxe_ip_lead3::{api, dspsio, dsptimer, rhea};
 use ngfxe_ip_tiku::{funcif, gprscip, tc};
-use ngfxe_ip_upp::{ctsi, dspmif, lead3mmi, mfi, pll, pup, scu, simif, sti, uif};
+use ngfxe_ip_upp::{coder, ctsi, dspmif, lead3mmi, mfi, pll, pup, scu, simif, sti, uif};
 use ngfxe_ip_wd2::{brain, ccp, dif, gpio, icv, mmc, sdma, timer};
 
 use crate::map::{Answer, BLOCKS};
@@ -51,6 +51,12 @@ fn block(b: &crate::map::Block) -> Block {
         // the UPP's named latches (their LLE side): registers from the latch table, at the model's rung
         Answer::Mfi => Block::of_rows(name, base, size, mfi::BLOCK.rows(<mfi::Mfi as Device>::FIDELITY.rung)),
         Answer::Scu => Block::of_rows(name, base, size, scu::BLOCK.rows(<scu::Scu as Device>::FIDELITY.rung)),
+        Answer::Coder => Block::of_rows(
+            name,
+            base,
+            size,
+            coder::BLOCK.rows(<coder::Coder as Device>::FIDELITY.rung),
+        ),
         Answer::Latches(_) | Answer::Refused(_) => Block::unmodelled(name, base, size),
     }
 }

@@ -645,6 +645,25 @@ pub trait PhoneIo {
         None
     }
 
+    // --- the SIM card ------------------------------------------------------------------------------------------------
+
+    /// What is on the card in the SIM holder now, in the card's own form, which a kept phone saves beside its media;
+    /// `None` for an empty holder, or a node without one.
+    fn sim_card(&self) -> Option<Vec<u8>> {
+        None
+    }
+
+    /// Lays what [`PhoneIo::sim_card`] gave of an earlier session on the card in the holder, before the phone first
+    /// reads it. False where there is no card to lay it on.
+    ///
+    /// # Errors
+    ///
+    /// Why the bytes are not a card's; the card is then as it was made.
+    fn lay_sim_card(&mut self, kept: &[u8]) -> Result<bool, &'static str> {
+        let _ = kept;
+        Ok(false)
+    }
+
     // --- the cameras' scenes -----------------------------------------------------------------------------------------
 
     /// Puts `scene` in front of camera `camera`'s lens (a live frame, or its built-in scene again).
@@ -812,6 +831,7 @@ mod tests {
         assert!(!n.sound_supply([0; 32], &SoundContent::Frames(alloc::sync::Arc::from([0u8; 1]))));
         assert!(!n.set_mic_live(0, true) && !n.mic_push(0, &[0; 8], 480));
         assert_eq!((n.rtc(), n.camera_reads(0)), (None, 0));
+        assert_eq!((n.sim_card(), n.lay_sim_card(b"")), (None, Ok(false)));
         assert!(!n.set_camera_scene(0, CameraScene::Pattern));
         assert!(n.speed_switches().is_empty() && !n.set_speed("anything", false));
         assert!(!n.set_switch(Switch::RewindTriggers(true)) && !n.set_switch(Switch::SwiNop));

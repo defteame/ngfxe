@@ -1350,3 +1350,87 @@ fn a_write_goes_where_a_read_would() {
     step(&mut c, &mut bus);
     assert_eq!((bus.writes.clone(), c.regs().ar[3]), (vec![(0x05_0100, 0xCAFE)], 0x120));
 }
+
+/// A bare bus whose core reads a pointer used and not moved in a circular buffer of zero words as linear
+/// (`ngfxe_cpu_c55x::CircularZero::Linear`).
+struct ZeroLinear(ngfxe_cpu_c55x::BareBus);
+
+impl ngfxe_emu_core::StepCrossing for ZeroLinear {}
+
+impl ngfxe_cpu_c55x::C55xBus for ZeroLinear {
+    const CORE: ngfxe_cpu_c55x::CoreFacts = ngfxe_cpu_c55x::CoreFacts {
+        circular_zero: ngfxe_cpu_c55x::CircularZero::Linear,
+        ..ngfxe_cpu_c55x::CoreFacts::REFERENCE
+    };
+
+    fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
+        self.0.fetch(addr, buf)
+    }
+
+    fn read(&mut self, word: u32, at: ngfxe_emu_core::Origin) -> Result<u16, BusFault> {
+        self.0.read(word, at)
+    }
+
+    fn write(&mut self, word: u32, value: u16, at: ngfxe_emu_core::Origin) -> Result<(), BusFault> {
+        self.0.write(word, value, at)
+    }
+
+    fn io_read(&mut self, port: u16, at: ngfxe_emu_core::Origin) -> Result<u16, BusFault> {
+        self.0.io_read(port, at)
+    }
+
+    fn io_write(&mut self, port: u16, value: u16, at: ngfxe_emu_core::Origin) -> Result<(), BusFault> {
+        self.0.io_write(port, value, at)
+    }
+}
+
+#[test]
+fn a_zero_sized_circular_buffer_stops_the_reference_core_and_reads_linear_where_the_core_says_so() {
+    // BK03 = 0, AR2 circular at BSA23 = 2000h, AR2 = 29h: the reference core stops at *AR2 (SPRU371F §6.11.2); a core
+    // whose bus states `CircularZero::Linear` reads 2000h + 29h and leaves AR2, and still stops at *AR2+
+    let (mut c, mut bus) = core(Config::lead3(), &read_word(ar(2, 0b0000), None, &[]));
+    pages(&mut c);
+    set(&mut c, Mode::Ar2lc, true);
+    let r = c.regs_mut();
+    (r.bk[0], r.bsa[1], r.ar[2]) = (0, 0x2000, 0x29);
+    assert!(
+        matches!(stop(&mut c, &mut bus), Stop::Invalid(_)),
+        "the reference stops"
+    );
+    for (code, runs) in [(0b0000, true), (0b0001, false)] {
+        let a = read_word(ar(2, code), None, &[]);
+        let ram = a_unit::ram(&a.bytes);
+        let mut bus = support::Recorder::new(ZeroLinear(ram.inner));
+        let mut c = ngfxe_cpu_c55x::Lead3::new(Config::lead3());
+        c.force_pc(support::CODE);
+        set_lead3_circ(&mut c);
+        let r = c.regs_mut();
+        (r.bk[0], r.bsa[1], r.ar[2]) = (0, 0x2000, 0x29);
+        let s = c.step(&mut bus);
+        if runs {
+            assert_eq!(
+                s,
+                ngfxe_cpu_c55x::Step::Ran,
+                "{:?}",
+                c.stopped().map(ToString::to_string)
+            );
+            assert_eq!(
+                (bus.reads.first().map(|w| w & 0xFFFF), c.regs().ar[2]),
+                (Some(0x2029), 0x29)
+            );
+        } else {
+            assert_eq!(s, ngfxe_cpu_c55x::Step::Stopped, "a moved pointer still stops");
+        }
+    }
+}
+
+/// The modes [`core`] and [`pages`] set, and AR2 circular, on a core over another bus.
+fn set_lead3_circ<B: ngfxe_cpu_c55x::C55xBus>(c: &mut ngfxe_cpu_c55x::Lead3<B>) {
+    let r = c.regs_mut();
+    r.mdp05 = 0x05;
+    r.mdp67 = 0x16;
+    r.dph = 0x10;
+    r.arh = [0x13, 0x13, 0x13, 0x13, 0x13, 0x13, 0x17, 0x17];
+    r.cdph = 0x01;
+    assert!(c.set_mode(Mode::Ar2lc, true), "AR2LC has a place in the Lead3's layout");
+}

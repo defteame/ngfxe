@@ -25,7 +25,9 @@
 //! - the lines a block left.
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
-use ngfxe_cpu_c55x::{BusFault, C55xBus, CoreFacts, MmapHigh, MmrPages, Quiet, St2High, VectorReturn, VectorSlot};
+use ngfxe_cpu_c55x::{
+    BusFault, C55xBus, CircularZero, CoreFacts, MmapHigh, MmrPages, Quiet, St2High, VectorReturn, VectorSlot,
+};
 use ngfxe_emu_bus::{Bus, BusObserver, Region, Stores, words};
 use ngfxe_emu_core::trace::tag as trace_tag;
 use ngfxe_emu_core::{AccessAttrs, AccessCtx, Effects, MasterId, Origin, StepCrossing, Time, TraceRec};
@@ -334,6 +336,7 @@ impl Fab {
         };
         // as after an MCU access: flush the lines, stop on a refused block
         self.lines_stale = true;
+        self.levers.dsp_stale = true;
         self.flush_lines();
         if let Some(r) = self.d.refused.take() {
             self.stop = Some(alloc::format!(
@@ -462,6 +465,7 @@ impl C55xBus for Fab {
         mmap_high: MmapHigh::ReachesPage0,
         st2_high: St2High::Zero,
         mmr_pages: MmrPages::Below(0x60),
+        circular_zero: CircularZero::Linear,
     };
 
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {

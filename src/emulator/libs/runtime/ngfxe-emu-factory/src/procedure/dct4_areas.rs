@@ -196,7 +196,7 @@ pub(crate) fn build(
         host,
         t0,
     );
-    make::finish(host, b, &say, &c.die, c.profile.as_deref(), stamp)
+    make::finish(host, b, &say, &c.die, &[], c.profile.as_deref(), stamp)
 }
 
 #[cfg(test)]
@@ -230,6 +230,7 @@ mod tests {
                 base: 0x0180_0000,
                 areas: window,
             }),
+            ucp_at: None,
             pmm: None,
             before_extract_ms: 0,
             before_extract_from: String::new(),

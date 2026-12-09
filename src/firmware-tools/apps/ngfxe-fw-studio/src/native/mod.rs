@@ -7,13 +7,12 @@
 //!
 //! ```text
 //! ngfxe-fw-studio [PATH[#NODE]…] [--tab V] [--data DIR]         the window, the files open, a node shown
-//! ngfxe-fw-studio PATH[#NODE] --out FILE [--reveal-unit-data]  the node's bytes (whole file without #NODE), headless
+//! ngfxe-fw-studio PATH[#NODE] --out FILE                        the node's bytes (whole file without #NODE), headless
 //! ```
 //!
 //! `NODE` is a VFS path: whole (`final.nor!/…`) or from the file on (`!/@overlay!/Disk1/@is/x`). An output (`--out`,
 //! an export) is refused inside a git work tree unless `--allow-git-tree`, and never overwrites a file unless
-//! `--replace` (or, for an export, the save dialog asked the person). Unit data are masked unless `--reveal-unit-data`
-//! (consent for the named nodes, never kept). Exit codes: 0 ok, 1 failure, 2 usage.
+//! `--replace` (or, for an export, the save dialog asked the person). Exit codes: 0 ok, 1 failure, 2 usage.
 
 pub mod core_thread;
 pub mod host;
@@ -32,7 +31,7 @@ use crate::model::paths::DeepLink;
 use host::{delivered, write_file};
 
 /// The views `--tab` names (the page's `?tab=`).
-const TABS: [&str; 3] = ["details", "hex", "die"];
+const TABS: [&str; 5] = ["details", "contents", "preview", "hex", "die"];
 
 /// `ngfxe-fw-studio`'s command line.
 #[derive(Parser, Debug)]
@@ -48,12 +47,9 @@ pub(crate) struct Cli {
     /// Write the first input's node (the whole file without #NODE) to FILE, headless
     #[arg(long, value_name = "FILE")]
     out: Option<PathBuf>,
-    /// The view to show: details, hex or die
+    /// The view to show: details, contents, preview, hex or die
     #[arg(long, value_name = "VIEW")]
     tab: Option<String>,
-    /// Reveal the named nodes' unit data for this run (never kept)
-    #[arg(long)]
-    reveal_unit_data: bool,
     /// Print the open → tree times (JSON) after --out
     #[arg(long)]
     measure: bool,
@@ -109,7 +105,7 @@ pub fn main_with(args: Vec<OsString>, window: &dyn Fn(Start) -> Result<(), Strin
         None => None,
         Some(t) if TABS.contains(&t) => Some(t.to_owned()),
         Some(t) => {
-            let why = format!("--tab {t}: details, hex or die");
+            let why = format!("--tab {t}: details, contents, preview, hex or die");
             eprintln!("ngfxe-fw-studio: {why}");
             if !headless {
                 refuse(&why);
@@ -166,7 +162,7 @@ fn target_ready(e: &Explorer) -> bool {
 /// `--out`: the first input's node written, headless.
 fn export(cli: &Cli, out: &Path) -> Result<(), String> {
     let first = cli.inputs.first().ok_or("--out needs an input")?;
-    let mut e = Explorer::new(Box::new(LocalBackend::native(None)?));
+    let mut e = Explorer::new(Box::new(LocalBackend::native(cache_root(), None)?));
     e.set_clock(clock());
     open_inputs(&mut e, std::slice::from_ref(first));
     let t = Instant::now();
@@ -181,12 +177,8 @@ fn export(cli: &Cli, out: &Path) -> Result<(), String> {
         }
         std::thread::sleep(Duration::from_millis(2));
     }
-    let path = e.selection().map(|s| s.path().to_owned()).unwrap_or_default();
-    if cli.reveal_unit_data {
-        e.set_reveal(&path, true);
-    }
     let id = e
-        .export(Dest::File(out.display().to_string()), cli.reveal_unit_data)
+        .export(Dest::File(out.display().to_string()))
         .ok_or("the node has no bytes to write (a directory or a set view)")?;
     let mut written = None;
     while written.is_none() {

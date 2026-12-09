@@ -30,8 +30,10 @@ fw-formats = { may = ["base", "fw-foundation"] }
 fw-domain = { may = ["base", "isa", "fw-foundation"] }
 # tools track: sessions, analysis, DTOs; `soc-leaf`: the DSP census joins its ports to the UPP8M's block map
 fw-runtime = { may = ["base", "isa", "soc-leaf", "fw-foundation", "fw-domain"] }
+# tools track: a phone's files out of its flash image: the stores' readers composed once, for both tracks
+fw-media = { may = ["base", "fw-formats", "fw-domain"] }
 # tools track: the facade
-fw-facade = { may = ["base", "fw-foundation", "fw-formats", "fw-domain", "fw-runtime"] }
+fw-facade = { may = ["base", "fw-foundation", "fw-formats", "fw-domain", "fw-media", "fw-runtime"] }
 # emulator: time, bus, state, the Node/Processor/Link traits
 emu-framework = { may = ["base"] }
 # the generic observers (poll detector, boot guard, panic landmarks, flash check, DR4T), which nodes compose
@@ -137,7 +139,8 @@ host-adapters = { may = [
   "runtime",
 ] }
 # the app libraries (`src/emulator/libs/app/`): protocol, model, shell, session driver, skins, install plans.
-# `fw-domain`: the shell identifies images with the tools track's image facts, never a machine ([layers.forbidden]).
+# `fw-domain`: the shell identifies images with the tools track's image facts, never a machine ([layers.forbidden]);
+# `fw-media`: a phone's own files out of its flash.
 app-lib = { may = [
   "base",
   "wire",
@@ -148,6 +151,7 @@ app-lib = { may = [
   "host-services",
   "host-adapters",
   "fw-domain",
+  "fw-media",
 ] }
 # binaries: clients of the runtime, never a node, model, core or the assembly (the generic-machine rule); `instruments`
 # for the CLI's DR4T comparison. Apps are leaves (`only_from = []`): what a tool needs of a program lives in a crate
@@ -183,6 +187,12 @@ edges = [
   "ngfxe-zip -> ngfxe-bytes",
   # member CRC-32s
   "ngfxe-zip -> ngfxe-digest",
+  # the formats' headers; an archive's directory, by which it is a JAR, a theme or a plain ZIP
+  "ngfxe-media -> ngfxe-bytes",
+  "ngfxe-media -> ngfxe-digest",
+  "ngfxe-media -> ngfxe-zip",
+  # the kinds it is asked for, and what a preview may spend on a file
+  "ngfxe-media-image -> ngfxe-media",
   # flash images are one kind of registry entry, read through the registry's envelope
   "ngfxe-images -> ngfxe-registry",
   # the publisher writes what the read side reads: manifest, gzip member, checks, die cache
@@ -241,6 +251,9 @@ edges = [
   # the factory's answers mapped onto the protocol once, for the desktop core and the browser's factory module
   "ngfxe-app-factory -> ngfxe-app-proto",
   "ngfxe-app-driver -> ngfxe-app-factory",
+  # a phone's files as the protocol lists them; the desktop core's files helper
+  "ngfxe-app-files -> ngfxe-app-proto",
+  "ngfxe-app-driver -> ngfxe-app-files",
   # the status layout from the delta register
   "ngfxe-isa-c55x -> ngfxe-c55x-deltas",
   # the translator's executors run its IR (the Executor trait, the frame's fields)
@@ -296,6 +309,7 @@ exceptions = [
   { crate = "ngfxe-emu-testkit", group = "tools/testkits", why = "the emulator's test support, never shipped" },
   { crate = "ngfxe-xlat-web", group = "tools/lab", layer = "dev", why = "the translator's browser executor run over the recorded worlds in an engine: a harness, never shipped" },
   { crate = "ngfxe-xlat-testkit", group = "tools/testkits", layer = "dev", why = "the translator's test support: the toy guest and its run loop, the compile schedules, the C55x's recorded worlds and their lockstep driver; never shipped" },
+  { crate = "ngfxe-web-preview", group = "src/shared/apps", why = "the previews' decoders, for the pages of both products" },
   { crate = "ngfxe-fw-cli", group = "src/firmware-tools/apps", layer = "apps", why = "the tools' command line: a binary" },
   { crate = "ngfxe-fw-studio", group = "src/firmware-tools/apps", layer = "apps", why = "the firmware studio: its core, its desktop program and its web modules" },
 ]
@@ -344,6 +358,12 @@ rules = [
     { crate = "ngfxe-emu-factory", why = "the die factory: a build's image laid from its installers (the packages, the sets, the dies, the PM, dct4)" },
     { crate = "ngfxe-tests", why = "the trials: the tools track's chain and the factory's inputs, through the facade (the packages, dct4, the dies, the sets)" },
   ] },
+  { crate = "ngfxe-fw-media", why = "a phone's files out of its flash image: the one composition of its stores, so its direct users are the surfaces that list them, and none of them reads a store itself", only_from = [
+    { crate = "ngfxe-app-files", why = "the apps' policy over a phone's files: the browser's files worker, the desktop's files helper and the command line read them through it" },
+    { crate = "ngfxe-fw-facade", why = "the tools' facade: a die's files and stores for the studio and the tools' command line" },
+    { crate = "ngfxe-fuzz", why = "the fuzz harness reads hostile images through it" },
+    { crate = "ngfxe-tests", why = "the trials: a die's files held to its content pack and to the phone's own listing" },
+  ] },
   { crate = "ngfxe-host", why = "the host services touch the host (the host boundary: files, clocks, the console, sound, the camera): their users are named, narrower than the layers that may reach them (the host adapters, the app libraries, the apps, the tools track, the development packages), and their layer's other crates (ngfxe-ws, ngfxe-update) have users of their own", only_from = [
     { crate = "ngfxe-hostlink", why = "the host links: a flash image's load, the link's pacing, the RTC's backup cell, a WAV's read, the files' store and their placement" },
     { crate = "ngfxe-cli", why = "the command line: the console, the exit codes, the sounds, the library and the roots, the files and the git-tree refusal, the placement, the clock" },
@@ -351,6 +371,7 @@ rules = [
     { crate = "ngfxe-fuzz", why = "the fuzz harnesses read and write the RTC file through it, and read a camera's picture and the microphone's WAV" },
     { crate = "ngfxe-app-driver", why = "the session driver and its two cores (the web's worker, the desktop's threads): the Pacer, the PNG encoder, the backup cell's text, the live camera, the sounds, the files' store, the placement" },
     { crate = "ngfxe-app-shell", why = "the shell's native layer (the desktop's folders): the backup cell's file, the roots, the portable home, the atomic write, a registry's host by the one authority splitter" },
+    { crate = "ngfxe-app-files", why = "the native layer (a batch on a person's disk, the files helper): their own clock, for a file's date and the day" },
     { crate = "ngfxe-app-model", why = "the one civil calendar (`folder::civil` is the host services' clock's), the RTC file's words, a URL's origin by the one authority splitter, the loopback hosts" },
     { crate = "ngfxe-bench", why = "its machine's threads placed as the frontends place theirs (the placement and its variable)" },
     { crate = "ngfxe-lab", why = "the worlds' maker writes a recorded world through the one atomic write; `speed` takes its report's file from the process's environment by the roots' one reading" },
@@ -396,11 +417,13 @@ files = [
   { file = "tests/scenarios/builds.toml", by = ["tools/testkits/ngfxe-trial-builds/src/lib.rs"], why = "each build's menu set, which the build table gives the trials: one file, the scenario tiers' (their runner reads it at run time)" },
   { file = "rust-toolchain.toml", by = ["tools/xtask/src/util/workspace.rs"], why = "the toolchain's pin, read once when xtask is built" },
   { file = "src/hosting/apps/ngfxe-gateway/contract.json", by = ["src/emulator/libs/app/ngfxe-app-model/src/gateway/health.rs"], why = "the gateway's contract, whose refusals' words and wait the app's retry is held to in its tests: one file, the gateway's" },
+  { file = "schemas/ngfxe.files.entry-1.schema.json", by = ["src/emulator/apps/ngfxe-cli/tests/files.rs", "src/firmware-tools/libs/facade/ngfxe-fw-media/src/json.rs"], why = "the published schema of a phone's file, which what the command lines print is held to: one file, the schema's" },
   { file = "schemas/examples/registry.json", by = ["src/emulator/libs/host/ngfxe-images/src/listing.rs", "src/emulator/libs/host/ngfxe-images-publish/src/publish.rs", "src/emulator/libs/host/ngfxe-registry/src/tests.rs"], why = "the published example index, which the reader reads whole and the writer writes back byte for byte: one file, the schema's" },
 ]
 
 [crates] # package = [layer, class]
 ngfxe-app-factory = ["app-lib", "std-h"]
+ngfxe-app-files = ["app-lib", "std-h"]
 ngfxe-app-driver = ["app-lib", "app"]
 ngfxe-app-model = ["app-lib", "std-h"]
 ngfxe-app-proto = ["app-lib", "std-h"]
@@ -439,7 +462,9 @@ ngfxe-emu-state = ["emu-framework", "ns"]
 ngfxe-emu-state-derive = ["emu-framework", "pm"]
 ngfxe-emu-testkit = ["dev", "dev"]
 ngfxe-fmt-archive = ["fw-formats", "ns"]
+ngfxe-fmt-cnt = ["fw-formats", "ns"]
 ngfxe-fmt-dp = ["fw-formats", "ns"]
+ngfxe-fmt-fat = ["fw-formats", "ns"]
 ngfxe-fmt-installer = ["fw-formats", "ns"]
 ngfxe-fmt-phoenix = ["fw-formats", "ns"]
 ngfxe-fmt-pm = ["fw-formats", "ns"]
@@ -456,6 +481,7 @@ ngfxe-fw-facade = ["fw-facade", "std-h"]
 ngfxe-fw-host = ["fw-host", "host"]
 ngfxe-fw-kb = ["fw-foundation", "ns"]
 ngfxe-fw-mcu = ["fw-domain", "ns"]
+ngfxe-fw-media = ["fw-media", "ns"]
 ngfxe-fw-proto = ["fw-runtime", "ns"]
 ngfxe-fw-studio = ["apps", "app"]
 ngfxe-gateway = ["apps", "app"]
@@ -481,6 +507,8 @@ ngfxe-ipnet = ["world", "ns"]
 ngfxe-isa-arm = ["isa", "ns"]
 ngfxe-isa-c55x = ["isa", "ns"]
 ngfxe-jpeg = ["base", "ns"]
+ngfxe-media = ["base", "ns"]
+ngfxe-media-image = ["base", "ns"]
 ngfxe-lab = ["dev", "dev"]
 ngfxe-mdi = ["wire", "ns"]
 ngfxe-metrics = ["dev", "dev"]
@@ -522,7 +550,9 @@ ngfxe-trial-builds = ["dev", "dev"]
 ngfxe-um = ["radio", "ns"]
 ngfxe-vnet = ["world", "ns"]
 ngfxe-web-factory = ["apps", "app"]
+ngfxe-web-files = ["apps", "app"]
 ngfxe-web-pc = ["apps", "app"]
+ngfxe-web-preview = ["apps", "app"]
 ngfxe-web-sounds = ["apps", "app"]
 ngfxe-xlat-arm = ["translator", "ns"]
 ngfxe-xlat = ["translator", "ns"]
@@ -648,6 +678,8 @@ ngfxe-desktop = ["fs", "env", "print"]
 ngfxe-web-pc = ["print"]
 ngfxe-web-sounds = ["print"]
 ngfxe-web-factory = ["print"]
+ngfxe-web-files = ["print"]
+ngfxe-web-preview = ["print"]
 ngfxe-xlat-web = ["print"]
 ngfxe-fw-cli = ["fs", "env", "process", "time-thread", "stdio"]
 ngfxe-fw-studio = ["fs", "env", "process", "time-thread", "print"]
@@ -687,6 +719,12 @@ allow = [ # files allowed a static with interior mutability
   # the web core's exports (`xlat_make`, the LLE module only): the maker a worker keeps between its calls into the
   # module; a module instance is a program, and its exports are the program's entry points
   "src/emulator/libs/app/ngfxe-app-driver/src/web/exports.rs",
+  # the tiku family only: the catalogue with its families in bring-up presented as offered, made once, never changed
+  # after (the support table's rows of those families, `intake::bringup_models`)
+  "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs",
+  # the tiku family only: the build a thread runs, watched while its guard lives (a TIKU first boot told by the phone's
+  # steps); a build runs on one thread, its stages in process, and the stage runner has no host to tell
+  "src/emulator/libs/runtime/ngfxe-emu-factory/src/watch.rs",
 ]
 
 [unsafe]
@@ -694,7 +732,9 @@ allow = [ # modules allowed `unsafe` with a reason each (`docs/decisions.md#unsa
   "tools/testkits/ngfxe-testkit/src/cpu.rs",                     # process and thread CPU clocks for the speed reports (GetProcessTimes, GetThreadTimes, QueryThreadCycleTime)
   "tools/fuzz/ngfxe-fuzz/tests/smoke/recorder.rs",               # the fuzz smoke's allocation recorder: a GlobalAlloc forwarding to System
   "src/shared/libs/host/ngfxe-host/src/capture/dshow.rs",        # the live camera's DirectShow: COM calls and the media types they allocate
+  "src/shared/libs/host/ngfxe-host/src/local.rs",                # the local time (GetLocalTime, TzSpecificLocalTimeToSystemTime; localtime_r, mktime) and a helper process's job object (its memory, its end with its starter)
   "src/shared/libs/host/ngfxe-host/src/placement/os.rs",         # thread placement: CPU sets, affinity, ideal processor, priority or QoS class, of this thread or another by its duplicated handle
+  "src/emulator/libs/host/ngfxe-hostlink/src/bind.rs",           # the PC tools' ports asked for exclusively (setsockopt SO_EXCLUSIVEADDRUSE)
   "src/emulator/apps/ngfxe-desktop/src/monitor.rs",              # the monitor's raw DPI for the phone's real size (MonitorFromWindow, GetDpiForMonitor)
   "src/emulator/apps/ngfxe-desktop/src/foreground.rs",           # test-host only: the program and title of the window that took the focus (GetForegroundWindow, GetWindowThreadProcessId, OpenProcess, QueryFullProcessImageNameW, GetWindowTextW)
   "src/emulator/libs/translator/ngfxe-xlat-wasm/src/js.rs",      # the translator's browser executor: a generated block called through the function table, its trampolines' context
@@ -783,7 +823,7 @@ rows = [
   { what = "a translator profile's header", places = ["src/emulator/libs/app/ngfxe-app-shell/src/dsp.rs", "src/emulator/libs/translator/ngfxe-xlat-c55x/src/cache.rs"], test = "tests/tests/copies.rs::the_shell_counts_a_translator_profile_as_the_translator_writes_it" },
   { what = "the civil calendar", places = ["src/emulator/libs/network/ngfxe-gsm/src/sms.rs", "src/shared/libs/host/ngfxe-host/src/clock.rs"], test = "tests/tests/copies.rs::the_time_stamps_calendar_is_the_hosts" },
   { what = "the fire code", places = ["src/emulator/libs/network/ngfxe-gsm/src/coding/cyclic.rs", "src/emulator/libs/hardware/ngfxe-ip-upp/src/coder.rs"], test = "tests/tests/copies.rs::the_fire_codes_two_copies_are_one" },
-  { what = "a JAD's attributes", places = ["src/emulator/libs/app/ngfxe-content/src/manifest.rs", "src/emulator/libs/network/ngfxe-ipnet/src/apps.rs", "src/emulator/libs/hardware/ngfxe-part-input/src/cover/push.rs"], test = "tests/tests/copies.rs::jad_attributes_read_alike" },
+  { what = "a JAD's attributes", places = ["src/shared/libs/base/ngfxe-media/src/manifest.rs", "src/emulator/libs/network/ngfxe-ipnet/src/apps.rs", "src/emulator/libs/hardware/ngfxe-part-input/src/cover/push.rs"], test = "tests/tests/copies.rs::jad_attributes_read_alike" },
   { what = "the evidence tag", places = ["src/emulator/libs/core/ngfxe-emu-core/src/evidence.rs", "src/shared/libs/isa/ngfxe-c55x-deltas/src/lib.rs"], test = "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/lib.rs::the_evidence_tags_two_copies_are_one" },
   { what = "a revision folder's number", places = ["src/shared/libs/host/ngfxe-host/src/roots.rs", "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs"], test = "tests/tests/copies.rs::the_host_reads_a_revision_folder_as_the_factory_does" },
   { what = "the UPP node's wiring", places = ["src/emulator/libs/hardware/ngfxe-ip-upp/src/fixture.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/wiring.rs"], test = "tests/tests/node_wiring.rs::the_ip_crate_s_tests_wire_the_blocks_as_the_upp_node_does" },
@@ -844,6 +884,8 @@ patterns = [
 readers = [
   { crate = "ngfxe-bytes", reads = "byte sources, hexadecimal, Base64 and percent-encoding" },
   { crate = "ngfxe-zip", reads = "ZIP archives" },
+  { crate = "ngfxe-media", reads = "a phone's and a person's files, their names and headers" },
+  { crate = "ngfxe-media-image", reads = "a phone's and the web's pictures" },
   { crate = "ngfxe-net-vocab", reads = "the network's options and the relay's words" },
   { crate = "ngfxe-fw-core", reads = "a firmware package's entries" },
   { crate = "ngfxe-fw-codec", reads = "compressed streams" },
@@ -852,12 +894,15 @@ readers = [
   { crate = "ngfxe-fw-mcu", reads = "MCU images and signature sets" },
   { crate = "ngfxe-fw-vfs", reads = "a package's paths" },
   { crate = "ngfxe-fw-facade", reads = "the tools' operations on a person's files" },
+  { crate = "ngfxe-fw-media", reads = "a phone's flash image, its stores and files" },
   { crate = "ngfxe-fw-host", reads = "a person's files and folders for the tools" },
   { crate = "ngfxe-fw-analyze", reads = "firmware images" },
   { crate = "ngfxe-fw-census", reads = "a library of firmware files" },
   { crate = "ngfxe-fw-write", reads = "images it writes into" },
   { crate = "ngfxe-fmt-archive", reads = "archives (ZIP, 7z, RAR, CAB)" },
+  { crate = "ngfxe-fmt-cnt", reads = "a phone's sector store" },
   { crate = "ngfxe-fmt-dp", reads = "data packages" },
+  { crate = "ngfxe-fmt-fat", reads = "a phone's FAT volume" },
   { crate = "ngfxe-fmt-installer", reads = "installers" },
   { crate = "ngfxe-fmt-phoenix", reads = "Phoenix's files" },
   { crate = "ngfxe-fmt-pm", reads = "PM files" },
@@ -875,11 +920,12 @@ readers = [
   { crate = "ngfxe-emu-spec", reads = "a session's option specs" },
   { crate = "ngfxe-args", reads = "command lines" },
   { crate = "ngfxe-app-model", reads = "the key map and a phone folder's files" },
+  { crate = "ngfxe-app-files", reads = "a phone's files as they change, and the list of the ones it came with" },
   { crate = "ngfxe-xlat-c55x", reads = "the DSP translator's profile in a phone's folder" },
   { crate = "ngfxe-gsm", reads = "the network's messages" },
   { crate = "ngfxe-ipnet", reads = "the operator's IP network" },
   { crate = "ngfxe-pc", reads = "what a PC sends over the cable" },
-  { crate = "ngfxe-phonet", reads = "FBUS frames" },
+  { crate = "ngfxe-phonet", reads = "FBUS frames, and what a phone answers of its files, contacts, messages and calendar" },
   { crate = "ngfxe-transcode", reads = "pages and media for the gateway" },
   { crate = "ngfxe-ws", reads = "a WebSocket client's frames" },
 ]
@@ -1030,27 +1076,52 @@ allow = [
   { path = "src/emulator/libs/core/ngfxe-emu-instruments/tests/observer.rs", hits = 2, until = "a typed diagnostic-line kind" },
   { path = "src/emulator/libs/core/ngfxe-emu-instruments/tests/probe.rs", hits = 8, until = "a typed diagnostic-line kind" },
   # media as lists, with the first product with a second medium: the phone folder's medium file, `upp.nor` (kept in
-  # tests of a folder's layout)
-  { path = "src/emulator/libs/app/ngfxe-app-shell/src/cards.rs", hits = 1, until = "kept: the phone folder's media/upp.nor" },
+  # tests of a folder's layout), and with the `tiku` family the medium beside it (`upp.nand`, a die's `final.nand`)
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/cards.rs", hits = 3, until = "kept: the phone folder's media/upp.nor" },
   { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/core_thread/files.rs", hits = 3, until = "kept: the phone folder's media/upp.nor" },
   { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/keeper.rs", hits = 2, until = "kept: the phone folder's media/upp.nor" },
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/zip.rs", hits = 1, until = "kept: the phone folder's media/upp.nor" },
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/storage.rs", hits = 3, until = "kept: the phone folder's media/upp.nor" },
-  { path = "src/emulator/libs/app/ngfxe-app-model/src/folder.rs", hits = 1, until = "media as lists" },
-  { path = "src/emulator/libs/app/ngfxe-app-model/src/store/layout.rs", hits = 3, until = "kept: the phone folder's media/upp.nor" },
+  { path = "src/emulator/libs/app/ngfxe-app-model/src/folder.rs", hits = 5, until = "media as lists" },
+  { path = "src/emulator/libs/app/ngfxe-app-model/src/store/layout.rs", hits = 5, until = "kept: the phone folder's media/upp.nor" },
   # phone features from the board: the apps' words for the LLE DSP core
   { path = "src/emulator/libs/app/ngfxe-app-driver/src/web/library/config.rs", hits = 1, until = "phone features from the board" },
   # a saved field's label in a schema fixture, never renamed
   { path = "src/emulator/libs/core/ngfxe-emu-state/tests/schema_writer.rs", hits = 2, until = "kept: a saved field's label of record" },
   # the image platforms as plug-ins (an opener and a lay procedure a family registers): the session's TIKU opener
   # (`open::tiku`, its reading through `ngfxe-fw-mcu` and `ngfxe-fw-core`, its refusals), the factory's lay procedure
-  # (`dct4_tiku`, `ProcedureId("dct4-tiku")`, the facade's `tiku_window`) and its revision row; `ngfxe identify` on a
+  # (`dct4_tiku`, `ProcedureId("dct4-tiku")`) and its revision row; `ngfxe identify` on a
   # TIKU image adds 8 names in `open.rs` and `open/tiku.rs`
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/tiku.rs", hits = 13, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure.rs", hits = 7, until = "the image platforms as plug-ins" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_tiku.rs", hits = 2, until = "the image platforms as plug-ins" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/inputs.rs", hits = 2, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_tiku.rs", hits = 8, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/inputs.rs", hits = 1, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs", hits = 1, until = "the image platforms as plug-ins" },
+  # a person's own package of a build its procedure makes by name only (the TIKU bring-up lay), behind the family's
+  # feature
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/personal/identify.rs", hits = 2, until = "the image platforms as plug-ins" },
+  # the tiku family in the apps, behind its feature (the shell, the driver): the feature's name, and the shell's reading
+  # of a TIKU image through `ngfxe-fw-mcu` and `ngfxe-fw-core`, as the session's opener reads it
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/image.rs", hits = 2, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/image/little_endian.rs", hits = 1, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs", hits = 4, until = "the tiku family joins the bundles" },
+  { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/core_thread/build.rs", hits = 4, until = "the tiku family joins the bundles" },
+  # the tiku family's die of two media (its NAND returned by the factory module, kept with the image and beside each
+  # phone's die, forgotten with it at Reset) and its first boot told by the phone's steps (the factory's watch, its
+  # hosts), behind the feature
+  { path = "src/emulator/apps/ngfxe-web-factory/src/module.rs", hits = 6, until = "the tiku family joins the bundles" },
+  { path = "src/emulator/apps/ngfxe-web-factory/src/web.rs", hits = 2, until = "the tiku family joins the bundles" },
+  { path = "src/emulator/libs/app/ngfxe-app-driver/src/kept.rs", hits = 1, until = "the tiku family joins the bundles" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/host.rs", hits = 1, until = "the tiku family joins the bundles" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/lib.rs", hits = 1, until = "the tiku family joins the bundles" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/stages.rs", hits = 1, until = "the tiku family joins the bundles" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/personal/host.rs", hits = 2, until = "the tiku family joins the bundles" },
+  # the families whose web modules a page loads only for them (`@ngfxe/core`): the TIKU family's generated table, its
+  # machine and factory modules' workers, each naming its module's file
+  { path = "src/emulator/libs/app/ngfxe-core/src/families.ts", hits = 8, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/worker-tiku.ts", hits = 2, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/worker-maker-tiku.ts", hits = 1, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/factory/worker-tiku.ts", hits = 1, until = "the web modules named by data, not by family" },
 ]
 
 [retired_names]

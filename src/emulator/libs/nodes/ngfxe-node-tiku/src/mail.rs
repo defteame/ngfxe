@@ -2,7 +2,7 @@
 
 //! The DSPs' mail to the MCU: each DSP's two rings and four cursors in its API RAM, and the two MCU interrupts per DSP
 //! that the mail raises ("there is mail", "the DSP took mail"), by the UPP's LLE-mode rule (`ngfxe_ip_upp::mdi::irq`)
-//! with TIKU's ids.
+//! with TIKU's ids. The DSPs' mail to each other ([`DSPS`]) takes the same shape in their shared RAM.
 //!
 //! The ids \[C:fw: 05.50's mailbox descriptors at image `0x734514` (the C-DSP's, device `0x7C`, media `0x12`) and
 //! `0x73458C` (the A-DSP's, device `0x78`, media `0x20`); the id table at `0x732418` (an id less `0x400` is a (bit,
@@ -39,7 +39,7 @@ use ngfxe_emu_state::{Visit, Visitor};
 /// The mail's known-limitations row.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
-    // the UPP's rule
+    // the UPP's rule, for the MCU's mailboxes and the DSPs' one
     Fidelity {
         device: "mail",
         rung: Rung::L1,
@@ -113,6 +113,114 @@ impl Visit for MailLines {
         v.u64(&mut self.n_m2d);
         v.field("n_in");
         v.u64(&mut self.n_in);
+    }
+}
+
+/// The mailbox between the DSPs, in the shared RAM \[C:fw: 05.50's C-DSP posts at `0x022913` (into the ring at data
+/// word `0x200080`, moving `0x200468`) and takes at `0x022945` (from the ring at `0x200274`, moving `0x20046B`); it
+/// measures the rings against `0x200469` and `0x20046A` (`0x02286D`, `0x0228A3`), 500 words each, and clears them at
+/// `0x022977` and `0x02299C`\]. The C-DSP is its client, as the MCU is an API RAM mailbox's, and the A-DSP its server:
+/// the cursors in the same order ([`POST`], [`TOOK`], [`HEAD`], [`TAIL`]).
+///
+/// Its lines \[C:fw: the A-DSP's bank 9 handler, `0x02357B`, signals events `0x100` and `0x101` for `CTSIIIDR9` bits 0
+/// and 1, beside its MCU mail's bits 4 and 2 (events `0xFE`, `0xFF`); the C-DSP's, `0x022A2B`, events `0x10A` and
+/// `0x10B` for bits 7 and 6, beside its MCU mail's 8 and 9 (`0x105`, `0x106`)\]. Which of a pair is "there is mail" is
+/// \[D\], by the MCU pairs' order (its event first). They are raised by the MCU mailboxes' rule \[S\]: after a run of
+/// the C-DSP that posted, the A-DSP's "there is mail" while mail waits; after one that took mail, its "the C-DSP took
+/// mail"; the A-DSP's runs alike to the C-DSP's lines. Neither DSP writes a register after posting \[C:fw\].
+pub const DSPS: DspsFacts = DspsFacts {
+    cursors: 0x468,
+    rings: (0x1F4, 0x1F4),
+    a_in: (8, 0),
+    a_took: (8, 1),
+    c_in: (8, 7),
+    c_took: (8, 6),
+};
+
+/// The DSPs' mailbox's facts ([`DSPS`]).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DspsFacts {
+    /// The first cursor word, as a data word offset in the shared RAM.
+    pub cursors: u32,
+    /// Ring sizes in words, the C-DSP's to the A-DSP then the A-DSP's to the C-DSP.
+    pub rings: (u16, u16),
+    /// The A-DSP's "there is mail", (bank from 0, bit).
+    pub a_in: (u32, u32),
+    /// The A-DSP's "the C-DSP took mail".
+    pub a_took: (u32, u32),
+    /// The C-DSP's "there is mail".
+    pub c_in: (u32, u32),
+    /// The C-DSP's "the A-DSP took mail".
+    pub c_took: (u32, u32),
+}
+
+/// One DSP's side of the DSPs' mailbox: the cursors its runs move and the peer's lines they raise.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DspsSide {
+    /// The cursor its posts move.
+    pub post: u32,
+    /// Its ring's size, in words.
+    pub ring_out: u16,
+    /// The peer's tail of that ring.
+    pub peer_take: u32,
+    /// The cursor its takes move.
+    pub take: u32,
+    /// The peer's ring's size.
+    pub ring_in: u16,
+    /// The peer's "there is mail".
+    pub peer_in: (u32, u32),
+    /// The peer's "took mail".
+    pub peer_took: (u32, u32),
+}
+
+impl DspsFacts {
+    /// DSP `k`'s side (the C-DSP's for 0, the client's; the A-DSP's for 1, the server's).
+    #[must_use]
+    pub const fn side(&self, k: usize) -> DspsSide {
+        if k == 0 {
+            DspsSide {
+                post: POST,
+                ring_out: self.rings.0,
+                peer_take: TOOK,
+                take: TAIL,
+                ring_in: self.rings.1,
+                peer_in: self.a_in,
+                peer_took: self.a_took,
+            }
+        } else {
+            DspsSide {
+                post: HEAD,
+                ring_out: self.rings.1,
+                peer_take: TAIL,
+                take: TOOK,
+                ring_in: self.rings.0,
+                peer_in: self.c_in,
+                peer_took: self.c_took,
+            }
+        }
+    }
+}
+
+/// The snapshot section of a DSP's lines on the DSPs' mailbox, under its agent (`tiku.cdsp.mail.dsps`).
+pub const DSPS_SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("mail.dsps", DSPS_VERSION);
+/// Its version.
+pub const DSPS_VERSION: u32 = 1;
+
+/// How often one DSP's runs raised the peer's lines on the DSPs' mailbox.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DspsLines {
+    /// The peer's "there is mail" raised.
+    pub n_in: u64,
+    /// The peer's "took mail" raised.
+    pub n_took: u64,
+}
+
+impl Visit for DspsLines {
+    fn visit(&mut self, v: &mut dyn Visitor) {
+        v.field("n_in");
+        v.u64(&mut self.n_in);
+        v.field("n_took");
+        v.u64(&mut self.n_took);
     }
 }
 

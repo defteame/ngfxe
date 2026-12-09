@@ -202,11 +202,25 @@ fn geometry() -> Option<Geometry> {
 }
 
 /// Permanent memory (`ngfxe_fmt_pm`): the `.pm` text; the geometry locator over the bytes; the store scan and the
-/// FileManager over hostile flash under a real geometry (selector bit 0); a fragment index and one object decoded.
+/// FileManager over hostile flash under a real geometry (selector bit 0), or over the input as a whole image with the
+/// geometry in it (bit 1), where each page is read once and the records are no more than the image holds; a fragment index
+/// and one object decoded.
 pub fn pm(data: &[u8]) {
     let (sel, rest) = pick(data);
     let _ = PmFile::parse(rest);
-    let _ = Geometry::locate(rest);
+    if let Ok(g) = Geometry::locate(rest)
+        && sel & 2 == 2
+    {
+        let space = Space::flat(ngfxe_fmt_pm::geometry::FLASH_LO, rest);
+        for d in 0..g.devices.len() {
+            let s = scan(&space, &g, d);
+            let mut pages: Vec<_> = s.pages.iter().map(|p| (p.addr, p.addr + p.sector)).collect();
+            pages.sort_unstable();
+            assert!(pages.windows(2).all(|w| w[0].1 <= w[1].0), "a page over another");
+            assert!(s.records.len() <= rest.len() / 16, "{} records", s.records.len());
+            let _ = (FileManager::read(&space, &s), ngfxe_fmt_pm::store::dead(&space, &g, d));
+        }
+    }
     if sel & 1 == 1
         && let Some(g) = geometry()
     {

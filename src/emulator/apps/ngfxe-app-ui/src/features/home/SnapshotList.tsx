@@ -1,11 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone's snapshots, newest first, a row each in the kit's action list: its name (else its time), its time where the
 // name is not already that, its size and DSP; its action (Restore on the running phone, Start from it on Home) and its
-// ⋯ with *Rename…* (in place) and *Delete…* (asked first). Shown by Home's Snapshots sheet and the running phone's
+// ⋯ with *Rename…* (in place), *Export flash image…* (the phone's memory as it was then) and *Delete…* (asked first). Shown by Home's Snapshots sheet and the running phone's
 // Snapshots section. With none: on the running phone a line on how to save one; on Home an empty state that starts the
 // phone.
 
-import { CheckIcon, CpuIcon, EllipsisIcon, HistoryIcon, PencilIcon, PlayIcon, Trash2Icon, XIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CpuIcon,
+  EllipsisIcon,
+  HistoryIcon,
+  PencilIcon,
+  PlayIcon,
+  SaveIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -34,6 +44,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ngfxe/ui-kit/componen
 import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import type { SnapshotInfo } from "../../core/types";
+import { exportImageWords } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { cardOf } from "../../store/phones";
 import { moment, snapshotName } from "../../model/library/words";
@@ -96,6 +107,7 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
   const renaming = useRef(false);
   const name = snapshotName(s);
   const act = store.getState;
+  const exportWords = useApp(exportImageWords);
   // the time where the name is not already it (the rewind capture has its own words)
   const named = s.name !== "" || s.rewind;
   const size = <span title={formatBytes(s.size)}>{formatSize(s.size)}</span>;
@@ -177,6 +189,14 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
                 <PencilIcon /> Rename…
               </MenuItem>
             )}
+            <MenuItem
+              item="export-image"
+              onSelect={() => {
+                void act().exportSnapshotImage(phone, s);
+              }}
+            >
+              <SaveIcon /> {exportWords}
+            </MenuItem>
             <MenuItem
               variant="destructive"
               onSelect={() => {

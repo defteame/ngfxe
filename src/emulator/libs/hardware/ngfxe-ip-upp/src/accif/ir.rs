@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The IrDA data path: the rings, the flushes, the tick, the DMA request lines, the transceiver's power and the far
-//! end's side of the air.
+//! end's side of the air. The rings routed to the F-UART are `ring`'s.
 
 use super::*;
 
@@ -15,13 +15,8 @@ impl Accif {
 
     /// One entry into the RX ring; HW_AccIRRxInt1 pulses for every entry, the ring full or not.
     fn ir_rx_push(&mut self, w: u16, fx: &mut Effects) {
-        let r = &mut self.ir;
-        if (r.rx_n as usize) < RB_WORDS {
-            r.rx_w[(r.rx_head + r.rx_n) as usize % RB_WORDS] = w;
-            r.rx_n += 1;
-            r.rx_wp = (r.rx_wp + 1) & 0x0F;
-        } else {
-            r.n_rx_overflow += 1;
+        if !self.ir.rx_put(w) {
+            self.ir.n_rx_overflow += 1;
         }
         fx.raise(self.nets.ir_rx);
     }
@@ -65,19 +60,14 @@ impl Accif {
         if self.ir.tx_n == 0 {
             self.ir.tx_next_at = now.wrapping_add(self.ir_byte_ticks());
         }
-        let r = &mut self.ir;
-        for k in 0..n {
-            let at = (r.tx_head + r.tx_n) as usize % (2 * RB_WORDS);
-            r.tx_b[at] = if k == 0 { (v >> 8) as u8 } else { v as u8 };
-            r.tx_eow[at] = k + 1 == n;
-            r.tx_n += 1;
-        }
-        r.tx_words += 1;
-        r.tx_wp = (r.tx_wp + 1) & 0x0F;
+        self.ir.tx_put(v, n);
     }
 
-    /// RBCSR bits 3 / 4, the flush pulses.
+    /// RBCSR bits 3 / 4, the flush pulses, whichever the ring's route.
     pub(super) const fn ir_flush(&mut self, bits: u16) {
+        if bits & RB_TXFLUSH != 0 && self.ring_fuart() {
+            self.ring_sent();
+        }
         let r = &mut self.ir;
         if bits & RB_TXFLUSH != 0 {
             r.tx_n = 0;
@@ -99,15 +89,8 @@ impl Accif {
     /// RX ring, and the frame-end interrupt once the ring has drained.
     pub(super) fn ir_tick(&mut self, now: u64, fx: &mut Effects) {
         let bt = self.ir_byte_ticks();
-        while self.ir.tx_n != 0 && now >= self.ir.tx_next_at {
-            let head = self.ir.tx_head as usize;
-            let b = self.ir.tx_b[head];
-            if self.ir.tx_eow[head] {
-                self.ir.tx_words -= 1;
-                self.ir.tx_rp = (self.ir.tx_rp + 1) & 0x0F;
-            }
-            self.ir.tx_head = (self.ir.tx_head + 1) % (2 * RB_WORDS) as u32;
-            self.ir.tx_n -= 1;
+        while self.ir.tx_n != 0 && now >= self.ir.tx_next_at && !self.ring_fuart() {
+            let b = self.ir.tx_take();
             self.ir.n_tx_bytes += 1;
             if !self.ir.to_host.put(b) {
                 let _ = self.ir.to_host.get();

@@ -9,12 +9,13 @@
 // - `move` (the default): the move of the whole-file write over `options.toml`, its last step. The core writes the
 //   new options in place instead: the Save is kept, the file holds them, and nothing is said.
 // - `write`: the write into its temporary before (what Chrome does with a full storage), told by its bytes (the
-//   options' text). The core sends an error naming the phone (`options_not_kept`, its key) and the file before the
+//   options' text). The core sends an error naming the phone (`options_not_kept`, its key), in plain words, before the
 //   listing, so the page ends that phone's Save as not kept; the file is as it was.
 // - `full`: the move, and the new options written in place (no room for them), yet not the old options' bytes, which
 //   had their room. Said as with `write`; the old options go back: the file is as it was, and no temporary is left.
-// - `all`: every write at `options.toml`, the old bytes back included. Said as with `write`, naming the file lost; it
-//   is left empty, and the next start (a session later, refusing nothing) puts the new options in its place.
+// - `all`: every write at `options.toml`, the old bytes back included. Said as with `write`, and that the options before
+//   are lost; the file is left empty, and the next start (a session later, refusing nothing) puts the new options in its
+//   place.
 //
 //   node opfs-options.ts --wasm DIR --image FILE [--at move|write|full|all]
 
@@ -68,8 +69,10 @@ const isNew = (t: string) => t.includes(`scale = ${String(scale)}`);
 refusing = true;
 const from = notices.length;
 const named = () =>
-  notices.slice(from).filter((n) => n.error && n.options_not_kept === key && n.text.includes("options.toml"));
-const naming = () => notices.slice(from).filter((n) => n.error && n.text.includes("options.toml"));
+  notices
+    .slice(from)
+    .filter((n) => n.error && n.options_not_kept === key && n.text.startsWith("this browser's storage"));
+const naming = () => notices.slice(from).filter((n) => n.error);
 core.remember(key, { ...options, scale });
 const listed = core.refresh();
 await Promise.race([listed, sleep(30000)]);
@@ -115,7 +118,7 @@ const checks: Record<string, boolean> =
       ? {
           // the temporary's write refused, and nothing else
           refused: tally.writesRefused.length === 1,
-          // reported, naming the phone and the file
+          // reported, naming the phone
           said: named().length === 1,
           // the file as it was
           unchanged: before !== "" && after === before,
@@ -132,7 +135,7 @@ const checks: Record<string, boolean> =
           }
         : {
             refused: refusedHere,
-            // reported, naming the phone and the file, which is said to be lost
+            // reported, naming the phone, and that its options before are lost
             said: named().length === 1 && named().every((n) => n.text.includes("lost")),
             // the next start puts the new options in its place: never an empty file for good
             restored: isNew(next),

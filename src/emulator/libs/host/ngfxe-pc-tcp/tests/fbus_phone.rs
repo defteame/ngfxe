@@ -191,7 +191,8 @@ fn identify_script(boot: usize) -> Script {
 
 #[test]
 fn gnokii_identify_sets_its_one_shot_on_every_attempt() {
-    let mut link = Link::new(Phone::new(identify_script(1)), Dialect::Gnokii);
+    // the opening, said again after the line for a cable left a serial port, and gnokii's next attempt 3 s later
+    let mut link = Link::new(Phone::new(identify_script(2)), Dialect::Gnokii);
     let id = seq::gnokii_identify(&mut link, Duration::from_secs(300)).unwrap();
     assert_eq!(
         (
@@ -206,8 +207,8 @@ fn gnokii_identify_sets_its_one_shot_on_every_attempt() {
     assert_eq!(id.imei, "???????????????");
     let phone = link.into_wire();
     let seqs: Vec<u8> = phone.sent(0x1B).iter().map(|g| g.seq()).collect();
-    // the ignored attempt (0x60), the answered one (0x61: a new gnokii link again), the IMEI, the version
-    assert_eq!(seqs, [0x60, 0x61, 0x42, 0x43]);
+    // the ignored opening (0x60) twice, the answered attempt (0x61: a new gnokii link again), the IMEI, the version
+    assert_eq!(seqs, [0x60, 0x60, 0x61, 0x42, 0x43]);
     // the unanswered attempt waited its 3 s
     assert!(phone.now >= Duration::from_secs(3));
     // every frame the phone sent was ACKed

@@ -4,12 +4,14 @@
 // action sheet.
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../components/menu";
 import { LayoutProvider } from "../layout";
 import { openOverlays } from "../overlay";
 import { BottomSheet, BottomSheetContent } from "./bottom-sheet";
+import { Dialog } from "./dialog";
 
 afterEach(cleanup);
 
@@ -30,6 +32,51 @@ describe("the bottom sheet", () => {
     expect(document.querySelector('[data-slot="drawer-handle"]')).not.toBeNull();
     expect(document.querySelector('[data-slot="drawer"]')?.hasAttribute("data-sheet")).toBe(true);
     expect(openOverlays().map((o) => o.kind)).toContain("drawer");
+  });
+
+  it("leaves an Escape to a dialog opened over it, and takes the next", async () => {
+    function Both() {
+      const [sheet, setSheet] = useState(true);
+      const [dialog, setDialog] = useState(false);
+      return (
+        <BottomSheet open={sheet} onOpenChange={setSheet}>
+          <BottomSheetContent title="My 6220">
+            <button
+              type="button"
+              onClick={() => {
+                setDialog(true);
+              }}
+            >
+              Inside
+            </button>
+            <Dialog
+              open={dialog}
+              onClose={() => {
+                setDialog(false);
+              }}
+              title="A picture"
+            />
+          </BottomSheetContent>
+        </BottomSheet>
+      );
+    }
+    render(<Both />);
+    const escape = () => {
+      act(() => {
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      });
+    };
+    fireEvent.click(await screen.findByText("Inside"));
+    await screen.findByRole("dialog", { name: "A picture" });
+    escape();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "A picture" })).toBeNull();
+    });
+    expect(screen.getByText("Inside")).toBeTruthy();
+    escape();
+    await waitFor(() => {
+      expect(screen.queryByText("Inside")).toBeNull();
+    });
   });
 
   it("is a menu's action sheet under a finger: its title drawn, its rows, Cancel closing it", async () => {

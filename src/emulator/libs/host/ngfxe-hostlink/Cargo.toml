@@ -22,8 +22,6 @@ sounds = ["ngfxe-host/sounds"]
 workspace = true
 
 [dependencies]
-# a link's listen address percent-encoded in its URL and read from the bridge's query
-ngfxe-bytes = { workspace = true }
 # the link log's SIR frame check sequence (CRC-16/X.25)
 ngfxe-digest = { workspace = true }
 # the link log's FBUS frames (already in the session's graph)
@@ -43,6 +41,12 @@ ngfxe-pc = { workspace = true, optional = true }
 ngfxe-ws = { workspace = true }
 # the site's header policy, which the bridge's refusals carry
 ngfxe-site-policy = { workspace = true }
+# the tools' ports, each this program's alone (`bind`): std binds a socket as it makes it, and listens at once
+socket2 = { workspace = true }
+
+# the same, exclusively on Windows
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Networking_WinSock"] }
 
 # the machine worker's endpoint: a WebSocket to `ngfxe bridge`
 [target.'cfg(target_arch = "wasm32")'.dependencies]

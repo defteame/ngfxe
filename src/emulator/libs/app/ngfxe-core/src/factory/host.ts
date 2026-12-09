@@ -4,8 +4,10 @@
 // builds never downloads it) to identify each file given (a folder given whole as one set) and to build a flash image
 // from **the files given, passed whole** (an installer, or a package's flash files loose or in a folder, and the
 // product file when the person gives one; a model the factory builds without one needs none), with progress as it
-// goes. A phone that runs on the DSP's own code alone is built with the factory's LLE module. *Cancel* ends the worker
-// (the next request starts another): a build stops at once, and nothing of it is kept.
+// goes. A phone that runs on the DSP's own code alone is built with the factory's LLE module. A family whose modules a
+// page loads only for it (../families.ts) has its own factory's worker, started the first time a request names the
+// family. *Cancel* ends every worker (the next request starts another): a build stops at once, and nothing of it is
+// kept.
 
 import { abortError } from "../answers.ts";
 import type { FirmwareFile, VariantOffer } from "../generated/protocol.ts";
@@ -33,7 +35,8 @@ export interface Variants {
 
 /** A build's result: the image and its stamp for the die cache (`dies/`-relative paths `<die id>/r<N>/…`, the die id
  *  `<build>-bare` when built from the installer alone), its SHA-256, and whether it is byte for byte the build's
- *  reference image (or, without a product file, the image pinned in its place, which the same tests run). */
+ *  reference image (or, without a product file, the image pinned in its place, which the same tests run); the image's
+ *  other media beside it where it has any (`media`: the 6230's NAND, `<die id>/r<N>/final.nand`). */
 export interface Built {
   die_rel: string;
   die: Uint8Array;
@@ -41,6 +44,13 @@ export interface Built {
   stamp: Uint8Array;
   sha256: string;
   reference: boolean;
+  media?: Medium[];
+}
+
+/** A medium of an image beside its die: its `dies/`-relative path and its bytes. */
+export interface Medium {
+  rel: string;
+  bytes: Uint8Array;
 }
 
 /** A build's progress. */
@@ -78,27 +88,36 @@ type Request =
   | { type: "variants"; build: string; files: Given[] }
   | { type: "build"; build: string; variant?: string; files: Given[] };
 
-/** The factory's worker (module head). */
+/** The factory's workers (module head): today's, and a family's where a request names one. */
 export class Factory {
-  private w: FactoryWorker | null = null;
+  /** The workers started, by family (`""`: today's). */
+  private readonly ws = new Map<string, FactoryWorker>();
   private next = 1;
   private readonly waiting = new Map<number, Waiting>();
 
   private readonly make: () => FactoryWorker;
+  private readonly makeFamily: ((family: string) => FactoryWorker) | null;
 
-  constructor(make: () => FactoryWorker) {
+  constructor(make: () => FactoryWorker, makeFamily: ((family: string) => FactoryWorker) | null = null) {
     this.make = make;
+    this.makeFamily = makeFamily;
   }
 
-  private worker(): FactoryWorker {
-    if (this.w === null) {
-      const w = this.make();
+  /** Whether this factory builds `family`'s images (a page offers it and its module is here). */
+  builds(family: string): boolean {
+    return this.makeFamily !== null && family !== "";
+  }
+
+  private worker(family: string): FactoryWorker {
+    let w = this.ws.get(family);
+    if (w === undefined) {
+      w = family === "" || this.makeFamily === null ? this.make() : this.makeFamily(family);
       w.onmessage = (ev: MessageEvent) => {
         this.take(ev.data as FactoryOut);
       };
-      this.w = w;
+      this.ws.set(family, w);
     }
-    return this.w;
+    return w;
   }
 
   private take(m: FactoryOut): void {
@@ -122,7 +141,7 @@ export class Factory {
     }
   }
 
-  private ask<T>(m: Request, progress?: (s: Stage) => void): Promise<T> {
+  private ask<T>(m: Request, family: string, progress?: (s: Stage) => void): Promise<T> {
     const id = this.next++;
     return new Promise<T>((ok, fail) => {
       this.waiting.set(id, {
@@ -130,39 +149,39 @@ export class Factory {
         fail,
         ...(progress ? { progress } : {}),
       });
-      this.worker().postMessage({ ...m, id });
+      this.worker(family).postMessage({ ...m, id });
     });
   }
 
   /** What `file` is: the protocol's `FirmwareFile` as the module sends it (`ngfxe_app_factory::firmware_file`, the
-   *  desktop core's mapping), with the file's name as its path and name. */
-  identify(file: File): Promise<FirmwareFile> {
-    return this.ask({ type: "identify", name: file.name, file });
+   *  desktop core's mapping), with the file's name as its path and name; by `family`'s factory where one is named. */
+  identify(file: File, family = ""): Promise<FirmwareFile> {
+    return this.ask({ type: "identify", name: file.name, file }, family);
   }
 
   /** What the folder `name`, given whole, is: its files as one set, a `FirmwareFile` as `identify` gives. */
-  identifyFolder(name: string, files: Given[]): Promise<FirmwareFile> {
-    return this.ask({ type: "identify_folder", name, files });
+  identifyFolder(name: string, files: Given[], family = ""): Promise<FirmwareFile> {
+    return this.ask({ type: "identify_folder", name, files }, family);
   }
 
   /** The variants a build of `build` from the given files offers: their package's table, or the packs among loose
    *  files, with the reference variant marked. */
-  variants(build: string, files: Given[]): Promise<Variants> {
-    return this.ask({ type: "variants", build, files });
+  variants(build: string, files: Given[], family = ""): Promise<Variants> {
+    return this.ask({ type: "variants", build, files }, family);
   }
 
   /** Builds `build`'s flash image from the files given for it, whole: its installer, or its package's flash files loose
    *  or in a folder, and the product file when the person gives one (without one, the image is built without it where
    *  the model allows; else the build says the file is needed). `variant` is a slug (none: the reference variant);
-   *  `progress` is called as it goes. */
-  build(build: string, files: Given[], progress: (s: Stage) => void, variant?: string): Promise<Built> {
-    return this.ask({ type: "build", build, files, ...(variant === undefined ? {} : { variant }) }, progress);
+   *  `progress` is called as it goes; `family`: the family's factory builds it. */
+  build(build: string, files: Given[], progress: (s: Stage) => void, variant?: string, family = ""): Promise<Built> {
+    return this.ask({ type: "build", build, files, ...(variant === undefined ? {} : { variant }) }, family, progress);
   }
 
-  /** Ends the worker: its work stops and every waiting request rejects as cancelled (an `AbortError`). */
+  /** Ends every worker: its work stops and every waiting request rejects as cancelled (an `AbortError`). */
   cancel(): void {
-    this.w?.terminate();
-    this.w = null;
+    for (const w of this.ws.values()) w.terminate();
+    this.ws.clear();
     const all = [...this.waiting.values()];
     this.waiting.clear();
     for (const w of all) {

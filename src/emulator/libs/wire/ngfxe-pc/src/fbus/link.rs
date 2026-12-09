@@ -22,13 +22,45 @@ use ngfxe_bytes::hex::HexSpaced;
 use ngfxe_phonet::fbus::{LAST_FRAME, SEQ_ACK_MASK, SEQ_COUNTER_MASK, SEQ_FIRST_FRAME, SEQ_INIT_GNOKII};
 use ngfxe_phonet::isi::BODY_MSG_ID;
 
-use super::frame::{BLOCK_MAX, Scan, TYPE_ACK, build_frame};
+use super::frame::{BLOCK_MAX, Scan, TYPE_ACK, build_frame, pc_scan};
 use crate::io::{Io, Waiting, Wake};
 
 /// What one read waits at most while a sequence waits for an answer.
 pub const PUMP_SLICE: Duration = Duration::from_millis(200);
 /// A request's patience, unless the sequence says otherwise.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// What a closing frame asks, in case a phone acts on it: no indications for the PC (an empty subscription, which has
+/// no answer).
+pub(super) const NO_INDICATIONS: (u8, [u8; 5]) = (0x10, [0x00, 0x01, 0x00, 0x10, 0x00]);
+
+/// The frame that ends a session: the phone expects sequence number 0 from the next one.
+///
+/// A phone keeps the number it expects when the PC leaves. gnokii sets it at its start (bit 0x20); Gammu starts at 0
+/// and never sets it, and RH-20 06.34, NPL-5 03.17 and RH-37 06.22 leave a frame with another number unanswered. This
+/// frame carries bit 0x20 with the number 7: the phone goes back to expecting 0, refuses the 7 (an ACK with bit 7) and
+/// acts on nothing, whatever it expected before. \[C:run\] on RH-20 04.08 and 06.34, RM-37 04.40, NHL-4JX 05.41, RH-37
+/// 06.22 and NPL-5 03.17, after one, three and six frames.
+#[must_use]
+pub fn closing_frame() -> Vec<u8> {
+    let (typ, payload) = NO_INDICATIONS;
+    let mut block = payload.to_vec();
+    block.push(LAST_FRAME);
+    block.push(SEQ_FIRST_FRAME | SEQ_INIT_GNOKII | SEQ_COUNTER_MASK);
+    build_frame(typ, &block)
+}
+
+/// The line that takes the cable back from a serial port to FBUS.
+///
+/// A PC may ask the phone to make its cable a serial port, as Nokia PC Suite does; the phone then answers as a modem, and
+/// an FBUS frame gets its own bytes back and no answer. PC Suite leaves the phone like that when its serial connection is
+/// switched off. The line ends whatever the modem had of a line before it. A phone that speaks FBUS takes no notice.
+pub const TO_FBUS: &[u8] = b"\rAT*NOKIAFBUS\r";
+/// How long a session's opening may go without a sound from the phone before [`TO_FBUS`] is tried: a phone that speaks
+/// FBUS ACKs within a few hundredths of a second.
+const QUIET: Duration = Duration::from_millis(1_500);
+/// How long the phone takes to change over: it speaks FBUS again about 0.2 s after the line.
+const CHANGE_OVER: Duration = Duration::from_millis(600);
 
 /// Whose session: gnokii 0.6.31 sets bit 0x20 in its first frame's sequence byte, Gammu 1.42 does not. Nothing else
 /// in a session depends on it (a message of no octets is a frame under either; see `frame`'s table).
@@ -110,6 +142,10 @@ pub struct Link {
     pub acks: Vec<Ack>,
     /// Every frame the phone sent, ACKs aside.
     pub frames: Vec<Frame>,
+    /// The messages sent while the phone has not made a sound: its opening, said again after [`TO_FBUS`]. `None` once it
+    /// was heard, or the line was sent.
+    opening: Option<Vec<(u8, Vec<u8>)>>,
+    dialect: Dialect,
     trace: Option<Trace>,
 }
 
@@ -132,7 +168,7 @@ impl Link {
     pub fn new(io: Io, dialect: Dialect) -> Link {
         Link {
             io,
-            scan: Scan::new(),
+            scan: pc_scan(),
             seq: 0,
             first: dialect == Dialect::Gnokii,
             parts: BTreeMap::new(),
@@ -140,6 +176,8 @@ impl Link {
             messages: Vec::new(),
             acks: Vec::new(),
             frames: Vec::new(),
+            opening: Some(Vec::new()),
+            dialect,
             trace: None,
         }
     }
@@ -200,6 +238,9 @@ impl Link {
     /// Sends one message as gnokii's `fbus_send_message` does: split at 120 bytes, frames-to-go counting down, the
     /// first frame with the next sequence byte (0x40 set). Returns that byte.
     pub fn send(&mut self, typ: u8, payload: &[u8]) -> u8 {
+        if let Some(o) = self.opening.as_mut() {
+            o.push((typ, payload.to_vec()));
+        }
         let seq = self.next_seq();
         self.send_with(typ, payload, seq);
         seq
@@ -233,6 +274,12 @@ impl Link {
         self.send_raw(&f);
     }
 
+    /// Ends the session: the phone expects the next one to start at 0 ([`closing_frame`]). Nothing is waited for.
+    pub fn finish(&mut self) {
+        self.send_raw(&closing_frame());
+        self.seq = 0;
+    }
+
     // --- in ----------------------------------------------------------------------------------------------------------
 
     /// Takes what has arrived: scans the frames, ACKs them, puts messages together.
@@ -263,8 +310,34 @@ impl Link {
         }
     }
 
+    /// Asks the phone to speak FBUS on its cable ([`TO_FBUS`]), and gives it the time to change over.
+    pub fn to_fbus(&mut self) -> Waiting<'_, ()> {
+        Box::pin(async move {
+            self.send_raw(TO_FBUS);
+            let t = self.io.now() + CHANGE_OVER;
+            while self.io.now() < t {
+                if !self.pump(t - self.io.now()).await {
+                    return;
+                }
+            }
+        })
+    }
+
+    /// The phone has not made a sound since the session began: its cable may be a serial port. Once a session, the line
+    /// that ends that, and the opening again from its start.
+    async fn open_again(&mut self) {
+        let Some(said) = self.opening.take() else { return };
+        self.to_fbus().await;
+        self.seq = 0;
+        self.first = self.dialect == Dialect::Gnokii;
+        for (typ, payload) in said {
+            self.send(typ, &payload);
+        }
+    }
+
     /// A frame for the PC.
     fn frame(&mut self, typ: u8, block: Vec<u8>) {
+        self.opening = None; // the phone speaks FBUS
         let now = self.io.now();
         if typ == TYPE_ACK {
             if block.len() >= 2 {
@@ -317,16 +390,39 @@ impl Link {
         timeout: Duration,
     ) -> Waiting<'a, Option<Message>> {
         Box::pin(async move {
-            let deadline = self.io.now() + timeout;
+            let mut deadline = self.io.now() + timeout;
+            let quiet = self.io.now() + QUIET;
             loop {
                 if let Some(k) = self.messages.iter().position(&pred) {
                     return Some(self.messages.remove(k));
+                }
+                if self.opening.as_ref().is_some_and(|o| !o.is_empty()) && self.io.now() >= quiet {
+                    let t = self.io.now();
+                    self.open_again().await;
+                    deadline += self.io.now() - t + QUIET; // the opening's own patience, from its second start
                 }
                 let now = self.io.now();
                 if now >= deadline {
                     return None;
                 }
                 if !self.pump((deadline - now).min(PUMP_SLICE)).await {
+                    return None;
+                }
+            }
+        })
+    }
+
+    /// The phone's next ACK of a frame of type `typ`, waiting up to `timeout`; earlier ACKs are dropped by the caller
+    /// (`acks.clear()`) before it sends.
+    pub fn acked(&mut self, typ: u8, timeout: Duration) -> Waiting<'_, Option<Ack>> {
+        Box::pin(async move {
+            let deadline = self.io.now() + timeout;
+            loop {
+                if let Some(a) = self.acks.iter().find(|a| a.typ == typ) {
+                    return Some(*a);
+                }
+                let now = self.io.now();
+                if now >= deadline || !self.pump((deadline - now).min(PUMP_SLICE)).await {
                     return None;
                 }
             }

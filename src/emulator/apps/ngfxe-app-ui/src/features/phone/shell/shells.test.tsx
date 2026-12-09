@@ -420,13 +420,13 @@ describe("the phone's shell", () => {
     ).toEqual(["Home", "More"]);
     expect(within(head).getByRole("button", { name: "More" })).toHaveAttribute("data-variant", "ghost");
     expect(within(head).getByRole("button", { name: "More" })).toHaveAttribute("data-size", "icon-bar");
-    // every section a tab in sight: its icon over a short word, its whole name its name
+    // five tabs in sight, as under a finger: each its icon over a short word, its whole name its name
     const tabs = within(sheet).getByRole("tablist", { name: "Menu sections" });
     expect(
       within(tabs)
         .getAllByRole("tab")
         .map((t) => t.querySelector('span[aria-hidden="true"]')?.textContent),
-    ).toEqual(["Actions", "Config", "Keys", "Snaps", "Status", "Logs"]);
+    ).toEqual(["Actions", "Content", "Config", "Snaps", "Status"]);
     expect(within(tabs).getByRole("tab", { name: "Configuration" })).toBeInTheDocument();
     await user.click(within(tabs).getByRole("tab", { name: "Status" }));
     expect(h.store.getState().menu.section).toBe("status");
@@ -482,7 +482,7 @@ describe("the phone's shell", () => {
     });
   });
 
-  it("under a finger alone has five tabs, the key map the ⋯'s, opened in the sheet as from every other way in", async () => {
+  it("under a finger alone has the same five tabs, the logs and the key map the ⋯'s, opened in the sheet as from every other way in", async () => {
     // a phone's own pointer: coarse, none that hovers, no fine one
     mediaLists({ "(pointer: coarse)": true, "(hover: hover)": false, "(any-pointer: fine)": false });
     viewport(390, 844);
@@ -496,12 +496,13 @@ describe("the phone's shell", () => {
       within(strip())
         .getAllByRole("tab")
         .map((t) => t.getAttribute("data-section")),
-    ).toEqual(["actions", "config", "snapshots", "status", "logs"]);
-    // the head's ⋯: Keyboard map, after the quick guide (Help's first), opens the Keyboard section in the sheet — no
-    // tab chosen
+    ).toEqual(["actions", "files", "config", "snapshots", "status"]);
+    // the head's ⋯: Logs, then Help's, where Keyboard map, after the quick guide, opens the Keyboard section in the sheet
+    // — no tab chosen
     await user.click(within(sheet).getByRole("button", { name: "More" }));
     const more = await screen.findByRole("menu", { name: "More" });
-    const [guide, keymap] = within(more).getAllByRole("menuitem");
+    const [logs, guide, keymap] = within(more).getAllByRole("menuitem");
+    expect(logs).toHaveAccessibleName("Logs");
     expect(guide).toHaveAccessibleName("Quick guide");
     expect(keymap).toHaveAccessibleName("Keyboard map");
     await user.click(within(more).getByRole("menuitem", { name: "Keyboard map" }));

@@ -221,6 +221,12 @@ impl PhoneIo for AnyNode {
     fn rtc(&self) -> Option<RtcBackup> {
         each!(self, n => PhoneIo::rtc(&**n))
     }
+    fn sim_card(&self) -> Option<Vec<u8>> {
+        each!(self, n => PhoneIo::sim_card(&**n))
+    }
+    fn lay_sim_card(&mut self, kept: &[u8]) -> Result<bool, &'static str> {
+        each!(self, n => PhoneIo::lay_sim_card(&mut **n, kept))
+    }
     fn set_camera_scene(&mut self, camera: usize, scene: CameraScene) -> bool {
         each!(self, n => PhoneIo::set_camera_scene(&mut **n, camera, scene))
     }

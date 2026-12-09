@@ -88,6 +88,11 @@ fn options_the_core_cannot_keep_are_said_with_their_phone_and_kept_ones_say_noth
     let (_, said) = until(&rx, "the refused phone's notice", long, |e| e["type"] == "notice");
     assert_eq!(said["error"], true, "{said}");
     assert_eq!(said["options_not_kept"], "phone:refused-phone", "{said}");
-    assert!(said["text"].as_str().unwrap().contains("options.toml"), "{said}");
+    // why, in plain words: the page names the phone
+    let text = said["text"].as_str().unwrap();
+    assert!(
+        !text.is_empty() && !text.contains("options.toml") && !text.contains("os error"),
+        "{said}"
+    );
     drop(core);
 }

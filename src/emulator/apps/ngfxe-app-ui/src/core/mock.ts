@@ -188,6 +188,9 @@ import {
 import { checkDemoSkin, type DemoFace } from "./mockSkinCheck";
 import { exportDemoSvg, importDemoSvg } from "./mockSvg";
 import { leftOutWhy } from "./mockIntake";
+import { demoFiles, type FilesDemo } from "./mockFiles";
+import { demoPersonal, type PersonalDemo } from "./mockPersonal";
+import { browserPictures } from "./pictures";
 import { DEMO_LIGHTS, PLAIN_LIGHTS, envelope, type LightScript } from "./mockLights";
 import { notJson } from "../shared/lib/text";
 import type {
@@ -239,6 +242,7 @@ import type {
   Variants,
   DspMode,
   StorageReport,
+  LinkStatus,
 } from "./types";
 
 /** The demo's options (the tests' clock runs it). */
@@ -319,10 +323,27 @@ export interface MockOptions {
   /** A die no demo phone takes, in a die cache read in place (the desktop's, which the command line's factory shares;
    *  `unrunnable=1`): Home's *Files no phone can run*, which an import never fills. Without it, none. */
   unrunnable?: boolean;
+  /** The demo phones' own files in another state (`phonefiles=…`, `./mockFiles.ts`'s `FILES_STATES`). Without it they are
+   *  read, with what came with the phone told apart. */
+  phoneFiles?: FilesDemo;
+  /** The running phone's contacts and messages read in another state (`personal=…`, `./mockPersonal.ts`'s
+   *  `PERSONAL_STATES`). */
+  personal?: PersonalDemo;
+  /** A save of a phone's files stops half way (`save=held`). */
+  saveHeld?: boolean;
+  /** A host with dialogs of its own, as the desktop app's (`host=desktop`): a save asks where first. */
+  desktop?: boolean;
   /** Held still for screenshots (`still=1`): a phone that starts runs STILL_TICKS ticks at once and then holds (clock,
    *  steps, meters, network, lights and screen the same every time), and a registry download holds at its first step.
    */
   still?: boolean;
+}
+
+/** A link's state in the demo: waiting where it was turned on (port 0: one it made up). */
+function demoLink(spec: string): LinkStatus {
+  if (spec === "") return { is: "off" };
+  const port = Number(spec.slice(spec.lastIndexOf(":") + 1));
+  return { is: "listening", addr: `127.0.0.1:${port === 0 ? 49321 : port}` };
 }
 
 /** The ticks a phone runs at once and then holds, held still (three seconds of guest time: the network found). */
@@ -457,6 +478,8 @@ function face(
     connectors: connectorsOf(names),
     lights: lights === undefined ? PLAIN_LIGHTS : DEMO_LIGHTS,
     send_ways: DEMO_WAYS,
+    // a board with keys of its own has files no reader knows
+    files: extra.length === 0,
   };
 }
 
@@ -1256,6 +1279,10 @@ function status0(o: PhoneOptions): PhoneStatus {
     mic_level: 0,
     internet: null,
     not_kept: "",
+    links: {
+      fbus: { state: { is: "off" }, web_requests: 0, tool_stopped: false },
+      ir: { state: { is: "off" }, web_requests: 0, tool_stopped: false },
+    },
     compass: "none",
   };
 }
@@ -1536,6 +1563,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       started: p.started,
       snapshots: p.snapshots.filter((s) => !s.rewind).length,
       lle: p.lle,
+      files: opts.phoneFiles !== "off" && row?.panel.face?.files === true,
       memory: p.memory,
       why: row
         ? row.panel.why === null
@@ -2164,6 +2192,26 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   };
   const snapName = (n: number) => `snapshot-${String(n).padStart(4, "0")}.snap`;
 
+  const ownFiles = demoFiles(
+    {
+      emit: (event, payload) => {
+        if (event === "download") download(payload as Download);
+        else ev.emit(event, payload);
+      },
+      phone: (key) => {
+        const p = phoneOf(key === "" ? (phone?.phoneKey ?? "") : key);
+        return p ? { name: p.name, kept: (p.started === 0 ? p.made : p.started) * 1000, ran: p.memory } : null;
+      },
+    },
+    { state: opts.phoneFiles, held: opts.saveHeld, asks: opts.desktop, still: opts.still },
+  );
+  const ownPersonal = demoPersonal(
+    (event, payload) => {
+      ev.emit(event, payload);
+    },
+    { state: opts.personal, still: opts.still },
+  );
+
   const core: DemoCore = {
     mock: true,
     emitDownload: download,
@@ -2203,7 +2251,12 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         dims: false,
         about: ["core           the demo core: no machine, a test pattern, the keys echoed"],
         // the web's, and a firmware build the demo plays at
-        capabilities: [...WEB_CAPABILITIES, "build_images"],
+        capabilities: [
+          ...WEB_CAPABILITIES,
+          "build_images",
+          ...(opts.phoneFiles === "off" ? [] : (["phone_files"] as const)),
+          ...(opts.desktop === true ? (["host_dialogs", "host_files"] as const) : []),
+        ],
         unavailable: [{ capability: "internet", reason: "The demo core has no internet: it runs no phone" }],
         audioQueue: null,
       });
@@ -2352,8 +2405,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       download({ name: `${zipName.replace(/[^A-Za-z0-9.-]+/g, "-")}.zip`, blob: emptyZip() });
       return Promise.resolve();
     },
-    exportImage(key, name) {
-      const r = find(key);
+    exportImage(key, name, snapshot) {
+      const r = snapshot === undefined ? find(key) : phoneOf(key);
       if (!r) return Promise.reject(new Error(`Export flash image: ${key} is not in this browser's storage`));
       // the demo keeps no image bytes: a file naming the image it stands for
       download({
@@ -2740,6 +2793,14 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
             p.status.compass = "measuring";
             emitStatus();
           }
+          break;
+        case "links":
+          // the demo listens nowhere: a link turned on waits for a tool that cannot come
+          p.status.links = {
+            fbus: { state: demoLink(c.fbus), web_requests: 0, tool_stopped: false },
+            ir: { state: demoLink(c.ir), web_requests: 0, tool_stopped: false },
+          };
+          emitStatus();
           break;
         case "keep_sounds":
           // how many whole sounds the phone keeps: its folder's, which the demo has none of
@@ -3416,7 +3477,32 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       const job = fetches.get(id);
       if (job) job.cancelled = true;
     },
+    openFiles: (key) => {
+      ownFiles.open(key);
+    },
+    refreshFiles: (key) => {
+      ownFiles.refresh(key);
+    },
+    closeFiles: (key) => {
+      ownFiles.close(key);
+    },
+    fileBytes: (key, id) => ownFiles.bytes(key, id),
+    saveFiles: (key, ids, personal) => ownFiles.save(key, ids, personal),
+    exportFiles: (key, what) => ownFiles.exportAll(key, what),
+    readPersonal: (lists) => ownPersonal.read(lists),
+    stopPersonal: () => {
+      ownPersonal.stop();
+    },
+    deleteFiles: (files) => ownFiles.delete(files),
+    stopDelete: () => {
+      ownFiles.cancel("");
+    },
+    cancelFiles: (key) => {
+      ownFiles.cancel(key);
+    },
+    pictures: browserPictures(),
     dispose() {
+      ownFiles.dispose();
       if (phone) stop(phone);
       phone = undefined;
       ev.clear();

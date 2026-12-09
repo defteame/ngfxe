@@ -166,6 +166,9 @@ pub struct PhoneStatus {
     /// shows meanwhile. Empty while the state is kept.
     #[serde(default)]
     pub not_kept: String,
+    /// The PC tools' links: what each is doing.
+    #[serde(default)]
+    pub links: crate::links::LinksView,
     /// The phone's compass, where it has one: whether it is calibrating (the page asks the person to turn the phone).
     #[serde(default)]
     pub compass: CompassView,

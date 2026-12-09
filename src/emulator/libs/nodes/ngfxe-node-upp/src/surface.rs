@@ -632,6 +632,17 @@ impl PhoneIo for UppNode {
         })
     }
 
+    fn sim_card(&self) -> Option<Vec<u8>> {
+        self.fab.d.card.as_ref().map(|c| c.backend().kept())
+    }
+
+    fn lay_sim_card(&mut self, kept: &[u8]) -> Result<bool, &'static str> {
+        match self.fab.d.card.as_mut() {
+            Some(c) => c.backend_mut().lay(kept).map(|()| true),
+            None => Ok(false),
+        }
+    }
+
     fn set_camera_scene(&mut self, camera: usize, scene: CameraScene) -> bool {
         if camera != 0 {
             return false;

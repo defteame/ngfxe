@@ -42,7 +42,7 @@ Object.defineProperty(window, "__ngfxeStudio", {
         status: s.status,
         jobs: s.jobs,
         log: s.log,
-        hex: s.hex ? { top: s.hex.top, rows: s.hex.rows, marks: s.hex.marks, any_masked: s.hex.any_masked } : null,
+        hex: s.hex ? { top: s.hex.top, rows: s.hex.rows, marks: s.hex.marks } : null,
         tab: s.tab,
         downloaded: s.downloaded,
         recent: s.recent,

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-07): prod's app reads its registry straight from files.ngfxe.com (`deploy/env/prod.json`:
+# `"registry": "https://files.ngfxe.com/registry.json"`), as dev's does, so a download runs no Worker. Prod's
+# `_headers` gain `https://files.ngfxe.com` in `connect-src`. The members' relative paths (`files/<sha256>.nor.gz`)
+# resolve against the index to `https://files.ngfxe.com/files/...`, which files.ngfxe.com answers for prod's origin
+# with CORS, credentials and the range headers exposed [C]. A ready-made row's tip on prod names that host ("From
+# ngfxe's registry, files.ngfxe.com"), as on dev.
+#
+# Held by [C:run] xtask's `each_environment_renders_its_files` and the app's env.test.ts (prod's registry, asked with
+# the site's cookies). No machine or A/B output moves.

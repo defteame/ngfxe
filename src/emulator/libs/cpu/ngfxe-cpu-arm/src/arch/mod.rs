@@ -275,6 +275,12 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         self.waiting
     }
 
+    /// Puts the core in its wait, as the coprocessor's wait does: it executes nothing more until an interrupt input is
+    /// asserted, whether or not the CPSR masks it. For a SoC whose clock stop its interrupts end.
+    pub fn wait_for_interrupt(&mut self) {
+        self.waiting = true;
+    }
+
     /// Sets the CPSR, its mode's registers banked in.
     pub fn set_cpsr(&mut self, v: u32) {
         self.switch_bank(v & psr::MODE);

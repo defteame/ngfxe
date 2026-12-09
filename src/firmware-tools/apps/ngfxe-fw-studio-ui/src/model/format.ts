@@ -3,7 +3,7 @@
 // Rust. `human` is the twin of the core's `paths::human`, both held to `ngfxe-fw-studio/tests/human-sizes.json`.
 
 import { INTEGRITY_BADGES, OUTCOME_NAMES, VERDICT_TEXTS } from "@ngfxe/fw-studio-client";
-import type { DieReport, IntegrityDto, NodeRecord, OutcomeDto, VerdictDto } from "@ngfxe/fw-studio-client";
+import type { DieReport, HexSpan, IntegrityDto, NodeRecord, OutcomeDto, VerdictDto } from "@ngfxe/fw-studio-client";
 import { formatBytes } from "@ngfxe/ui-kit/format";
 
 /** A byte count in binary units, as the core's `paths::human`: `512 B`, `1.5 KiB`, `16.0 MiB`, in tenths, a half
@@ -108,14 +108,54 @@ export function dieLine(d: DieReport): { text: string; ok: boolean } {
 
 /** One row of the hex view: `address  xx xx … |text|`, the cells' kinds beside. */
 interface HexCell {
-  /** The two characters shown: `AB`, `..` (a hole), `**` (masked), or blanks (not read yet). */
+  /** The two characters shown: `AB`, `..` (a hole), or blanks (not read yet). */
   text: string;
   /** What it is. */
-  kind: "byte" | "hole" | "masked" | "missing" | "none";
+  kind: "byte" | "hole" | "missing" | "none";
   /** Its offset in the view. */
   offset: number;
+  /** Its value, for a byte that shows. */
+  byte: number | null;
   /** Its character in the text column. */
   char: string;
+}
+
+/** How the text column reads the bytes: one a character, or two (the phones' own text), the high byte first or last. */
+export type TextMode = "ascii" | "ucs2be" | "ucs2le";
+
+/** The text column of a row: a character a byte, or one for two bytes; what does not print is a dot. */
+export function textOf(cells: readonly HexCell[], mode: TextMode): string {
+  if (mode === "ascii") return cells.map((c) => (c.kind === "none" ? "" : c.char)).join("");
+  let out = "";
+  for (let i = 0; i + 1 < cells.length; i += 2) {
+    const [a, b] = [cells[i], cells[i + 1]];
+    if (a === undefined || b === undefined || a.kind === "none") break;
+    if (a.byte === null || b.byte === null) {
+      out += a.byte === null ? a.char : b.char;
+      continue;
+    }
+    const code = mode === "ucs2be" ? a.byte * 256 + b.byte : b.byte * 256 + a.byte;
+    const char = String.fromCharCode(code);
+    // a letter, a mark, a figure, a sign or a space; never a control, a direction or half of a pair
+    out += /^[\p{L}\p{N}\p{P}\p{S} ]$/u.test(char) ? char : ".";
+  }
+  return out;
+}
+
+/** The innermost run that holds view offset `at`. */
+export function spanAt(spans: readonly HexSpan[], at: number): HexSpan | null {
+  return spans.find((s) => s.range.start <= at && at < s.range.end) ?? null;
+}
+
+/** What the byte at view offset `at` is, from the outermost thing in: `Page 3 › Record 158/73, live › Data › byte 0x1A2
+ *  of 4251 › Image001.jpg at 0x1A2`. */
+export function spanWords(s: HexSpan, at: number): string {
+  const within = at - s.range.start;
+  return [
+    ...s.words,
+    `byte ${hex(within)} of ${s.range.end - s.range.start}`,
+    ...(s.file === undefined ? [] : [`${s.file.name} at ${hex(s.file.at + within)}`]),
+  ].join(" › ");
 }
 
 /** The cells of row `row` of a window: `bytes` and `marks` from `top × cols`. */
@@ -128,7 +168,7 @@ export function hexRow(
     const offset = row * w.cols + c;
     const i = offset - w.top * w.cols;
     if (offset >= w.len) {
-      out.push({ text: "  ", kind: "none", offset, char: " " });
+      out.push({ text: "  ", kind: "none", offset, byte: null, char: " " });
       continue;
     }
     const mark = i >= 0 && i < w.marks.length ? w.marks[i] : "-";
@@ -139,17 +179,15 @@ export function hexRow(
           text: b.toString(16).toUpperCase().padStart(2, "0"),
           kind: "byte",
           offset,
+          byte: b,
           char: b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : ".",
         });
         break;
       case "h":
-        out.push({ text: "..", kind: "hole", offset, char: " " });
-        break;
-      case "m":
-        out.push({ text: "**", kind: "masked", offset, char: "*" });
+        out.push({ text: "..", kind: "hole", offset, byte: null, char: " " });
         break;
       default:
-        out.push({ text: "  ", kind: "missing", offset, char: " " });
+        out.push({ text: "  ", kind: "missing", offset, byte: null, char: " " });
     }
   }
   return out;

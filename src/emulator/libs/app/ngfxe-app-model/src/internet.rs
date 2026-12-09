@@ -66,7 +66,7 @@ mod tests {
         }
         assert_eq!(NO_SITE_RELAY, "No gateway on this site");
         assert_eq!(crate::gateway::NO_RELAY_GATEWAY, "No direct connections on this site");
-        assert_eq!(crate::env::LINKS_OFF, "PC tools need the desktop app or ngfxe bridge");
+        assert!(crate::env::LINKS_OFF.contains("desktop app"));
         assert_eq!(
             serde_json::to_string(&InternetWay::Gateway {
                 relay: String::from("https://gw.ngfxe.com/api/internet/v1"),

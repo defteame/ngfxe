@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The ngfxe command line: run, identify, board, factory, library, images, scenario, snapshot, trace, fbus, irda, skin,
-//! bridge.
+//! The ngfxe command line: run, identify, files, board, factory, library, images, scenario, snapshot, trace, fbus, irda,
+//! skin, bridge.
 //!
 //! `ngfxe`: the session driven headless, and the tools around it (the commands: README.md). Exit codes: [`exit`].
 //!
@@ -11,6 +11,7 @@
 mod bridge;
 mod factory;
 mod fbus;
+mod files;
 mod identify;
 mod images;
 mod irda;
@@ -73,6 +74,11 @@ enum Cmd {
     },
     /// A flash image's identity and entry, and the machine it resolves to
     Identify(identify::Args),
+    /// A phone's own files out of its flash image, its phone instance's folder or an exported zip: list, save, export
+    Files {
+        #[command(subcommand)]
+        cmd: files::Cmd,
+    },
     /// The boards
     Board {
         #[command(subcommand)]
@@ -156,6 +162,7 @@ pub fn main_with(args: Vec<OsString>, con: &mut Console) -> u8 {
     let code = match cli.cmd {
         Cmd::Run { args } => run::main(args, con),
         Cmd::Identify(a) => identify::main(&a, con),
+        Cmd::Files { cmd } => files::main(&cmd, con),
         Cmd::Board { cmd: BoardCmd::List } => {
             con.text(To::Out, &ngfxe_catalogue::CATALOGUE.board_list());
             exit::OK

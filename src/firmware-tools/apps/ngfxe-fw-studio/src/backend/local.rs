@@ -6,38 +6,65 @@
 //! `ngfxe-fw-host`, the only place the studio's engine touches the host; a test hands it its own opener.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
-use ngfxe_bytes::Source;
 use ngfxe_fw_core::ctx::{Cancel, DefaultCtx};
 use ngfxe_fw_core::{Error, Limits};
-use ngfxe_fw_facade::rpc::{Opener, Server};
+use ngfxe_fw_facade::rpc::{Opened, Opener, Server};
 use ngfxe_fw_facade::{Config, HostServices, Session};
 use ngfxe_fw_proto::{Answer, Capabilities, Lane, ReqId, Request, RootSpec};
 
 use super::{Backend, BackendMsg, Notice, Waker};
 
 /// Opens host files by path (private: the root is named by its path, shown locally, never exported).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct HostOpener;
+#[derive(Clone, Debug, Default)]
+pub struct HostOpener {
+    /// The cache whose `dies/` holds the builds' factory images.
+    pub cache: Option<PathBuf>,
+}
+
+/// The part of an image two phones of one firmware have alike: within its MCU software, past the header with the phone's
+/// own identity.
+const FIRMWARE: std::ops::Range<usize> = 0x1_0000..0x11_0000;
+
+/// Whether the file at `path` starts with the firmware of `image`.
+fn same_firmware(path: &Path, image: &[u8]) -> bool {
+    use std::io::{Read as _, Seek as _, SeekFrom};
+    let mut there = vec![0; FIRMWARE.len()];
+    let read = std::fs::File::open(path).and_then(|mut f| {
+        f.seek(SeekFrom::Start(FIRMWARE.start as u64))?;
+        f.read_exact(&mut there)
+    });
+    read.is_ok() && image.get(FIRMWARE) == Some(there.as_slice())
+}
 
 impl Opener for HostOpener {
-    fn open(&self, root: &RootSpec) -> Result<(Source, String), Error> {
+    fn open(&self, root: &RootSpec) -> Result<Opened, Error> {
         match root {
             RootSpec::HostPath { path } => {
                 let p = Path::new(path);
                 if !p.is_file() {
                     return Err(Error::NotFound);
                 }
-                Ok((ngfxe_fw_host::FileSource::source(p)?, path.clone()))
+                Ok(Opened {
+                    source: ngfxe_fw_host::FileSource::source(p)?,
+                    name: path.clone(),
+                })
             }
             RootSpec::File { .. } => Err(Error::InvalidArg {
                 what: "a browser file handle on the native studio",
             }),
         }
+    }
+
+    fn factory_of(&self, image: &[u8]) -> Option<Vec<u8>> {
+        crate::native::host::cached_dies(self.cache.as_deref())
+            .into_iter()
+            .find(|(_, die)| same_firmware(Path::new(die), image))
+            .and_then(|(_, die)| std::fs::read(die).ok())
     }
 }
 
@@ -69,12 +96,12 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl LocalBackend {
-    /// A backend over host files, calling `wake` whenever something arrives.
+    /// A backend over host files, the builds' factory images in `cache`, calling `wake` whenever something arrives.
     ///
     /// # Errors
     /// The session could not start (a registry defect).
-    pub fn native(wake: Option<Waker>) -> Result<LocalBackend, String> {
-        LocalBackend::with_opener(Box::new(HostOpener), wake)
+    pub fn native(cache: Option<PathBuf>, wake: Option<Waker>) -> Result<LocalBackend, String> {
+        LocalBackend::with_opener(Box::new(HostOpener { cache }), wake)
     }
 
     /// A backend whose roots come from `opener` (a test's synthesised files).

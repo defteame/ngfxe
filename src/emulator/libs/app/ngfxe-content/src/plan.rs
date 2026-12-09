@@ -31,10 +31,12 @@ use core::fmt;
 
 use ngfxe_desc::content::{ContentCaps, ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport};
 
-use crate::media::{self, Midi, Picture, PictureFormat};
 use crate::midlet::Suite;
-use crate::sniff::{Sniffed, sniff};
+use crate::sniff::sniff;
 use crate::versit::{self, VCalendar, VCard};
+use ngfxe_media::Kind;
+use ngfxe_media::header::{self, Midi, Picture, PictureFormat};
+use ngfxe_media::manifest::{Attributes, Grammar};
 use ngfxe_phonet::fs as phonet;
 use ngfxe_phonet::fs::fs_crc16;
 
@@ -173,14 +175,14 @@ pub fn gather(items: &[Item]) -> Vec<Result<Content, Refusal>> {
 
 /// [`gather`], each result with the items it was made of (their indices: a paired JAD's, then its JAR's).
 pub fn gather_from(items: &[Item]) -> Vec<(Vec<usize>, Result<Content, Refusal>)> {
-    let kinds: Vec<Sniffed> = items.iter().map(|i| sniff(&i.bytes, i.file_name())).collect();
-    let jars: Vec<usize> = (0..items.len()).filter(|&k| kinds[k] == Sniffed::Jar).collect();
-    let jads: Vec<usize> = (0..items.len()).filter(|&k| kinds[k] == Sniffed::Jad).collect();
+    let kinds: Vec<Kind> = items.iter().map(|i| sniff(&i.bytes, i.file_name())).collect();
+    let jars: Vec<usize> = (0..items.len()).filter(|&k| kinds[k] == Kind::Jar).collect();
+    let jads: Vec<usize> = (0..items.len()).filter(|&k| kinds[k] == Kind::Jad).collect();
     // each JAR's JAD, when one was given
     let mut jad_of: Vec<Option<usize>> = alloc::vec![None; items.len()];
     let mut used = alloc::vec![false; items.len()];
     for &d in &jads {
-        let a = crate::manifest::Attributes::parse(&items[d].bytes, crate::manifest::Grammar::Jad).ok();
+        let a = Attributes::parse(&items[d].bytes, Grammar::Jad).ok();
         let url = a
             .as_ref()
             .and_then(|a| a.get("MIDlet-Jar-URL"))
@@ -202,39 +204,39 @@ pub fn gather_from(items: &[Item]) -> Vec<(Vec<usize>, Result<Content, Refusal>)
     for (k, item) in items.iter().enumerate() {
         let name = item.file_name();
         let from = match (kinds[k], jad_of[k]) {
-            (Sniffed::Jar, Some(d)) => alloc::vec![d, k],
+            (Kind::Jar, Some(d)) => alloc::vec![d, k],
             _ => alloc::vec![k],
         };
         let r = match kinds[k] {
-            Sniffed::Jar => {
+            Kind::Jar => {
                 let jad = jad_of[k].map(|d| items[d].bytes.as_slice());
                 Suite::check(&item.bytes, jad)
                     .map(Content::Suite)
                     .map_err(|e| Refusal::new(name, e.to_string()))
             }
-            Sniffed::Jad if used[k] => continue,
-            Sniffed::Jad => Err(Refusal::new(
+            Kind::Jad if used[k] => continue,
+            Kind::Jad => Err(Refusal::new(
                 name,
                 "a JAD without its JAR: add the JAR it describes (nothing here downloads it from its MIDlet-Jar-URL)",
             )),
-            Sniffed::Picture(_) => media::picture(&item.bytes, name)
+            Kind::Jpeg | Kind::Gif | Kind::Png | Kind::Bmp | Kind::Wbmp => header::picture(&item.bytes, name)
                 .map(|p| Content::Picture(String::from(name), p, item.bytes.clone()))
                 .map_err(|e| Refusal::new(name, e.to_string())),
-            Sniffed::Midi => media::midi(&item.bytes)
+            Kind::Midi => header::midi(&item.bytes)
                 .map(|m| Content::Midi(String::from(name), m, item.bytes.clone()))
                 .map_err(|e| Refusal::new(name, e.to_string())),
-            Sniffed::NokiaTone => Ok(Content::NokiaTone(String::from(name), item.bytes.clone())),
-            Sniffed::VCard => versit::vcard(&item.bytes)
+            Kind::NokiaTone => Ok(Content::NokiaTone(String::from(name), item.bytes.clone())),
+            Kind::VCard => versit::vcard(&item.bytes)
                 .map(|c| Content::VCard(String::from(name), c, item.bytes.clone()))
                 .map_err(|e| Refusal::new(name, e.to_string())),
-            Sniffed::VCalendar => versit::vcalendar(&item.bytes)
+            Kind::VCalendar => versit::vcalendar(&item.bytes)
                 .map(|c| Content::VCalendar(String::from(name), c, item.bytes.clone()))
                 .map_err(|e| Refusal::new(name, e.to_string())),
-            Sniffed::Amr => Err(Refusal::new(
+            Kind::Amr => Err(Refusal::new(
                 name,
                 "an AMR recording: no phone here takes one as content",
             )),
-            Sniffed::Unknown => Err(Refusal::new(name, Sniffed::Unknown.words())),
+            _ => Err(Refusal::new(name, "a file of a kind the phones do not take")),
         };
         out.push((from, r));
     }
@@ -413,13 +415,27 @@ impl InstallPlan {
     }
 }
 
-/// How a plan is made: which transports are there, and the file system's largest write.
+/// A folder of the phone's a person put files into.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PutInto {
+    /// Its id in the file system's drive 1; `None` where the messages by path reach it alone.
+    pub id: Option<u32>,
+    /// Its path: the names from the top, its own the last, as the phone has them.
+    pub path: Vec<String>,
+    /// The same for a person.
+    pub words: String,
+}
+
+/// How a plan is made: which transports are there, the file system's largest write, and where a file goes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Options<'a> {
     /// The transports a route may use (the frontend's links).
     pub transports: &'a [Transport],
     /// The largest file-system write (the recipes stay under the build's measured largest).
     pub chunk: u32,
+    /// The folder a file written over the cable goes into; `None`: the build's own for its kind. A suite, a card and a
+    /// calendar entry go where the phone keeps those whatever this says ([`goes_into`]).
+    pub into: Option<&'a PutInto>,
 }
 
 impl Default for Options<'_> {
@@ -427,8 +443,15 @@ impl Default for Options<'_> {
         Options {
             transports: &[Transport::Fbus, Transport::Irda],
             chunk: 4096,
+            into: None,
         }
     }
+}
+
+/// Whether a route's file goes into a folder a person chose ([`Options::into`]).
+#[must_use]
+pub const fn goes_into(recipe: &InstallRecipe) -> bool {
+    matches!(recipe, InstallRecipe::FsFile { .. } | InstallRecipe::FsPathFile { .. })
 }
 
 /// `name` made safe for the phone, at most `max` characters, `fallback` when nothing is left.
@@ -548,7 +571,7 @@ pub fn plan_route(
     let mut name_max = usize::from(l.name_max.value().unwrap_or(99));
     // by path the whole path counts: the folder's characters, a separator and the name's at most `phonet::PATH_MAX`
     if let InstallRecipe::FsPathFile { folder } = route.recipe {
-        let dir = phonet::path(folder_of(caps, folder, &title)?.aliases, "");
+        let dir = path_of(caps, folder, opts.into, &title)?;
         name_max = name_max.min(phonet::PATH_MAX.saturating_sub(dir.chars().count() + 1));
     }
     let file_max = u64::from(l.file_max.value().unwrap_or(u32::MAX));
@@ -675,7 +698,7 @@ pub fn plan_route(
                     .any(|p| !matches!(p.name.as_str(), "VERSION" | "N" | "FN" | "TEL"))
             {
                 warnings.push(String::from(
-                    "the phonebook write keeps the name and the first number only; the phone's inbox takes the whole card",
+                    "only the name and the first number go into Contacts this way",
                 ));
             }
             ops.push(PcOp::PhonebookWrite {
@@ -698,7 +721,7 @@ pub fn plan_route(
                 return Err(Refusal::new(&title, why));
             }
             files.push(PlanFile::new(with_extension(n, ext, forbidden, name_max), b.to_vec()));
-            file_ops(caps, r, &title, chunk, &files[0].name, &mut ops)?;
+            file_ops(caps, r, &title, (chunk, opts.into), &files[0].name, &mut ops)?;
         }
     }
     let before = caps
@@ -714,7 +737,10 @@ pub fn plan_route(
         ops,
         before,
         after: route.after.iter().map(|s| s.text).collect(),
-        lands: String::from(route.lands),
+        lands: opts
+            .into
+            .filter(|_| goes_into(&route.recipe))
+            .map_or_else(|| String::from(route.lands), |i| i.words.clone()),
         warnings,
     };
     // the free-space check covers the plan's bytes
@@ -727,34 +753,57 @@ pub fn plan_route(
     Ok(plan)
 }
 
-/// The operations of one file (the plan's file 0, named `name` on the phone) by `recipe`.
+/// The path of the folder a file by path goes into: the one `into` names, else the build's for `role`.
+fn path_of(caps: &ContentCaps, role: FsFolder, into: Option<&PutInto>, what: &str) -> Result<String, Refusal> {
+    if let Some(i) = into {
+        let names: Vec<&str> = i.path.iter().map(String::as_str).collect();
+        return Ok(phonet::path(&names, ""));
+    }
+    let f = folder_of(caps, role, what)?;
+    if f.aliases.is_empty() {
+        return Err(Refusal::new(
+            what,
+            format!("{}'s content caps give its folder {role:?} no path", caps.title),
+        ));
+    }
+    Ok(phonet::path(f.aliases, ""))
+}
+
+/// The operations of one file (the plan's file 0, named `name` on the phone) by `recipe`, in writes of `chunk` bytes, into
+/// the folder `into` where a person chose one.
 fn file_ops(
     caps: &ContentCaps,
     recipe: InstallRecipe,
     what: &str,
-    chunk: u32,
+    (chunk, into): (u32, Option<&PutInto>),
     name: &str,
     ops: &mut Vec<PcOp>,
 ) -> Result<(), Refusal> {
+    let own = |i: &PutInto| i.path.last().cloned().unwrap_or_default();
     match recipe {
         InstallRecipe::FsPathFile { folder } => {
-            let f = folder_of(caps, folder, what)?;
-            if f.aliases.is_empty() {
-                return Err(Refusal::new(
-                    what,
-                    format!("{}'s content caps give its folder {folder:?} no path", caps.title),
-                ));
-            }
+            let dir = path_of(caps, folder, into, what)?;
+            let folder_name = match into {
+                Some(i) => own(i),
+                None => String::from(folder_of(caps, folder, what)?.name),
+            };
+            let path = format!("{dir}\\{name}");
             ops.push(PcOp::FsPathCheckFolder {
-                path: phonet::path(f.aliases, ""),
-                name: String::from(f.name),
+                path: dir,
+                name: folder_name,
             });
-            let path = phonet::path(f.aliases, name);
             ops.push(PcOp::FsPathFree { path: path.clone() });
             ops.push(PcOp::FsPathWriteFile { path, file: 0, chunk });
         }
         InstallRecipe::FsFile { folder, fs_type } => {
-            let (id, name) = folder_id(caps, folder, what)?;
+            let (id, name) = match into {
+                Some(i) => (i.id, own(i)),
+                None => {
+                    let (id, name) = folder_id(caps, folder, what)?;
+                    (Some(id), name)
+                }
+            };
+            let id = id.ok_or_else(|| Refusal::new(what, "the phone takes no file of this kind into that folder"))?;
             ops.push(PcOp::FsCheckFolder { id, name });
             ops.push(PcOp::FsNeedSpace { bytes: 0 });
             ops.push(PcOp::FsWriteFile {

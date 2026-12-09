@@ -13,6 +13,14 @@
 //!   the PC module (`ngfxe_app_model::content::module::PcModule`) as the desktop's core does: the module's identify
 //!   opens the FBUS link and the phone's log shows the reference identity.
 //!
+//! And on a build of each shipped model, the same driver and module with what a person asks of the cable:
+//!
+//! - lists asked for as the phone starts wait until it has got to its SIM card, and are whole; without a card, and with one
+//!   whose PIN is not given, they are read without it and say which it is;
+//! - cards that wait for the person to turn infrared on hold up neither a list nor an install over the cable;
+//! - with infrared on (the four that have it), a picture goes by infrared while an app goes over the cable and the messages
+//!   are read.
+//!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip. `NGFXE_BUILDS`
 //! narrows the builds; `NGFXE_VPC_KEEP=DIR` keeps each build's log and snapshots in `DIR/<build>`, emptied first
 //! (outside any git tree: they hold the phone's state).
@@ -23,14 +31,20 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::content::module::PcModule;
+use ngfxe_app_model::content::{ContentFile, QueueCmd, Stage, Via};
+use ngfxe_app_model::personal::{NoSim, PersonalFound, PersonalList, PersonalState, words};
+use ngfxe_content::fixture;
 use ngfxe_emu_proto::api::{Command, ReplayEntry};
-use ngfxe_emu_proto::common::{HostPath, LinkId};
-use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
+use ngfxe_emu_proto::common::{HostPath, LinkId, MediaSlot};
+use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_session::SessionInputs;
+use ngfxe_emu_session::open::media::SIM;
 use ngfxe_hostlink::TcpEndpoint;
 use ngfxe_hostlink::virtual_pc::{Job, JobId, Outcome, Update};
-use ngfxe_pc::fbus::Dialect;
+use ngfxe_media::personal::Keeper;
+use ngfxe_pc::fbus::{Dialect, Memory};
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
 use ngfxe_tests::hostlink;
@@ -235,8 +249,11 @@ impl ngfxe_app_driver::driver::Host for PageHost {
     fn frame(&mut self, _: &ngfxe_app_driver::driver::FrameHeader, _: &[u8]) {}
     fn pcm(&mut self, _: u64, _: &[i16]) {}
     fn audio_flush(&mut self) {}
-    fn persist(&mut self, _: &ngfxe_app_driver::driver::Persist<'_>) -> Result<(), String> {
-        Ok(())
+    fn persist(
+        &mut self,
+        _: &ngfxe_app_driver::driver::Persist<'_>,
+    ) -> Result<ngfxe_app_driver::driver::Given, String> {
+        Ok(ngfxe_app_driver::driver::Given::Kept)
     }
     fn job(&mut self, _: ngfxe_app_driver::driver::Job) {}
     fn download(&mut self, _: &str, _: Vec<u8>) {}
@@ -245,7 +262,7 @@ impl ngfxe_app_driver::driver::Host for PageHost {
     }
     fn pc(&mut self, x: &ngfxe_app_driver::driver::PcIn) -> Option<ngfxe_app_driver::driver::PcOut> {
         let pc = self.pc.as_mut()?;
-        let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links);
+        let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links, x.card);
         Some(ngfxe_app_driver::driver::PcOut {
             exchanged,
             busy: pc.busy(),
@@ -253,93 +270,153 @@ impl ngfxe_app_driver::driver::Host for PageHost {
     }
 }
 
-#[allow(
-    clippy::large_stack_frames,
-    reason = "a test thread's frame: the launch (the options and the inputs by value) beside the phone the open \
-              returns, some 16 KiB; the test harness's threads have 2 MiB"
-)]
-fn web_core_identify(test: &str, die: &Path, reference: &serde_json::Value) {
-    use ngfxe_app_driver::driver::{Launch, Next, Phone};
-    let mut options = SessionOptions::default();
-    options.media.image = Some(ImageSource::Flash(HostPath(die.display().to_string())));
-    let launch = Launch {
-        options,
-        inputs: SessionInputs {
+/// The apps' driver on a phone.
+struct Page {
+    p: Box<ngfxe_app_driver::driver::Phone<TcpEndpoint>>,
+    h: PageHost,
+    test: String,
+}
+
+impl Page {
+    #[allow(
+        clippy::large_stack_frames,
+        reason = "a test thread's frame: the launch (the options and the inputs by value) beside the phone the open \
+                  returns, some 16 KiB; the test harness's threads have 2 MiB"
+    )]
+    /// The phone on `die`; `keys`: its keys' names in the board's order, for [`Page::press`].
+    fn open(
+        test: &str,
+        die: &Path,
+        keys: &[String],
+        configure: impl FnOnce(&mut SessionOptions, &mut SessionInputs),
+    ) -> Page {
+        use ngfxe_app_driver::driver::{Launch, Phone};
+        let mut options = SessionOptions::default();
+        options.media.image = Some(ImageSource::Flash(HostPath(die.display().to_string())));
+        let mut inputs = SessionInputs {
             image: Some(Ok(std::fs::read(die).expect("the die"))),
             ..SessionInputs::default()
-        },
-        face: ngfxe_app_proto::face::Face::default(),
-        map: ngfxe_app_model::keymap::KeyMap::builtin(),
-        dir: String::from("phone"),
-        keep: None,
-        replay: None,
-        snapshots: Vec::new(),
-        sound: false,
-        keep_live: false,
-        xlat_profiles: Vec::new(),
-        plugs: Vec::new(),
-        sensors: Vec::new(),
-        takes: Vec::new(),
-        sounds_kept: 20,
-        ota: Vec::new(),
-    };
-    let mut h = PageHost::default();
-    let mut p: Phone<TcpEndpoint> =
-        Phone::open(launch, [None, None], [None, None], &mut h).unwrap_or_else(|e| panic!("{test}: {e:?}"));
-    p.command(ngfxe_app_model::command::PhoneCmd::FullSpeed(true), &mut h);
-    let step = |p: &mut Phone<TcpEndpoint>, h: &mut PageHost| match p.step(h) {
-        Next::Sleep(us) => h.wall += us,
-        Next::Yield => h.wall += 1_000,
-        Next::Wait => panic!("{test}: the web core's phone stopped"),
-    };
-    while p.session().steps() < 300_000_000 {
-        step(&mut p, &mut h);
+        };
+        configure(&mut options, &mut inputs);
+        let launch = Launch {
+            options,
+            inputs,
+            face: ngfxe_app_proto::face::Face {
+                names: keys.to_vec(),
+                ..ngfxe_app_proto::face::Face::default()
+            },
+            map: ngfxe_app_model::keymap::KeyMap::builtin(),
+            dir: String::from("phone"),
+            keep: None,
+            as_kept: true,
+            replay: None,
+            snapshots: Vec::new(),
+            sound: false,
+            keep_live: false,
+            xlat_profiles: Vec::new(),
+            plugs: Vec::new(),
+            sensors: Vec::new(),
+            takes: Vec::new(),
+            sounds_kept: 20,
+            ota: Vec::new(),
+            ports: ngfxe_app_driver::driver::Ports::default(),
+        };
+        let mut h = PageHost::default();
+        let mut p: Phone<TcpEndpoint> = Phone::open(launch, &mut h).unwrap_or_else(|e| panic!("{test}: {e:?}"));
+        p.command(PhoneCmd::FullSpeed(true), &mut h);
+        Page {
+            p: Box::new(p),
+            h,
+            test: test.to_owned(),
+        }
     }
+
+    fn step(&mut self) {
+        use ngfxe_app_driver::driver::Next;
+        match self.p.step(&mut self.h) {
+            Next::Sleep(us) => self.h.wall += us,
+            Next::Yield => self.h.wall += 1_000,
+            Next::Wait => panic!("{}: the phone stopped", self.test),
+        }
+    }
+
+    fn run_to(&mut self, steps: u64) {
+        while self.p.session().steps() < steps {
+            self.step();
+        }
+    }
+
+    /// The phone's own time.
+    fn now(&self) -> Duration {
+        ngfxe_hostlink::frontend::guest_of(self.p.session())
+    }
+
+    fn rest(&mut self, d: Duration) {
+        let end = self.now() + d;
+        while self.now() < end {
+            self.step();
+        }
+    }
+
+    /// Presses the keys `names`, one after another.
+    fn press(&mut self, names: &[String]) {
+        for n in names {
+            let key = self.p.face().names.iter().position(|k| k == n);
+            let key = key.unwrap_or_else(|| panic!("{}: no key {n}", self.test));
+            self.p.command(PhoneCmd::Hold { key, ms: 120 }, &mut self.h);
+            self.rest(Duration::from_millis(1_700));
+        }
+    }
+
+    fn pc(&mut self) -> &mut PcModule {
+        let ident = self.p.pc_ident();
+        self.p.pc_wake();
+        self.h.pc.get_or_insert_with(|| PcModule::new(&ident))
+    }
+}
+
+fn web_core_identify(test: &str, die: &Path, reference: &serde_json::Value) {
+    let mut page = Page::open(test, die, &[], |_, _| {});
+    page.run_to(300_000_000);
     // the PC module, made once the phone runs (as the desktop's core makes it), given the identify
-    let mut pc = PcModule::new(&p.pc_ident());
-    let id = pc
+    let id = page
+        .pc()
         .job(Job::Identify {
             dialect: Dialect::Gnokii,
             boot_timeout: Duration::from_secs(120),
         })
         .unwrap_or_else(|e| panic!("{test}: {e}"));
-    h.pc = Some(pc);
-    p.pc_wake();
     assert!(
-        !p.session().link_open(LinkId::FBUS),
+        !page.p.session().link_open(LinkId::FBUS),
         "{test}: the session was opened with no host link"
     );
-    let opening = p.session().steps() + 100_000_000;
-    while !p.session().link_open(LinkId::FBUS) {
+    let opening = page.p.session().steps() + 100_000_000;
+    while !page.p.session().link_open(LinkId::FBUS) {
         assert!(
-            p.session().steps() < opening,
+            page.p.session().steps() < opening,
             "{test}: the module's job did not open the FBUS link: {:?}",
-            h.log
+            page.h.log
         );
-        step(&mut p, &mut h);
+        page.step();
     }
+    let log = &page.h.log;
     assert!(
-        h.log
-            .iter()
+        log.iter()
             .any(|l| l.contains("the FBUS link opened for the virtual PC")),
-        "{test}: the opening is not in the log: {:?}",
-        h.log
+        "{test}: the opening is not in the log: {log:?}"
     );
-    let end = p.session().steps() + 5_000_000_000;
+    let end = page.p.session().steps() + 5_000_000_000;
+    let ended = [format!("job {id} done"), format!("job {id} failed")];
     let done = loop {
-        if let Some(l) = h
-            .log
-            .iter()
-            .find(|l| l.contains(&format!("job {id} done")) || l.contains(&format!("job {id} failed")))
-        {
+        if let Some(l) = page.h.log.iter().find(|l| ended.iter().any(|e| l.contains(e))) {
             break l.clone();
         }
         assert!(
-            p.session().steps() < end,
+            page.p.session().steps() < end,
             "{test}: the web core's job did not end: {:?}",
-            h.log
+            page.h.log
         );
-        step(&mut p, &mut h);
+        page.step();
     };
     for f in FIELDS {
         let want = format!("{f}: {}", reference[f]);
@@ -351,6 +428,251 @@ fn web_core_identify(test: &str, die: &Path, reference: &serde_json::Value) {
     say(&format!(
         "{test}: the web core's virtual PC (the worker's driver, natively, the PC's own module lent its cable): {done}"
     ));
+}
+
+// --- what a person asks of the cable -------------------------------------------------------------------------------
+
+/// A phone as a session left it.
+struct Left {
+    die: Vec<u8>,
+    /// The SIM card's file.
+    sim: Vec<u8>,
+    /// Its keys' names.
+    keys: Vec<String>,
+}
+
+/// A phone left with three texts and two contacts on its SIM card, and a contact of its own.
+fn left(test: &str, build: &str, die: &Path) -> Left {
+    let mut d = Linked::open(test, die, |o, _| own_dsp(build, o));
+    d.run_to(600_000_000);
+    for text in ["One", "Two", "Three"] {
+        d.command(Command::SmsIn {
+            from: String::from("+15550100"),
+            text: String::from(text),
+        });
+        let to = d.s.steps() + 150_000_000;
+        d.run_to(to);
+    }
+    for (memory, location) in [(Memory::Sim, 1), (Memory::Sim, 2), (Memory::Phone, 1)] {
+        let job = Job::WritePhonebook {
+            memory,
+            location,
+            name: format!("Ada {location}"),
+            number: format!("+155501{location:02}"),
+        };
+        let (_, w) = d.job(job, Duration::from_secs(60));
+        assert!(matches!(&w, Ok(Outcome::PhonebookWrite(w)) if w.ok), "{test}: {w:?}");
+    }
+    let to = d.s.steps() + 150_000_000;
+    d.run_to(to);
+    let keys =
+        d.s.keypad()
+            .map_or_else(Vec::new, |p| p.keys.iter().map(|k| k.name.to_string()).collect());
+    let end = d.finish();
+    let die = ngfxe_emu_session::surface::read_whole(&*end.media[0].1).expect("the die");
+    Left {
+        die: die.to_vec(),
+        sim: end.sim.unwrap_or_else(|| panic!("{test}: nothing on the card")),
+        keys,
+    }
+}
+
+/// The DSP the build's runs are recorded on.
+fn own_dsp(build: &str, o: &mut SessionOptions) {
+    if ngfxe_tests::builds()
+        .get(build)
+        .is_some_and(|b| b.recorded_on_own_code())
+    {
+        o.machine.dsp = DspChoice::Lle;
+    }
+}
+
+/// The lists asked for, once all are read: each with what it says and when it came, and what was said while they waited.
+fn lists(page: &mut Page, ask: &[PersonalList]) -> (Vec<(PersonalFound, Duration)>, Vec<String>) {
+    let from = page.now();
+    page.pc().read_personal(ask);
+    let (mut found, mut said) = (Vec::new(), Vec::new());
+    while found.len() < ask.len() {
+        page.step();
+        let now = page.now();
+        assert!(now - from < Duration::from_secs(90), "{}: {said:?}", page.test);
+        let pc = page.pc();
+        found.extend(pc.personal_found().into_iter().map(|f| (f, now - from)));
+        for row in pc.personal_changed().into_iter().flat_map(|v| v.rows) {
+            assert!(row.state != PersonalState::Failed, "{row:?}");
+            said.extend(row.why.filter(|w| !said.contains(w)));
+        }
+    }
+    (found, said)
+}
+
+/// How many texts and contacts the SIM card keeps of what was found.
+fn of_card(found: &[(PersonalFound, Duration)]) -> (usize, usize) {
+    let all = || found.iter().map(|(f, _)| &f.found);
+    let texts = all().flat_map(|p| p.messages.iter().flatten());
+    let contacts = all().flat_map(|p| p.contacts.iter().flatten());
+    (
+        texts.filter(|m| m.keeper == Keeper::Sim).count(),
+        contacts.filter(|c| c.keeper == Keeper::Sim).count(),
+    )
+}
+
+/// Lists asked for as the phone starts (module head).
+fn at_start(test: &str, build: &str, die: &Path, left: &Left) -> Page {
+    use PersonalList::{Calls, Contacts, Messages};
+    let card = |spec: &str, sim: Option<&[u8]>| {
+        Page::open(test, die, &left.keys, |o, i| {
+            own_dsp(build, o);
+            o.sim.spec = String::from(spec);
+            i.media
+                .extend(sim.map(|b| (MediaSlot(String::from(SIM)), Ok(b.to_vec()))));
+        })
+    };
+    let mut none = card("none", None);
+    let (found, _) = lists(&mut none, &[Messages, Contacts]);
+    let why: Vec<_> = found.iter().map(|(f, _)| f.no_sim).collect();
+    assert_eq!(why, [Some(NoSim::Out); 2], "{test}");
+    let mut pin = card("pin:1234", Some(&left.sim));
+    let (found, _) = lists(&mut pin, &[Messages, Contacts]);
+    let why: Vec<_> = found.iter().map(|(f, _)| f.no_sim).collect();
+    assert_eq!(why, [Some(NoSim::Pin); 2], "{test}");
+    assert_eq!(of_card(&found), (0, 0), "{test}");
+
+    let mut page = card("mini", Some(&left.sim));
+    let (found, said) = lists(&mut page, &[Messages, Contacts, Calls]);
+    assert_eq!(of_card(&found), (3, 2), "{test}: the card's texts and contacts");
+    assert!(found.iter().all(|(f, _)| f.no_sim.is_none() && f.lost == 0), "{test}");
+    assert_eq!(said, [words::STARTING], "{test}");
+    assert_eq!(
+        found[0].0.list, Calls,
+        "{test}: what needs no card does not wait for it"
+    );
+    let last = found.iter().map(|(_, t)| *t).max().unwrap_or_default();
+    say(&format!(
+        "{test}: the lists asked for at the start were whole after {last:.1?}"
+    ));
+    page
+}
+
+/// What the items of the queue do: each title with its stage.
+fn stages(page: &mut Page) -> Vec<(String, Stage)> {
+    let v = page.pc().view();
+    v.items.into_iter().map(|i| (i.title, i.stage)).collect()
+}
+
+/// Installs and a list while infrared is waited for, then while it is used (module head).
+fn both_links(page: &mut Page, build: &str) {
+    let test = page.test.clone();
+    let file = |n: &str, b: Vec<u8>| ContentFile::new(n, b);
+    let card = |n: &str| file(&format!("{n}.vcf"), fixture::vcard(n, "Example", "+15550123"));
+    let _ = page
+        .pc()
+        .add(vec![card("Bea"), card("Cy"), file("Now.gif", fixture::gif())]);
+    let from = page.now();
+    let (found, said) = lists(page, &[PersonalList::Contacts]);
+    let read = page.now() - from;
+    assert!(found[0].1 < Duration::from_secs(10), "{test}: {:?}", found[0].1);
+    assert!(!said.iter().any(|w| w == words::STARTING), "{test}: {said:?}");
+    let put = |s: &[(String, Stage)], n: &str| s.iter().any(|(t, s)| t == n && matches!(s, Stage::Installed { .. }));
+    let mut s = stages(page);
+    while !put(&s, "Now.gif") {
+        page.step();
+        s = stages(page);
+        assert!(page.now() - from < Duration::from_secs(30), "{test}: {s:?}");
+    }
+    let waits = |s: &Stage| matches!(s, Stage::WaitingLink { .. });
+    // the 3220 has no infrared, and its cards go over the cable too
+    let infrared = build != "rh37-v0622";
+    let behind = waits(&s[0].1) && s[1].1 == Stage::Checked;
+    assert_eq!(
+        behind, infrared,
+        "{test}: a card waits for infrared, the other behind it: {s:?}"
+    );
+    let both = page.now() - from;
+
+    // the four that have infrared: the cards go, and a picture while an app and the messages go over the cable
+    let mut at_once = String::from("no infrared on this phone");
+    if infrared {
+        page.press(&[String::from("end")]);
+        page.press(&infrared_on(build));
+        let ended = |s: &[(String, Stage)]| s.iter().all(|(_, s)| s.ended());
+        let began = page.now();
+        while !ended(&s) {
+            page.step();
+            s = stages(page);
+            assert!(page.now() - began < Duration::from_secs(90), "{test}: {s:?}");
+        }
+        assert!(
+            s.iter().all(|(_, s)| matches!(s, Stage::Installed { .. })),
+            "{test}: {s:?}"
+        );
+        page.pc().command(QueueCmd::Clear);
+        page.rest(Duration::from_secs(4));
+        page.press(&["end", "end"].map(String::from));
+        page.press(&infrared_on(build));
+        page.pc().command(QueueCmd::Prefer {
+            via: Some(Via::Infrared),
+        });
+        let mut big = fixture::jpeg();
+        // trailing bytes are no part of the picture: it takes some ten seconds to send
+        big.resize(30_000, 0);
+        let _ = page.pc().add(vec![file("Big.jpg", big)]);
+        page.pc().command(QueueCmd::Prefer { via: None });
+        let began = page.now();
+        loop {
+            page.step();
+            s = stages(page);
+            if matches!(&s[0].1, Stage::Sending { done, .. } if *done > 0) {
+                break;
+            }
+            assert!(page.now() - began < Duration::from_secs(60), "{test}: {s:?}");
+        }
+        let jar = fixture::jar("NgBoth", 1, "Nokia-MIDlet-Category: Game\r\n");
+        let _ = page.pc().add(vec![file("NgBoth.jar", jar)]);
+        page.pc().read_personal(&[PersonalList::Messages]);
+        let (mut overlap, mut whole) = ([false; 2], false);
+        while !(ended(&s) && whole) {
+            page.step();
+            s = stages(page);
+            let sending = matches!(s[0].1, Stage::Sending { .. });
+            overlap[0] |= sending && matches!(s[1].1, Stage::Sending { .. });
+            let pc = page.pc();
+            for f in pc.personal_found() {
+                overlap[1] |= sending;
+                let n = of_card(&[(f, Duration::ZERO)]).0;
+                whole = n == 3;
+                assert!(whole, "{test}: {n} of the card's texts");
+            }
+            assert!(page.now() - began < Duration::from_secs(120), "{test}: {s:?}");
+        }
+        assert!(
+            s.iter().all(|(_, s)| matches!(s, Stage::Installed { .. })),
+            "{test}: {s:?}"
+        );
+        assert_eq!(overlap, [true; 2], "{test}: at the same time, the app and the messages");
+        at_once = format!(
+            "a picture by infrared with an app and the messages over the cable in {:.1?}",
+            page.now() - began
+        );
+    }
+    say(&format!(
+        "{test}: while two cards waited for infrared the contacts were read in {read:.1?} and a picture installed after {both:.1?}; {at_once}"
+    ));
+}
+
+fn asked(build: &str) {
+    let test = format!("virtual_pc::asked::{build}");
+    let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
+        return;
+    };
+    let scratch = TempDir::new(&format!("vpc-asked-{build}")).unwrap_or_else(|e| panic!("{test}: {e}"));
+    let left = left(&test, build, &die);
+    let start = scratch.path().join("start.nor");
+    std::fs::write(&start, &left.die).expect("the die written");
+    let mut page = at_start(&test, build, &start, &left);
+    page.run_to(600_000_000);
+    both_links(&mut page, build);
+    say(&format!("{test}: PASS"));
 }
 
 /// The trial on one build; the apps' driver on rh20-0634 only.
@@ -376,6 +698,27 @@ fn trial(build: &str) {
         web_core_identify(&test, &die, &reference);
     }
     say(&format!("{test}: PASS ({:.0} s)", t0.elapsed().as_secs_f64()));
+}
+
+macro_rules! asked {
+    ($($t:ident => $build:literal;)*) => {
+        $(
+            #[doc = concat!("What a person asks of the cable on the ", $build, " die.")]
+            #[test]
+            #[ignore = "a firmware trial: the default tier's virtual PC step (cargo xtask validate --tier default)"]
+            fn $t() {
+                asked($build);
+            }
+        )*
+    };
+}
+
+asked! {
+    what_is_asked_of_the_cable_on_nhl4jx_v0541 => "nhl4jx-v0541";
+    what_is_asked_of_the_cable_on_npl5_v0317 => "npl5-v0317";
+    what_is_asked_of_the_cable_on_rh20_0634 => "rh20-0634";
+    what_is_asked_of_the_cable_on_rh37_v0622 => "rh37-v0622";
+    what_is_asked_of_the_cable_on_rm37_0440 => "rm37-0440";
 }
 
 macro_rules! trials {

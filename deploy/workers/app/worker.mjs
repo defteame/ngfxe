@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 //
 // The app's Worker (ngfxe.com's app. and app-dev.): its static files as they are, and the registry's flash images at
-// the app's own `/images/` (the app's default registry), read from the files' bucket (`ngfxe-files`, bound as FILES).
-// On the app's host the images are reached as the page is: behind its access code where the environment is gated
-// (dev: the visitor's code cookie travels with a same-origin fetch), open where it is public (prod). Nothing crosses
-// origins, so no CORS rule is needed. Only `/images/*` runs this script (`run_worker_first`); every other path is
-// served from the static files. An environment whose `env.json` names another registry (`registry`: the files' host,
-// through the edge's cache) never asks this path.
+// the app's own `/images/`, read from the files' bucket (`ngfxe-files`, bound as FILES). Both environments' `env.json`
+// now name the files' host instead (`registry`: files.ngfxe.com, the same bucket through the edge's cache, no Worker),
+// so only a page loaded before that asks this path. On the app's host the images are reached as the page is: behind
+// its access code where the environment is gated (dev: the visitor's code cookie travels with a same-origin fetch),
+// open where it is public (prod). Nothing crosses origins, so no CORS rule is needed. Only `/images/*` runs this script
+// (`run_worker_first`); every other path is served from the static files.
 //
 // - `/images/manifest.json` is the environment's offer pointer: MANIFEST names it in the bucket (`manifest.json`
 //   prod's, `manifest-dev.json` dev's); `/images/registry.json` is the environment's registry's index, named as the

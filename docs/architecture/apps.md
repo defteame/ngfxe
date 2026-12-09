@@ -49,6 +49,7 @@ The Rust side of the app is in `src/emulator/libs/app/`:
 | `ngfxe-app-shell` | the app without a machine: images identified, the library's cards, a launch planned, the phones' operations, the skins fitted, each host's storage |
 | `ngfxe-app-driver` | the app with its machine: the session run in slices, keys, pacing, the LCD's frames, sound, the kept state; the browser's loop (`web`) and the desktop's (`native`) |
 | `ngfxe-app-factory` | the factory's answers as the protocol carries them, one mapping for both hosts |
+| `ngfxe-app-files` | a phone's own files ([below](#a-phones-files)): the listing, when a running phone's file can be taken, saves and exports |
 | `ngfxe-skin`, `ngfxe-content` | the skins ([below](#phone-skins)) and the install plans ([below](#content-install)) |
 
 A `[layers.forbidden]` row keeps the machine (`ngfxe-assembly`, `ngfxe-emu-machine`, every node crate) out of the
@@ -66,11 +67,14 @@ change while it runs.
 
 Everything a person makes stays on their computer. A phone is a folder, `phones/<slug>/`, with its record
 `phone.toml`, its memory and its snapshots: in a browser in the origin's storage (OPFS, else IndexedDB), on the
-desktop in the app's data folders. A whole file is written through a temporary file moved over it. A phone's memory
-is kept every 10 s, at a pause, at power-off and at close; in a browser it is written by its changed blocks
-through a journal of two files (`ngfxe_app_shell::journal`), so the folder always holds the last state kept or the new
-one, never a mix. A page or app that goes away at any moment leaves a phone that starts as one whose battery was taken
-out. In a browser one tab owns a phone (a Web Lock per phone folder); another tab's *Start* asks first, and *Take it
+desktop in the app's data folders. A whole file is written through a temporary file moved over it. A phone's state (its
+memory, its SIM card and its clock) is kept every 10 s, at a pause, at power-off and at close, as one: in a browser the
+memory's changed blocks, the card and the clock are a record of a journal of two files (`ngfxe_app_shell::journal`; in
+IndexedDB one transaction), on the desktop the three files are written beside their places and then change together
+(`ngfxe_host::files::write_together`). So the folder always holds the last state kept or the new one, never a mix of two
+moments, and a page or app that goes away at any moment leaves a phone that starts as one whose battery was taken out. A
+storage that refuses a write of the state, or of any other file of the phone's, is said once in plain words, and once
+more when it takes them again; the log has a line where lines of it are missing. In a browser one tab owns a phone (a Web Lock per phone folder); another tab's *Start* asks first, and *Take it
 over here* stops the phone in the tab that ran it.
 
 ### The web app
@@ -89,8 +93,24 @@ size budget:
 | `ngfxe_web_core_lle` | `ngfxe-app-driver` | to run a phone on its own DSP code (the default) |
 | `ngfxe_web_core` | `ngfxe-app-driver` | to run a phone on the DSP's stand-in ([processors and the DSP](processors-and-dsp.md)) |
 | `ngfxe_web_factory` (and its LLE build) | `ngfxe-web-factory` | to build a die from a person's firmware, in its own worker |
-| `ngfxe_web_pc` | `ngfxe-web-pc` | to install content |
+| `ngfxe_web_pc` | `ngfxe-web-pc` | to install content, and to read contacts and messages |
 | `ngfxe_web_sounds` | `ngfxe-web-sounds` | to decode a built-in sound |
+| `ngfxe_web_files` | `ngfxe-web-files` | to read a phone's own files, in a worker of its own |
+| `ngfxe_web_preview` | `ngfxe-web-preview` | to show a picture the browser has no decoder for (an animated GIF's frames, a wireless bitmap), in a worker of its own |
+| `ngfxe_web_machine_tiku` | `ngfxe-app-driver` (`tiku`, `dsp-lle`) | in place of the two above on a page that holds or makes a 6230: the LLE module's core with the TIKU family, so it runs every phone |
+| `ngfxe_web_factory_tiku` | `ngfxe-web-factory` (`tiku`, `dsp-lle`) | to identify a 6230 package and build its die by the package's first boot: the NOR and the NAND beside it |
+
+The 6230's family is still being brought up: a page offers it only where the Release flag `models.early` is on (in
+dev and in a local build), its models listed apart (`@ngfxe/core`'s `families.ts`, from the generated
+`firmware-tiku.json`) and marked *Early*. Entering its model's page or starting one of its phones switches the core to
+its module, as choosing the DSP switches today's two; the page remembers it while its storage holds such a phone. A
+visitor who never meets the family downloads none of it. The desktop app has it when built with `--features tiku`.
+A 6230's die is two flash memories: the NOR (`final.nor`) and the NAND beside it (`final.nand`), which holds the
+gallery's files. The page keeps the NAND with the image, a phone keeps its own beside its kept die (`media/upp.nand`),
+and a session reads it from beside the die it starts from (`ngfxe_emu_session::open::media`). The driver writes the NAND
+whole, through the keeper, as the phone opens and whenever it changed, at the kept state's pace (`crate::kept::Others`
+in `ngfxe-app-driver`). Its build runs minutes of the phone's first boot, so the factory tells it by the phone's own
+steps (`ngfxe_emu_factory::watch`): the build's card shows each step, how far it is and how long it has run.
 
 The images' and the registry's rules have a TypeScript twin. The worker reads registries and images manifests, judges
 each image's fit, builds the offer and checks downloads in `@ngfxe/core`'s TypeScript (`src/images/rules.ts`,
@@ -194,16 +214,136 @@ the PC. Nothing writes the flash or patches the firmware, so whatever the firmwa
 | the virtual PC | `ngfxe-hostlink` | the far end of the phone's link, in process, ticked with the machine's time |
 | the flow | `ngfxe_app_model::content` | the queue: checked, waiting for the link, sending, waiting for the phone, installed or refused |
 
+The queue sends one item at a time over each link. What goes by infrared, and waits for the person to turn it on, does not
+hold up what goes over the cable: the phones take content on both at once. An item for a phone that is still starting asks
+it again every few seconds and lets the cable go between, so a PC tool can have it.
+
 What each build accepts is data: its content caps, read through the catalogue. The engines run on the machine's time,
 so an install is reproducible, and the PC's bytes are in the session's replay log. The desktop runs the flow natively,
 the browser in the `ngfxe-web-pc` module, the command line with `ngfxe run --install`.
 
+## A phone's files
+
+*Phone content* lists what a phone's flash holds, running or not, and saves it; *Export all content…* takes it all, in open
+formats with a README, with the running phone's [contacts and messages](#personal-data). Both read the flash as the app
+keeps it, never the phone's cable, so the files cost the phone nothing.
+Everything listed can be previewed and saved. *Pre-built* is information: the page's filter leaves what came with the phone
+out of its lists, and an export has its own switch.
+
+| Part | Code | What |
+|---|---|---|
+| the policy | `ngfxe-app-files` | the kinds, the folders' roles, the stability rule, safe names, the batch a save or an export is, the README |
+| the running phone's flash | `ngfxe-app-driver`, `driver/files.rs` | handed over whole, then the blocks each write of the kept state changed, with the phone's own time each was last seen to change at; a phone that keeps nothing is compared with what was handed over last |
+| the browser | `ngfxe-web-files`, `@ngfxe/core`'s `src/phone-files/` | a worker for each phone whose files are open, ended when they are closed, when it reads too long or when it fails; the core's worker hands it the flash over a port of their own, and the page its module: what reads a stranger's flash image may reach no network (`ngfxe_site_policy`'s `ALONE_CSP`) |
+| the desktop | `ngfxe-app-driver`, `native/files_helper.rs` and `native/core_thread/phone_files.rs`; `ngfxe-app-files`, `native` | a process for each phone whose files are open: the app's own program started as its files helper, bound in memory, ended with the app, when it reads too long or when its phone's files are closed; it reads the flash and writes what is saved, where the app's dialog said |
+
+- The stability rule: the phone answers before its flash holds a file, and writes one over seconds, so a running phone's
+  file is taken once none of its records lies in a block that changed in the last seven seconds of the phone's own time,
+  or its bytes have been the same that long. Until then its row says it is being written, and a save waits for it. A
+  recording is in the phone's working memory until it is stopped, its file empty meanwhile, so an empty file waits
+  longer than a recording lasts. A file that is byte for byte the one the phone came with is taken at once.
+- A save never writes over a file: a name already there gets a number. A file keeps the date the phone gave it. On
+  Windows a file from an imported phone, and a JAR or a web page from any, is marked as from the internet.
+- On the desktop a file or a zip is written beside its place as `.ngfxe-saving-<16 digits>.part` and takes its name once it
+  is whole. What a save that was cut off left there is deleted by the next save into that folder, if its name is exactly
+  such a one and nothing wrote to it for ten minutes. A zip that loses a write ends there: no zip, and why.
+- A phone stopped as it writes would cut its newest file short. The desktop app lets one finish first (`Phone::settle`:
+  at full speed, until its flash is quiet, three seconds at most), and so does `ngfxe run --install`, whose flash image
+  (`--nor-out`) then holds every file. A browser's tab closes at once: its phone has what was last kept, and a file that
+  is not whole there is marked as cut short.
+- A snapshot loaded, or a restart, drops what was read, and it is read again. An idle phone's writes elsewhere in its
+  flash cost no reading.
+- Which files came with the phone is kept in its folder (`prebuilt.tsv`), made from its flash image as the phone is made.
+- The Java apps are listed as apps too (`FilesView.apps`, `ngfxe_app_files::apps`): a JAR, its descriptor and what the app
+  saved, with the suite's name, maker and version from the descriptor, else from the JAR's manifest
+  (`ngfxe_media::midlet`, which an install reads by as well). Every file of *Apps and games* is in one app. The icon is the
+  PNG picture the suite names in its JAR, and goes to the page by an id of its own as a message's part does. A JAR is
+  unpacked once, its manifest and its icon alone. An app came with the phone where its JAR did, and its descriptor with it:
+  the phone writes the descriptor again when the app is used.
+- The message store's files hold the senders' numbers in their names, so they are listed as multimedia messages
+  (`FilesView.messages`): who each is from, its subject, and its parts, each previewed and saved as a file of its own. No
+  line of a log names a file.
+- A change is the running phone's own, asked over its cable between the install queue's items
+  (`ngfxe_app_model::content::tasks`, `ngfxe-pc`'s `Job::FsDelete`); nothing writes its flash. The phone deletes whatever
+  it is asked to and gives the number to the next file it makes, so a delete names a file by all the listing knows of it,
+  and one that is another now is left alone. Only files in the Gallery's folders can be named.
+- *Add files…* is an install, into the folder shown where that is one of the Gallery's. A drop does the same: the desktop's
+  window takes it itself, so the page tells the core the folder it shows (`Command::DropInto`).
+- A Java app is deleted by its folder (`PhoneApp.held`), with every file in it: what it saved lies there too. The phone's
+  own *Delete* leaves the same files and the same free memory on the 6220, the 6610i and the 7250i. All of it is compared
+  before the first file goes, its descriptor first and its JAR last; a delete that ended early is finished by the next one.
+  Each app is a job of its own that a person's stop lets finish, because an empty folder would stay in the phone's list as
+  an app it does not know, in the way of the same app's next install.
+- The 5140 and the 3220 keep a list of their apps in files of their own (`places::list_of_apps`). An app deleted over the
+  cable stays on it at least until the phone starts again, and the next one of its name from the air is then taken for a
+  newer version of it. So a phone with such a list offers no app to delete. The listing tells by the file, not by the
+  phone's model.
+- A write that was interrupted leaves a file with nothing in it: it is listed as cut short and deleted like any other. An
+  install the phone stops half way deletes what it had written itself.
+- *Export phone instance* takes the phone's folder along (`ngfxe_app_model::travel`), without the last session's log and
+  the paths of this computer. One tick leaves out its history: the snapshots and replay logs, which keep files deleted
+  since, the screenshots, the captured sounds, the multimedia messages sent and a SIM card moved aside. The phone's memory
+  goes as it is, so what was deleted and not written over since can be recovered from it.
+- An import is settled once its folder is all there, by the names this computer opens its files by. The phone's links for PC
+  tools are written as off, it asks again for the camera and the microphone, none of its options names a path, and its list
+  of pre-built files is made anew. An option a file lacks is read from the phone started last, so these are written, never
+  left out. A write a host left half done (a temporary, the desktop's `kept.commit`, the browser's journal) is not
+  taken in: at the next start it would change files that were settled. The desktop finishes one in a folder it copies before
+  it looks at the files.
+  An import that fails half way is taken away again, so it can be tried once more.
+
+## Personal data
+
+A running phone's contacts, text messages, calendar with the to-do list and the notes, and calls are read over its cable
+when a person opens them or exports them, as a PC's programs of the time did: the phone itself says what it holds, so no
+reader of its own records in the flash is needed, and the SIM card's entries come with the phone's.
+
+| Part | Code | What |
+|---|---|---|
+| the messages | `ngfxe-phonet`'s `pbk`, `sms`, `cal`, `security` | what the phone is asked and what it answers, as bytes |
+| the jobs | `ngfxe-pc`'s `Job::ReadPersonal` | a list read whole, entry by entry, with its progress |
+| the turns | `ngfxe_app_model::content::tasks` | the lists asked for, one after another between the install queue's items on the cable; a phone still starting is asked again |
+| the records | `ngfxe_media::personal` | what was read, whichever phone it was, and its files: vCard and iCalendar, tables, a page of conversations |
+| the export | `ngfxe-app-files` | those files beside the phone's own, and the README |
+
+- Nothing on the phone changes: a text not opened yet stays so, and a missed call stays missed.
+- A template is what lies in the phone's folder of templates, told by its number, which is the same in every language
+  (`TextMessage.template`). One the phone came with is its text or its picture alone; one a person kept or changed has a
+  message's numbers round it, and a time where the phone's clock was set. Templates are no messages: the page, the export's
+  page and its README list and count them apart.
+- The core keeps none of it. The page has the only copy, drops it when the phone goes back to a snapshot or stops, and
+  hands it back for an export. No line of a log holds a name, a number or a text.
+- The text in these records comes from strangers. Each writer escapes what its format gives a meaning to: a formula in a
+  table, a tag in the page, a line break in a card.
+- A phone answers for its own memory some two seconds after its start, and for its SIM card up to eight seconds later. A
+  list the card keeps a part of waits until then, with the cable let go, for up to 30 seconds of the phone's time.
+- A phone that asks for the card's PIN, has no card or cannot read it still gives its own entries. The page, the export's end
+  and the README say which it is, and that the card's are missing.
+- The templates that came with the phone are a conversation of their own, the last, marked Pre-built.
+- The phone's clock has no time zone, so the calendar is exported in floating time.
+- Not read: profiles and settings, voice tags, the wallet, bookmarks and composed tunes.
+
 ## Host links
 
-The phone's FBUS cable and its infrared can reach real PC tools. `ngfxe run` and the desktop app open TCP ports for
-them (`--fbus-tcp`, `--ir-tcp`). In the browser, the page's worker opens WebSockets to `ngfxe bridge` on the same
-computer, which listens for the tools on the loopback ports the phone's options name, checks the page's origin, and
-serves one page and one tool per link.
+The phone's FBUS cable and its infrared can reach real PC tools. `ngfxe run` opens TCP ports for them (`--fbus-tcp`,
+`--ir-tcp`), and so does the desktop app. In the browser, the page's worker opens WebSockets to `ngfxe bridge` on the
+same computer, which listens for the tools on the loopback ports the phone's options name and checks the page's origin:
+one page per link and port, one tool per link.
+
+In the apps a link opens beside the running phone (`ngfxe_app_driver`'s `driver/ports.rs`), never before it: the session
+opens with none, and a link joins it by a logged command once it listens. So a link that cannot open costs the phone
+nothing, and a replay has the links the run had. What each link is doing is typed once (`ngfxe_hostlink::LinkState`),
+goes to the page in the phone's status, and is worded there.
+
+A page looks for the bridge only once the person has turned a link on, at a short fixed list of ports
+(`ngfxe_site_policy::BRIDGE_PORTS`), which are the only loopback addresses its policy allows. It says nothing about the
+phone until the server has agreed to the bridge's WebSocket subprotocol: another program may be at that port. The
+browser may ask the person first, and the search is built so that one question does for all of it
+(`ngfxe_hostlink::web`).
+
+A browser can reach a tool's port on this computer too. A connection there that starts as a browser's does, with a web
+request, TLS or WebRTC, is closed before the phone hears any of it (`ngfxe_hostlink::guard`); anything else passes, so
+that every PC tool works. A connection that says nothing has the link until it closes, as a tool's may.
 `ngfxe fbus` and `ngfxe irda` play a PC tool themselves (the requests of [gnokii](https://github.com/pkot/gnokii) and
 [Gammu](https://github.com/gammu/gammu), IrOBEX) over `ngfxe-pc-tcp`. A link has one far end at a time.
 
@@ -259,8 +399,22 @@ the project's own measurement; the file holds no key ([facts-only sources](../..
 The studio shows a firmware file as a tree: a die's regions, a package's members, any node's bytes in a hex view, the
 die checks. It never parses firmware itself: every byte and fact comes from the facade's one dispatcher
 (`ngfxe_fw_facade::rpc`) through `ngfxe-fw-proto`'s requests, and its core turns the studio protocol's commands
-(`ngfxe_fw_proto::studio`) into calls on its model. A phone's own data in a file is masked unless the person reveals
-it, a reveal is never kept, and credentials are never shown.
+(`ngfxe_fw_proto::studio`) into calls on its model. What a person opens is shown and exported whole. A phone's own data
+(its IMEI, its settings, a person's files) has a label in the tree, and nothing more.
+
+A phone's whole flash image (`phone.dct4-nor`) opens to its parts as views: `@fm` the FileManager's files, `@cnt` the
+3220's Gallery volume (whose files are under `@cnt!/`), `@pmm` the permanent memory's records, `@window` the language
+pack and `@mcu`. The Contents view lists the files and the records, with a picture's preview beside them, and saves one
+file or all of them under safe names. They are a person's, and people paste a log into a report, so no line of the log, a
+notice or a job names a file. The files a phone came with are told by the list in its exported folder, or by its build's
+image in the die cache.
+
+What the flash still holds of deleted files and of older copies has views of its own (`@fm:all`, `@pmm:history`,
+`@cnt:history`). The Contents view lists the deleted files among the others, and the older copies when asked for. A
+deleted file is saved by itself, never with the others; an older copy is looked at as bytes. The hex view tints an image's bytes by what they are, and says what the one under
+the cursor is. Two images open can be compared: the files and records added, removed and changed, with what a clean-up
+only moved and what the phone writes again at each start told apart, and a record's bytes side by side. The facade's
+feature `studio` holds all of this: no app reads a deleted file.
 
 As with the emulator, one React page (`src/firmware-tools/apps/ngfxe-fw-studio-ui`, over `@ngfxe/fw-studio-client`)
 runs on two hosts: in the browser over two WebAssembly workers (`ngfxe_fw_studio`, the core; `ngfxe_fw_studio_worker`,

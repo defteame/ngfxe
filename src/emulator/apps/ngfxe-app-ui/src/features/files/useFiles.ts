@@ -1,0 +1,340 @@
+// SPDX-License-Identifier: MPL-2.0
+// What the browser's parts share: a phone's files as the core last read them, its messages and personal data, the place
+// shown, its filters, its search and what is chosen there, and the thumbnails. The files are open while something uses
+// this. The choice, the search and where a photo is from are the place's, and go as it is left; the order and whether what
+// came with the phone is shown are the browser's, and go as it closes.
+
+import { useEffect, useMemo, useState } from "react";
+
+import { Thumbs } from "@ngfxe/preview";
+
+import type {
+  Call,
+  Contact,
+  Core,
+  FileFrom,
+  FilesView,
+  MultimediaMessage,
+  PersonalList,
+  PhoneApp,
+  PhoneFile,
+  PhoneFolder,
+} from "../../core/types";
+import { idsOf, withApps, type Listed } from "../../model/files/apps";
+import {
+  addsAt,
+  fileMark,
+  filtersAt,
+  folderAt,
+  groupRows,
+  type GroupRow,
+  isPrebuilt,
+  KINDS,
+  listAt,
+  type Listing,
+  listOf,
+  type Place,
+  placeLeft,
+  stillThere,
+} from "../../model/files/listing";
+import { DEFAULT_SORT, shownOf, sortedBy, type Sort, type SortBy } from "../../model/files/order";
+import {
+  callMatches,
+  contactMatches,
+  namesOf,
+  takenOfList,
+  takenOfMessages,
+  talkAt,
+  talkMatches,
+  talksOf,
+  templatesFound,
+  templatesOf,
+  type Taken,
+  type Talk,
+  type Text,
+} from "../../model/files/personal";
+import { hostCan } from "../../store/can";
+import { useApp, useAppStore, useCore } from "../../store/context";
+import type { FilesBusy, ListRead, PersonalSlice } from "../../store/state";
+import { iconsOf, ROW_ICON } from "./icons";
+
+const NO_FILES: readonly PhoneFile[] = [];
+const NO_APPS: readonly PhoneApp[] = [];
+const NO_MESSAGES: readonly MultimediaMessage[] = [];
+const NO_FOLDERS: readonly PhoneFolder[] = [];
+const NOTHING: ReadonlySet<string> = new Set();
+
+/** What a person set at a place, until they leave it. */
+interface Here {
+  at: string;
+  from: FileFrom | null;
+  chosen: ReadonlySet<string>;
+  words: string;
+}
+const NOWHERE = { from: null, chosen: NOTHING, words: "" } as const;
+
+export interface Files {
+  /** The phone's key, `""` the running phone's. */
+  phone: string;
+  running: boolean;
+  view: FilesView | null;
+  /** The files shown: without what came with the phone where that is left out. */
+  files: readonly PhoneFile[];
+  /** The kinds with what is shown of each, its apps as apps. */
+  groups: readonly GroupRow[];
+  /** Its files can be shown and saved now. */
+  ready: boolean;
+  busy: FilesBusy | null;
+  saved: ReadonlySet<string>;
+  /** A dialog of the host's follows a save (its words end in "…"). */
+  asks: boolean;
+  place: Place;
+  go: (to: Place) => void;
+  filters: readonly FileFrom[];
+  from: FileFrom | null;
+  setFrom: (from: FileFrom | null) => void;
+  /** What came with the phone is shown, in every list; `marked`: there is some of it here, so that it can be chosen. */
+  prebuilt: boolean;
+  marked: boolean;
+  showPrebuilt: (on: boolean) => void;
+  /** The order of every list of files. */
+  sort: Sort;
+  sortBy: (by: SortBy) => void;
+  /** What the list shown is searched for; `tools`: it is a list of files with something in it to search and to sort. */
+  words: string;
+  find: (words: string) => void;
+  tools: boolean;
+  listing: Listing;
+  chosen: ReadonlySet<string>;
+  choose: (ids: ReadonlySet<string>) => void;
+  thumbs: Thumbs;
+  /** The apps' own icons. */
+  icons: Thumbs;
+  /** The host's picture decoder, where it has one. */
+  pictures: Core["pictures"];
+  /** The running phone's personal data as it was read; null of a phone that does not run here. */
+  lists: PersonalSlice["personal"] | null;
+  /** Its conversations, the multimedia messages among them. */
+  talks: readonly Talk[];
+  /** What is shown of its folder of templates: a person's own, and what came with the phone. */
+  templates: readonly Text[];
+  /** The running phone deletes files of its Gallery and its apps on request (those with `held`); `asked`: those a person is asked about. */
+  deletes: boolean;
+  asked: readonly Listed[] | null;
+  askDelete: (files: readonly Listed[] | null) => void;
+  /** *Add files…* stands here: the phone runs, and takes files. */
+  adds: boolean;
+  /** The folder shown, where files can be put into it; null elsewhere, and of a phone that does not run here. */
+  into: PhoneFolder | null;
+  /** A contact's name by a number; empty where none has it. */
+  nameOf: (number: string) => string;
+}
+
+/** The lists a place reads as it opens: its own, and the contacts after the messages, for the names. */
+export function readsFor(list: PersonalList, read: PersonalSlice["personal"]): PersonalList[] {
+  return list === "messages" && read.contacts.found === null ? ["messages", "contacts"] : [list];
+}
+
+/** The read of personal data that stands at the place: its own list's, under way or ended without its list, then the names'
+ *  beside the messages while they are read; null where there is none. */
+export function readAt(f: Pick<Files, "place" | "lists">): ListRead | null {
+  const list = listOf(f.place);
+  if (list === null || f.lists === null) return null;
+  const own = f.lists[list];
+  if (own.row !== null && own.row.state !== "ready") return own;
+  const names = f.lists.contacts;
+  const going = names.row?.state === "waiting" || names.row?.state === "reading";
+  return list === "messages" && going ? names : null;
+}
+
+/** Whether something of the list at the place is shown: its read then stands at the foot, where it moves nothing. */
+export function holdsAt(f: Pick<Files, "place" | "lists" | "talks">): boolean {
+  const list = listOf(f.place);
+  return list !== null && ((list === "messages" && f.talks.length > 0) || (f.lists?.[list].found ?? null) !== null);
+}
+
+/** The running phone's contacts as they are searched for. */
+export function contactsFound(f: Pick<Files, "lists" | "words">): readonly Contact[] {
+  const all = f.lists?.contacts.found?.found.contacts ?? [];
+  return f.words.trim() === "" ? all : all.filter((c) => contactMatches(c, f.words));
+}
+
+/** The calls as they are searched for. */
+export function callsFound(f: Pick<Files, "lists" | "words" | "nameOf">): readonly Call[] {
+  const all = f.lists?.calls.found?.found.calls ?? [];
+  return all.filter((c) => callMatches(c, f.words, f.nameOf));
+}
+
+/** The conversations as they are searched for. */
+export function talksFound(f: Pick<Files, "talks" | "words" | "nameOf">): readonly Talk[] {
+  return f.talks.filter((t) => talkMatches(t, f.words, f.nameOf));
+}
+
+type Shown = Pick<Files, "place" | "lists" | "talks" | "templates" | "words" | "nameOf">;
+
+/** What *Save* takes of the list, the conversation or the templates: what is shown; null where there is nothing. */
+export function takenAt(f: Shown): Taken | null {
+  const { place, lists, talks, templates } = f;
+  // the texts are on their way: what is there is not all
+  const texts = lists?.messages;
+  const coming = texts?.found === null && ["waiting", "reading"].includes(texts.row?.state ?? "");
+  if (coming && place.at === "personal" && place.list === "messages") return null;
+  const contacts = lists?.contacts.found?.found.contacts ?? null;
+  const talk = place.at === "talk" ? talkAt(talks, place.id) : null;
+  if (talk !== null) return takenOfMessages(talk.said, [], contacts);
+  if (place.at === "templates") return templates.length === 0 ? null : takenOfMessages([], templates, null);
+  if (place.at !== "personal") return null;
+  if (place.list === "messages") {
+    const said = talksFound(f).flatMap((t) => t.said);
+    const beside = templatesFound(templates, f.words);
+    return said.length + beside.length === 0 ? null : takenOfMessages(said, beside, contacts);
+  }
+  const read = lists?.[place.list].found?.found;
+  const found =
+    read !== undefined && place.list === "contacts"
+      ? { ...read, contacts: [...contactsFound(f)] }
+      : read !== undefined && place.list === "calls"
+        ? { ...read, calls: [...callsFound(f)] }
+        : read;
+  const taken = found === undefined ? null : takenOfList(place.list, found, contacts);
+  return taken === null || taken.records === 0 ? null : taken;
+}
+
+/** Whether a save of `row` alone is under way. */
+export function savesNow(f: Pick<Files, "busy">, row: Listed): boolean {
+  const ids = idsOf([row]);
+  const { busy } = f;
+  return busy?.what === "save" && busy.ids.length === ids.length && busy.ids.every((id, i) => id === ids[i]);
+}
+
+/** Whether a save stands at the foot: one of several files, or one that waits for the phone (a quick one shows on its own
+ *  button alone). */
+export const savingAtFoot = (f: Pick<Files, "busy">): boolean =>
+  f.busy?.what === "delete" ||
+  (f.busy?.what === "save" && f.busy.personal !== true && (f.busy.ids.length > 1 || f.busy.waiting.length > 0));
+
+/** Whether the browser has anything at its foot: a save or a read under way, or a place with something to save. */
+export const hasFoot = (f: Files): boolean =>
+  savingAtFoot(f) ||
+  (holdsAt(f) && readAt(f) !== null) ||
+  (f.ready && f.place.at !== "kinds" && (f.listing.within.length > 0 || takenAt(f) !== null));
+
+/** A phone's files open, and where the browser stands in them. */
+export function useFiles(phone: string): Files {
+  const store = useAppStore();
+  useEffect(() => store.getState().watchFiles(phone), [store, phone]);
+  const state = useApp((s) => s.phoneFiles[phone]);
+  const asks = useApp((s) => hostCan(s, "host_dialogs"));
+  const view = state?.view ?? null;
+  const listed = view?.files ?? NO_FILES;
+  const gone = state?.gone ?? NOTHING;
+  const all = useMemo(() => (gone.size === 0 ? listed : listed.filter((x) => !gone.has(fileMark(x)))), [listed, gone]);
+  const prebuilt = state?.prebuilt ?? true;
+  const files = useMemo(() => (prebuilt ? all : all.filter((x) => !isPrebuilt(x))), [all, prebuilt]);
+  // in the kinds the apps are apps, and everywhere else their files
+  const apps = view?.apps ?? NO_APPS;
+  const rows = useMemo(() => withApps(all, apps), [all, apps]);
+  const shownRows = useMemo(() => (prebuilt ? rows : rows.filter((x) => !isPrebuilt(x))), [rows, prebuilt]);
+  const groups = useMemo(() => groupRows(rows, shownRows), [rows, shownRows]);
+  const folders = view?.folders ?? NO_FOLDERS;
+  const kept = state?.place ?? KINDS;
+  // a folder emptied meanwhile: the nearest above it that is still there (once there is a listing to say so)
+  const place = view?.state === "ready" ? placeLeft(all, kept, folders) : kept;
+
+  // the filter, the search and the choice, for the place they were made at
+  const at = JSON.stringify(place);
+  const [held, setHeld] = useState<Here>({ at, ...NOWHERE });
+  const here = held.at === at ? held : { at, ...NOWHERE };
+  const [everyHere, shownHere] = place.at === "group" ? [rows, shownRows] : [all, files];
+  const filters = useMemo(() => filtersAt(rows, place), [rows, at]); // eslint-disable-line react-hooks/exhaustive-deps -- `at` is the place
+  const from = here.from !== null && filters.includes(here.from) ? here.from : null;
+  const sort = state?.sort ?? DEFAULT_SORT;
+  const listing = useMemo(
+    () => shownOf(listAt(shownHere, place, from, folders), place, here.words, sort),
+    [shownHere, folders, at, from, here.words, sort], // eslint-disable-line react-hooks/exhaustive-deps -- `at` is the place
+  );
+  // everything there, whatever is left out of it
+  const whole = useMemo(() => listAt(everyHere, place, null, folders).within, [everyHere, folders, at]); // eslint-disable-line react-hooks/exhaustive-deps -- `at` is the place
+  const ready = view?.state === "ready";
+  const chosen = useMemo(() => stillThere(here.chosen, listing.files), [here.chosen, listing]);
+
+  const [asked, askDelete] = useState<readonly Listed[] | null>(null);
+  const { pictures, readPersonal, deleteFiles } = useCore();
+  const installs = useApp((s) => s.content.available);
+  const thumbs = useMemo(
+    () => new Thumbs({ bytes: (f) => store.getState().fileBytes(phone, f.id), decoder: pictures?.decode ?? null }),
+    [store, phone, pictures],
+  );
+  const icons = useMemo(() => iconsOf((f) => store.getState().fileBytes(phone, f.id), ROW_ICON), [store, phone]);
+  const personal = useApp((s) => s.personal);
+  const lists = phone === "" && readPersonal !== undefined ? personal : null;
+  const texts = lists?.messages.found?.found.messages ?? null;
+  const messages = view?.messages ?? NO_MESSAGES;
+  const talks = useMemo(() => talksOf(texts ?? [], messages), [texts, messages]);
+  const kinds = place.at === "kinds" || listOf(place) === "messages";
+  const everyTemplate = useMemo(() => templatesOf(texts ?? []), [texts]);
+  const templates = useMemo(
+    () => (prebuilt ? everyTemplate : everyTemplate.filter((t) => !t.m.prebuilt)),
+    [everyTemplate, prebuilt],
+  );
+  const takes = phone === "" && installs;
+  const into = takes && view?.state === "ready" ? folderAt(folders, place) : null;
+  const contacts = lists?.contacts.found?.found.contacts ?? null;
+  const nameOf = useMemo(() => namesOf(contacts ?? []), [contacts]);
+  return {
+    phone,
+    running: phone === "",
+    view,
+    files,
+    groups,
+    ready,
+    busy: state?.busy ?? null,
+    saved: state?.saved ?? NOTHING,
+    asks,
+    place,
+    go: (to) => {
+      store.getState().goFiles(phone, to);
+    },
+    filters,
+    from,
+    setFrom: (f) => {
+      setHeld({ ...here, from: f, chosen: NOTHING });
+    },
+    prebuilt,
+    marked: whole.some(isPrebuilt) || (kinds && place.at !== "talk" && everyTemplate.some((t) => t.m.prebuilt)),
+    showPrebuilt: (on) => {
+      // a file that is out of sight is no longer chosen
+      const left = listing.files.filter((x) => !isPrebuilt(x)).map(fileMark);
+      if (!on) setHeld({ ...here, chosen: new Set(left.filter((m) => here.chosen.has(m))) });
+      store.getState().showPrebuilt(phone, on);
+    },
+    sort,
+    sortBy: (by) => {
+      store.getState().sortFiles(phone, sortedBy(sort, by));
+    },
+    words: here.words,
+    find: (words) => {
+      // what is out of sight is no longer chosen, as with the filter
+      const found = shownOf(listAt(shownHere, place, from, folders), place, words, sort).files;
+      setHeld({ ...here, words, chosen: stillThere(here.chosen, found) });
+    },
+    tools: (place.at === "group" || place.at === "folder") && (!ready || whole.length > 0),
+    listing,
+    chosen,
+    choose: (ids) => {
+      setHeld({ ...here, from, chosen: ids });
+    },
+    thumbs,
+    icons,
+    pictures,
+    lists,
+    talks,
+    templates,
+    deletes: phone === "" && deleteFiles !== undefined,
+    asked,
+    askDelete,
+    adds: takes && addsAt(place, into),
+    into,
+    nameOf,
+  };
+}

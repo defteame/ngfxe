@@ -21,6 +21,8 @@ sound). Layer `apps`, native only.
   restart, the person's data untouched); an installed copy, a read-only folder or a file without a published SHA-256
   gets the download page.
 - Links out open in the default browser.
+- A phone's files are read in a process of their own: this program, started with `--files-helper` by the core
+  ([a phone's files](../../../../docs/architecture/apps.md#a-phones-files)).
 - Registries: ngfxe's registry is off until the person turns it on; added registries are kept in
   `registries.toml`.
 

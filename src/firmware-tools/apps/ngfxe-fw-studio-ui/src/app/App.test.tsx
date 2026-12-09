@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The studio's page over a fake core (the unit tier): the events drawn — the empty explorer by host, the tree's rows as
-// ARIA's tree, Details and the Die view of a die, the hex window's bytes, holes and masked bytes, the jobs, the status
-// — and the commands each control sends: a row clicked and toggled, a region picked on the strip, a go-to, the reveal
-// asked first (Cancel sends nothing), an export of revealed data asked again, a job cancelled, the menus by capability,
-// the view's preferences kept per browser and nothing else.
+// ARIA's tree, Details and the Die view of a die, the hex window's bytes and holes, the jobs, the status — and the
+// commands each control sends: a row clicked and toggled, a region picked on the strip, a go-to, an export with no
+// question, a job cancelled, the menus by capability, the view's preferences kept per browser and nothing else.
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -135,6 +134,7 @@ function selection(over: Partial<SelectionView> = {}): SelectionView {
     record: record(),
     interpreting: false,
     info_error: null,
+    image: null,
     identify: {
       state: "done",
       value: { input: "synthetic.nor", format: null, outcome: "Unknown", privacy: "private", size: 16 << 20 },
@@ -142,10 +142,12 @@ function selection(over: Partial<SelectionView> = {}): SelectionView {
     },
     die: { state: "done", value: die, error: null },
     diagnostics: [],
-    revealed: false,
     ...over,
   };
 }
+
+/** What the label of a phone's own data says (the core's words). */
+const OWN_DATA = "The phone's own data: its IMEI, its settings, a person's files";
 
 const tree: Event = {
   type: "tree",
@@ -189,20 +191,19 @@ const tree: Event = {
       loading: false,
       selected: false,
       view: false,
-      badges: [{ text: "unit data", tone: "privacy", tip: "Unit data: masked unless revealed" }],
+      badges: [{ text: "unit data", tone: "privacy", tip: OWN_DATA }],
       tip: "per unit",
     },
   ],
 };
 
-const status = (revealed = 0): Event => ({
+const status = (): Event => ({
   type: "status",
   status: {
     backend: "Web · 1 worker",
     roots: 1,
     in_flight: 0,
     running: 0,
-    revealed,
     last_open_ms: 73.4,
     notice: "Opened synthetic.nor",
   },
@@ -214,15 +215,14 @@ function window16(over: Partial<HexWindow> = {}): HexWindow {
     start: 0,
     len: 64,
     address: 0x1000000,
-    reveal: false,
     top: 0,
     cols: 16,
     rows: 4,
     cursor: null,
     jumped: false,
     bytes: Array.from({ length: 64 }, (_, i) => (i < 4 ? 0x41 + i : 0)),
-    marks: "dddd" + "hhhh" + "mmmm" + "-".repeat(52),
-    any_masked: true,
+    marks: "dddd" + "hhhh" + "-".repeat(56),
+    spans: [],
     failure: null,
     ...over,
   };
@@ -265,7 +265,7 @@ describe("the studio's page", () => {
     expect(items[0]).toHaveAttribute("aria-level", "1");
     expect(items[0]).toHaveAttribute("aria-expanded", "true");
     expect(items[0]).toHaveAttribute("aria-selected", "true");
-    expect(within(nth(items, 2)).getByText("unit data")).toHaveAttribute("title", "Unit data: masked unless revealed");
+    expect(within(nth(items, 2)).getByText("unit data")).toHaveAttribute("title", OWN_DATA);
     await userEvent.click(nth(items, 1));
     expect(sent.at(-1)?.command).toEqual({ type: "select_row", row: 1 });
     await userEvent.click(screen.getByRole("button", { name: "Collapse synthetic.nor" }));
@@ -290,7 +290,7 @@ describe("the studio's page", () => {
     const checks = screen.getByRole("table", { name: "Die checks" });
     expect(within(checks).getByText("size")).toBeInTheDocument();
     expect(within(checks).getAllByText("advisory")).toHaveLength(2);
-    expect(screen.getByText("PMM (counts only)")).toBeInTheDocument();
+    expect(screen.getByText("Permanent memory")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^hole: 0x0100002C \.\. 0x01000064, 56\sB/ }));
     expect(sent.at(-1)?.command).toEqual({ type: "select", path: "synthetic.nor", region: 1 });
     expect(store.getState().tab).toBe("die");
@@ -368,7 +368,6 @@ describe("the studio's page", () => {
     expect(parts.map((p) => p.textContent)).toEqual([
       "Web · 1 worker",
       "1 open",
-      "Unit data masked",
       "Opened in 73 ms",
       "Opened synthetic.nor",
     ]);
@@ -426,7 +425,7 @@ describe("the studio's page", () => {
     });
   });
 
-  it("draws the hex window's bytes, holes and masked bytes, and asks a go-to", async () => {
+  it("draws the hex window's bytes and holes, and asks a go-to", async () => {
     const { store, sent } = rig();
     apply(store, { type: "selection", selection: selection() });
     apply(store, { type: "hex", window: window16() });
@@ -436,8 +435,7 @@ describe("the studio's page", () => {
     render(<StudioApp store={store} />);
     const grid = screen.getByRole("grid");
     expect(grid.getAttribute("aria-label")).toMatch(/^Hex 0x0 \.\. 0x/);
-    expect(grid.textContent).toContain("01000000  41 42 43 44 .. .. .. ..  ** ** ** **");
-    expect(screen.getByText("** = masked (unit data until revealed, secrets always)")).toBeInTheDocument();
+    expect(grid.textContent).toContain("01000000  41 42 43 44 .. .. .. ..");
     const goto = screen.getByRole("textbox", { name: "Go to" });
     await userEvent.type(goto, "0x01000010{Enter}");
     expect(sent.filter((s) => s.command.type === "hex_goto").at(-1)?.command).toEqual({
@@ -446,33 +444,18 @@ describe("the studio's page", () => {
     });
   });
 
-  it("asks before a reveal (Cancel sends nothing) and again before an export of revealed data", async () => {
+  it("exports the selection at once, whatever it holds", async () => {
     const { store, sent } = rig();
-    apply(store, { type: "selection", selection: selection() });
+    const own = record();
+    apply(store, { type: "selection", selection: selection({ record: { ...own, privacy: "unit-data" } }) });
     render(<StudioApp store={store} />);
-    await userEvent.click(screen.getByRole("button", { name: "Reveal unit data…" }));
-    expect(screen.getByRole("alertdialog", { name: "Reveal unit data?" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(sent.some((s) => s.command.type === "reveal")).toBe(false);
-    await userEvent.click(screen.getByRole("button", { name: "Reveal unit data…" }));
-    await userEvent.click(screen.getByRole("button", { name: "Reveal" }));
-    expect(sent.at(-1)?.command).toEqual({ type: "reveal", path: "synthetic.nor", on: true });
-    apply(store, { type: "selection", selection: selection({ revealed: true }) });
-    apply(store, status(1));
-    expect(
-      screen.getByText(
-        "Unit data revealed on synthetic.nor: IMEIs and personal data visible until you close the file.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Unit data revealed on 1 node")).toBeInTheDocument();
+    const bar = screen.getByRole("button", { name: "Export…" }).parentElement;
+    expect([...(bar?.querySelectorAll("button:not([role])") ?? [])].map((b) => b.textContent)).toEqual([
+      "Export…",
+      "Copy path",
+    ]);
     await userEvent.click(screen.getByRole("button", { name: "Export…" }));
-    expect(screen.getByRole("alertdialog", { name: "Export with unit data?" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Export masked" }));
-    expect(sent.at(-1)?.command).toEqual({ type: "export", with_unit_data: false });
-    // not revealed: no question
-    apply(store, { type: "selection", selection: selection() });
-    await userEvent.click(screen.getByRole("button", { name: "Export…" }));
-    expect(sent.at(-1)?.command).toEqual({ type: "export", with_unit_data: false });
+    expect(sent.at(-1)?.command).toEqual({ type: "export" });
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
@@ -517,7 +500,7 @@ describe("the studio's page", () => {
     expect(screen.queryByText("Downloaded y", { selector: "[data-sonner-toast] *" })).toBeNull();
   });
 
-  it("keeps the view's preferences per browser, never a reveal or a path", () => {
+  it("keeps the view's preferences per browser, never a path", () => {
     const kept = new Map<string, string>();
     const { store } = rig(undefined, kept);
     act(() => {
@@ -527,7 +510,7 @@ describe("the studio's page", () => {
     });
     const text = kept.get("ngfxe.studio.view") ?? "";
     expect(readView(text)).toEqual({ tab: "die", bottom: false, hexCols: 32 });
-    expect(text).not.toMatch(/reveal|nor|unit/i);
+    expect(text).not.toMatch(/nor/i);
     expect(rig(undefined, kept).store.getState().tab).toBe("die");
     expect(readView("{not json")).toEqual({ tab: "details", bottom: true, hexCols: 16 });
     expect(readView('{"hex_cols": 7, "tab": "x"}')).toEqual({ tab: "details", bottom: true, hexCols: 16 });
@@ -591,9 +574,7 @@ describe("the studio's page", () => {
         ["Runs", "test host"],
       ]),
     );
-    expect(
-      screen.getByText("Unit data stay masked until revealed; your files are never uploaded."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Your files are never uploaded.")).toBeInTheDocument();
     expect(screen.queryByText("ngfxe's firmware studio")).toBeNull();
   });
 });

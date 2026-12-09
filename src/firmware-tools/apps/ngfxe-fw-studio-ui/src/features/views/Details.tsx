@@ -163,7 +163,6 @@ function RegionFacts({ r, node }: { r: DieRegion; node: string }) {
         <Field k="Privacy">{r.privacy}</Field>
         <Field k="Measured">{r.note}</Field>
       </Grid>
-      <p className="text-body text-muted-foreground">Export masks unit data unless revealed.</p>
     </div>
   );
 }

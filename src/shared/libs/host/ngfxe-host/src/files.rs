@@ -101,6 +101,24 @@ pub fn read(path: &str, limit: Option<u64>) -> Result<Vec<u8>, ReadError> {
     }
 }
 
+/// [`read`], tried again for up to a second where the file is there and does not read: another program (a backup, a
+/// scanner) may have it for a moment. One longer than `limit` is told at once.
+///
+/// # Errors
+/// [`ReadError`].
+pub fn read_again(path: &str, limit: Option<u64>) -> Result<Vec<u8>, ReadError> {
+    let mut r = read(path, limit);
+    for _ in 0..10 {
+        match &r {
+            Ok(_) | Err(ReadError::Missing) => break,
+            Err(ReadError::Unread(n)) if limit.is_some_and(|l| *n > l) => break,
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(100)),
+        }
+        r = read(path, limit);
+    }
+    r
+}
+
 /// A text file (a signature set, a scenario): its bytes as text, a byte that is not UTF-8 replaced.
 ///
 /// # Errors
@@ -228,6 +246,112 @@ pub fn write_atomic(path: &Path, tmp: &Path, bytes: &[u8]) -> Result<(), AtomicE
         let _ = std::fs::remove_file(tmp);
     }
     r
+}
+
+/// Why the host refused a write, in a person's words.
+#[must_use]
+pub fn refusal(e: &io::Error) -> &'static str {
+    match e.kind() {
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "the disk is full",
+        io::ErrorKind::ReadOnlyFilesystem => "the disk can't be written to",
+        io::ErrorKind::PermissionDenied => "its folder can't be written to",
+        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => "its folder is gone",
+        _ => "the disk refused it",
+    }
+}
+
+/// The file at `path` moved aside, under the first free name of `path.bad`, `path.bad2`, …: where it is now.
+///
+/// # Errors
+/// The host's: it is where it was.
+pub fn set_aside(path: &Path) -> io::Result<PathBuf> {
+    let mut to = sibling(path, ".bad");
+    let mut n = 1_u32;
+    while to.symlink_metadata().is_ok() {
+        n += 1;
+        to = sibling(path, &format!(".bad{n}"));
+    }
+    std::fs::rename(path, &to)?;
+    Ok(to)
+}
+
+/// The temporary of a file [`write_together`] writes.
+fn together_tmp(path: &Path) -> PathBuf {
+    sibling(path, ".next.tmp")
+}
+
+/// Writes `files` (each its path under `dir`, `/`-separated, and all its bytes) so that all of them change or none does,
+/// whatever stops it: each is written and synced beside its place first, then `dir`'s `marker` names them all (the moment
+/// they change), then each is renamed into place. One that cannot be renamed yet (another program has it open) waits for
+/// [`finish_together`], which a reader of the files calls first and which this calls too.
+///
+/// # Errors
+/// The step that failed, where, and the host's error: every file is as it was.
+pub fn write_together(dir: &Path, marker: &str, files: &[(String, Vec<u8>)]) -> Result<(), AtomicError> {
+    finish_together(dir, marker)?;
+    let failed = |step, at: &Path, error| AtomicError {
+        step,
+        at: at.to_path_buf(),
+        error,
+    };
+    let write = |rel: &str, bytes: &[u8]| {
+        let path = under(dir, rel);
+        if let Some(d) = path.parent() {
+            std::fs::create_dir_all(d).map_err(|e| failed(AtomicStep::Dir, d, e))?;
+        }
+        File::create(together_tmp(&path))
+            .and_then(|mut f| f.write_all(bytes).and_then(|()| f.sync_all()))
+            .map_err(|e| failed(AtomicStep::Write, &path, e))
+    };
+    let names: String = files.iter().map(|(rel, _)| format!("{rel}\n")).collect();
+    let at = dir.join(marker);
+    let written = files
+        .iter()
+        .try_for_each(|(rel, bytes)| write(rel, bytes))
+        .and_then(|()| write_atomic(&at, &sibling(&at, ".tmp"), names.as_bytes()));
+    if written.is_err() {
+        for (rel, _) in files {
+            let _ = std::fs::remove_file(together_tmp(&under(dir, rel)));
+        }
+        return written;
+    }
+    // they have changed: what is left to do is done now, or by whoever comes next
+    let _ = finish_together(dir, marker);
+    Ok(())
+}
+
+/// Finishes a [`write_together`] that was cut short once its files had changed; nothing to do for one cut short before.
+/// Never while another thread or program may be writing them.
+///
+/// # Errors
+/// The step that failed, where, and the host's error: the files are still to be finished, and must not be read.
+pub fn finish_together(dir: &Path, marker: &str) -> Result<(), AtomicError> {
+    let at = dir.join(marker);
+    let failed = |step, at: &Path, error| AtomicError {
+        step,
+        at: at.to_path_buf(),
+        error,
+    };
+    let names = match std::fs::read_to_string(&at) {
+        Ok(n) => n,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(failed(AtomicStep::Rename, &at, e)),
+    };
+    // names of this folder's files alone, whoever wrote them
+    let inside = |rel: &&str| {
+        let plain = |c| matches!(c, std::path::Component::Normal(_));
+        !rel.is_empty() && Path::new(rel).components().all(plain)
+    };
+    for rel in names.lines().filter(inside) {
+        let path = under(dir, rel);
+        match std::fs::rename(together_tmp(&path), &path) {
+            Ok(()) => {}
+            // renamed already
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(failed(AtomicStep::Rename, &path, e)),
+        }
+    }
+    std::fs::remove_file(&at).map_err(|e| failed(AtomicStep::Rename, &at, e))
 }
 
 /// A file a run appends to as it goes (a trace): created at once, written in pieces.

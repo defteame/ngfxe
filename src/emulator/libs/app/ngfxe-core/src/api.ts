@@ -7,6 +7,8 @@ import type {
   Capability,
   ImageOffer,
   ContentView,
+  FilesDeleted,
+  FilesSaved,
   FirmwareFile,
   Support,
   PickFor,
@@ -19,7 +21,12 @@ import type {
   KeyBindings,
   KeyVerdict,
   Model,
+  PersonalData,
+  PersonalList,
   PhoneCommand,
+  PhoneApp,
+  PhoneFile,
+  PhoneFolder,
   PhoneOptions,
   PhoneState,
   PhoneStatus,
@@ -36,9 +43,11 @@ import type {
   SpeedSwitch,
   StoreChoice,
 } from "./generated/protocol.ts";
+import type { FilesExport } from "./phone-files/files.ts";
 import type { MotorModel } from "./motor.ts";
 import type { Endpoint, TransportStats } from "@ngfxe/host-web/transport";
 
+export type { FilesExport } from "./phone-files/files.ts";
 export type { MotorModel } from "./motor.ts";
 
 /** The vibra's state as the page's sound plays (`NgfxeCore.onVibraHeard`): on or off, and when its sample reaches the
@@ -282,6 +291,13 @@ export interface CoreOptions {
   /** The host's log switches to turn on, by name (`trace-ports`: the firmware trace transport's port traffic in the
    *  browser's log; the app's `?trace-ports=on`). They touch the host's log only, never the machine. */
   log?: string[];
+  /** A family whose modules a page loads only for it (`FAMILIES`): the core runs that family's machine module, which
+   *  runs every phone of either family (with the DSP `dsp` names for a phone of today's), in place of the machine or
+   *  LLE module. Left out: today's modules. */
+  family?: string;
+  /** The families the page offers (`FAMILIES`' names): `firmware()` lists their models beside the table's, and their
+   *  builds and the files given for their models go to their own factory's module. Left out: none. */
+  families?: readonly string[];
 }
 
 /** A port to a core: a `Worker` or a `MessagePort` (the browser's or Node's), as `@ngfxe/host-web` defines it. */
@@ -400,14 +416,19 @@ export interface NgfxeCore {
   /** Erases a phone's kept state (its flash memory and clock); snapshots and screenshots stay. */
   reset(key: string): void;
   /** A phone instance's folder as a zip (`""`: the running phone's), as a `download`; on a host with its own dialogs
-   *  (`host_dialogs`), written where its save dialog says (`saved`; a null path when cancelled). */
-  exportPhone(key: string): Promise<DownloadEvent | SavedEvent>;
+   *  (`host_dialogs`), written where its save dialog says (`saved`; a null path when cancelled). `history: false`: without
+   *  its snapshots and replay logs, which keep files the person deleted since. */
+  exportPhone(key: string, options?: { history?: boolean }): Promise<DownloadEvent | SavedEvent>;
   /** A flash image's file as kept, named `name` (*Export flash image…*): a `download`, or written where the host's
-   *  save dialog says (`saved`). */
-  exportImage(key: string, name: string): Promise<DownloadEvent | SavedEvent>;
+   *  save dialog says (`saved`). With `snapshot`, one of the phone `key`'s (`""`: the running phone's): its flash image as
+   *  that snapshot holds it. */
+  exportImage(key: string, name: string, snapshot?: string): Promise<DownloadEvent | SavedEvent>;
   /** Opens the host's own file dialog (`host_dialogs`); what is picked is imported by its path, answered as the page's
    *  own picker's files are. */
-  pick(what: PickFor): void;
+  pick(what: PickFor, folder?: PhoneFolder): void;
+  /** The folder of the running phone's Gallery that content dropped onto the host's window goes into from now on
+   *  (`host_dialogs`); null: where the phone keeps its kind. */
+  dropInto(folder: PhoneFolder | null): void;
   /** Opens a phone instance's folder (`""`: the running phone's), or with `"data:"` the host's data folder, in the
    *  system's file manager (`host_files`). */
   openFolder(key: string): void;
@@ -460,11 +481,54 @@ export interface NgfxeCore {
   nameSnapshot(key: string, file: string, name: string): void;
   /** Deletes a snapshot; a `snapshots` event follows. */
   removeSnapshot(key: string, file: string): void;
-  /** The firmware this ngfxe runs and builds, per model and hardware revision: the factory's own table. */
+  /** Opens a phone's own files (*Phone content*, `phone_files`; `""`: the running phone's, which is then followed): the
+   *  listing comes as `files` events until `closeFiles`, first as being read. Asked again, it comes again. */
+  openFiles(key: string): void;
+  /** Reads a phone's files again now (*Refresh*); the listing comes as a `files` event. */
+  refreshFiles(key: string): void;
+  /** Closes a phone's files. A save of them under way goes on. */
+  closeFiles(key: string): void;
+  /** Stops the save or export of a phone's files under way; its promise resolves as `cancelled`. */
+  cancelFiles(key: string): void;
+  /** A file's bytes for a thumbnail or a preview, at most its first `max`, with its media type; rejects with the reason.
+   *  The phone's files must be open. */
+  fileBytes(key: string, id: string, max?: number): Promise<Blob>;
+  /** A file's picture decoded by the host, for the kinds the page has no decoder for (an animated GIF, a wireless bitmap):
+   *  its facts and its frames' pixels as `ngfxe_media_image`'s `Picture::pack` writes them. Rejects with a word: `kind`
+   *  (also where the host decodes none: a browser), `too-large`, `damaged`; or with why the file could not be had. */
+  filePicture(key: string, id: string): Promise<Blob>;
+  /** Saves files of a phone, as `files_saving` events tell: in a browser a `download` (a file as it is, several as one
+   *  zip); on a host with its own dialogs, where the person says. Resolves with what was written and what was left out
+   *  with why; rejects only where nothing was tried. `ids`: files, multimedia messages (each into a folder of its own) and
+   *  their parts; `personal`: a list or some messages that `readPersonal` gave, beside them, contacts with messages or
+   *  calls for the names alone. */
+  saveFiles(key: string, ids: readonly string[], personal?: PersonalData): Promise<FilesSaved>;
+  /** *Export all content…*: a phone's files of the kinds given with a README, in the phone's own folders; resolves as
+   *  `saveFiles` does. The files need not be open. */
+  exportFiles(key: string, what: FilesExport): Promise<FilesSaved>;
+  /** Reads lists of the running phone's personal data over its cable (its contacts, its text messages, its calendar with
+   *  the to-do list and the notes, its calls), one after another between the installs. `personal` events say how far each
+   *  is and `personal_found` events carry them as they come; resolves with all of them once they are read, and rejects
+   *  with the reason when one cannot be, or with an `AbortError` when they were stopped. Nothing on the phone changes. The
+   *  core keeps none of it: drop it when the phone goes back to a snapshot or stops. */
+  readPersonal(lists: readonly PersonalList[]): Promise<PersonalData>;
+  /** Stops those reads. */
+  stopPersonal(): void;
+  /** Has the running phone delete files of its Gallery and Java apps, as a PC asks it over the cable (a listing's `files`
+   *  and `apps`; one without `held` cannot be deleted and is passed over). The phone asks nobody: ask the person first. Each
+   *  is compared with what was listed, and another in its place is left alone. An app goes with all its files, what it saved
+   *  too, and counts as one. `files_deleting` events say how far it is. Resolves with what became of them, why it ended early
+   *  too; the listing follows. One delete at a time. */
+  deleteFiles(files: readonly (PhoneFile | PhoneApp)[]): Promise<FilesDeleted>;
+  /** Stops the delete; the files before it stay deleted, and an app that was begun is finished. */
+  stopDelete(): void;
+  /** The firmware this ngfxe runs and builds, per model and hardware revision: the factory's own table, with the
+   *  models of the families the page offers (`CoreOptions.families`) where the host does not list them. */
   firmware(): Promise<Support>;
   /** Identifies files offered for a build (`build_images`): the page's files (a picked or dropped folder's
-   *  `ImportFile`s count as one set), or the host's paths. */
-  firmwareFiles(files: Iterable<File | ImportFile> | readonly string[]): Promise<FirmwareFile[]>;
+   *  `ImportFile`s count as one set), or the host's paths; `product`: the model they are offered for, where the page
+   *  names one (a family's model's files go to its own factory). */
+  firmwareFiles(files: Iterable<File | ImportFile> | readonly string[], product?: string): Promise<FirmwareFile[]>;
   /** The variants a build of files identified before offers (`build_images`): their package's table, or the packs
    *  among loose files, with the reference variant marked; none, with the reason, when the files hold neither. */
   firmwareVariants(build: string, paths: readonly string[]): Promise<FirmwareVariantsEvent>;
@@ -623,8 +687,10 @@ export interface NgfxeCore {
   cancelImage(id: string): void;
   /** Installs content on the running phone as a PC does over its cable: a Java app (a JAR, with or without its JAD), a
    *  picture, a tone, a card. Each is checked against the build's content caps, queued, and sent by the browser's
-   *  virtual PC (its own module, loaded the first time) over the phone's link. The queue arrives as `content` events. */
-  install(files: FileList | Iterable<InstallFile>): void;
+   *  virtual PC (its own module, loaded the first time) over the phone's link. The queue arrives as `content` events.
+   *  With `folder` (a listing's `folders`), a picture or a sound goes into it, over the cable; anything else goes where
+   *  the phone keeps its kind. */
+  install(files: FileList | Iterable<InstallFile>, folder?: PhoneFolder): void;
   /** Changes the install queue: another route for an item, an item sent again or removed, the finished cleared. */
   queue(cmd: QueueCmd): void;
   /** The install queue as the latest `content` event had it; null before any. */

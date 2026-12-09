@@ -5,7 +5,7 @@
 
 use alloc::vec::Vec;
 
-use ngfxe_ipnet::wsph::{put_uintvar, put_value_length, short};
+use ngfxe_media::wsp::{put_uintvar, put_value_length, short};
 
 /// The PDU type of Push (WAP-230 §8.2.1, Table 34).
 pub const PDU_PUSH: u8 = 0x06;

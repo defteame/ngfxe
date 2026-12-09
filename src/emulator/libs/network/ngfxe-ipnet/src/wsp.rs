@@ -15,6 +15,8 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use ngfxe_media::wsp as enc;
+
 use crate::wtp::{self, TRANS, Trans};
 use crate::{gate, wsph};
 
@@ -84,7 +86,7 @@ pub struct Wap {
 
 /// A uintvar (WAP-230 §8.1.2) at `k`: its value and the index past it.
 fn uintvar(p: &[u8], mut k: usize) -> Option<(u32, usize)> {
-    let v = wsph::uintvar(p, &mut k)?;
+    let v = enc::uintvar(p, &mut k)?;
     Some((v, k))
 }
 
@@ -104,7 +106,7 @@ pub fn status_octet(code: u16) -> u8 {
 
 /// Writes a media type: a well-known one as its short integer (WINA's table), else as text.
 fn put_media(o: &mut Vec<u8>, t: &str) {
-    match wsph::content_type_code(t) {
+    match enc::content_type_code(t) {
         Some(c) => o.push(0x80 | c),
         None => {
             o.extend(t.split(';').next().unwrap_or("").trim().bytes().filter(|&c| c != 0));
@@ -115,17 +117,17 @@ fn put_media(o: &mut Vec<u8>, t: &str) {
 
 /// Writes a content type (WAP-230 §8.4.2.24): the media type alone, or with a `charset` the general form (a length,
 /// the media type, and the charset as well-known parameter 0x01 with its MIBenum, §8.4.2.4, or as the text parameter
-/// `charset` if [`wsph::charset_mib`] lacks it). Only a page as served has a site charset to carry.
+/// `charset` if [`enc::charset_mib`] lacks it). Only a page as served has a site charset to carry.
 fn put_content_type(o: &mut Vec<u8>, t: &str) {
     let Some(cs) = ngfxe_transcode::charset::of_content_type(t).filter(|c| !c.is_empty()) else {
         return put_media(o, t);
     };
     let mut v = Vec::new();
     put_media(&mut v, t);
-    match wsph::charset_mib(&cs) {
+    match enc::charset_mib(&cs) {
         Some(mib) => {
             v.push(0x81);
-            wsph::put_integer(&mut v, mib);
+            enc::put_integer(&mut v, mib);
         }
         None => {
             v.extend_from_slice(b"charset\0");
@@ -133,7 +135,7 @@ fn put_content_type(o: &mut Vec<u8>, t: &str) {
             v.push(0);
         }
     }
-    wsph::put_value_length(o, v.len());
+    enc::put_value_length(o, v.len());
     o.extend_from_slice(&v);
 }
 
@@ -146,7 +148,7 @@ fn put_header(o: &mut Vec<u8>, name: &str, value: &str) {
         o.extend(name.bytes().filter(|&c| c != 0 && c < 0x80));
         o.push(0);
     }
-    wsph::put_text(o, value);
+    enc::put_text(o, value);
 }
 
 /// Answers `req` through the gateway, writes the WSP Reply into `out` and returns the gateway's answer.
@@ -166,7 +168,7 @@ pub(crate) fn reply_pdu(resp: &gate::Resp, head: bool, out: &mut Vec<u8>) {
     }
     out.push(REPLY);
     out.push(status_octet(resp.status));
-    wsph::put_uintvar(out, hs.len() as u32);
+    enc::put_uintvar(out, hs.len() as u32);
     out.extend_from_slice(&hs);
     if !head {
         out.extend_from_slice(&resp.body);
@@ -188,16 +190,16 @@ pub(crate) enum Did {
 /// without parameters ("" for a number WINA's table lacks) and the octets used. A minimal reader for a Post's type.
 fn content_type_at(block: &[u8]) -> (String, usize) {
     match block.first() {
-        Some(&c) if c >= 0x80 => (wsph::content_type_name(c & 0x7F).unwrap_or("").into(), 1),
+        Some(&c) if c >= 0x80 => (enc::content_type_name(c & 0x7F).unwrap_or("").into(), 1),
         Some(&c) if c >= 32 => {
             let e = block.iter().position(|&x| x == 0).map_or(block.len(), |e| e + 1);
             (String::from_utf8_lossy(&block[..e.saturating_sub(1)]).into_owned(), e)
         }
         Some(_) => {
             let mut at = 0;
-            let len = wsph::value_length(block, &mut at).unwrap_or(0);
+            let len = enc::value_length(block, &mut at).unwrap_or(0);
             let ct = match block.get(at) {
-                Some(&x) if x >= 0x80 => wsph::content_type_name(x & 0x7F).unwrap_or("").into(),
+                Some(&x) if x >= 0x80 => enc::content_type_name(x & 0x7F).unwrap_or("").into(),
                 Some(_) => {
                     let s = &block[at..(at + len).min(block.len())];
                     let e = s.iter().position(|&x| x == 0).unwrap_or(s.len());
@@ -334,9 +336,9 @@ impl Wap {
                 };
                 self.n_connects = self.n_connects.wrapping_add(1);
                 let mut o = alloc::vec![CONNECT_REPLY];
-                wsph::put_uintvar(&mut o, id);
-                wsph::put_uintvar(&mut o, 0); // no capabilities: the client's proposals stand (§6.3.2.1, step 4)
-                wsph::put_uintvar(&mut o, 0); // no headers
+                enc::put_uintvar(&mut o, id);
+                enc::put_uintvar(&mut o, 0); // no capabilities: the client's proposals stand (§6.3.2.1, step 4)
+                enc::put_uintvar(&mut o, 0); // no headers
                 let info = alloc::format!(
                     "version {}.{}, capabilities client-sdu={} server-sdu={} options=0x{:02X} method-requests={} \
                      push-requests={} client-msg={} server-msg={}; headers [{}]",
@@ -459,11 +461,11 @@ pub(crate) mod tests {
     #[test]
     fn uintvars_are_wap_230s() {
         let mut o = Vec::new();
-        wsph::put_uintvar(&mut o, 0x87A5);
+        enc::put_uintvar(&mut o, 0x87A5);
         assert_eq!(o, [0x82, 0x8F, 0x25], "WAP-230 figure 12");
         assert_eq!(uintvar(&o, 0), Some((0x87A5, 3)));
         o.clear();
-        wsph::put_uintvar(&mut o, 0);
+        enc::put_uintvar(&mut o, 0);
         assert_eq!(o, [0]);
         assert_eq!(
             (

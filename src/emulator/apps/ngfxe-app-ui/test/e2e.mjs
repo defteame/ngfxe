@@ -54,6 +54,9 @@
 //   persist  the kept state written (every 10 s, at the pause), the page reloaded: the kept die's SHA-256 the same, the
 //            phone listed as kept and powered on from it
 //   kept-cut, bfcache-return, bfcache-return-touch, export-names  (`./kept.mjs`, `./bfcache.mjs`, `./import-names.mjs`)
+//   cable-turns  contacts, messages and an export read while cards wait for infrared and the phone starts
+//            (`./cable-turns.mjs`)
+//   phone-files  the phone's own files listed, previewed, saved and exported, running and stopped (`./phone-files.mjs`)
 //   export-image  the image's file saved as kept and imported again: the same bytes, listed as Imported
 //   storage  Settings › Storage… with the die imported and a phone made: each kind's size, no leftovers; Clear all
 //            data, asked first, loads the page again with nothing kept (`test_storage`)
@@ -62,6 +65,7 @@
 //   import, drop  --folder (an ngfxe phone folder) by the folder picker, or dropped: kept, powered on
 //   links    FBUS and IrDA addresses typed, the phone powered on: a PC tool's TCP client reaches FBUS through
 //            `ngfxe bridge` (the version request ACKed), an IrDA client connects
+//   links-reach  nothing reaches the bridge's ports until a link is on, then each is tried in order (links-reach.mjs)
 //   probe    --request JSON: the die run by the page's probe hook in the core's worker, sliced as a phone runs; its
 //            result
 //   shots    *Screenshot* and *Save snapshot* downloads, then (closed, reloaded) Export phone's zip holds both
@@ -128,6 +132,7 @@ import { firefoxDownloads, launchFirefox, openFirefoxPage } from "../../../../..
 import { chromeDownloads, launch, openPage, sleep, takeCloses, until } from "../../../../../tools/browser/cdp.mjs";
 import { pngPixels } from "../../../../../tools/browser/png.mjs";
 import { fbusFrame, freePort, tcpClient } from "./links.mjs";
+import { linksReachScenes } from "./links-reach.mjs";
 import { newPhoneScenes } from "./e2e-new-phone.mjs";
 import { soundScenes } from "./sound.mjs";
 import { vibraScenes } from "./vibra-heard.mjs";
@@ -137,6 +142,8 @@ import { browserHost, skinLibrary } from "./skin-library.mjs";
 import { SKINS_PAGE_SCENES } from "./skins-page-scenes.mjs";
 import { netScenes } from "./net.mjs";
 import { keptCut } from "./kept.mjs";
+import { cableTurnsScene } from "./cable-turns.mjs";
+import { phoneFilesScene } from "./phone-files.mjs";
 import { ownerScenes } from "./owner.mjs";
 import { exportNames } from "./import-names.mjs";
 import { bfcacheScenes } from "./bfcache.mjs";
@@ -156,9 +163,12 @@ import { otaScene } from "./ota.mjs";
 import { uiScenes } from "./e2e-ui.mjs";
 import {
   altShift,
+  answerExport,
   answerStop,
+  askImage,
   askStop,
   centre,
+  changedShape,
   choose,
   chooseSkin,
   click,
@@ -169,62 +179,61 @@ import {
   configure,
   create,
   ensurePhone,
+  exportCard,
   forgetPhone,
+  getImage,
+  guestMs,
+  guestWait,
   imageLists,
+  imported,
+  isDown,
+  key,
+  KEYS,
+  linkOn,
   listedOnce,
   looks,
   makePhone,
   menuAway,
+  menuItemDisabled,
   menuSection,
-  phoneMenu,
+  middleShape,
+  modelView,
+  otherShape,
+  overlayWords,
+  powerOn,
+  pressFor,
+  pressPhone,
+  pressSliced,
+  pressTaken,
+  pressWhere,
+  removedSkin,
+  runFor,
+  sameShape,
   saveConfig,
+  screen,
+  sessionLog,
+  settledCentre,
+  sizeStep,
   stageAlone,
   stageFacts,
   startFacts,
-  stop,
-  stopDialog,
-  stopJudged,
-  toHome,
-  toModel,
-  toReadyMade,
-  modelView,
-  removedSkin,
-  viewsJourney,
-  guestMs,
-  guestWait,
-  imported,
-  isDown,
-  askImage,
-  getImage,
-  key,
-  KEYS,
-  menuItemDisabled,
-  overlayWords,
-  powerOn,
-  pressPhone,
-  runFor,
-  pressSliced,
-  pressFor,
   startImage,
-  screen,
-  settledCentre,
-  sizeStep,
+  startTaken,
   state,
   stateWhen,
   step,
-  tapPhone,
-  transferEnd,
-  typeInto,
-  untilMachine,
-  middleShape,
-  otherShape,
-  sameShape,
-  changedShape,
+  stop,
+  stopDialog,
+  stopJudged,
   takesSettingsNote,
+  tapPhone,
+  toHome,
+  toModel,
+  toReadyMade,
+  transferEnd,
+  untilMachine,
+  viewsJourney,
   zipNames,
-  pressTaken,
-  pressWhere,
-  startTaken,
 } from "./drive.mjs";
 
 const args = process.argv.slice(2);
@@ -408,21 +417,6 @@ async function importDie(p) {
   const image = s.firmwareImages.find((i) => i.why === null && !before.includes(i.key));
   const phone = await makePhone(p, image);
   return { ...phone, image };
-}
-
-/** A stored zip's last member whose name `re` matches (`src/emulator/libs/app/ngfxe-app-shell/src/zip.rs`: method 0,
- *  local headers back to back): its bytes, or null. */
-function zipMember(zip, re) {
-  let found = null;
-  for (let at = 0; at + 30 <= zip.length && zip.readUInt32LE(at) === 0x04034b50;) {
-    const size = zip.readUInt32LE(at + 18);
-    const [n, x] = [zip.readUInt16LE(at + 26), zip.readUInt16LE(at + 28)];
-    const name = zip.toString("utf8", at + 30, at + 30 + n);
-    const data = at + 30 + n + x;
-    if (re.test(name)) found = zip.subarray(data, data + size);
-    at = data + size;
-  }
-  return found;
 }
 
 /** The translator's lines in a phone's session log (the driver writes its report at each session's end): each session's
@@ -796,6 +790,7 @@ async function test_ui() {
     // Export phone: a download
     await click(p, '[role="menuitem"]', "Emulator");
     await click(p, '[role="menuitem"]', "Export phone instance");
+    await answerExport(p);
     const zip = await dl.wait(".zip");
     // a blur lets every key go
     await key(p, KEYS.numpadMultiply, true);
@@ -1274,6 +1269,7 @@ async function test_export() {
     await powerOn(p, 30_000_000);
     await click(p, '[role="menuitem"]', "Emulator");
     await click(p, '[role="menuitem"]', "Export phone instance");
+    await answerExport(p);
     const file = await dl.wait(".zip");
     const names = zipNames(readFileSync(file)) ?? [];
     const has = (rel) => names.find((e) => e.name.endsWith(rel));
@@ -1502,8 +1498,8 @@ async function test_links() {
     await importDie(p);
     const [fbus, ir] = [await freePort(), await freePort()];
     await configure(p);
-    await typeInto(p, "fbus_tcp", `127.0.0.1:${fbus}`);
-    await typeInto(p, "ir_tcp", `127.0.0.1:${ir}`);
+    await linkOn(p, "fbus", fbus);
+    await linkOn(p, "ir", ir);
     await saveConfig(p);
     await powerOn(p, 1);
     const c = await tcpClient(fbus, 20000);
@@ -1817,7 +1813,7 @@ async function test_shots() {
       "Home after the reload",
     );
     const kept = again.phones.find((ph) => ph.key === row.key);
-    await phoneMenu(p, kept.name, "Export");
+    await exportCard(p, kept.name);
     const zip = await dl.wait(".zip");
     const names = (zipNames(readFileSync(zip)) ?? []).map((e) => e.name);
     const inZip = (name) => names.some((n) => n.endsWith(`/${name}`));
@@ -3422,7 +3418,7 @@ async function test_lle() {
     );
     const again = await state(p);
     const kept = again.phones.find((ph) => ph.key === row.key);
-    await phoneMenu(p, kept.name, "Export");
+    await exportCard(p, kept.name);
     const zip = await dl.wait(".zip");
     const zipBytes = readFileSync(zip);
     const names = (zipNames(zipBytes) ?? []).map((e) => e.name);
@@ -3448,10 +3444,7 @@ async function test_lle() {
       150000,
       "the second session's files written",
     );
-    await phoneMenu(p, kept.name, "Export");
-    const secondZip = await dl.wait(".zip");
-    const xl = xlatLines(zipMember(readFileSync(secondZip), /\/session\.log$/)?.toString() ?? "");
-    rmSync(secondZip);
+    const xl = xlatLines(await sessionLog(p, kept.key));
     const warm = /the warm start: a profile of (\d+) entries hot from the start, (\d+) of them made/.exec(
       xl.warm.at(-1) ?? "",
     );
@@ -3475,11 +3468,7 @@ async function test_lle() {
       150000,
       "the second phone's files written",
     );
-    await phoneMenu(p, other.name, "Export");
-    const otherZipPath = await dl.wait(".zip");
-    const otherZip = readFileSync(otherZipPath);
-    rmSync(otherZipPath);
-    const ox = xlatLines(zipMember(otherZip, /\/session\.log$/)?.toString() ?? "");
+    const ox = xlatLines(await sessionLog(p, other.key));
     const otherWarm = /the warm start: a profile of (\d+) entries hot from the start, (\d+) of them made/.exec(
       ox.warm.at(-1) ?? "",
     );
@@ -4935,6 +4924,8 @@ const needsDie = new Set([
   "boot",
   "keys",
   "persist",
+  "cable-turns",
+  "phone-files",
   "kept-cut",
   "export",
   "export-names",
@@ -4967,7 +4958,6 @@ const net = netScenes({
   url,
   withQuery,
   xlatLines,
-  zipMember,
 });
 /** The design system's scenes (`./e2e-ui.mjs`), on the demo core. */
 const design = uiScenes({ page, opt, url, withQuery });
@@ -4979,6 +4969,8 @@ const diag = diagScenes({ page });
 const photoHeld = photoHeldScenes({ page, importDie, steps, opt });
 /** A browser that lacks what a running phone needs (`./browser-needs.mjs`), on the die. */
 const needs = browserNeedsScenes({ page, importDie });
+
+const reach = linksReachScenes({ page, importDie, opt });
 /** A photo's key under the pointer, its figures through its highlight (`./key-highlight.mjs`), on the die. */
 const keyHighlight = keyHighlightScenes({ page, importDie });
 
@@ -5038,6 +5030,8 @@ const all = {
     }),
   keys: test_keys,
   persist: test_persist,
+  "cable-turns": () => cableTurnsScene({ page, importDie, downloads, shots: opt("--shots", null) }),
+  "phone-files": () => phoneFilesScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "kept-cut": () => keptCut({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
   ...ownerScenes({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
   ...bfcacheScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),
@@ -5048,6 +5042,7 @@ const all = {
   import: () => importFolder("import"),
   drop: () => importFolder("drop"),
   links: test_links,
+  "links-reach": reach.test_links_reach,
   install: () => installByDrop("phone"),
   "install-page": () => installByDrop("page"),
   probe: test_probe,

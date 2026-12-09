@@ -6,11 +6,10 @@
 //! - A translator profile's header: `ngfxe_app_shell::dsp::profile_entries` and `ngfxe_xlat_c55x::cache`.
 //! - The civil calendar: `ngfxe_gsm::sms::scts` and `ngfxe_host::clock`.
 //! - The fire code (45.003 §4.1.2): `ngfxe_gsm::coding::cyclic` and `ngfxe_ip_upp::coder`.
-//! - A JAD's attributes: `ngfxe_content::manifest`, `ngfxe_ipnet::apps::attr` and the cover's `jad_attr`.
+//! - A JAD's attributes: `ngfxe_media::manifest`, `ngfxe_ipnet::apps::attr` and the cover's `jad_attr`.
 //! - A revision folder's number: `ngfxe_host::roots::rev_number` and `ngfxe_emu_proto::factory`.
 
 use ngfxe_app_shell::dsp::profile_entries;
-use ngfxe_content::manifest::{Attributes, Grammar};
 use ngfxe_emu_proto::factory;
 use ngfxe_gsm::coding::cyclic;
 use ngfxe_gsm::sms;
@@ -18,6 +17,7 @@ use ngfxe_host::clock::{civil_from_days, days_from_civil};
 use ngfxe_host::roots;
 use ngfxe_ip_upp::coder;
 use ngfxe_ipnet::apps;
+use ngfxe_media::manifest::{Attributes, Grammar};
 use ngfxe_part_input::cover::push;
 use ngfxe_testkit::Rng;
 use ngfxe_xlat::field::Field;

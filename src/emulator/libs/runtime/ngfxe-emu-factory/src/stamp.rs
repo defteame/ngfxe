@@ -17,8 +17,9 @@
 //! The record keeps every intermediate die's SHA-256 (the laid stage-A input, stage A's die, FINAL's, stage C's), the
 //! steps of each answer and the inputs' digests, so a die that moves names the stage it moved in.
 //!
-//! A bring-up die (`crate::procedure::dct4_tiku`) runs no stage: its stamp has no `stage_c` and carries `bringup`
-//! ([`BringupStamp`]), which `ngfxe factory publish` refuses. Every other die's stamp has `stage_c` and no `bringup`.
+//! A bring-up die, laid for a node's bring-up with no stage run (the TIKU procedure's first revision made one), has no
+//! `stage_c` and carries `bringup` ([`BringupStamp`]), which `ngfxe factory publish` refuses. Every die this factory
+//! makes has `stage_c` and no `bringup`.
 
 use std::collections::BTreeMap;
 
@@ -119,7 +120,7 @@ pub struct McuStamp {
 /// The laid inputs besides the MCU.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Laid {
-    /// The content: the UCP window, or the content image (`dct4-image`); empty for `dct4-tiku`.
+    /// The content: the UCP window, the content image (`dct4-image`), or the content pack's window (`dct4-tiku`).
     pub ucp: Fingerprint,
     /// The PPM window.
     pub ppm: Fingerprint,
@@ -153,7 +154,7 @@ pub struct StageA {
     pub steps: u64,
     /// The SHA-256 of the die stage A left.
     pub sha256: String,
-    /// UCP files found byte-identical in the FileManager.
+    /// UCP files found byte-identical in the FileManager (`dct4-tiku`: found in the media the phone wrote).
     pub files: usize,
     /// Their bytes.
     pub bytes: u64,
@@ -168,8 +169,8 @@ pub struct Final {
     pub sha256: String,
 }
 
-/// A die laid at once by its layout: the image lay's (stage C's input), the areas' lay's first die (stage A's input)
-/// and the TIKU bring-up lay's die (no run at all).
+/// A die laid at once by its layout: the image lay's (stage C's input), and the areas' and the TIKU procedure's first
+/// die (stage A's input).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LayStamp {
     /// The procedure and its revision.
@@ -210,7 +211,8 @@ pub struct StageC {
     pub sha256: String,
 }
 
-/// A bring-up die (`crate::procedure::dct4_tiku`): laid for the node's bring-up, never published.
+/// A bring-up die: laid for the node's bring-up with no stage run, never published. No procedure of this factory makes
+/// one now (the TIKU procedure's first revision did).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BringupStamp {
     /// What its lay leaves out.
@@ -228,9 +230,8 @@ pub struct DieStamp {
     /// for a die laid without a product file, the digest its build pins): `equal` or `differs`, or `unverified` for a
     /// recipe with none.
     pub golden: String,
-    /// Its other media (the 6230's NAND), each in its file beside the die (`final.<slot>`, `crate::medium_path`);
-    /// absent for a die of one medium. A medium its procedure leaves erased is not written: the session lays it
-    /// erased. Every procedure lays one medium, so the factory writes none; the cache reads and clears what a stamp
+    /// Its other media (the 6230's NAND, `crate::procedure::dct4_tiku`'s), each in its file beside the die
+    /// (`final.<slot>`, `crate::medium_path`); absent for a die of one medium. The cache reads and clears what a stamp
     /// names.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub media: Vec<MediumStamp>,
@@ -276,10 +277,10 @@ pub struct Stamp {
     /// The laying by the die's layout (`dct4-image`, `dct4-areas`, `dct4-tiku`; absent from a `dct4` die's stamp).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lay: Option<LayStamp>,
-    /// Stage A (`dct4`, `dct4-areas`).
+    /// Stage A (`dct4`, `dct4-areas`, `dct4-tiku`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stage_a: Option<StageA>,
-    /// FINAL (`dct4`, `dct4-areas`).
+    /// FINAL (`dct4`, `dct4-areas`, `dct4-tiku`).
     #[serde(rename = "final", default, skip_serializing_if = "Option::is_none")]
     pub final_lay: Option<Final>,
     /// Stage C (absent from a bring-up die's stamp: nothing ran).

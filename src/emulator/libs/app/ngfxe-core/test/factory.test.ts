@@ -9,8 +9,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { Client } from "../src/client.ts";
-import { Factory, type FactoryIn, type FactoryOut, type FactoryWorker } from "../src/factory/host.ts";
-import { DEFAULT_OPTIONS, PROTOCOL, WEB_DEFAULT_KEYS, type Endpoint } from "../src/index.ts";
+import { Factory, type FactoryIn, type FactoryOut, type FactoryWorker, type Medium } from "../src/factory/host.ts";
+import {
+  DEFAULT_OPTIONS,
+  FAMILIES,
+  PROTOCOL,
+  WEB_DEFAULT_KEYS,
+  familyOfBuild,
+  familyOfProduct,
+  withFamilies,
+  type Endpoint,
+} from "../src/index.ts";
 import type { Event, Model, Support } from "../src/generated/protocol.ts";
 
 interface Received {
@@ -72,6 +81,8 @@ class FakeWorker implements FactoryWorker {
   terminated = false;
   /** A build waits for this before its end (a test cancels meanwhile). */
   hold: Promise<void> = Promise.resolve();
+  /** The other media a build returns beside its image, by their names beside it (the 6230's `final.nand`). */
+  media: string[] = [];
 
   private answer(m: FactoryOut): void {
     setTimeout(() => this.onmessage?.({ data: m } as MessageEvent), 0);
@@ -133,6 +144,7 @@ class FakeWorker implements FactoryWorker {
           stamp: new TextEncoder().encode("{}"),
           sha256: "0".repeat(64),
           reference: true,
+          media: this.media.map((n): Medium => ({ rel: `${die}/r3/${n}`, bytes: new Uint8Array([4, 5]) })),
         },
       });
     });
@@ -305,6 +317,25 @@ describe("the browser's firmware image builds", () => {
     await expect(mine).resolves.toMatchObject({ report: taken(2) });
   });
 
+  it("takes an image's other media in beside it, and fails a build whose medium the storage left out", async () => {
+    for (const left of [false, true]) {
+      const { fake, core, workers } = await started();
+      await core.firmwareFiles(PACKAGE());
+      for (const w of workers) w.media = ["final.nand"];
+      const done = core.buildImage("ab12-0100", ["ab12_100.exe", "ab12.pm"]);
+      const imp = await fake.next("import");
+      const at = "dies/ab12-0100/r3/final.nand";
+      expect(imp.command).toMatchObject({
+        paths: expect.arrayContaining(["dies/ab12-0100/r3/final.nor", at]) as unknown,
+      });
+      expect(imp.files).toHaveLength(4);
+      const why = left ? [{ name: at, why: "the storage is full" }] : [];
+      fake.answer(imp, { type: "import_report", ...taken(left ? 0 : 1), left_out: why });
+      if (left) await expect(done).rejects.toThrow(`storage did not keep the image: ${at}: the storage is full`);
+      else await expect(done).resolves.toBe("dies/ab12-0100/r3/final.nor");
+    }
+  });
+
   it("fails a build whose die the storage left out, saying why", async () => {
     const { fake, core } = await started();
     await core.firmwareFiles(PACKAGE());
@@ -425,5 +456,132 @@ describe("the browser's firmware image builds", () => {
     release();
     expect(await ending(building)).toBe("the core panicked: boom");
     expect(ends).toEqual(["the core panicked: boom"]);
+  });
+});
+
+/** A family's factory worker: it knows the family's installer (a file named `rh12…`, of the first build of the
+ *  family's table) and nothing of today's files. */
+class FamilyWorker extends FakeWorker {
+  override postMessage(message: unknown): void {
+    const m = message as FactoryIn;
+    if (m.type === "identify" && m.name.startsWith("rh12")) {
+      this.asked.push(m);
+      setTimeout(
+        () =>
+          this.onmessage?.({
+            data: {
+              id: m.id,
+              identified: {
+                path: m.name,
+                name: m.name,
+                size: m.file.size,
+                what: "a data package installer (RH-12 MCU 05.50)",
+                role: "installer",
+                builds: [FAMILY_BUILD],
+                kind: "installer",
+              },
+            },
+          } as MessageEvent),
+        0,
+      );
+      return;
+    }
+    super.postMessage(message);
+  }
+}
+
+/** The family's first build, from its generated table. */
+const FAMILY = FAMILIES[0];
+const FAMILY_BUILD = FAMILY?.table.models[0]?.builds[0]?.build ?? "";
+const FAMILY_PRODUCT = FAMILY?.table.models[0]?.product ?? "";
+
+/** A client whose page offers `families`, its factory's workers by family (`""`: today's) as they were started. */
+async function offering(
+  families: string[],
+): Promise<{ core: Client; by: Map<string, FakeWorker[]>; support: Support }> {
+  const fake = new FakeCore();
+  open.push(fake);
+  const by = new Map<string, FakeWorker[]>();
+  const keep = (f: string, w: FakeWorker) => {
+    by.set(f, [...(by.get(f) ?? []), w]);
+    return w;
+  };
+  const factory = new Factory(
+    () => keep("", new FakeWorker()),
+    (f) => keep(f, new FamilyWorker()),
+  );
+  const core = new Client({ store: "memory", links: "ws://h", macos: false, families }, fake.endpoint, null, factory);
+  await fake.next("hello");
+  fake.send({
+    type: "ready",
+    protocol: PROTOCOL,
+    version: "test",
+    storage: "memory",
+    host: "a test",
+    capabilities: [],
+    unavailable: [],
+  });
+  fake.send({ type: "keys", ...WEB_DEFAULT_KEYS });
+  fake.send({ type: "library", ...MODEL });
+  await core.ready();
+  const t = core.firmware();
+  await fake.next("firmware");
+  fake.send({ type: "firmware", ...table(false) });
+  return { core, by, support: await t };
+}
+
+describe("a family whose modules the page loads only for it", () => {
+  it("is in the generated table, and its builds and models are known as its own", () => {
+    expect(FAMILY?.name).toBe("tiku");
+    expect(FAMILY_BUILD).not.toBe("");
+    expect(familyOfProduct(FAMILY_PRODUCT)).toBe(FAMILY?.name);
+    expect(familyOfBuild(FAMILY_BUILD)).toBe(FAMILY?.name);
+    expect(familyOfBuild(`${FAMILY_BUILD}-bare`)).toBe(FAMILY?.name);
+    expect(familyOfBuild("ab12-0100")).toBeNull();
+    expect(familyOfProduct("AB-12")).toBeNull();
+  });
+
+  it("adds its models to a table that lacks them, once, in the factory's order", () => {
+    const t = table(false);
+    const added = withFamilies(t, [FAMILY?.name ?? ""]);
+    expect(added.models.map((m) => m.product)).toContain(FAMILY_PRODUCT);
+    expect(withFamilies(added, [FAMILY?.name ?? ""]).models).toHaveLength(added.models.length);
+    expect(withFamilies(t, [])).toBe(t);
+    const names = added.models.map((m) => m.model);
+    expect(names).toEqual([...names].sort());
+  });
+
+  it("lists its models where the page offers it, and not otherwise", async () => {
+    const on = await offering([FAMILY?.name ?? ""]);
+    expect(on.support.models.map((m) => m.product)).toContain(FAMILY_PRODUCT);
+    const off = await offering([]);
+    expect(off.support.models.map((m) => m.product)).not.toContain(FAMILY_PRODUCT);
+  });
+
+  it("identifies the files given on its model's page with its own factory, and builds its builds there", async () => {
+    const { core, by } = await offering([FAMILY?.name ?? ""]);
+    const files = await core.firmwareFiles([new File([new Uint8Array([7])], "rh12_550.exe")], FAMILY_PRODUCT);
+    expect(files.map((f) => f.builds)).toEqual([[FAMILY_BUILD]]);
+    expect(by.get("")).toBeUndefined();
+    const key = core.buildImage(FAMILY_BUILD, ["rh12_550.exe"]);
+    void key.catch(() => undefined);
+    await new Promise((ok) => setTimeout(ok, 10));
+    const family = by.get(FAMILY?.name ?? "") ?? [];
+    expect(family).toHaveLength(1);
+    expect(family[0]?.asked.map((m) => m.type)).toEqual(["identify", "build"]);
+    expect(by.get("")).toBeUndefined();
+  });
+
+  it("asks its factory of a file today's names no build of, and never where the page does not offer it", async () => {
+    const on = await offering([FAMILY?.name ?? ""]);
+    // a file today's factory takes for no build (not an installer it knows)
+    const found = await on.core.firmwareFiles([new File([new Uint8Array([7])], "rh12_550.bin")]);
+    expect(found.map((f) => f.builds)).toEqual([[FAMILY_BUILD]]);
+    expect(on.by.get("")?.[0]?.asked.map((m) => m.type)).toEqual(["identify"]);
+    expect(on.by.get(FAMILY?.name ?? "")?.[0]?.asked.map((m) => m.type)).toEqual(["identify"]);
+    const off = await offering([]);
+    const none = await off.core.firmwareFiles([new File([new Uint8Array([7])], "rh12_550.bin")], FAMILY_PRODUCT);
+    expect(none.map((f) => f.builds)).toEqual([[]]);
+    expect(off.by.get(FAMILY?.name ?? "")).toBeUndefined();
   });
 });

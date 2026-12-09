@@ -69,3 +69,27 @@ test("a message the channel loses is said in the studio's words, and nothing of 
   expect.soft(shell.posted.map((e) => [e.protocol, e.command.type])).toEqual([[STUDIO_PROTOCOL, "hello"]]);
   studio.close();
 });
+
+test("a preview's bytes come beside their event, as the desktop's core frames them", async () => {
+  const shell = fakeShell();
+  const studio = createStudio();
+  const heard: [Event, Blob | undefined][] = [];
+  studio.on((e, bytes) => heard.push([e, bytes]));
+  studio.send({ type: "hello", protocol: STUDIO_PROTOCOL });
+  await tick();
+  await tick();
+  // `ngfxe-fw-studio`'s `native::core_thread::beside`: `B`, three zeros, the JSON's length, the JSON, the bytes
+  const event = { type: "file_bytes", path: "upp.nor!/@fm/ä.gif", problem: null };
+  const json = new TextEncoder().encode(JSON.stringify({ protocol: STUDIO_PROTOCOL, event }));
+  const message = new Uint8Array(8 + json.length + 3);
+  message[0] = "B".charCodeAt(0);
+  new DataView(message.buffer).setUint32(4, json.length, true);
+  message.set(json, 8);
+  message.set([7, 0, 255], 8 + json.length);
+  shell.sendAt(0, message.buffer);
+  await tick();
+  const [got, bytes] = heard.at(-1) ?? [];
+  expect(got).toEqual(event);
+  expect([...new Uint8Array((await bytes?.arrayBuffer()) ?? new ArrayBuffer(0))]).toEqual([7, 0, 255]);
+  studio.close();
+});

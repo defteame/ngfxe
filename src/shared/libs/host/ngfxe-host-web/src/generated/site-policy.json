@@ -27,6 +27,11 @@
       "name": "Content-Type",
       "path": "/manifest.webmanifest",
       "value": "application/manifest+json"
+    },
+    {
+      "name": "Content-Security-Policy",
+      "path": "/assets/alone/*",
+      "value": "script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; frame-ancestors 'none'"
     }
   ],
   "schema": "ngfxe.site-policy/1"

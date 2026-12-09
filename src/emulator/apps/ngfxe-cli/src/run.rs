@@ -30,6 +30,7 @@
 //! [`replay`], [`speed`].
 
 use std::ffi::OsString;
+use std::path::Path;
 
 use ngfxe_app_model::content::ContentFile;
 use ngfxe_args::native::{NativeError, parse_run_edge};
@@ -38,15 +39,16 @@ use ngfxe_emu_proto::common::Stream;
 use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_proto::payload::{ExitKind, OpenStage};
 use ngfxe_emu_session::dsp::DspRequest;
+use ngfxe_emu_session::open::media;
 use ngfxe_emu_session::replay::player;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session};
-use ngfxe_host::clock::{HostTime, Native as NativeTime};
+use ngfxe_host::clock::{HostTime, Native as NativeTime, Sleep as _};
 use ngfxe_host::console::{Console, To};
 use ngfxe_host::files::{self, Appender, Native, ReadError};
 use ngfxe_host::outputs::AudioOut;
 use ngfxe_hostlink::frontend::{self, guest_of};
 use ngfxe_hostlink::virtual_pc::Transport;
-use ngfxe_hostlink::{FarEnd, Links, TcpEndpoint};
+use ngfxe_hostlink::{FarEnd, Links, SliceAsk, TcpEndpoint};
 use serde_json::json;
 
 use crate::exit;
@@ -86,8 +88,6 @@ struct Out {
     files: Outputs,
     /// The host links: each far end a PC tool's TCP endpoint (the options') and the virtual PC.
     links: Links<FarEnd<TcpEndpoint>>,
-    /// The options named a host link (then the links are polled every 1 ms of guest time from the start).
-    tools: bool,
     /// Lines the links made while an event was handled.
     lines: Vec<String>,
     /// `--install`'s flow.
@@ -152,17 +152,30 @@ fn run_to(
     let link_budget = ngfxe_hostlink::links::pump_steps(s.machine_hz());
     let clock = NativeTime::new();
     while s.steps() < target {
-        if out.install.as_ref().is_some_and(|i| i.finished(s)) {
+        if out.install.as_ref().is_some_and(|i| i.finished()) {
             break;
         }
+        // no slice while a tool's acknowledgement is late: the links are polled until it comes or the hold is over
+        while let Some(us) = out
+            .links
+            .hold(s.steps(), s.tick(), clock.wall_us(), true, &mut out.lines)
+        {
+            clock.sleep_us(us);
+            links_check(con, s, out);
+            links_after(con, s, out, &clock);
+        }
+        out.print.say_lines(con, out.lines.drain(..));
         // a link's socket is polled every 1 ms of guest time, a client connected or not; the virtual PC answers at the
         // same pace while it has work
-        let pc = out.links.pc_busy() || out.links.pc_active() || out.install.as_ref().is_some_and(|i| i.busy());
+        let plan = out.links.plan(SliceAsk {
+            pc_work: out.install.as_ref().is_some_and(|i| i.busy()),
+            unpaced: true,
+        });
         // the push-to-talk link's pump: 1 ms slices while the far side is joined, no further ahead of it than the
         // lockstep's window
         ports::poc_gate(con, s, out, &clock);
         let poc = out.ports.poc_joined();
-        let budget = if out.tools || pc || poc { link_budget } else { slice };
+        let budget = if plan.pump || poc { link_budget } else { slice };
         // --mms-in's messages due by now and --mms-echo, --plug's and --unplug's accessories, --ota-offer's suites
         // before the first slice
         out.world.give(s);
@@ -269,12 +282,46 @@ fn new_out(o: &SessionOptions, front: &Front, quiet: bool) -> Box<Out> {
         },
         files: Outputs::new(o, quiet),
         links: Links::default(),
-        tools: false,
         lines: Vec::new(),
         install: None,
         ports: Ports::new(front),
         world: World::default(),
     })
+}
+
+/// The SIM card's file `at` beside the die `--nor-out` wrote, made the card the phone was left with (`card`), or none
+/// where that is a new one: a file of another run there would be laid with this die. A file that holds no card is moved
+/// aside, never lost; the line that says so is returned.
+///
+/// # Errors
+/// Why it was not, in words: one that is there and does not read is left as it is.
+fn put_card(at: &str, card: Option<&[u8]>) -> Result<Option<String>, String> {
+    let mut said = None;
+    match files::read_again(at, None) {
+        Err(ReadError::Missing) => {}
+        Ok(b) if media::card(&b).is_ok() => {}
+        Ok(_) => {
+            let to = files::set_aside(Path::new(at))
+                .map_err(|e| format!("{at} holds no SIM card and cannot be moved aside: {e}"))?;
+            said = Some(format!("{at} held no SIM card; it is kept as {}", to.display()));
+        }
+        Err(_) => {
+            return Err(format!(
+                "{at} cannot be read, so it was left as it is (the die is written)"
+            ));
+        }
+    }
+    let r = match card {
+        Some(c) => {
+            let at = Path::new(at);
+            files::write_atomic(at, &files::process_tmp(at), c).map_err(|e| e.error)
+        }
+        None => match std::fs::remove_file(at) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            r => r,
+        },
+    };
+    r.map(|()| said).map_err(|_| format!("cannot write {at}"))
 }
 
 /// Opens the session and runs it (a plain run or a replay), then its end.
@@ -404,6 +451,7 @@ fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<
                 for l in &e.printed {
                     con.line(to(l.stream), &l.text);
                 }
+                con.flush(); // stdout waits in a buffer and stderr does not: the refusal comes last
                 for (k, l) in e.lines.iter().enumerate() {
                     if k == 0 {
                         con.line(To::Err, &format!("ngfxe run: {l}"));
@@ -439,7 +487,6 @@ fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<
 /// The run's links: each link's far end the PC tool's endpoint the options named, and the virtual PC.
 #[inline(never)]
 fn far_ends(out: &mut Out, endpoints: [Option<TcpEndpoint>; 2], s: &Session) {
-    out.tools = endpoints.iter().any(Option::is_some);
     let now = guest_of(s);
     let [f, i] = endpoints;
     let far = [
@@ -608,6 +655,39 @@ fn finish(
                 &ngfxe_fw_write::lay::nor_out_line(p.as_str(), die.len()),
             );
         }
+        // what was put on the SIM card, beside the die: a run from that die lays it back
+        let at = media::beside(p.as_str(), media::SIM);
+        let place = |p: &str| std::fs::canonicalize(p).ok();
+        let same = o
+            .media
+            .image
+            .as_ref()
+            .is_some_and(|i| place(i.path().as_str()) == place(p.as_str()));
+        let empty = matches!(
+            ngfxe_emu_session::spec::sim(&o.sim.spec),
+            Ok(ngfxe_emu_session::spec::SimCard::None)
+        );
+        // the die's own card, out of the phone for this run, stays with it
+        if f.broken.is_none() && !(same && empty) {
+            match put_card(&at, f.sim.as_deref()) {
+                Ok(aside) => {
+                    if let Some(a) = aside {
+                        out.print.say(con, Stream::Stderr, &format!("ngfxe run: {a}"));
+                    }
+                }
+                Err(why) => {
+                    out.print.say(con, Stream::Stderr, &format!("ngfxe run: {why}"));
+                    return exit::REJECTED;
+                }
+            }
+        }
+        if let Some(card) = &f.sim {
+            out.print.wrote(con, "sim", &at, card.len());
+            if !quiet {
+                let line = format!("sim-out   {at} ({} bytes)", card.len());
+                out.print.say(con, Stream::Stdout, &line);
+            }
+        }
     }
     out.files.flush();
     if let (Some(p), false) = (&o.instruments.lstrace, quiet) {
@@ -639,4 +719,38 @@ fn finish(
         );
     }
     code
+}
+
+#[cfg(test)]
+mod card_tests {
+    use super::*;
+
+    /// The card beside a die that was written: the one the phone was left with, or none where that is a new one, so a card
+    /// of an earlier run is never laid with this die; what holds no card is moved aside, and what does not read is left.
+    #[test]
+    fn the_card_beside_a_written_die_is_that_die_s() {
+        let d = ngfxe_testkit::scratch::TempDir::new("cli-card").unwrap();
+        let path = d.path().join("x.sim");
+        let at = path.display().to_string();
+        let (one, two) = (&b"NGSC\x01"[..], &b"NGSC\x01\x7F\x10\x6F\x3A\0\0\x1C"[..]);
+        assert_eq!(put_card(&at, None), Ok(None));
+        assert_eq!(put_card(&at, Some(one)), Ok(None));
+        assert_eq!(put_card(&at, Some(two)), Ok(None));
+        assert_eq!(std::fs::read(&path).unwrap(), two);
+        // a run that left a new card: the one of the run before goes
+        assert_eq!(put_card(&at, None), Ok(None));
+        assert!(!path.exists());
+        files::write(&at, b"contacts of a later ngfxe").unwrap();
+        let said = put_card(&at, Some(one)).unwrap().expect("said");
+        assert!(said.contains("x.sim.bad"), "{said}");
+        assert_eq!(std::fs::read(&path).unwrap(), one);
+        assert_eq!(
+            std::fs::read(d.path().join("x.sim.bad")).unwrap(),
+            b"contacts of a later ngfxe"
+        );
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        assert!(put_card(&at, None).unwrap_err().contains("left as it is"));
+        assert!(path.is_dir());
+    }
 }

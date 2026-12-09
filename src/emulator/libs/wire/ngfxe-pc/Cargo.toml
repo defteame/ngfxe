@@ -17,6 +17,8 @@ workspace = true
 ngfxe-bytes = { workspace = true }
 # SIR's frame check sequence (CRC-16/X.25) and the peer addresses' SplitMix64
 ngfxe-digest = { workspace = true }
+# the records a phone's personal data is read into, and their JSON
+ngfxe-media = { workspace = true, features = ["serde"] }
 # the FBUS v2 codec: the wire's constants, the checksums, a frame around its block
 ngfxe-phonet = { workspace = true }
 # job results as `ngfxe fbus --json` and `ngfxe irda --json` print them

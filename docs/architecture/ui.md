@@ -28,6 +28,7 @@ apps apart and the kit's tiers in order.
 | frame | the kit's `src/frame/AppFrame.tsx`; the app's shells and its stage (`features/phone/stage/StageArea.tsx`) | the page in slots: the bars, a rail and a panel, the stage, overlays |
 | layout | the kit's `src/layout.ts`, `src/env.ts`, `src/overlay.ts`; the app's `shared/layout/` | the layout model (`useLayout()`: the density, the pointers, a phone-shaped window, the orientation), `usePresentation()`, `DensityScope`; the app's `shellLayout()` and `ShellProvider` |
 | brand | `@ngfxe/brand` | what every ngfxe page shows alike: the wordmark, the desktop programs' update notice, the appearance's controls, and the project's addresses (`project.ts`). The project's links in a bar are the app's and the site's; the firmware studio and the catalog browser are tools, and name the project in About (the studio's) and Licences (the catalog's) |
+| previews | `@ngfxe/preview` | a phone's file in words and pictures: its kind, badges, facts, thumbnail and preview, the same in the app's Phone content and wherever else a file is shown |
 | registries | the app's `features/phone/registry/` | headless: the running phone's sections and commands, each registered once with the placements it feeds (`itemsFor(placement, ctx)`) |
 | shells | the app's `features/phone/shell/` | the running phone's three shells (desktop, tablet, phone): the one place the layout is chosen |
 | features | the app's `features/` | pages, sections and the shells' parts, built of kit components and layout classes only |

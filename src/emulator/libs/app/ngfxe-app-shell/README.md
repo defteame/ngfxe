@@ -21,7 +21,7 @@ decided once, in portable modules; a host only reads and writes.
   `journal`, `startdie`, `dsp`, `zip` (*Export phone instance*'s archive), `storage` (the web core's storage as one
   trait) and `storage_use` (what a host keeps, by kind, and what no phone uses: *Storage…*).
 - `native` (feature `native`, the desktop's): its folders, the pre-built images (with `ngfxe-images`), the registries
-  kept, the DSP choice, content and the dialogs.
+  kept, the DSP choice, content, the dialogs, and the folder each phone's files were last saved to.
 - `skinfile` (off wasm32, with or without `native`): a skin package read from files, for the desktop's core and
   `ngfxe skin`.
 - `web` (wasm32): the browser's storage (OPFS, else IndexedDB, else memory) and the files a page hands over.

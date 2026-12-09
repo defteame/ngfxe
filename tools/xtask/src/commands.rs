@@ -1543,7 +1543,8 @@ pub(crate) static COMMANDS: &[Command] = &[
             &[
                 "gnokii 0.6.31 and Gammu 1.42 in their Docker kit (tools/xtask/docker/phonetools/)",
                 "against `ngfxe run --fbus-tcp` on each tested build at rest (--exe: another ngfxe",
-                "binary): both identify, gnokii writes and reads the phonebook and reads text messages;",
+                "binary): both identify, gnokii writes and reads the phonebook and reads text messages, and",
+                "Gammu writes a file and reads it ten times;",
                 "without an answering Docker daemon, a loud skip, exit 77 (NGFXE_REQUIRE_DOCKER: a",
                 "failure); the leg is tests/tests/hostlink_tools.rs, a build at a time",
             ],

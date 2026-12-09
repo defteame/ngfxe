@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-08): while a PC tool is connected, guest time waits a little for its late acknowledgement, and no
+# longer races after the computer has stalled.
+#
+# - The phone sends a frame again after about 0.5 s of its own time. Gammu takes a repeated frame for a new one and loses
+#   the answer. A frame that answers the tool now holds the next slice from 0.4 s on, for 0.6 s of wall at most and three
+#   tenths of any ten seconds (`ngfxe_hostlink::hold`).
+# - Behind the wall by more than 50 ms, the pacing starts over instead of catching up (`PaceRule::LINK`).
+# - In the apps a connected tool keeps 1 ms slices at Full speed.
+# - One planner of slices serves `ngfxe run` and the apps (`Links::plan`).
+#
+# With every acknowledgement 560 ms late: two reads whole, 35 waits, no frame repeated, and the session's replay ends in
+# the same snapshot, byte for byte [C:run]. With the emulator stalled 2 s in every 5: 9 repeated frames before, none now.
+#
+# New lines: `FBUS waited 0.163 s at step N for the client's acknowledgement`. Held by ngfxe-hostlink's `hold` tests and
+# `the_next_slice_follows_who_is_on_the_cable`, and ngfxe-host's pacer tests. The machine does not move, and no A/B leg has
+# a tool.

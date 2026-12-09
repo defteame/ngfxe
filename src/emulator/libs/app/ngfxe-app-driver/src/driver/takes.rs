@@ -16,7 +16,7 @@
 use std::collections::VecDeque;
 
 /// The takes' folder in a phone folder (the desktop's).
-pub const DIR: &str = "sounds";
+pub const DIR: &str = ngfxe_app_model::folder::SOUNDS_DIR;
 /// A take's file name's prefix: `sound-lle-YYYYMMDD-HHMMSS.wav`.
 pub const PREFIX: &str = "sound-lle";
 /// The phone's sound rate (the mixer's), samples a second.

@@ -27,6 +27,8 @@ use ngfxe_node_upp::surface::speed;
 use ngfxe_part_camera::{ImageScene, Scene};
 use ngfxe_vnet::VnetCell;
 
+#[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
+pub(crate) mod tiku;
 mod xlat;
 
 pub(crate) use xlat::env_knob_any;
@@ -100,6 +102,9 @@ pub(crate) struct Opts {
     /// `--mcu-blocks on`: the MCU's plain steps from its decoded block cache (`UppNode::set_mcu_blocks`; off by
     /// default).
     pub(crate) mcu_blocks: bool,
+    /// `--dsp-sample off`: a TIKU node samples its DSPs after every MCU run and device phase, not only where an input
+    /// can have moved (its speed switch `dsp-sample`).
+    pub(crate) no_dsp_sample: bool,
     /// `--plain off`: every step the general step, no plain batch and no sleep skip (`Machine::set_general_only`): the
     /// reference the fast variants must equal, and `exact`'s reference for the plain batch.
     pub(crate) no_plain: bool,
@@ -272,6 +277,13 @@ pub(crate) fn opts(args: &[String]) -> Result<Opts, String> {
                     other => return Err(format!("--mcu-lead {other}: on or off")),
                 }
             }
+            "--dsp-sample" => {
+                o.no_dsp_sample = match value()?.as_str() {
+                    "on" => false,
+                    "off" => true,
+                    other => return Err(format!("--dsp-sample {other}: on or off")),
+                }
+            }
             "--mcu-blocks" => {
                 o.mcu_blocks = match value()?.as_str() {
                     "on" => true,
@@ -393,6 +405,12 @@ pub(crate) fn build(
     snapshot: Option<&[u8]>,
     scene_ppm: Option<&[u8]>,
 ) -> Result<Box<Assembled>, String> {
+    // a TIKU die: its own opener, the session's machine for `--dsp lle` (`machine/tiku.rs`)
+    #[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
+    if tiku::reads_as(die) {
+        let a = tiku::assemble_tiku(die, o, snapshot.is_some())?;
+        return finish(a, o, snapshot);
+    }
     // the die opened as the session opens it: the board its identity resolves to, the media laid
     let spec = Spec::flash("final.nor", die);
     let mut opened = dct4::resolve(&spec, None)
@@ -453,6 +471,17 @@ pub(crate) fn build(
         let list = identity_list(&a.id, &DspChoice::Lle, a.behaviour());
         a.machine.set_identity(list);
     }
+    finish(a, o, snapshot)
+}
+
+/// The assembled machine `a` made ready to run as `o` asks: `snapshot` restored when given, the keys queued, the audit
+/// mode set, the speed switches and the translators' lab set through the node's surface (a switch the node lacks is
+/// left alone).
+///
+/// # Errors
+///
+/// The machine's refusal of the snapshot, a key the board lacks, a translator setting the node refuses.
+fn finish(mut a: Box<Assembled>, o: &Opts, snapshot: Option<&[u8]>) -> Result<Box<Assembled>, String> {
     if let Some(bytes) = snapshot {
         let name = o.snap_in.as_deref().unwrap_or("the snapshot");
         a.machine.restore(bytes, &a.id, name).map_err(|e| e.to_string())?;
@@ -766,6 +795,8 @@ pub(crate) struct Proxy {
     /// The MCU translator makes its blocks on its own threads: `dspruns` and `phases` reported on
     /// the `waitloop` line, not compared.
     pub(crate) mcu_away: bool,
+    /// A TIKU node's: the MCU's instructions and each DSP's instructions retired (`None` on any other node).
+    pub(crate) tiku: Option<[u64; 3]>,
 }
 
 /// The `waitloop` line's word when its counts are deterministic (the A/A compares them).
@@ -812,6 +843,11 @@ impl Proxy {
             });
             p.mcu_away = n.mcu_xlat_away();
         }
+        #[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
+        if let Some((insns, [r, w, f])) = tiku::counts(a) {
+            (p.reads, p.writes, p.faults) = (r, w, f);
+            p.tiku = Some(insns);
+        }
         p
     }
 
@@ -842,11 +878,16 @@ impl Proxy {
                 _ => None,
             },
             mcu_away: self.mcu_away,
+            tiku: match (self.tiku, before.tiku) {
+                (Some(a), Some(b)) => Some([d(a[0], b[0]), d(a[1], b[1]), d(a[2], b[2])]),
+                _ => None,
+            },
         }
     }
 
     /// `run`'s line: `proxy     steps=N general=G … phases=P item16b=I`, in LLE mode `… dspbatches=B dspsteps=S
-    /// dspinstr=D dspruns=R` after it — the deterministic proxy, compared run against run.
+    /// dspinstr=D dspruns=R` after it, on a TIKU node `… mcuinstr=M cdspinstr=C adspinstr=A` — the deterministic proxy,
+    /// compared run against run.
     pub(crate) fn line(&self) -> String {
         let dsp = self.dsp.map_or_else(String::new, |(b, s, i, r)| {
             if self.mcu_away {
@@ -860,9 +901,12 @@ impl Proxy {
         } else {
             format!(" phases={}", self.phases)
         };
+        let tiku = self.tiku.map_or_else(String::new, |[m, c, a]| {
+            format!(" mcuinstr={m} cdspinstr={c} adspinstr={a}")
+        });
         format!(
             "proxy     steps={} general={} sleeping={} plain={} batches={} skips={} skipped={} reads={} writes={} \
-             faults={} posted={} drained={}{phases} item16b={}{dsp}",
+             faults={} posted={} drained={}{phases} item16b={}{dsp}{tiku}",
             self.steps,
             self.general,
             self.sleeping,

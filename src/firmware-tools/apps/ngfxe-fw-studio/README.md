@@ -12,8 +12,8 @@ view, and the die checks. Three parts:
 - the web modules: `ngfxe_fw_studio` (the core) and `ngfxe_fw_studio_worker` (the engine), each in a web worker.
 
 The studio never parses firmware: every byte and fact comes from the facade's dispatcher (`ngfxe_fw_facade::rpc`).
-A phone's own data stay masked until the person reveals a node; a reveal is never kept, and credentials are never
-shown. `ngfxe-fw-studio PATH[#NODE]` opens a file at a node, `--out FILE` writes a node's bytes without a window, and
+What a person opens is shown and exported whole, a phone's own data with a label; no line of the log names a phone's
+file. `ngfxe-fw-studio PATH[#NODE]` opens a file at a node, `--out FILE` writes a node's bytes without a window, and
 `--help` lists the rest.
 
 Run it with `cargo xtask desktop --studio --run`. `cargo xtask desktop --bundle` makes the portable zips, its own

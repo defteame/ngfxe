@@ -26,7 +26,8 @@
 //! The model answers that much over a blank array \[S\]. A command completes at once (busy never reads set; done is set
 //! as it is written):
 //! - a load (`0x00`, `0x03`) copies a page of the array into a buffer;
-//! - a program (`0x85`; `0x8A` its spare bytes alone) ANDs a buffer into a page, as a NAND's cells only fall;
+//! - a program (`0x85`; `0x8A` its spare bytes alone) ANDs a buffer into a page, as a NAND's cells only fall: a data
+//!   program carries the buffer's spare bytes as they stand \[S\];
 //! - an erase (`0x94`) sets the block;
 //! - `0x0C` writes the NAND's maker and device codes ([`NandAdapterConfig::nand_id`]) into the buffer's first two
 //!   bytes;
@@ -116,9 +117,10 @@ pub const STATUS_ERROR: u16 = 0x0080;
 
 /// The commands this model carries \[C:fw\]: the driver's.
 pub mod cmd {
-    /// Load a page into a buffer.
+    /// Load a page into a buffer: the load the driver reads a page's spare bytes with, and (with [`MODE`]) its
+    /// bad-block test's.
     pub const LOAD: u16 = 0x03;
-    /// A load the driver issues before a copy-back.
+    /// Load a page into a buffer: the load the driver reads a whole page with, and its copy's.
     pub const LOAD_FOR_COPY: u16 = 0x00;
     /// Bit 8: a mode of a load or a program, which the model ignores.
     pub const MODE: u16 = 0x100;

@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The FBUS cable with the real tools, gnokii 0.6.31 and Gammu 1.42, from their Docker kit
-//! (`tools/xtask/docker/phonetools/`). Each tool gets its own phone (`ngfxe run --fbus-tcp`, `src/hostlink.rs`) on a
-//! tested build, at rest after the network's message:
+//! (`tools/xtask/docker/phonetools/`). They take turns on one phone (`ngfxe run --fbus-tcp`, `src/hostlink.rs`) of a
+//! tested build, at rest after the network's message, `ngfxe fbus reset` before each turn:
 //!
 //! - Gammu's `identify` (through a socat pty) and gnokii's `--identify` name the build's product and MCU version;
 //! - gnokii's `--writephonebook` of `Alice;+15550001` into ME 1 reads back with `--getphonebook ME 1 1`;
-//! - gnokii's `--getsms IN 1 1` gives the network's text message (`--sms-in`).
+//! - gnokii's `--getsms IN 1 1` gives the network's text message (`--sms-in`);
+//! - Gammu writes a file of 30,000 bytes into the phone and reads it ten times over in one session, each whole: its debug
+//!   log names no missed part, so the phone never sent a part twice.
 //!
-//! The tools cannot share a phone: once Gammu's identify subscribes the PC to indications, the phone sends `0x14`
-//! sub-type `0x1B` 12–13 ms of guest time before its answer (`0x14/0x03`) to gnokii's read of the unread message, and
-//! gnokii 0.6.31 gives up on it (exit 24) on every build; gnokii alone gets no `0x1B` \[C\] (both sessions' link logs
-//! on 04.08). Gammu after gnokii goes unanswered on 06.34 (gnokii resets the sequence counter; Gammu does not).
-//! Gammu's exit code is not judged: on 06.34 it dies with *stack smashing detected* (a Gammu bug the phone's short UEM
-//! answer triggers) after printing what is checked, so transcripts are read as lossy UTF-8.
+//! Why the reset. Once Gammu's identify subscribes the PC to indications, the phone sends `0x14` sub-type `0x1B`
+//! 12–13 ms of guest time before its answer (`0x14/0x03`) to gnokii's read of the unread message, and gnokii 0.6.31
+//! gives up on it (exit 24) on every build; gnokii alone gets no `0x1B` \[C\] (both sessions' link logs on 04.08). And a
+//! phone that awaits another sequence number than Gammu's first leaves Gammu unanswered, after gnokii or after Gammu
+//! itself.
+//! Gammu's exit code is not judged: on 06.34 its identify dies with *stack smashing detected* (a Gammu bug the phone's
+//! short UEM answer triggers) after printing what is checked, so transcripts are read as lossy UTF-8.
 //!
 //! `cargo xtask phonetools` and the long tier run the ignored trials one build at a time with `--include-ignored`,
 //! after probing the Docker engine (a loud skip, exit 77; a failure with `NGFXE_REQUIRE_DOCKER` set) and building
@@ -31,16 +34,19 @@ use std::time::{Duration, Instant};
 
 use hostlink::{Build, Emulator, Exe};
 use ngfxe_testkit::trial::{self, Failed, Trial, say};
+use ngfxe_tests::session::in_process;
 
 const IMAGE: &str = "ngfxe-phonetools:local";
 const SMS_FROM: &str = "+15551234";
 const SMS_TEXT: &str = "Hello from the network";
 /// The runner's line: the phone took the network's message in.
 const AT_REST: &str = "NET  sms delivered to the phone";
-/// The tools' sessions, in order, each on its own phone: `run.sh HOST PORT <tool>`.
-const TOOLS: [&str; 2] = ["gammu", "gnokii"];
-/// A session's transcript, in its work directory beside the phone's log ([`hostlink::LOG`]).
-const TRANSCRIPT: &str = "tools.txt";
+/// The turns on the phone, in order: `run.sh HOST PORT <turn>`. [`READ`] comes after them.
+const TURNS: [&str; 3] = ["gammu", "gnokii", "gammu-write"];
+/// The last turn, given the file's id that Gammu printed when it wrote it.
+const READ: &str = "gammu-read";
+/// How often [`READ`] reads the file.
+const READS: usize = 10;
 
 /// A check: its name, whether it held, the detail.
 type Check = (String, bool, String);
@@ -115,9 +121,9 @@ fn image(exe: &Exe) -> Result<(), String> {
         .clone()
 }
 
-/// `tool`'s session on a phone of `die` at rest, in `work` (the tree's `run.sh` mounted over the image's copy): the
-/// transcript, or what stopped it first.
-fn session(exe: &Exe, die: &Path, tool: &str, work: &Path) -> Result<String, String> {
+/// The turns on one phone of `die` at rest, in `work` (the tree's `run.sh` mounted over the image's copy): their
+/// transcript, or what stopped them first.
+fn session(exe: &Exe, die: &Path, work: &Path) -> Result<String, String> {
     let mut emu = Emulator::start(
         exe,
         work,
@@ -132,15 +138,33 @@ fn session(exe: &Exe, die: &Path, tool: &str, work: &Path) -> Result<String, Str
         ],
     )?;
     let Some(addr) = emu.wait_for(60.0, Duration::from_millis(500), |t| hostlink::listening(t, "fbus-tcp")) else {
-        return Err(format!("{tool}'s phone: the emulator printed no fbus-tcp address"));
+        return Err(String::from("the emulator printed no fbus-tcp address"));
     };
     let at_rest = emu
         .wait_for(900.0, Duration::from_millis(500), |t| t.contains(AT_REST).then_some(()))
         .is_some();
     if !at_rest {
-        return Err(format!("{tool}'s phone: the network's message never arrived"));
+        return Err(String::from("the network's message never arrived"));
     }
-    let port = addr.rsplit(':').next().unwrap_or("0").to_owned();
+    let mut text = String::new();
+    for t in TURNS {
+        text.push_str(&turn(&addr, &[t], work)?);
+    }
+    match written(&text) {
+        Some(id) => text.push_str(&turn(&addr, &[READ, &id], work)?),
+        None => text.push_str("=== gammu read\nGammu named no file it wrote\n"),
+    }
+    Ok(text)
+}
+
+/// One turn of a tool on the phone at `addr`, `run.sh HOST PORT ARGS…` in the kit's container, after `ngfxe fbus reset`:
+/// its transcript.
+fn turn(addr: &str, what: &[&str], work: &Path) -> Result<String, String> {
+    let name = what[0];
+    let (code, _, err) = in_process(&["fbus", "reset", "--tcp", addr]);
+    if code != 0 {
+        return Err(format!("`ngfxe fbus reset` before {name}: exit {code}: {}", err.trim()));
+    }
     // Docker Desktop reaches the host's loopback as host.docker.internal; a Linux engine shares the host's network
     // instead
     let mut args = vec![
@@ -155,22 +179,24 @@ fn session(exe: &Exe, die: &Path, tool: &str, work: &Path) -> Result<String, Str
     } else {
         "host.docker.internal"
     };
-    args.extend([
-        String::from(IMAGE),
-        String::from("sh"),
-        String::from("/phonetools/run.sh"),
-        String::from(host),
-        port,
-        String::from(tool),
-    ]);
-    let transcript = work.join(TRANSCRIPT);
+    let port = addr.rsplit(':').next().unwrap_or("0");
+    args.extend([IMAGE, "sh", "/phonetools/run.sh", host, port].map(String::from));
+    args.extend(what.iter().map(|a| String::from(*a)));
+    let transcript = work.join(format!("{name}.txt"));
     match run_logged(&args, &transcript, Duration::from_secs(900))? {
-        None => Err(format!("{tool}'s session did not end in 15 minutes")),
+        None => Err(format!("{name} did not end in 15 minutes")),
         // lossy: Gammu prints stack bytes on 06.34
         Some(_) => Ok(std::fs::read(&transcript)
             .map(|t| String::from_utf8_lossy(&t).into_owned())
             .unwrap_or_default()),
     }
+}
+
+/// The id of the file Gammu said it wrote (`ID of new file is "c:/108"`).
+fn written(text: &str) -> Option<String> {
+    let rest = text.split("ID of new file is \"").nth(1)?;
+    let id = rest.split('"').next()?;
+    (!id.is_empty()).then(|| id.to_owned())
 }
 
 /// The tools' sections of a `run.sh` output: (what, its lines, its exit code).
@@ -193,7 +219,7 @@ fn sections(text: &str) -> Vec<(String, String, Option<i32>)> {
     out
 }
 
-/// The checks over one build's transcripts, one after the other.
+/// The checks over one build's transcript.
 fn judge(b: &Build, text: &str) -> Vec<Check> {
     let version = hostlink::shown(b.mcu);
     let secs = sections(text);
@@ -223,32 +249,26 @@ fn judge(b: &Build, text: &str) -> Vec<Check> {
         s.contains(SMS_TEXT) && s.contains(SMS_FROM),
         excerpt(s),
     ));
+    let s = body("gammu read");
+    out.push((
+        format!("Gammu's {READS} reads of a file of 30,000 bytes: each whole, no part sent twice"),
+        s.lines().filter(|l| l.contains("Saving to")).count() == READS
+            && s.lines().any(|l| l == "missed parts: 0")
+            && s.lines().any(|l| l == "the file: the same"),
+        excerpt(&format!("{}{s}", body("gammu write"))),
+    ));
     out
 }
 
-/// One build: each tool's session in its own work directory, then the checks over the transcripts. The directories
-/// stay when the build fails.
+/// One build: the turns on its phone, then the checks over their transcript. The work directory (the phone's log,
+/// [`hostlink::LOG`], and each turn's transcript) stays when the build fails.
 fn run_build(b: &Build, exe: &Exe, die: &Path) -> Result<(), Failed> {
     image(exe).map_err(Failed::from)?;
     let t0 = Instant::now();
-    let mut dirs = Vec::new();
-    let mut text = String::new();
-    let mut stopped = None;
-    for tool in TOOLS {
-        let dir = hostlink::work_dir(exe, &format!("{}/{tool}", b.name)).map_err(Failed::from)?;
-        let r = session(exe, die, tool, dir.path());
-        dirs.push(dir);
-        match r {
-            Ok(t) => text.push_str(&t),
-            Err(e) => {
-                stopped = Some(e);
-                break;
-            }
-        }
-    }
-    let verdict = match stopped {
-        Some(e) => Err(Failed::from(format!("{}: {e}", b.name))),
-        None => {
+    let dir = hostlink::work_dir(exe, &b.name).map_err(Failed::from)?;
+    let verdict = match session(exe, die, dir.path()) {
+        Err(e) => Err(Failed::from(format!("{}: {e}", b.name))),
+        Ok(text) => {
             let checks = judge(b, &text);
             let bad = checks.iter().filter(|c| !c.1).count();
             let mut out = vec![format!(
@@ -278,15 +298,12 @@ fn run_build(b: &Build, exe: &Exe, die: &Path) -> Result<(), Failed> {
             }
         }
     };
-    for d in dirs {
-        let _ = d.finish(verdict.as_ref());
-    }
-    verdict
+    dir.finish(verdict)
 }
 
 fn trial(b: Build, exe: Exe) -> Trial {
     let name = format!(
-        "hostlink_tools: {} on {} (gnokii and Gammu, 4 checks)",
+        "hostlink_tools: {} on {} (gnokii and Gammu, 5 checks)",
         b.name,
         exe.label()
     );
@@ -316,10 +333,21 @@ fn judged() -> Result<(), Failed> {
     let text = String::from_utf8_lossy(gammu).into_owned()
         + "=== gnokii identify\nProduct name : XX-9\nRevision : V 6.34\n=== exit 0\n\
            === gnokii writephonebook\n=== exit 0\n=== gnokii getphonebook\nAlice;+15550001;ME;1;5\n=== exit 0\n\
-           === gnokii getsms\nText:\nHello from the network\nSender: +15551234\n=== exit 0\n";
+           === gnokii getsms\nText:\nHello from the network\nSender: +15551234\n=== exit 0\n\
+           === gammu write\nID of new file is \"c:/108\"\n=== exit 0\n\
+           === gammu read\n"
+        + &"Getting \"read.txt\"\n  Saving to read.txt\n".repeat(READS)
+        + "missed parts: 0\nthe file: the same\n=== exit 0\n";
+    if written(&text).as_deref() != Some("c:/108") || written("ID of new file is \"\"").is_some() {
+        return Err(Failed::from("the id of the file Gammu wrote"));
+    }
     let j = judge(&b, &text);
-    if j.len() != 4 || !j.iter().all(|c| c.1) {
+    if j.len() != 5 || !j.iter().all(|c| c.1) {
         return Err(Failed::from(format!("a passing session: {j:?}")));
+    }
+    let j = judge(&b, &text.replace("missed parts: 0", "missed parts: 2"));
+    if j.iter().filter(|c| !c.1).count() != 1 {
+        return Err(Failed::from(format!("a part sent twice: {j:?}")));
     }
     let j = judge(&b, "=== gammu identify\nModel : XX-9\nFirmware : 3.10\n=== exit 0\n");
     if j.iter().any(|c| c.1) {

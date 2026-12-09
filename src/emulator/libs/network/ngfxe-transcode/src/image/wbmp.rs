@@ -1,24 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! WBMP type 0 (WAP-237 WAE §6): one bit a pixel, 1 white, rows padded to an octet, the width and height as
-//! multi-byte integers after the type and the fixed header octet.
+//! WBMP type 0 (WAP-237 WAE §6) written: one bit a pixel, 1 white, rows padded to an octet, the width and height as
+//! multi-byte integers after the type and the fixed header octet. It is read by `ngfxe-media-image`.
 
 use alloc::vec::Vec;
 
-use super::{Error, Image};
+pub use ngfxe_media_image::wbmp::{decode, size};
 
-fn mbi(b: &[u8], k: &mut usize) -> Option<u32> {
-    let mut v = 0u32;
-    for _ in 0..4 {
-        let c = *b.get(*k)?;
-        *k += 1;
-        v = (v << 7) | u32::from(c & 0x7F);
-        if c & 0x80 == 0 {
-            return Some(v);
-        }
-    }
-    None
-}
+use super::Image;
 
 fn put_mbi(o: &mut Vec<u8>, v: u32) {
     let mut n = 1;
@@ -28,41 +17,6 @@ fn put_mbi(o: &mut Vec<u8>, v: u32) {
     for i in (0..n).rev() {
         o.push(((v >> (7 * i)) & 0x7F) as u8 | if i != 0 { 0x80 } else { 0 });
     }
-}
-
-/// The image's size, from its header.
-#[must_use]
-pub fn size(b: &[u8]) -> Option<(u32, u32)> {
-    if b.first() != Some(&0) || b.get(1) != Some(&0) {
-        return None;
-    }
-    let mut k = 2;
-    Some((mbi(b, &mut k)?, mbi(b, &mut k)?))
-}
-
-/// A WBMP decoded (black and white, opaque).
-///
-/// # Errors
-///
-/// Not a type 0 WBMP, cut short, or no pixels or more than `max_px`.
-pub fn decode(b: &[u8], max_px: u32) -> Result<Image, Error> {
-    let (w, h) = size(b).ok_or(Error::Bad("not a WBMP"))?;
-    if w == 0 || h == 0 || u64::from(w) * u64::from(h) > u64::from(max_px) {
-        return Err(Error::TooLarge);
-    }
-    let mut k = 2;
-    mbi(b, &mut k);
-    mbi(b, &mut k);
-    let stride = w.div_ceil(8) as usize;
-    let mut img = Image::new(w, h);
-    for y in 0..h as usize {
-        let row = b.get(k + y * stride..k + (y + 1) * stride).ok_or(Error::Truncated)?;
-        for x in 0..w as usize {
-            let v = if row[x / 8] & (0x80 >> (x % 8)) != 0 { 255 } else { 0 };
-            img.px[y * w as usize + x] = [v, v, v, 255];
-        }
-    }
-    Ok(img)
 }
 
 /// An image as WBMP: a pixel white where its (alpha-over-white) luminance is at least half, after Floyd–Steinberg

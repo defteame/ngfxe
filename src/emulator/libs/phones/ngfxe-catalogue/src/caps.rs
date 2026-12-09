@@ -11,6 +11,8 @@ use ngfxe_desc::content::ContentCaps;
 const INDEXES: &[&[&ContentCaps]] = &[
     #[cfg(feature = "upp")]
     ngfxe_products_upp::content::CAPS,
+    #[cfg(feature = "tiku")]
+    ngfxe_products_tiku::content::CAPS,
 ];
 
 /// Every registered build's caps, in the catalogue's order.

@@ -263,6 +263,9 @@ impl Core {
         if let Some(why) = crate::keeper_wait::late(self.services.keeper.wait_written()) {
             return self.failed(format!("The phone was not duplicated: {why}"));
         }
+        if let Err(why) = from.finish() {
+            return self.failed(format!("The phone was not duplicated: {why}"));
+        }
         let old = record_of(&from).unwrap_or_default();
         let (name, to) = self.place(name, &ops::copy_name(&old, &from.slug()));
         // the files the web's duplicate takes (one rule, `ngfxe_app_shell::cards::duplicated`), each whole or not at
@@ -372,6 +375,18 @@ impl Core {
         p.parent().is_some_and(|d| d == dir.snapshots()) && file.ends_with(".snap")
     }
 
+    /// Where the flash image the phone's snapshot `file` holds is read from, if it is one of that phone's.
+    pub(super) fn image_in(&mut self, key: &str, file: &str) -> Option<super::files::ImageFrom> {
+        let dir = self.snapshot_folder(key).filter(|d| Self::snapshot_in(d, file))?;
+        let _ = self.services.keeper.flush(KEEPER_WAIT);
+        let row = self.phone_row(&cards::phone_key(&dir.slug()));
+        Some(super::files::ImageFrom::Snapshot {
+            file: PathBuf::from(file),
+            replays: dir.replays(),
+            image: row.map_or_else(|| dir.die(), |(img, _)| img.path),
+        })
+    }
+
     /// `name_snapshot`.
     pub(super) fn name_snapshot(&mut self, key: &str, file: &str, name: &str) {
         let Some(dir) = self.snapshot_folder(key).filter(|d| Self::snapshot_in(d, file)) else {
@@ -420,15 +435,12 @@ pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Optio
         .and_then(|mut f| f.read_exact(&mut head))
         .ok()
         .and_then(|()| snapshot::die_of(&head))?;
-    let root = dir.replays();
-    let replays = ngfxe_app_shell::native::launch::replay_numbers_in(&root);
-    let start = |n: u64| root.join(n.to_string()).join(folder::START_DIE);
-    ngfxe_app_shell::startdie::candidates(replays, start, image.to_path_buf())
-        .find(|c| std::fs::read(c).is_ok_and(|b| ngfxe_app_shell::startdie::die_hash(&b) == die))
+    ngfxe_app_shell::native::launch::start_die(&dir.replays(), image, die).map(|(p, _)| p)
 }
 
 /// The firmware this ngfxe runs and builds: the factory's table as the protocol carries it (`cargo xtask gen ts` holds
-/// the two types to each other field for field).
+/// the two types to each other field for field), with the models of a family being brought up where this build has
+/// one ([`super::build::table`]).
 pub(super) fn support() -> ngfxe_app_proto::support::Support {
-    ngfxe_app_factory::support::support()
+    ngfxe_app_factory::support::from_table(super::build::table())
 }

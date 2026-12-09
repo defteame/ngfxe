@@ -30,10 +30,21 @@ fn build(board: &'static ngfxe_desc::Board, media: LaidMedia) -> Result<TikuNode
             trace: None,
         },
         &TikuOptions::default(),
+        net_off(&TikuOptions::default())?,
         media,
         &Accel::default(),
     )
     .map_err(fail)
+}
+
+/// No cell on the air (`--net off`): the network as `ngfxe run` builds it, the radio hearing the noise floor.
+fn net_off(k: &TikuOptions) -> Result<Box<dyn ngfxe_bts::Network>, Failed> {
+    let w = ngfxe_assembly::WorldOptions {
+        cell: None,
+        ..ngfxe_assembly::WorldOptions::default()
+    };
+    let net = ngfxe_assembly::world::tiku_network(&w, k, TIME_BASE.step_hz()).map_err(fail)?;
+    Ok(net)
 }
 
 /// Each board of the family fits the three parts at its descriptors' points, with their sections: the gauge at CBUS

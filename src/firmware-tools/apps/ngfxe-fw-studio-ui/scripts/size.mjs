@@ -11,9 +11,10 @@ import { join, relative } from "node:path";
 /** The page's JavaScript (its chunks and the workers' scripts): 0.3.1's build's 176,341 B brotli + 10 %, rounded up to
  *  a thousand. That build added the kit's menu, a bottom sheet at a phone's width; the first build's was 135,011 B. */
 const JS_BUDGET_BR = 194_000;
-/** A visit's JavaScript, CSS and both WebAssembly modules, fonts excluded: 0.3.1's build's 804,127 B brotli + 10 %,
- *  rounded up to a thousand (the first build's was 731,204 B). */
-const VISIT_BUDGET_BR = 885_000;
+/** A visit's JavaScript, CSS and both WebAssembly modules, fonts excluded: 0.4.0's build's 959,796 B brotli + 10 %,
+ *  rounded up to a thousand. That build's engine reads a phone's files and records (0.3.1's was 804,127 B, the first
+ *  build's 731,204 B). */
+const VISIT_BUDGET_BR = 1_056_000;
 const dist = process.argv[2] ?? join(import.meta.dirname, "..", "dist");
 if (!existsSync(join(dist, "index.html"))) {
   console.error("size: no build in dist/ (npm run build)");

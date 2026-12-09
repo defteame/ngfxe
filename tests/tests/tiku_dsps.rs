@@ -6,10 +6,11 @@
 
 use ngfxe_cpu_c55x::{C55xBus, Lead3};
 use ngfxe_desc::ResolvedNode;
-use ngfxe_emu_core::Origin;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
+use ngfxe_emu_core::{Node as _, Origin};
 use ngfxe_emu_machine::{Fire, Flow, Machine, MachineConfig, RunStop, Runner};
 use ngfxe_emu_session::open::tiku::{self, DieBoard, ImageFlag, Nor};
+use ngfxe_emu_state::d4sn::SnapId;
 use ngfxe_fw_mcu::tiku::dsp::{self, Handover, Slot, Window};
 use ngfxe_ip_upp::dspmif::tiku::held;
 use ngfxe_node_tiku::fabric::Fab;
@@ -19,6 +20,7 @@ use ngfxe_subsys_lead3::run::{DspObserver, DspStep};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_testkit::{Corpus, Root};
 use ngfxe_tests::fail;
+use ngfxe_tests::session::sections_differing;
 use ngfxe_tests::tiku::{NOR, V05_50, ZIP, decrypted};
 
 type M = Machine<TikuNode>;
@@ -61,6 +63,16 @@ impl DspObserver<Fab> for Firsts {
     }
 }
 
+/// No cell on the air (`--net off`): the network as `ngfxe run` builds it, the radio hearing the noise floor.
+fn net_off(k: &TikuOptions) -> Result<Box<dyn ngfxe_bts::Network>, Failed> {
+    let w = ngfxe_assembly::WorldOptions {
+        cell: None,
+        ..ngfxe_assembly::WorldOptions::default()
+    };
+    let net = ngfxe_assembly::world::tiku_network(&w, k, TIME_BASE.step_hz()).map_err(fail)?;
+    Ok(net)
+}
+
 /// 05.50 laid raw on its first board, and its image.
 fn machine(fw: &Corpus) -> Result<(M, Vec<u8>), Failed> {
     let (plain, base) = decrypted(fw, &V05_50)?;
@@ -82,17 +94,17 @@ fn machine(fw: &Corpus) -> Result<(M, Vec<u8>), Failed> {
         slot: ngfxe_node_tiku::NOR_SLOT,
         bytes: raw.die.into_boxed_slice(),
     });
+    let mut k = TikuOptions::default();
+    k.run.quiet = true;
+    let net = net_off(&k)?;
     let n = TikuBuilder::build(
         &r,
         &NodeBuildOptions {
             power_key_held: true,
             trace: None,
         },
-        &{
-            let mut k = TikuOptions::default();
-            k.run.quiet = true;
-            k
-        },
+        &k,
+        net,
         media,
         &Accel::default(),
     )
@@ -582,6 +594,57 @@ fn dsps_idle(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
+/// Where the round trip saves: past both DSPs' release and the DSP PLL's lock (about step 12.73 M on 05.50) and their
+/// first `IDLE` (about 15.5 M) \[C:run\].
+const SAVED_AT: u64 = 16_000_000;
+/// How far both machines run on from the save.
+const RUN_ON: u64 = 4_000_000;
+
+/// A snapshot taken after the DSP PLL's lock loads into a new machine that runs on as the one that saved it: the DSPs
+/// keep the rate of that lock (the PLL's DSP side is in the snapshot), and the MCU's read count leaves out the MMU's
+/// table walks, which follow its TLB (not state). The loaded machine saves the bytes it loaded, and both end on the
+/// same bytes.
+fn round_trip(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let id = SnapId::default();
+    let run = |m: &mut M, to: u64| match m.run(&mut Quiet, to) {
+        RunStop::Reached => Ok(()),
+        other => Err(fail(format!("the run stopped at step {}: {other:?}", m.steps()))),
+    };
+    // each DSP's clock as the machine holds it: its ratio of the master
+    let clocks = |m: &M| -> Vec<(u64, u64)> { m.nodes()[0].agents()[1..].iter().map(|a| a.domain.ratio()).collect() };
+    let (mut a, _) = machine(fw)?;
+    run(&mut a, SAVED_AT)?;
+    let saved = a.snapshot(id).map_err(|e| fail(e.why))?;
+    run(&mut a, SAVED_AT + RUN_ON)?;
+    let end = a.snapshot(id).map_err(|e| fail(e.why))?;
+    let (mut b, _) = machine(fw)?;
+    b.restore(&saved, &id, "the snapshot at 16 M").map_err(fail)?;
+    c.ok(
+        "the loaded machine saves the bytes it loaded",
+        b.snapshot(id).map_err(|e| fail(e.why))? == saved,
+    )?;
+    run(&mut b, SAVED_AT + RUN_ON)?;
+    say(&format!(
+        "each DSP's clock, unbroken {:?}, loaded {:?}",
+        clocks(&a),
+        clocks(&b)
+    ));
+    c.eq(
+        "each DSP's clock after the load, as the unbroken run's",
+        clocks(&b),
+        clocks(&a),
+    )?;
+    let again = b.snapshot(id).map_err(|e| fail(e.why))?;
+    c.ok(
+        &format!(
+            "the loaded machine ends as the unbroken one: {}",
+            sections_differing(&end, &again)
+        ),
+        again == end,
+    )?;
+    Ok(())
+}
+
 fn main() {
     trial::run(vec![
         trial::root_trial(
@@ -607,6 +670,12 @@ fn main() {
             Root::Firmwares,
             &[ZIP],
             dsps_idle,
+        ),
+        trial::root_trial(
+            "tiku: a snapshot taken after the DSP PLL's lock loads into a machine that runs on as the one that saved it",
+            Root::Firmwares,
+            &[ZIP],
+            round_trip,
         ),
     ]);
 }

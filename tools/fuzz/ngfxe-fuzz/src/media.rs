@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A phone's flash image (`ngfxe_fw_media`), its files as the apps follow and save them (`ngfxe_app_files`), and a file by
+//! itself (`ngfxe_media`): what it is and whether it is whole, over any bytes, name and store type; and the names it is
+//! saved under. The names' properties hold whatever the phone called it: never empty, never a device's, never hidden or
+//! refused characters, never an ending but its kind's or one that names data, short enough for every file system, the same
+//! when saved again, and in a batch never the same path twice.
+
+use ngfxe_app_files::{Batch, Head, Next, Reader, ZipOut};
+use ngfxe_app_proto::protocol::{FileGroup, FilesState};
+use ngfxe_fw_media::{MAX_DEPTH, MAX_ENTRIES, Media, PrebuiltSet};
+use ngfxe_media::kind::extension_of;
+use ngfxe_media::midlet::{About, ICON_MAX};
+use ngfxe_media::names::{self, Class, Taken};
+use ngfxe_media::{Hint, Kind, Limits, sniff, whole};
+use ngfxe_testkit::synth::phone;
+
+use crate::{pick, split_nul};
+
+/// The harness: the selector's low bit picks the bytes or the names.
+pub fn media(data: &[u8]) {
+    let (sel, rest) = pick(data);
+    let (name, bytes) = split_nul(rest);
+    let name = String::from_utf8_lossy(name);
+    if sel & 1 == 0 {
+        let store_type = (sel & 2 == 2).then_some(0x0002_0000 | u32::from(sel >> 2));
+        let found = sniff(
+            bytes,
+            Hint {
+                name: &name,
+                store_type,
+            },
+        );
+        let _ = whole(bytes, found.kind);
+        let _ = whole(bytes, kind(sel));
+        java_app(bytes, rest.get(..rest.len() - bytes.len()).unwrap_or_default());
+        return;
+    }
+    let saved = names::host_file_name(&name, kind(sel));
+    safe(&saved);
+    assert_eq!(names::host_file_name(&saved, kind(sel)), saved, "saved again as itself");
+    let ext = extension_of(&saved).filter(|e| !e.contains(char::is_whitespace));
+    let own = |e: &str| kind(sel).extensions().iter().any(|k| k.eq_ignore_ascii_case(e));
+    assert!(
+        ext.is_none_or(|e| own(e) || kind(sel) == Kind::Unknown && names::only_data(e)),
+        "{saved:?} ends in what is not its own"
+    );
+    let path = names::zip_path(name.split('/'), &name, kind(sel));
+    path.split('/').for_each(safe);
+    let _ = names::display_name(&name);
+    // the same path twice, and each of the name's pieces as a file beside its folders
+    let mut taken = Taken::default();
+    let mut seen = std::collections::BTreeSet::new();
+    for p in name.split('/').map(names::folder_name).chain([path.clone(), path]) {
+        let free = taken.free(&p);
+        free.split('/').for_each(safe);
+        assert!(seen.insert(free.to_lowercase()), "{free:?} twice");
+    }
+}
+
+/// `jar` as a Java app's, with the descriptor `jad` and without: no more unpacked than is allowed, the icon a PNG no larger
+/// than an icon is.
+fn java_app(jar: &[u8], jad: &[u8]) {
+    const MOST: usize = 100_000;
+    for jad in [None, Some(jad)] {
+        let mut left = MOST;
+        let a = About::read(Some(jar), jad, &mut left);
+        let icon = a.icon.as_ref().map_or(0, |i| i.png.len());
+        assert!(
+            left <= MOST && icon <= ICON_MAX.min(MOST - left),
+            "{icon} bytes of an icon"
+        );
+        assert!(a.icon.is_none_or(|i| i.png.starts_with(b"\x89PNG")));
+        let lines = [a.name, a.vendor, a.version];
+        assert!(lines.iter().flatten().all(|l| !l.trim().is_empty()), "{lines:?}");
+    }
+}
+
+/// A multimedia message (`ngfxe_media::mms`): its headers and parts, and the parts of its parts, within the counts asked
+/// for. The parts hold no more than the message does; taken apart, no more than once each level; in the layout's order,
+/// the same ones.
+pub fn mms(data: &[u8]) {
+    use ngfxe_media::mms;
+    const MOST: usize = 40;
+    let Some(p) = mms::read(data, MOST) else { return };
+    let held: usize = p.parts.iter().map(|p| p.data.len()).sum();
+    assert!(p.parts.len() <= MOST && held <= data.len());
+    let leaves = mms::leaves(&p.parts, MOST);
+    let held: usize = leaves.iter().map(|p| p.data.len()).sum();
+    assert!(leaves.len() <= MOST && held <= data.len());
+    for part in &leaves {
+        let _ = (sniff(&part.data, Hint::name(&part.name)), part.text());
+    }
+    let n = leaves.len();
+    assert_eq!(mms::in_order(leaves).len(), n);
+}
+
+/// A picture's decoders (`ngfxe_media_image`), the selector's low bit the kind: within the limits whatever the file says,
+/// every frame the picture's size, and a GIF's first frame alone the same as its animation's.
+pub fn frames(data: &[u8]) {
+    let limits = Limits {
+        frame_pixels: 1 << 16,
+        file_bytes: 1 << 21,
+        frames: 64,
+    };
+    let (sel, bytes) = pick(data);
+    let kind = if sel & 1 == 0 { Kind::Gif } else { Kind::Wbmp };
+    let Some(Ok(p)) = ngfxe_media_image::picture(kind, bytes, &limits) else {
+        return;
+    };
+    let count = u32::try_from(p.frames.len()).unwrap_or(u32::MAX);
+    assert!(count > 0 && limits.file(p.width, p.height, count), "{count} frames");
+    for f in &p.frames {
+        assert_eq!((f.image.w, f.image.h), (p.width, p.height));
+        assert_eq!(f.image.px.len() as u64, u64::from(p.width) * u64::from(p.height));
+    }
+    if kind == Kind::Gif
+        && let Ok(first) = ngfxe_media_image::gif::decode(bytes, limits.frame_pixels)
+        && !p.frames[0].image.px.is_empty()
+    {
+        // a control extension without a transparent index ends the one before it for a viewer, not for a still
+        let cleared = |a: &[u8; 4], b: &[u8; 4]| a == b || a[3] == 0 || b[3] == 0;
+        assert!(first.px.iter().zip(&p.frames[0].image.px).all(|(a, b)| cleared(a, b)));
+    }
+}
+
+/// The kind a selector's high bits name.
+fn kind(sel: u8) -> Kind {
+    Kind::ALL[usize::from(sel >> 1) % Kind::ALL.len()]
+}
+
+/// What every name written holds to.
+pub(crate) fn safe(name: &str) {
+    assert!(!name.is_empty() && name != "." && name != "..", "{name:?}");
+    assert!(name.chars().all(|c| names::class(c) == Class::Plain), "{name:?}");
+    assert!(!names::reserved(name), "{name:?} is a device's");
+    assert!(!name.ends_with(['.', ' ']) && !name.starts_with(' '), "{name:?}");
+    // a number a batch adds is a few characters past the longest name
+    assert!(
+        name.encode_utf16().count() <= 132 && name.len() <= 212,
+        "{name:?} is too long"
+    );
+}
+
+/// A phone's sector store (`ngfxe_fmt_cnt`): the input as its first block and, past 2 KiB, as slots of a second. The
+/// volume is no larger than the store, and each sector in it is its live copy.
+pub fn cnt(data: &[u8]) {
+    use ngfxe_fmt_cnt::{BLOCK, SECTOR, Store};
+    let mut area = data.to_vec();
+    area.resize(2 * BLOCK, 0xFF);
+    area.copy_within(..4, BLOCK);
+    area.copy_within(2048..4096, BLOCK + 8);
+    let Some(s) = Store::read(&area) else { return };
+    let volume = s.volume();
+    assert!(volume.len() <= area.len());
+    for slot in s.live() {
+        let at = slot.sector as usize * SECTOR;
+        if let Some(v) = volume.get(at..).and_then(|v| v.get(..SECTOR)) {
+            assert_eq!(Some(v), s.bytes(slot));
+        }
+    }
+    for slot in s.dead() {
+        assert!(slot.range().end <= area.len() && s.bytes(&slot).is_some());
+    }
+}
+
+/// A FAT volume (`ngfxe_fmt_fat`): every file within the limits a phone's volume is read with, none giving more than its
+/// size, and all of their places together no more than the volume.
+pub fn fat(data: &[u8]) {
+    use ngfxe_fmt_fat::{Limits, Volume};
+    let Ok(v) = Volume::open(data) else { return };
+    let limits = Limits {
+        entries: MAX_ENTRIES + 1,
+        depth: MAX_DEPTH,
+    };
+    let files = v.files(&limits);
+    assert!(files.len() <= limits.entries);
+    // a last cluster cut short counts as a whole one
+    let held: usize = files.iter().flat_map(|f| &f.runs).map(ExactSizeIterator::len).sum();
+    assert!(held <= 2 * data.len(), "{held} bytes of places in {}", data.len());
+    for f in &files {
+        let n = v.read(f).len();
+        assert!(f.folder.len() <= limits.depth);
+        assert!(f.is_folder() || n <= f.size as usize && (f.short || n == f.size as usize));
+    }
+    let _ = v.label();
+}
+
+/// The image's bytes up to the permanent memory's 64 KiB pages: what [`phone_media`]'s input replaces.
+pub const PAGES: usize = (phone::PAGES_BASE - 0x0100_0000) as usize;
+
+/// A phone's flash image whose permanent memory is the input's, or, after a first byte with its low bit set, whose
+/// sector store is: hostile pages or blocks, as many as it fills, under a real firmware's tables. Every file is listed,
+/// read and placed; the files, their folders and the bytes they give are within what the image holds.
+pub fn phone_media(data: &[u8]) {
+    let (sel, rest) = pick(data);
+    if sel & 1 == 1 {
+        const SECTORS: usize = (phone::SECTORS_BASE - 0x0100_0000) as usize;
+        return image(SECTORS, rest);
+    }
+    image(PAGES, rest);
+    // the input as a set's text
+    let _ = PrebuiltSet::from_tsv(&String::from_utf8_lossy(rest));
+}
+
+/// The phone's image with `data` at offset `at`, read whole.
+fn image(at: usize, data: &[u8]) {
+    static MCU: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let mcu = MCU.get_or_init(phone::mcu);
+    let held = data.len().next_multiple_of(phone::PAGE as usize);
+    let mut die = vec![0xFF; at + held];
+    die[..mcu.len()].copy_from_slice(mcu);
+    die[at..at + data.len()].copy_from_slice(data);
+    let Ok(mut m) = Media::open(&die) else { return };
+    assert!(m.entries().len() + m.folders().len() <= MAX_ENTRIES);
+    let mut bytes = 0;
+    for e in m.entries() {
+        assert!(e.folder.len() <= MAX_DEPTH);
+        if let Ok(b) = m.read(e.id) {
+            assert_eq!(b.len() as u64, e.size);
+            bytes += b.len();
+        }
+        for r in m.extents(e.id) {
+            assert!(r.start >= at && r.end <= die.len());
+        }
+        let _ = (e.log_label(), e.path());
+    }
+    assert!(bytes <= held, "{bytes} bytes of files in {held} bytes of flash");
+    // what is no more, within the same bounds
+    let h = m.history();
+    assert!(h.entries().len() <= 2 * MAX_ENTRIES);
+    let mut bytes = 0;
+    for e in h.entries() {
+        assert!(e.folder.len() <= MAX_DEPTH);
+        let pieces: usize = h.pieces(e.id).iter().map(|p| p.range.len()).sum();
+        assert_eq!((pieces, pieces as u64), (h.read(e.id).map_or(0, <[u8]>::len), e.size));
+        bytes += pieces;
+    }
+    assert!(bytes <= held, "{bytes} bytes of deleted files in {held} bytes of flash");
+    let set = PrebuiltSet::of(&m);
+    assert_eq!(PrebuiltSet::from_tsv(&set.to_tsv()), Some(set.clone()));
+    m.mark(&set);
+    let _ = (m.integrity().to_string(), m.window());
+}
+
+/// How the zip is read back.
+const READ: ngfxe_zip::Rules = ngfxe_zip::Rules {
+    limits: ngfxe_zip::Limits::total(64 << 20),
+    names: ngfxe_zip::Names::Strict,
+    form: ngfxe_zip::Form::Exact,
+};
+
+/// Every kind an export takes.
+const GROUPS: [FileGroup; 8] = [
+    FileGroup::Photos,
+    FileGroup::Pictures,
+    FileGroup::Sounds,
+    FileGroup::Music,
+    FileGroup::Apps,
+    FileGroup::Themes,
+    FileGroup::Messages,
+    FileGroup::Other,
+];
+
+/// A phone's files as the apps follow them (`ngfxe_app_files`): its flash with the input's first half as its permanent
+/// memory, then its second half laid over it as a block that changed, of a phone that runs or not. Whatever was listed is
+/// exported as a zip, which reads back with every path safe and once, and a file that is being written is never in it.
+pub fn files_followed(data: &[u8]) {
+    const BLOCK: usize = ngfxe_app_files::reader::BLOCK;
+    static MCU: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let (sel, rest) = pick(data);
+    let (first, later) = rest.split_at(rest.len() / 2);
+    let mcu = MCU.get_or_init(phone::mcu);
+    let held = first.len().next_multiple_of(BLOCK).max(BLOCK);
+    let mut die = vec![0xFF; PAGES + held];
+    die[..mcu.len()].copy_from_slice(mcu);
+    die[PAGES..PAGES + first.len()].copy_from_slice(first);
+    let (running, followed) = (sel & 1 == 1, sel & 2 == 2);
+    let mut r = Reader::new("");
+    let head = Head {
+        whole: true,
+        running,
+        followed,
+        ..Head::default()
+    };
+    r.flash(head.clone(), die.clone());
+    if sel & 4 == 4 {
+        r.prebuilt(&String::from_utf8_lossy(later));
+    }
+    let mut block = die[PAGES..PAGES + BLOCK].to_vec();
+    let n = later.len().min(BLOCK);
+    block[..n].copy_from_slice(&later[..n]);
+    let at = (PAGES / BLOCK) as u32;
+    let us = u64::from(sel >> 3) * 1_000_000;
+    let changed = Head {
+        whole: false,
+        blocks: vec![at],
+        changed: vec![(at, us)],
+        guest_us: us,
+        ..head
+    };
+    r.flash(changed, block);
+    // a block past the flash is refused in words
+    let mut lost = Reader::new("");
+    lost.flash(
+        Head {
+            blocks: vec![u32::MAX],
+            ..Head::default()
+        },
+        later.to_vec(),
+    );
+    assert!(lost.state() == FilesState::Failed && lost.error().is_some());
+    exported(&r);
+}
+
+/// Everything `r` lists exported as a zip, and read back.
+fn exported(r: &Reader) {
+    let view = r.view();
+    assert_eq!(view.files.len(), r.rows().len());
+    // the Java apps: each of their files in one of them, and the icons there are
+    let of_apps: Vec<&String> = view.apps.iter().flat_map(|a| &a.files).collect();
+    let own: std::collections::BTreeSet<&String> = of_apps.iter().copied().collect();
+    let grouped = view.files.iter().filter(|f| f.group == FileGroup::Apps);
+    assert_eq!((own.len(), grouped.clone().count()), (of_apps.len(), of_apps.len()));
+    assert!(grouped.clone().all(|f| own.contains(&f.view.id)));
+    for i in view.apps.iter().filter_map(|a| a.icon.as_ref()) {
+        assert!(r.bytes(&i.id, None).is_ok_and(|(b, _)| b.len() as u64 == i.size));
+    }
+    let mut b = Batch::export(r, "", &GROUPS, true, None, &ngfxe_app_files::About::default());
+    safe(&b.name);
+    let (mut zip, mut out, mut files) = (ZipOut::new(), Vec::new(), 0);
+    loop {
+        let (path, bytes, time) = match b.next(r) {
+            Next::File(i, d) => {
+                assert!(r.row(&i.id).is_some_and(|row| row.settled), "taken before it is whole");
+                (i.path, d.to_vec(), i.time)
+            }
+            Next::Made(m) => (m.path, m.bytes, None),
+            Next::Waiting => {
+                b.give_up(r);
+                continue;
+            }
+            Next::Done => break,
+        };
+        path.split('/').for_each(safe);
+        out.extend(zip.file(&path, &bytes, time.as_ref()).expect("within a zip"));
+        out.extend(bytes);
+        files += 1;
+    }
+    out.extend(zip.finish().expect("within a zip"));
+    let read = ngfxe_zip::members(&out, &READ).expect("its own zip");
+    let names: std::collections::BTreeSet<String> = read.iter().map(|(n, _)| n.to_lowercase()).collect();
+    assert_eq!((read.len(), names.len()), (files, files), "each path once");
+}

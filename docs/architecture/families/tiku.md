@@ -10,9 +10,15 @@ costs to emulate is [hardware coverage](../hardware-coverage.md).
 The family is being brought up. Its products crate `ngfxe-products-tiku` (the 6230, `RH-12`, with three boards and the
 library's eleven builds, each `Bringup`), its node crate `ngfxe-node-tiku`, its block crates `ngfxe-ip-tiku` and
 `ngfxe-ip-wd2`, and the assembly's feature `tiku`, which no default bundle turns on. The node runs the 6230's own
-firmware to its idle screen, both DSPs on their own code, and plays its tones; the radio, the cable and the memory card
-are not modelled ([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-tiku/README.md)). A phone after the
+firmware to its idle screen, both DSPs on their own code, plays its tones, and camps, calls and sends and receives short
+messages on the virtual network; packet data, the cable and the memory card are not modelled
+([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-tiku/README.md)). A phone after the
 6230 is data where its die, its parts and its lay procedure are the 6230's.
+
+In the apps the family is offered apart, marked *Early*: the browser loads its own two modules (`ngfxe_web_machine_tiku`,
+`ngfxe_web_factory_tiku`) only on a page that offers it (the flag `models.early`) and holds or makes one of its phones;
+the desktop app has it when built with `--features tiku` ([the apps](../apps.md#the-web-app)). Both build a phone's
+image from a person's own package by its first boot, and keep the NAND beside the NOR, the image's and each phone's.
 
 ## The boot, stage by stage
 

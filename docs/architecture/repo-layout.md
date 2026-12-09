@@ -68,6 +68,7 @@ fixtures' ZipCrypto step, and `ngfxe-c55x-ref`, the Lead3's independent referenc
 | `ngfxe-bytes` | the byte sources (`ReadAt`, `Source`), a source read whole, borrowed or copied (`read_whole`), and a byte stream read once, in order (`ByteStream`); big- and little-endian reads at an offset, in an order chosen at run time too (`endian::Order`, `Words`), and a cursor over a slice (`endian::Cursor`); hexadecimal read and written (`hex`: `digit`, `unhex`, `unhex_lower`, `unhex_vec`, `is_lower_hex`, `Hex`, `HexUpper`, `HexSpaced`, `HexSpacedUpper`); Base64 read and written (`base64`, `unbase64`); percent-encoding (`percent`: `encode`, `decode_strict`, `decode_lenient`, `decode_form`); the C runtime's number syntax (`cnum`, which `ngfxe-emu-spec` re-exports) |
 | `ngfxe-digest` | CRC-32 and one step of its table (`crc32`, `Crc32`, `crc::crc32_step`), CRC-16/X.25 (`crc::crc16_x25`) and the phone's file CRC, which is the FileManager's (`crc::fman16`); Adler-32 (`sum::adler32`) and the MCU checksum's halfword sum (`sum::be16_sum`); FNV-1a (`fnv`) and the emulator's named folds (`fold`); MD5, SHA-1, SHA-256 and their HMAC (`md5`, `sha1`, `sha256`, `sha256_hex`, `hmac_sha1`, `hmac_sha256`); SplitMix64 (`mix`); a program's identity (`CodeId`); `ngfxe-bytes`' hexadecimal and Base64, re-exported |
 | `ngfxe-jpeg` | what the baseline JPEG encoders share, from [ITU-T T.81](https://www.w3.org/Graphics/JPEG/itu-t81.pdf): the zig-zag order, Annex K's tables, Annex C's Huffman codes, a bit writer that stuffs `FF` bytes and a block's entropy coding (`put_block`); and the [IJG](https://ijg.org)'s quality scale |
+| `ngfxe-media` | a file's kind from its bytes (`sniff`, `Kind`), whether it is whole (`whole`), picture and MIDI headers (`header`), a JAR's manifest and a JAD (`manifest`), names safe on every computer (`names::host_file_name`, `folder_name`, `zip_path`, `Taken`) and the one classification behind them (`names::class`, `reserved`, `runs`), a decoder's limits (`Limits`) |
 | `ngfxe-zip` | ZIP archives: one bounded reader on a caller's limits and name rule, one writer that stores or deflates when smaller, stamped with a caller's MS-DOS time |
 | `ngfxe-net-vocab` | the network's words both the machine and its hosts keep: the `--net` options' choices and their names (`net_options`: `Internet`, `Content`, `FarSpeech`, `SpeechCodec`, `PdchCoding`, `SettingsFormat`), the relay's rules, limits and failures' words (`relay`: `refusal`, `Proto`, `LINKS_MAX`, `OCTETS_MAX`, `CHUNK_MAX`, `Failure`), a page's bound (`internet::PAGE_MAX`), the push-to-talk link's version, frame types and longest frame (`poc`), the hosted gateway's routes and wire versions (`gateway`); taken through `ngfxe-emu-core` or `ngfxe-emu-proto` ([public paths](#public-paths)) |
 | `ngfxe-host` | the civil calendar (`clock`: `civil`, `unix_of`, `days_from_civil`, `civil_from_days`, `unix_now`, `Utc`); the roots, one reader a variable (`roots`: `ENV`, `read_env`, `Root`, `resolve`, `repository`, `cache`, `jobs`, `flag`, `require_inputs`); the files (`files`: `write_atomic`, `sibling`, `under`, `inside_git_tree`); a URL's authority (`url::Authority`); the exit codes (`exit`); the WAV writer and reader, the PNG writer and the picture decoder (`wav`, `png`, `image`); the built-in sounds' folder (`sounds`, a sound read and decoded behind the `sounds` feature) |
@@ -116,7 +117,7 @@ items by these paths:
 | [`.config/`](../../.config/) | nextest's profiles (`nextest.toml`) |
 | [`.gitattributes`](../../.gitattributes) | line endings (LF) and binaries |
 | [`.githooks/`](../../.githooks/) | the pre-commit hook (the guard, SPDX, size and citations over the staged files, Prettier over the staged web files; fmt) and the pre-push hook (the guard over the commits pushed); `cargo xtask hooks` installs them |
-| [`.github/`](../../.github/) | the workflows: check; dev (each build of main to dev); release (a `v*` tag to prod, with the GitHub Release); images (the registry's images); bump (a submodule's push taken onto main); each action pinned by commit, every job off unless `vars.NGFXE_ACTIONS == 'on'` (a publishing one also `vars.NGFXE_PUBLISH`); their composite actions and scripts; `cargo xtask deploy check` holds them; the takedown request form (`ISSUE_TEMPLATE/takedown.yml`) for the hosted site's registry of firmware images |
+| [`.github/`](../../.github/) | the workflows: check; dev (each build of main to dev); release (a `v*` tag to prod, with the GitHub Release); images (the registry's images); bump (a submodule's push taken onto main); each action pinned by commit, every job off unless `vars.NGFXE_ACTIONS == 'on'` (a publishing one also `vars.NGFXE_PUBLISH`); their composite actions and scripts; `cargo xtask deploy check` holds them; the issue forms (`ISSUE_TEMPLATE/`: a problem report, a rule-breaking post, and the takedown request for the hosted site's registry of firmware images); the support and conduct notes (`SUPPORT.md`, `CODE_OF_CONDUCT.md`) |
 | [`.gitignore`](../../.gitignore) | keeps firmware, device data, build outputs and secrets out of `git status` (the guard is the real defence) |
 | [`.gitmodules`](../../.gitmodules) | the assets' submodule, under `modules/` |
 | [`.node-version`](../../.node-version) | Node's pin: the workflows' setup reads it, and the local stack's image is held to it |
@@ -147,7 +148,7 @@ items by these paths:
 | [`repo-policy.toml`](../../repo-policy.toml) | the data behind the repository's own checks: layers, size zones, SPDX, product names, unsafe, the guard |
 | [`rust-toolchain.toml`](../../rust-toolchain.toml) | the pinned toolchain (Rust 1.97.1 and its targets) |
 | [`rustfmt.toml`](../../rustfmt.toml) | rustfmt's settings (`cargo xtask fmt`) |
-| [`schemas/`](../../schemas/) | the JSON Schemas of what ngfxe publishes for others to read: a registry's index (`ngfxe.registry/1`), with an example, and a skin package's manifest (`ngfxe.skin/5`) |
+| [`schemas/`](../../schemas/) | the JSON Schemas of what ngfxe publishes for others to read: a registry's index (`ngfxe.registry/1`), with an example, a skin package's manifest (`ngfxe.skin/5`), and a phone's file as the command lines print it (`ngfxe.files.entry/1`) |
 | [`src/`](../../src/) | the source code by product (below) |
 | [`tests/`](../../tests/) | `ngfxe-tests`: the trials across crates or with firmware, the goldens, the scenarios (below) |
 | [`tools/`](../../tools/) | the developer kits, never shipped, and `cargo xtask` (below) |
@@ -164,7 +165,7 @@ items by these paths:
 | [`architecture/`](../../docs/architecture/) | the architecture: the overview, the deep pages, this map |
 | [`decisions.md`](../../docs/decisions.md) | the decisions in force, with the rules the checks name |
 | [`formats/`](../../docs/formats/) | the file formats others read or write |
-| [`guide/`](../../docs/guide/) | running ngfxe, hosting it, adding a phone, a processor or a skin, releasing it |
+| [`guide/`](../../docs/guide/) | running ngfxe, a phone's files, hosting it, adding a phone, a processor or a skin, releasing it |
 | [`images/`](../../docs/images/) | the pictures the pages show |
 | [`reference/`](../../docs/reference/) | the phones, the known limitations, the generated flag references and the gate's environment |
 <!-- @generated end docs -->
@@ -283,7 +284,7 @@ every command ([xtask's README](../../tools/xtask/README.md)).
 | [`publish/`](../../deploy/publish/) | the publish step: its guard (`guard.mjs`: a release only from its own tag's run, a build of main only from main's), the gateway's push (`gateway.sh`) and the pinned tools it runs (`tool.sh`, from `tools.toml`) |
 | [`release/`](../../deploy/release/) | the release's app guard (`dev-build.mjs`): the run of dev's that built and deployed this commit's app, its build still kept, or the release stops at its plan and says the way through; its tests over fixtures in the API's shape |
 | [`tools.toml`](../../deploy/tools.toml) | the tools `cargo xtask deploy check` runs (helm, kubeconform, actionlint, shellcheck) by SHA-256, each at least 7 days old; below them, the pins other files spell out (`[binaryen]`, the web build's; `[gate]`, the gate's own tools), each file held to its row by xtask's tests |
-| [`workers/`](../../deploy/workers/) | the Cloudflare Workers that serve the app and the site: the pinned deploy tool (`wrangler`), each Worker's configuration (`app/`, `site/`), the app's script (`app/worker.mjs`: the registry's images at `/images/`, reached as the page is -- behind a gated environment's access code -- unless `env.json` names their own host) and the site's headers |
+| [`workers/`](../../deploy/workers/) | the Cloudflare Workers that serve the app and the site: the pinned deploy tool (`wrangler`), each Worker's configuration (`app/`, `site/`), the app's script (`app/worker.mjs`: the registry's images at `/images/`, for a page from before both environments read them from files.ngfxe.com) and the site's headers |
 <!-- @generated end deploy -->
 
 ### What never goes in the tree
@@ -300,16 +301,17 @@ files compiled in across packages.
 <!-- @generated begin layers: `cargo xtask gen crates` -->
 | Layer | May depend on | Its crates |
 |---|---|---|
-| `base` | — | `ngfxe-bytes`, `ngfxe-digest`, `ngfxe-jpeg`, `ngfxe-net-vocab`, `ngfxe-signing`, `ngfxe-sounds`, `ngfxe-zip` |
+| `base` | — | `ngfxe-bytes`, `ngfxe-digest`, `ngfxe-jpeg`, `ngfxe-media-image`, `ngfxe-media`, `ngfxe-net-vocab`, `ngfxe-signing`, `ngfxe-sounds`, `ngfxe-zip` |
 | `wire` | `base` | `ngfxe-mdi`, `ngfxe-pc`, `ngfxe-phonet` |
 | `isa` | `base` | `ngfxe-c55x-deltas`, `ngfxe-isa-arm`, `ngfxe-isa-c55x` |
 | `soc-leaf` | `base` | `ngfxe-regs` |
 | `catalog` | `base`, `host-services`; reached only from `dev` | `ngfxe-catalog-facts` |
 | `fw-foundation` | `base`, `isa` | `ngfxe-fw-codec`, `ngfxe-fw-core`, `ngfxe-fw-crypt`, `ngfxe-fw-kb` |
-| `fw-formats` | `base`, `fw-foundation` | `ngfxe-fmt-archive`, `ngfxe-fmt-dp`, `ngfxe-fmt-installer`, `ngfxe-fmt-phoenix`, `ngfxe-fmt-pm`, `ngfxe-fmt-ppm`, `ngfxe-fmt-symbian` |
+| `fw-formats` | `base`, `fw-foundation` | `ngfxe-fmt-archive`, `ngfxe-fmt-cnt`, `ngfxe-fmt-dp`, `ngfxe-fmt-fat`, `ngfxe-fmt-installer`, `ngfxe-fmt-phoenix`, `ngfxe-fmt-pm`, `ngfxe-fmt-ppm`, `ngfxe-fmt-symbian` |
 | `fw-domain` | `base`, `isa`, `fw-foundation` | `ngfxe-fw-mcu`, `ngfxe-fw-write` |
 | `fw-runtime` | `base`, `isa`, `soc-leaf`, `fw-foundation`, `fw-domain` | `ngfxe-fw-analyze`, `ngfxe-fw-census`, `ngfxe-fw-proto`, `ngfxe-fw-vfs` |
-| `fw-facade` | `base`, `fw-foundation`, `fw-formats`, `fw-domain`, `fw-runtime` | `ngfxe-fw-facade` |
+| `fw-media` | `base`, `fw-formats`, `fw-domain` | `ngfxe-fw-media` |
+| `fw-facade` | `base`, `fw-foundation`, `fw-formats`, `fw-domain`, `fw-media`, `fw-runtime` | `ngfxe-fw-facade` |
 | `emu-framework` | `base` | `ngfxe-emu-bus`, `ngfxe-emu-core`, `ngfxe-emu-state-derive`, `ngfxe-emu-state` |
 | `instruments` | `base`, `emu-framework` | `ngfxe-emu-instruments` |
 | `proto` | `base` | `ngfxe-emu-proto` |
@@ -332,11 +334,11 @@ files compiled in across packages.
 | `host-services` | `base` | `ngfxe-host`, `ngfxe-http`, `ngfxe-site-policy`, `ngfxe-update`, `ngfxe-ws` |
 | `fw-host` | `base`, `host-services`, `fw-foundation`, `fw-runtime` | `ngfxe-fw-host` |
 | `host-adapters` | `base`, `wire`, `proto`, `spec`, `descriptors`, `catalogue`, `host-services`, `runtime` | `ngfxe-args`, `ngfxe-host-fetch`, `ngfxe-hostlink`, `ngfxe-images-publish`, `ngfxe-images`, `ngfxe-pc-tcp`, `ngfxe-registry`, `ngfxe-scenarios` |
-| `app-lib` | `base`, `wire`, `proto`, `descriptors`, `catalogue`, `runtime`, `host-services`, `host-adapters`, `fw-domain` | `ngfxe-app-driver`, `ngfxe-app-factory`, `ngfxe-app-model`, `ngfxe-app-proto`, `ngfxe-app-shell`, `ngfxe-content`, `ngfxe-skin` |
-| `apps` | `base`, `isa`, `instruments`, `proto`, `descriptors`, `catalogue`, `runtime`, `host-services`, `host-adapters`, `app-lib`, `fw-foundation`, `fw-domain`, `fw-runtime`, `fw-facade`, `fw-host`; leaves: reached from no crate | `ngfxe-cli`, `ngfxe-desktop`, `ngfxe-fw-cli`, `ngfxe-fw-studio`, `ngfxe-gateway`, `ngfxe-web-factory`, `ngfxe-web-pc`, `ngfxe-web-sounds` |
+| `app-lib` | `base`, `wire`, `proto`, `descriptors`, `catalogue`, `runtime`, `host-services`, `host-adapters`, `fw-domain`, `fw-media` | `ngfxe-app-driver`, `ngfxe-app-factory`, `ngfxe-app-files`, `ngfxe-app-model`, `ngfxe-app-proto`, `ngfxe-app-shell`, `ngfxe-content`, `ngfxe-skin` |
+| `apps` | `base`, `isa`, `instruments`, `proto`, `descriptors`, `catalogue`, `runtime`, `host-services`, `host-adapters`, `app-lib`, `fw-foundation`, `fw-domain`, `fw-runtime`, `fw-facade`, `fw-host`; leaves: reached from no crate | `ngfxe-cli`, `ngfxe-desktop`, `ngfxe-fw-cli`, `ngfxe-fw-studio`, `ngfxe-gateway`, `ngfxe-web-factory`, `ngfxe-web-files`, `ngfxe-web-pc`, `ngfxe-web-preview`, `ngfxe-web-sounds` |
 | `dev` | `*` | `ngfxe-bench`, `ngfxe-c55x-kit`, `ngfxe-c55x-radare`, `ngfxe-c55x-ref`, `ngfxe-device-bench`, `ngfxe-emu-testkit`, `ngfxe-fuzz`, `ngfxe-lab`, `ngfxe-metrics`, `ngfxe-parity`, `ngfxe-sounds-tool`, `ngfxe-testkit`, `ngfxe-tests`, `ngfxe-trial-builds`, `ngfxe-xlat-testkit`, `ngfxe-xlat-web`, `xtask` |
 
-The 49 peer edges — dependencies inside one layer, each listed in `[layers.peers]` with why: `ngfxe-digest -> ngfxe-bytes`, `ngfxe-signing -> ngfxe-digest`, `ngfxe-zip -> ngfxe-bytes`, `ngfxe-zip -> ngfxe-digest`, `ngfxe-images -> ngfxe-registry`, `ngfxe-images-publish -> ngfxe-images`, `ngfxe-images-publish -> ngfxe-registry`, `ngfxe-update -> ngfxe-http`, `ngfxe-update -> ngfxe-host`, `ngfxe-fw-codec -> ngfxe-fw-core`, `ngfxe-fw-kb -> ngfxe-fw-core`, `ngfxe-fw-crypt -> ngfxe-fw-core`, `ngfxe-fw-crypt -> ngfxe-fw-kb`, `ngfxe-fw-write -> ngfxe-fw-mcu`, `ngfxe-emu-bus -> ngfxe-emu-core`, `ngfxe-emu-bus -> ngfxe-emu-state`, `ngfxe-emu-state -> ngfxe-emu-core`, `ngfxe-emu-state -> ngfxe-emu-state-derive`, `ngfxe-dsp-hle-mdi -> ngfxe-dsp`, `ngfxe-mdi -> ngfxe-phonet`, `ngfxe-um -> ngfxe-gsm`, `ngfxe-bts -> ngfxe-gsm`, `ngfxe-bts -> ngfxe-um`, `ngfxe-pc -> ngfxe-phonet`, `ngfxe-vnet -> ngfxe-ipnet`, `ngfxe-ipnet -> ngfxe-transcode`, `ngfxe-parts -> ngfxe-desc`, `ngfxe-emu-session -> ngfxe-emu-script`, `ngfxe-emu-factory -> ngfxe-emu-session`, `ngfxe-app-proto -> ngfxe-app-model`, `ngfxe-app-shell -> ngfxe-app-proto`, `ngfxe-app-shell -> ngfxe-app-model`, `ngfxe-app-shell -> ngfxe-skin`, `ngfxe-app-driver -> ngfxe-app-shell`, `ngfxe-app-driver -> ngfxe-app-proto`, `ngfxe-app-driver -> ngfxe-app-model`, `ngfxe-app-driver -> ngfxe-skin`, `ngfxe-app-driver -> ngfxe-content`, `ngfxe-app-model -> ngfxe-content`, `ngfxe-app-factory -> ngfxe-app-proto`, `ngfxe-app-driver -> ngfxe-app-factory`, `ngfxe-isa-c55x -> ngfxe-c55x-deltas`, `ngfxe-xlat-wasm -> ngfxe-xlat`, `ngfxe-xlat-native -> ngfxe-xlat`, `ngfxe-xlat-c55x -> ngfxe-xlat`, `ngfxe-xlat-arm -> ngfxe-xlat`, `ngfxe-xlat-arm -> ngfxe-xlat-native`, `ngfxe-xlat-c55x -> ngfxe-xlat-native`, `ngfxe-sounds -> ngfxe-digest`.
+The 55 peer edges — dependencies inside one layer, each listed in `[layers.peers]` with why: `ngfxe-digest -> ngfxe-bytes`, `ngfxe-signing -> ngfxe-digest`, `ngfxe-zip -> ngfxe-bytes`, `ngfxe-zip -> ngfxe-digest`, `ngfxe-media -> ngfxe-bytes`, `ngfxe-media -> ngfxe-digest`, `ngfxe-media -> ngfxe-zip`, `ngfxe-media-image -> ngfxe-media`, `ngfxe-images -> ngfxe-registry`, `ngfxe-images-publish -> ngfxe-images`, `ngfxe-images-publish -> ngfxe-registry`, `ngfxe-update -> ngfxe-http`, `ngfxe-update -> ngfxe-host`, `ngfxe-fw-codec -> ngfxe-fw-core`, `ngfxe-fw-kb -> ngfxe-fw-core`, `ngfxe-fw-crypt -> ngfxe-fw-core`, `ngfxe-fw-crypt -> ngfxe-fw-kb`, `ngfxe-fw-write -> ngfxe-fw-mcu`, `ngfxe-emu-bus -> ngfxe-emu-core`, `ngfxe-emu-bus -> ngfxe-emu-state`, `ngfxe-emu-state -> ngfxe-emu-core`, `ngfxe-emu-state -> ngfxe-emu-state-derive`, `ngfxe-dsp-hle-mdi -> ngfxe-dsp`, `ngfxe-mdi -> ngfxe-phonet`, `ngfxe-um -> ngfxe-gsm`, `ngfxe-bts -> ngfxe-gsm`, `ngfxe-bts -> ngfxe-um`, `ngfxe-pc -> ngfxe-phonet`, `ngfxe-vnet -> ngfxe-ipnet`, `ngfxe-ipnet -> ngfxe-transcode`, `ngfxe-parts -> ngfxe-desc`, `ngfxe-emu-session -> ngfxe-emu-script`, `ngfxe-emu-factory -> ngfxe-emu-session`, `ngfxe-app-proto -> ngfxe-app-model`, `ngfxe-app-shell -> ngfxe-app-proto`, `ngfxe-app-shell -> ngfxe-app-model`, `ngfxe-app-shell -> ngfxe-skin`, `ngfxe-app-driver -> ngfxe-app-shell`, `ngfxe-app-driver -> ngfxe-app-proto`, `ngfxe-app-driver -> ngfxe-app-model`, `ngfxe-app-driver -> ngfxe-skin`, `ngfxe-app-driver -> ngfxe-content`, `ngfxe-app-model -> ngfxe-content`, `ngfxe-app-factory -> ngfxe-app-proto`, `ngfxe-app-driver -> ngfxe-app-factory`, `ngfxe-app-files -> ngfxe-app-proto`, `ngfxe-app-driver -> ngfxe-app-files`, `ngfxe-isa-c55x -> ngfxe-c55x-deltas`, `ngfxe-xlat-wasm -> ngfxe-xlat`, `ngfxe-xlat-native -> ngfxe-xlat`, `ngfxe-xlat-c55x -> ngfxe-xlat`, `ngfxe-xlat-arm -> ngfxe-xlat`, `ngfxe-xlat-arm -> ngfxe-xlat-native`, `ngfxe-xlat-c55x -> ngfxe-xlat-native`, `ngfxe-sounds -> ngfxe-digest`.
 
 The 3 listed exceptions — dependencies the layer table, the products rule, the leaves' rule or the tools-track rule refuses today, each until the change that removes it (`[layers.exceptions]`; `check-layers` fails on one with no dependency behind it or that no rule needs):
 
@@ -356,7 +358,7 @@ The 5 forbidden reaches — what a crate must never reach, directly or through a
 | `ngfxe-fw-mcu` | `ngfxe-fw-kb` | the image facts the session and the app shell read reach no knowledge table |
 | `ngfxe-fw-write` | `ngfxe-fw-kb` | the image writer, over the image facts, reaches no knowledge table |
 
-The 3 crates whose direct users are named — only the crates listed with one may depend on it, by a dependency of any kind, narrower than the layers that may reach it (`[layers.users]`; `check-layers` fails on a dependency from a crate not listed, and on a listed crate with no dependency behind it):
+The 4 crates whose direct users are named — only the crates listed with one may depend on it, by a dependency of any kind, narrower than the layers that may reach it (`[layers.users]`; `check-layers` fails on a dependency from a crate not listed, and on a listed crate with no dependency behind it):
 
 | Crate | Why | Direct user | What it takes |
 |---|---|---|---|
@@ -364,12 +366,17 @@ The 3 crates whose direct users are named — only the crates listed with one ma
 |  |  | `ngfxe-fw-studio` | the firmware studio: the request dispatcher, the PM, the dies |
 |  |  | `ngfxe-emu-factory` | the die factory: a build's image laid from its installers (the packages, the sets, the dies, the PM, dct4) |
 |  |  | `ngfxe-tests` | the trials: the tools track's chain and the factory's inputs, through the facade (the packages, dct4, the dies, the sets) |
+| `ngfxe-fw-media` | a phone's files out of its flash image: the one composition of its stores, so its direct users are the surfaces that list them, and none of them reads a store itself | `ngfxe-app-files` | the apps' policy over a phone's files: the browser's files worker, the desktop's files helper and the command line read them through it |
+|  |  | `ngfxe-fw-facade` | the tools' facade: a die's files and stores for the studio and the tools' command line |
+|  |  | `ngfxe-fuzz` | the fuzz harness reads hostile images through it |
+|  |  | `ngfxe-tests` | the trials: a die's files held to its content pack and to the phone's own listing |
 | `ngfxe-host` | the host services touch the host (the host boundary: files, clocks, the console, sound, the camera): their users are named, narrower than the layers that may reach them (the host adapters, the app libraries, the apps, the tools track, the development packages), and their layer's other crates (ngfxe-ws, ngfxe-update) have users of their own | `ngfxe-hostlink` | the host links: a flash image's load, the link's pacing, the RTC's backup cell, a WAV's read, the files' store and their placement |
 |  |  | `ngfxe-cli` | the command line: the console, the exit codes, the sounds, the library and the roots, the files and the git-tree refusal, the placement, the clock |
 |  |  | `ngfxe-tests` | the trials: the console, the library and the roots, the placement, the PNG encoder, the WAV header, the live camera |
 |  |  | `ngfxe-fuzz` | the fuzz harnesses read and write the RTC file through it, and read a camera's picture and the microphone's WAV |
 |  |  | `ngfxe-app-driver` | the session driver and its two cores (the web's worker, the desktop's threads): the Pacer, the PNG encoder, the backup cell's text, the live camera, the sounds, the files' store, the placement |
 |  |  | `ngfxe-app-shell` | the shell's native layer (the desktop's folders): the backup cell's file, the roots, the portable home, the atomic write, a registry's host by the one authority splitter |
+|  |  | `ngfxe-app-files` | the native layer (a batch on a person's disk, the files helper): their own clock, for a file's date and the day |
 |  |  | `ngfxe-app-model` | the one civil calendar (`folder::civil` is the host services' clock's), the RTC file's words, a URL's origin by the one authority splitter, the loopback hosts |
 |  |  | `ngfxe-bench` | its machine's threads placed as the frontends place theirs (the placement and its variable) |
 |  |  | `ngfxe-lab` | the worlds' maker writes a recorded world through the one atomic write; `speed` takes its report's file from the process's environment by the roots' one reading |
@@ -391,7 +398,7 @@ The 0 grants held ahead of a dependency — every other grant of the table has a
 | Grant | Until | Why |
 |---|---|---|
 
-The 9 files a source compiles in from outside its own package — data, by `include_str!`, `include_bytes!` or `include!`: a dependency no manifest names (`[layers.includes]`; `check-layers` fails on one that is not listed, on a row nothing needs, and on any module by `#[path]` from another package, which no row can list):
+The 10 files a source compiles in from outside its own package — data, by `include_str!`, `include_bytes!` or `include!`: a dependency no manifest names (`[layers.includes]`; `check-layers` fails on one that is not listed, on a row nothing needs, and on any module by `#[path]` from another package, which no row can list):
 
 | File | Compiled in by | Why |
 |---|---|---|
@@ -403,6 +410,7 @@ The 9 files a source compiles in from outside its own package — data, by `incl
 | `tests/scenarios/builds.toml` | `tools/testkits/ngfxe-trial-builds/src/lib.rs` | each build's menu set, which the build table gives the trials: one file, the scenario tiers' (their runner reads it at run time) |
 | `rust-toolchain.toml` | `tools/xtask/src/util/workspace.rs` | the toolchain's pin, read once when xtask is built |
 | `src/hosting/apps/ngfxe-gateway/contract.json` | `src/emulator/libs/app/ngfxe-app-model/src/gateway/health.rs` | the gateway's contract, whose refusals' words and wait the app's retry is held to in its tests: one file, the gateway's |
+| `schemas/ngfxe.files.entry-1.schema.json` | `src/emulator/apps/ngfxe-cli/tests/files.rs`, `src/firmware-tools/libs/facade/ngfxe-fw-media/src/json.rs` | the published schema of a phone's file, which what the command lines print is held to: one file, the schema's |
 | `schemas/examples/registry.json` | `src/emulator/libs/host/ngfxe-images/src/listing.rs`, `src/emulator/libs/host/ngfxe-images-publish/src/publish.rs`, `src/emulator/libs/host/ngfxe-registry/src/tests.rs` | the published example index, which the reader reads whole and the writer writes back byte for byte: one file, the schema's |
 <!-- @generated end layers -->
 
@@ -424,12 +432,12 @@ The 9 files a source compiles in from outside its own package — data, by `incl
 | products | `ngfxe-products-*` | `src/emulator/libs/phones/` | `products` | `products-sketches`, `products-tiku`, `products-upp` | — |
 | framework | `ngfxe-emu-core\|ngfxe-emu-bus\|ngfxe-emu-state\|ngfxe-emu-state-derive\|ngfxe-emu-machine\|ngfxe-emu-instruments` | `src/emulator/libs/core/` | — | `emu-bus`, `emu-core`, `emu-instruments`, `emu-machine`, `emu-state-derive`, `emu-state` | — |
 | runtime | `ngfxe-emu-*` | `src/emulator/libs/runtime/` | — | `emu-factory`, `emu-proto`, `emu-script`, `emu-session`, `emu-spec`, `emu-testkit` | `emu-testkit` (group `tools/testkits`): the emulator's test support, never shipped |
-| tools format | `ngfxe-fmt-*` | `src/firmware-tools/libs/formats/` | `fw-formats` | `fmt-archive`, `fmt-dp`, `fmt-installer`, `fmt-phoenix`, `fmt-pm`, `fmt-ppm`, `fmt-symbian` | — |
+| tools format | `ngfxe-fmt-*` | `src/firmware-tools/libs/formats/` | `fw-formats` | `fmt-archive`, `fmt-cnt`, `fmt-dp`, `fmt-fat`, `fmt-installer`, `fmt-phoenix`, `fmt-pm`, `fmt-ppm`, `fmt-symbian` | — |
 | tools foundation | `ngfxe-fw-core\|ngfxe-fw-codec\|ngfxe-fw-kb\|ngfxe-fw-crypt` | `src/firmware-tools/libs/foundation/` | `fw-foundation` | `fw-codec`, `fw-core`, `fw-crypt`, `fw-kb` | — |
 | tools image | `ngfxe-fw-mcu\|ngfxe-fw-write\|ngfxe-fw-analyze\|ngfxe-fw-census` | `src/firmware-tools/libs/image/` | `fw-*` | `fw-analyze`, `fw-census`, `fw-mcu`, `fw-write` | — |
-| tools facade | `ngfxe-fw-facade\|ngfxe-fw-*` | `src/firmware-tools/libs/facade/` | `fw-*` | `fw-cli`, `fw-facade`, `fw-host`, `fw-proto`, `fw-studio`, `fw-vfs` | `fw-cli` (group `src/firmware-tools/apps`, layer `apps`): the tools' command line: a binary; `fw-studio` (group `src/firmware-tools/apps`, layer `apps`): the firmware studio: its core, its desktop program and its web modules |
-| app library | `ngfxe-app-*` | `src/emulator/libs/app/` | `app-lib` | `app-driver`, `app-factory`, `app-model`, `app-proto`, `app-shell` | — |
-| web module | `ngfxe-web-*` | `src/emulator/apps/` | `apps` | `web-factory`, `web-pc`, `web-sounds` | — |
+| tools facade | `ngfxe-fw-facade\|ngfxe-fw-*` | `src/firmware-tools/libs/facade/` | `fw-*` | `fw-cli`, `fw-facade`, `fw-host`, `fw-media`, `fw-proto`, `fw-studio`, `fw-vfs` | `fw-cli` (group `src/firmware-tools/apps`, layer `apps`): the tools' command line: a binary; `fw-studio` (group `src/firmware-tools/apps`, layer `apps`): the firmware studio: its core, its desktop program and its web modules |
+| app library | `ngfxe-app-*` | `src/emulator/libs/app/` | `app-lib` | `app-driver`, `app-factory`, `app-files`, `app-model`, `app-proto`, `app-shell` | — |
+| web module | `ngfxe-web-*` | `src/emulator/apps/` | `apps` | `web-factory`, `web-files`, `web-pc`, `web-preview`, `web-sounds` | `web-preview` (group `src/shared/apps`): the previews' decoders, for the pages of both products |
 <!-- @generated end kinds -->
 
 ### The family index
@@ -441,9 +449,9 @@ written) or listed (no crate).
 | Family | Generation | Product types · in scope | Status | Products crate · products | Feature | Node crates | IP · PMIC · part crates | DSP crates | Factory | Web modules | Docs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `mad` | `dct3` | 40 · 30 | designed | `products-mad` (designed) | — | `node-mad` (designed) | `ip-mad` (designed) | — | — | — | [`src/product-catalog/data/dct3/`](../../src/product-catalog/data/dct3/README.md) |
-| `upp` | `dct4` | 180 · 134 | built | `products-upp` · 5 products | `catalogue/upp`, `assembly/upp` | `node-upp` | `ip-lead3`, `ip-upp`, `part-audio`, `part-camera`, `part-display`, `part-input`, `part-mem`, `part-power`, `part-rf`, `part-sensor`, `part-sim`, `part-trace`, `part-wireless`, `pmic-uem` | `dsp`, `dsp-hle-mdi` | `emu-factory` | `ngfxe_web_core`, `ngfxe_web_core_lle` (`dsp-lle`), `ngfxe_web_factory`, `ngfxe_web_factory_lle` (`dsp-lle`) | [`docs/architecture/families/upp.md`](../../docs/architecture/families/upp.md), [`src/product-catalog/data/dct4/family-upp.md`](../../src/product-catalog/data/dct4/family-upp.md) |
+| `upp` | `dct4` | 180 · 134 | built | `products-upp` · 5 products | `catalogue/upp`, `assembly/upp` | `node-upp` | `ip-lead3`, `ip-upp`, `part-audio`, `part-camera`, `part-display`, `part-input`, `part-mem`, `part-power`, `part-rf`, `part-sensor`, `part-sim`, `part-trace`, `part-wireless`, `pmic-uem` | `dsp`, `dsp-hle-mdi` | `emu-factory` | `ngfxe_web_core`, `ngfxe_web_core_lle` (`dsp-lle`), `ngfxe_web_factory`, `ngfxe_web_factory_lle` (`dsp-lle`), `ngfxe_web_machine_tiku` (`tiku,dsp-lle`), `ngfxe_web_factory_tiku` (`tiku,dsp-lle`) | [`docs/architecture/families/upp.md`](../../docs/architecture/families/upp.md), [`src/product-catalog/data/dct4/family-upp.md`](../../src/product-catalog/data/dct4/family-upp.md) |
 | `wd2` | `dct4` | 14 · 13 | designed | `products-wd2` (designed) | — | `node-wd2` (designed) | `ip-wd2` (designed) | — | — | — | [`src/product-catalog/data/dct4/`](../../src/product-catalog/data/dct4/README.md) |
-| `tiku` | `dct4` | 28 · 19 | built | `products-tiku` · 1 product | `catalogue/tiku`, `assembly/tiku` | `node-tiku` | `ip-lead3`, `ip-tiku`, `ip-upp`, `ip-wd2`, `part-audio`, `part-display`, `part-mem`, `part-power`, `part-sim`, `part-trace`, `part-wireless`, `pmic-uem` | — | `emu-factory` | `ngfxe_web_core`, `ngfxe_web_core_lle` (`dsp-lle`), `ngfxe_web_factory`, `ngfxe_web_factory_lle` (`dsp-lle`) | [`docs/architecture/families/tiku.md`](../../docs/architecture/families/tiku.md), [`src/product-catalog/data/dct4/family-tiku.md`](../../src/product-catalog/data/dct4/family-tiku.md) |
+| `tiku` | `dct4` | 28 · 19 | built | `products-tiku` · 1 product | `catalogue/tiku`, `assembly/tiku` | `node-tiku` | `ip-lead3`, `ip-tiku`, `ip-upp`, `ip-wd2`, `part-audio`, `part-display`, `part-mem`, `part-power`, `part-rf`, `part-sim`, `part-trace`, `part-wireless`, `pmic-uem` | — | `emu-factory` | `ngfxe_web_core`, `ngfxe_web_core_lle` (`dsp-lle`), `ngfxe_web_factory`, `ngfxe_web_factory_lle` (`dsp-lle`), `ngfxe_web_machine_tiku` (`tiku,dsp-lle`), `ngfxe_web_factory_tiku` (`tiku,dsp-lle`) | [`docs/architecture/families/tiku.md`](../../docs/architecture/families/tiku.md), [`src/product-catalog/data/dct4/family-tiku.md`](../../src/product-catalog/data/dct4/family-tiku.md) |
 | `rap` | `bb5` | 199 · 199 | designed | `products-rap` (designed) | — | `node-rap` (designed) | `ip-rap` (designed), `ip-primecell` (designed) | — | — | — | [`src/product-catalog/data/bb5/`](../../src/product-catalog/data/bb5/README.md) |
 | `juno` | `bb5` | 5 · 0 | listed: no crate | — | — | — | — | — | — | — | [`src/product-catalog/data/bb5/`](../../src/product-catalog/data/bb5/README.md) |
 | `sketches` | — | — | not a family of the catalog | `products-sketches` · 7 products | — | — | — | — | — | — | — |
@@ -455,30 +463,32 @@ Every crate: its layer and class (`ns`: `no_std`; `std-h`: std, no host access; 
 proc-macro; `dev`: never shipped), its lines of Rust, its purpose and what it depends on.
 
 <!-- @generated begin crates: `cargo xtask gen crates` -->
-### `src/emulator/apps/` — 5 crates, layer `apps`
+### `src/emulator/apps/` — 6 crates, layer `apps`
 
 The emulator's programs: the command line (`ngfxe`), the desktop app, the browser's modules for the virtual PC, the firmware builds and the sounds; beside them the web app (`ngfxe-app-ui/`, npm `@ngfxe/app-ui`).
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-cli`](../../src/emulator/apps/ngfxe-cli/) | `apps` · app | 8.5k | The ngfxe command line: run, identify, board, factory, library, images, scenario, snapshot, trace, fbus, irda, skin, bridge | app-model, app-shell, args, bytes, catalogue, content, desc, digest, emu-factory, emu-instruments, emu-proto, emu-session, fw-write, host, host-fetch, hostlink, images, images-publish, pc-tcp, scenarios, signing, site-policy, skin; (dev) testkit | `run` 2.8k, `factory` 2.7k |
+| [`ngfxe-cli`](../../src/emulator/apps/ngfxe-cli/) | `apps` · app | 8.5k | The ngfxe command line: run, identify, files, board, factory, library, images, scenario, snapshot, trace, fbus, irda, skin, bridge | app-files, app-model, app-proto, app-shell, args, bytes, catalogue, desc, digest, emu-factory, emu-instruments, emu-proto, emu-session, fw-write, host, host-fetch, hostlink, images, images-publish, media, pc-tcp, scenarios, signing, site-policy, skin; (dev) testkit | `run` 2.8k, `factory` 2.7k |
 | [`ngfxe-desktop`](../../src/emulator/apps/ngfxe-desktop/) | `apps` · app | 2.0k | The desktop app: the web app's React UI in the system's web view (Tauri 2) over the core compiled natively | app-driver, bytes, update; (dev) app-proto; (build) skin | — |
-| [`ngfxe-web-factory`](../../src/emulator/apps/ngfxe-web-factory/) | `apps` · app | 282 | The browser's factory: a person's firmware files identified and built into a flash image, in a separate wasm module | app-factory, emu-factory, emu-session | — |
+| [`ngfxe-web-factory`](../../src/emulator/apps/ngfxe-web-factory/) | `apps` · app | 282 | The browser's factory: a person's firmware files identified and built into a flash image, in a separate wasm module | app-factory, emu-factory, emu-session; (dev) testkit | — |
+| [`ngfxe-web-files`](../../src/emulator/apps/ngfxe-web-files/) | `apps` · app | 273 | The browser's files module: a phone's own files listed, read and zipped in a wasm module and worker of its own | app-files, app-proto | — |
 | [`ngfxe-web-pc`](../../src/emulator/apps/ngfxe-web-pc/) | `apps` · app | 445 | The browser's virtual PC: the install flow and the PC's engines as a wasm module of its own, beside the web core's | app-model | — |
 | [`ngfxe-web-sounds`](../../src/emulator/apps/ngfxe-web-sounds/) | `apps` · app | 75 | The browser's sounds module: the built-in sounds' Opus decoder in a separate wasm module, loaded on a phone's first sound | sounds | — |
 
-### `src/emulator/libs/app/` — 7 crates, layer `app-lib`
+### `src/emulator/libs/app/` — 8 crates, layer `app-lib`
 
 The apps' libraries: the protocol, the host-free model, the shell, the session driver, the factory's answers, the skins and the install plans; beside them the core's TypeScript side (`ngfxe-core/`, npm `@ngfxe/core`).
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-app-driver`](../../src/emulator/libs/app/ngfxe-app-driver/) | `app-lib` · app | 15.9k | The emulator app with its machine: the session driver, and the web worker's and the desktop's cores over the shell | app-factory (opt.), app-model, app-proto, app-shell, content (opt.), digest, emu-factory (opt.), emu-proto, emu-session, host, host-fetch (opt.), hostlink, skin, sounds; (dev) bytes, emu-testkit, testkit | `native` 5.9k, `web` 4.7k, `driver` 3.7k |
+| [`ngfxe-app-driver`](../../src/emulator/libs/app/ngfxe-app-driver/) | `app-lib` · app | 21.2k | The emulator app with its machine: the session driver, and the web worker's and the desktop's cores over the shell | app-factory (opt.), app-files (opt.), app-model, app-proto, app-shell, content (opt.), digest, emu-factory (opt.), emu-proto, emu-session, host, host-fetch (opt.), hostlink, skin, sounds; (dev) bytes, emu-testkit, testkit | `native` 7.6k, `web` 6.7k, `driver` 5.4k |
 | [`ngfxe-app-factory`](../../src/emulator/libs/app/ngfxe-app-factory/) | `app-lib` · std-h | 249 | The factory's answers in the app's protocol for both hosts: a file identified, the variants offered, the factory's table | app-proto, emu-factory | — |
-| [`ngfxe-app-model`](../../src/emulator/libs/app/ngfxe-app-model/) | `app-lib` · std-h | 8.5k | The emulator apps' host-free model: options, configuration, store layout, key map, commands, install flow and flags | bytes, catalogue (opt.), content (opt.), desc (opt.), emu-proto, host, pc (opt.), signing; (dev) digest | `content` 1.2k, `flags` 1.0k, `options` 901 |
-| [`ngfxe-app-proto`](../../src/emulator/libs/app/ngfxe-app-proto/) | `app-lib` · std-h | 7.4k | The emulator apps' page-to-core protocol: commands, events, the library, the phone's face, and its TypeScript | app-model, emu-proto; (dev) testkit | `protocol` 4.6k, `typescript` 858 |
-| [`ngfxe-app-shell`](../../src/emulator/libs/app/ngfxe-app-shell/) | `app-lib` · std-h | 11.6k | The emulator app without a machine: kept phones and images, identification, library cards, launch plans, skins, storage | app-model, app-proto, bytes, catalogue, desc, digest, emu-proto, fw-mcu, fw-write, host (opt.), images (opt.), signing (opt.), skin, zip; (dev) testkit | `native` 3.0k, `web` 1.6k |
-| [`ngfxe-content`](../../src/emulator/libs/app/ngfxe-content/) | `app-lib` · ns | 3.7k | Content for the phone: kinds sniffed from bytes, bounded parsers, the match with a build's content caps, install plans | bytes, desc, digest (opt.), pc, phonet, zip | — |
+| [`ngfxe-app-files`](../../src/emulator/libs/app/ngfxe-app-files/) | `app-lib` · std-h | 2.7k | A phone's own files for the apps: their kinds, when a running phone's file can be taken, saves and Export all content | app-proto, digest, fw-media, host (opt.), media, media-image (opt.), zip; (dev) testkit | — |
+| [`ngfxe-app-model`](../../src/emulator/libs/app/ngfxe-app-model/) | `app-lib` · std-h | 11.4k | The emulator apps' host-free model: options, configuration, store layout, key map, commands, install flow and flags | bytes, catalogue (opt.), content (opt.), desc (opt.), emu-proto, host, media, pc (opt.), signing, site-policy; (dev) digest | `content` 1.7k, `options` 1.5k |
+| [`ngfxe-app-proto`](../../src/emulator/libs/app/ngfxe-app-proto/) | `app-lib` · std-h | 7.4k | The emulator apps' page-to-core protocol: commands, events, the library, the phone's face, and its TypeScript | app-model, emu-proto, media; (dev) testkit | `protocol` 4.6k, `typescript` 858 |
+| [`ngfxe-app-shell`](../../src/emulator/libs/app/ngfxe-app-shell/) | `app-lib` · std-h | 15.7k | The emulator app without a machine: kept phones and images, identification, library cards, launch plans, skins, storage | app-model, app-proto, bytes, catalogue, desc, digest, emu-proto, fw-mcu, fw-write, host (opt.), images (opt.), signing (opt.), skin, zip; (dev) testkit | `native` 3.5k, `skinedit` 2.4k, `web` 2.0k |
+| [`ngfxe-content`](../../src/emulator/libs/app/ngfxe-content/) | `app-lib` · ns | 3.7k | Content for the phone: kinds sniffed from bytes, bounded parsers, the match with a build's content caps, install plans | bytes, desc, digest (opt.), media, pc, phonet, zip | — |
 | [`ngfxe-skin`](../../src/emulator/libs/app/ngfxe-skin/) | `app-lib` · std-h | 19.4k | Phone skins: the ngfxe.skin/5 format and checks, outlines, hit-testing, the .ngfxe-skin zip, and the package-making tools | bytes, digest, zip; (dev) testkit | `v5` 8.6k, `fit` 3.9k, `ring` 2.0k, `convert` 2.0k |
 
 ### `src/emulator/libs/core/` — 6 crates, layers `emu-framework`, `instruments`, `machine`
@@ -544,7 +554,7 @@ Host adapters: options as arguments, host links, the PC on a socket, the registr
 |---|---|---|---|---|---|
 | [`ngfxe-args`](../../src/emulator/libs/host/ngfxe-args/) | `host-adapters` · host | 1.9k | The session options as command-line arguments: ngfxe run's | bytes, emu-proto, emu-spec; (dev) testkit | — |
 | [`ngfxe-host-fetch`](../../src/emulator/libs/host/ngfxe-host-fetch/) | `host-adapters` · host | 3.0k | The internet port's host side: pages fetched over modern TLS for the emulated gateway, the hosted policy, and the relay | emu-proto, host, http; (dev) testkit | — |
-| [`ngfxe-hostlink`](../../src/emulator/libs/host/ngfxe-hostlink/) | `host-adapters` · host | 4.7k | The phone's cable and air to host tools: TCP and WebSocket endpoints, the bridge, link logs, the virtual PC, a frontend loop | bytes, digest, emu-proto, emu-session, host, pc (opt.), phonet, site-policy, ws | `far` 863, `virtual_pc` 692, `bridge` 529, `poc` 499, `frontend` 472 |
+| [`ngfxe-hostlink`](../../src/emulator/libs/host/ngfxe-hostlink/) | `host-adapters` · host | 6.3k | The phone's cable and air to host tools: TCP and WebSocket endpoints, the bridge, link logs, the virtual PC, a frontend loop | digest, emu-proto, emu-session, host, pc (opt.), phonet, site-policy, ws | `far` 798, `bridge` 752 |
 | [`ngfxe-images`](../../src/emulator/libs/host/ngfxe-images/) | `host-adapters` · host | 3.7k | Pre-built dies: the ngfxe.images/1 manifest, gzip and SHA-256 checks, the offer's model, fetching into the die cache | bytes, digest, emu-proto, host, http, registry, signing; (dev) testkit | — |
 | [`ngfxe-images-publish`](../../src/emulator/libs/host/ngfxe-images-publish/) | `host-adapters` · host | 1.6k | Pre-built dies published: a folder ready to upload, and an S3 object store with presigned links; ngfxe-images' publisher side | bytes, digest, host, images, registry; (dev) testkit | — |
 | [`ngfxe-pc-tcp`](../../src/emulator/libs/host/ngfxe-pc-tcp/) | `host-adapters` · host | 682 | A socket shell over ngfxe-pc's engines: the PC on a TCP connection with the wall clock, for --fbus-tcp and --ir-tcp | pc | — |
@@ -559,11 +569,11 @@ The network a phone camps on: GSM's codecs, the radio boundary (Um), the virtual
 |---|---|---|---|---|---|
 | [`ngfxe-bts`](../../src/emulator/libs/network/ngfxe-bts/) | `radio` · ns | 2.6k | LLE mode's burst front end: a BTS scheduler coding every channel onto bursts and decoding the phone's, over a seeded air | digest, emu-core, emu-state, gsm, sounds, um; (dev) testkit | — |
 | [`ngfxe-gsm`](../../src/emulator/libs/network/ngfxe-gsm/) | `radio` · ns | 6.6k | Pure 3GPP codecs: IEs, CSN.1, LAPDm, RR/MM/CC/SMS/GMM/SM, LLC, SNDCP, RLC/MAC, TDMA, 45.003 channel coding, 45.002 bursts | emu-core, emu-state; (dev) testkit | `coding` 3.0k, `lapdm` 660 |
-| [`ngfxe-ipnet`](../../src/emulator/libs/network/ngfxe-ipnet/) | `world` · ns | 13.0k | The operator's IP network behind the GGSN: IPv4, UDP, TCP, DNS, the WAP and HTTP gateway, the MMSC, push-to-talk, the relay | emu-core, emu-state, transcode | `poc` 2.2k, `mms` 2.0k, `inet` 1.8k |
+| [`ngfxe-ipnet`](../../src/emulator/libs/network/ngfxe-ipnet/) | `world` · ns | 13.0k | The operator's IP network behind the GGSN: IPv4, UDP, TCP, DNS, the WAP and HTTP gateway, the MMSC, push-to-talk, the relay | emu-core, emu-state, media, transcode | `poc` 2.2k, `mms` 2.0k, `inet` 1.8k |
 | [`ngfxe-net-vocab`](../../src/emulator/libs/network/ngfxe-net-vocab/) | `base` · ns | 801 | Network words the machine and its hosts share: --net choices, relay rules, internet and push-to-talk limits, routes, bands | — | — |
-| [`ngfxe-transcode`](../../src/emulator/libs/network/ngfxe-transcode/) | `world` · ns | 6.0k | The operator's gateway's content rules: what a 2003 phone's browser gets from today's web | bytes, digest, jpeg | `image` 1.8k, `build` 972 |
+| [`ngfxe-transcode`](../../src/emulator/libs/network/ngfxe-transcode/) | `world` · ns | 6.0k | The operator's gateway's content rules: what a 2003 phone's browser gets from today's web | bytes, digest, jpeg, media-image | `image` 1.8k, `build` 972 |
 | [`ngfxe-um`](../../src/emulator/libs/network/ngfxe-um/) | `radio` · ns | 1.9k | The radio boundary: AirL2; below it AirBurst, the samples' format (IqFormat, Iq), the GMSK burst modem and the level model | digest, emu-core, gsm; (dev) testkit | — |
-| [`ngfxe-vnet`](../../src/emulator/libs/network/ngfxe-vnet/) | `world` · ns | 8.5k | The virtual GSM network: cell, BSC/MSC, SMSC, call control, GPRS, the host script API | bts, bytes, digest, emu-core, emu-state, gsm, ipnet, sounds, um; (dev) device-bench, testkit | `gprs` 2.6k, `ota` 2.0k, `bss` 1.3k |
+| [`ngfxe-vnet`](../../src/emulator/libs/network/ngfxe-vnet/) | `world` · ns | 8.5k | The virtual GSM network: cell, BSC/MSC, SMSC, call control, GPRS, the host script API | bts, bytes, digest, emu-core, emu-state, gsm, ipnet, media, sounds, um; (dev) device-bench, testkit | `gprs` 2.6k, `ota` 2.0k, `bss` 1.3k |
 
 ### `src/emulator/libs/nodes/` — 4 crates, layers `assembly`, `nodes`, `subsystems`
 
@@ -571,8 +581,8 @@ The SoC compositions (one node crate per SoC), the Lead3 DSP subsystem they comp
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-assembly`](../../src/emulator/libs/nodes/ngfxe-assembly/) | `assembly` · ns | 3.1k | Builds a machine from a resolved board: node instances, parts at their attachment points, links | bytes, catalogue, cpu-arm, desc, digest, emu-core, emu-instruments, emu-machine, emu-state, mdi, node-tiku (opt.), node-upp (opt.), part-camera, part-display, part-mem, part-sim (opt.), pmic-uem (opt.), vnet | — |
-| [`ngfxe-node-tiku`](../../src/emulator/libs/nodes/ngfxe-node-tiku/) | `nodes` · ns | 6.0k | The TIKU node: the TIKU line's SoC composition | cpu-arm, cpu-c55x, desc, emu-bus, emu-core, emu-instruments, emu-state, ip-lead3, ip-tiku, ip-upp, ip-wd2, part-audio, part-display, part-mem, part-power, part-sim, part-trace, part-wireless, pmic-uem, subsys-lead3; (dev) products-tiku | `fabric` 793, `build` 746, `node` 653, `devs` 609 |
+| [`ngfxe-assembly`](../../src/emulator/libs/nodes/ngfxe-assembly/) | `assembly` · ns | 3.1k | Builds a machine from a resolved board: node instances, parts at their attachment points, links | bytes, catalogue, cpu-arm, desc, digest, emu-bus, emu-core, emu-instruments, emu-machine, emu-state, mdi, node-tiku (opt.), node-upp (opt.), part-camera, part-display, part-mem, part-sim (opt.), pmic-uem (opt.), vnet | — |
+| [`ngfxe-node-tiku`](../../src/emulator/libs/nodes/ngfxe-node-tiku/) | `nodes` · ns | 8.2k | The TIKU node: the TIKU line's SoC composition | bts, cpu-arm, cpu-c55x, desc, emu-bus, emu-core, emu-instruments, emu-state, gsm, ip-lead3, ip-tiku, ip-upp, ip-wd2, part-audio, part-display, part-mem, part-power, part-rf, part-sim, part-trace, part-wireless, pmic-uem, sounds, subsys-lead3, um; (dev) products-tiku | `build` 1.0k, `fabric` 954 |
 | [`ngfxe-node-upp`](../../src/emulator/libs/nodes/ngfxe-node-upp/) | `nodes` · ns | 25.3k | The UPP node: SoC blocks, companion and attached parts composed statically; nets, power, reset, boot ROM | bts, cpu-arm, cpu-c55x, desc, digest, dsp, dsp-hle-mdi, emu-bus, emu-core, emu-instruments, emu-state, gsm, ip-lead3, ip-upp, isa-arm, mdi, part-audio, part-camera, part-display, part-input, part-mem, part-power, part-rf, part-sensor, part-sim, part-trace, part-wireless, pmic-uem, regs, sounds, subsys-lead3, um, xlat (opt.), xlat-arm (opt.), xlat-c55x (opt.), xlat-native (opt.), xlat-wasm (opt.); (dev) catalogue, device-bench, isa-c55x | `lle` 2.8k |
 | [`ngfxe-subsys-lead3`](../../src/emulator/libs/nodes/ngfxe-subsys-lead3/) | `subsystems` · ns | 3.3k | The Lead3 DSP subsystem as nodes compose it: each DSP an agent on the node's fabric, its shared stores and bank windows | cpu-c55x, emu-bus, emu-core, emu-state, um; (dev) isa-c55x | — |
 
@@ -627,8 +637,8 @@ The wire, sans-IO: Phonet's framing and the PC at the far end of the cable and t
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-pc`](../../src/emulator/libs/wire/ngfxe-pc/) | `wire` · ns | 5.2k | The PC's sans-IO protocol engines: FBUS v2 and Phonet, the IrDA stack with IrOBEX, PC operations as jobs | bytes, digest, phonet | `irda` 2.4k, `fbus` 1.7k, `job` 647 |
-| [`ngfxe-phonet`](../../src/emulator/libs/wire/ngfxe-phonet/) | `wire` · ns | 1.5k | FBUS v2 framing (the codec under the PC's engines), the ISI header, and the Phonet file system's messages | bytes, digest | — |
+| [`ngfxe-pc`](../../src/emulator/libs/wire/ngfxe-pc/) | `wire` · ns | 5.2k | The PC's sans-IO protocol engines: FBUS v2 and Phonet, the IrDA stack with IrOBEX, PC operations as jobs | bytes, digest, media, phonet | `irda` 2.4k, `fbus` 1.7k, `job` 647 |
+| [`ngfxe-phonet`](../../src/emulator/libs/wire/ngfxe-phonet/) | `wire` · ns | 2.9k | FBUS v2 framing (the codec under the PC's engines), the ISI header, and the messages of the phone's services a PC asks: the file system's, the phonebook's, the text messages', the calendar's and the security service's | bytes, digest, media | — |
 
 ### `src/firmware-tools/apps/` — 2 crates, layer `apps`
 
@@ -637,27 +647,30 @@ The firmware tools' programs: the command line (`ngfxe-fw`) and the studio; besi
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
 | [`ngfxe-fw-cli`](../../src/firmware-tools/apps/ngfxe-fw-cli/) | `apps` · app | 3.9k | The firmware-tools command line (identify, extract, decrypt, mcu, pm, fs, die, census) | digest, fw-analyze, fw-census, fw-core, fw-crypt, fw-facade, fw-host, fw-kb, fw-mcu, fw-proto, isa-c55x; (dev) testkit | — |
-| [`ngfxe-fw-studio`](../../src/firmware-tools/apps/ngfxe-fw-studio/) | `apps` · app | 5.1k | The firmware studio: its core, its desktop program (Tauri) and its web modules | bytes (opt.), fw-core (opt.), fw-facade (opt.), fw-host (opt.), fw-proto, update (opt.); (dev) digest, testkit | `model` 2.0k, `backend` 683, `core` 664, `native` 664, `web` 526 |
+| [`ngfxe-fw-studio`](../../src/firmware-tools/apps/ngfxe-fw-studio/) | `apps` · app | 5.1k | The firmware studio: its core, its desktop program (Tauri) and its web modules | bytes (opt.), digest (opt.), fw-core (opt.), fw-facade (opt.), fw-host (opt.), fw-proto, update (opt.); (dev) testkit | `model` 2.0k, `backend` 683, `core` 664, `native` 664, `web` 526 |
 
-### `src/firmware-tools/libs/facade/` — 4 crates, layers `fw-facade`, `fw-host`, `fw-runtime`
+### `src/firmware-tools/libs/facade/` — 5 crates, layers `fw-facade`, `fw-host`, `fw-media`, `fw-runtime`
 
 The tools' facade, the sessions over firmware inputs (the VFS), the studio's protocol and the tools' host services; beside them the studio's client (`ngfxe-fw-studio-client/`, npm `@ngfxe/fw-studio-client`).
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-fw-facade`](../../src/firmware-tools/libs/facade/ngfxe-fw-facade/) | `fw-facade` · std-h | 5.7k | The firmware-tools facade: the default registry, the operations on packages, flash files, PM and dies, and the dispatcher | bytes, digest, fmt-archive, fmt-dp, fmt-installer, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-census, fw-core, fw-crypt, fw-kb, fw-mcu, fw-proto, fw-vfs, fw-write; (dev) testkit | `census` 2.3k, `rpc` 795, `package` 601, `die` 597 |
+| [`ngfxe-fw-facade`](../../src/firmware-tools/libs/facade/ngfxe-fw-facade/) | `fw-facade` · std-h | 7.7k | The firmware-tools facade: the default registry, the operations on packages, flash files, PM and dies, and the dispatcher | bytes, digest, fmt-archive, fmt-cnt, fmt-dp, fmt-fat (opt.), fmt-installer, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-census, fw-core, fw-crypt, fw-kb, fw-mcu, fw-media, fw-proto, fw-vfs, fw-write, media (opt.), zip (opt.); (dev) testkit | `census` 2.3k, `phone` 1.3k, `rpc` 1.1k |
 | [`ngfxe-fw-host`](../../src/firmware-tools/libs/facade/ngfxe-fw-host/) | `fw-host` · host | 892 | The tools' host services over ngfxe-host: files, spill, sinks with the git-tree refusal, the export write, the roots | bytes, fw-core, fw-vfs, host | — |
-| [`ngfxe-fw-proto`](../../src/firmware-tools/libs/facade/ngfxe-fw-proto/) | `fw-runtime` · ns | 2.3k | The tools' serialised forms: DTOs, schemas and events for engine requests and answers, the identify record and the studio | (dev) testkit | — |
-| [`ngfxe-fw-vfs`](../../src/firmware-tools/libs/facade/ngfxe-fw-vfs/) | `fw-runtime` · std-h | 4.6k | Sessions over firmware inputs: node arena, path grammar, views, registry execution, caches, layouts | bytes, digest, fw-codec, fw-core; (dev) testkit | `session` 2.2k, `materialize` 627, `path` 473 |
+| [`ngfxe-fw-media`](../../src/firmware-tools/libs/facade/ngfxe-fw-media/) | `fw-media` · ns | 1.6k | The files of a phone's flash image: its stores found and composed once, for the apps, the studio and the command lines | digest, fmt-cnt, fmt-fat, fmt-pm, fmt-ppm, fw-mcu, media; (dev) testkit | — |
+| [`ngfxe-fw-proto`](../../src/firmware-tools/libs/facade/ngfxe-fw-proto/) | `fw-runtime` · ns | 2.3k | The tools' serialised forms: DTOs, schemas and events for engine requests and answers, the identify record and the studio | media; (dev) testkit | — |
+| [`ngfxe-fw-vfs`](../../src/firmware-tools/libs/facade/ngfxe-fw-vfs/) | `fw-runtime` · std-h | 4.6k | Sessions over firmware inputs: node arena, path grammar, views, registry execution, caches, layouts | bytes, digest, fw-codec, fw-core, media; (dev) testkit | `session` 2.2k, `materialize` 627, `path` 473 |
 
-### `src/firmware-tools/libs/formats/` — 7 crates, layer `fw-formats`
+### `src/firmware-tools/libs/formats/` — 9 crates, layer `fw-formats`
 
 The firmware's container formats, one crate per format family, independent of each other.
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
 | [`ngfxe-fmt-archive`](../../src/firmware-tools/libs/formats/ngfxe-fmt-archive/) | `fw-formats` · ns | 4.4k | General archives: zip, CDMA NFP packages (ZipCrypto), 7z, gzip, RAR, the Internet Archive's upload database | bytes, digest, fw-codec, fw-core, fw-kb; (dev) testkit | `rar` 1.1k, `sevenz` 813, `nfp` 761, `ia_meta` 620, `zip` 518 |
+| [`ngfxe-fmt-cnt`](../../src/firmware-tools/libs/formats/ngfxe-fmt-cnt/) | `fw-formats` · ns | 257 | The sector store a phone lays a FAT volume in: 64 KiB flash blocks of numbered 512-byte sectors, rewritten by appending | bytes; (dev) testkit | — |
 | [`ngfxe-fmt-dp`](../../src/firmware-tools/libs/formats/ngfxe-fmt-dp/) | `fw-formats` · ns | 4.2k | Data packages: .dpc archives, product INIs and variants, Care XML manifests, DCT-3 flash files, profiles, NFP manifests | bytes, digest, fw-codec, fw-core; (dev) testkit | `care` 609, `dpc` 608, `resolve` 574, `xml` 424 |
+| [`ngfxe-fmt-fat`](../../src/firmware-tools/libs/formats/ngfxe-fmt-fat/) | `fw-formats` · ns | 482 | FAT12 and FAT16 volumes as the phones keep them: the files with their long names, times and places, nothing written | bytes; (dev) testkit | — |
 | [`ngfxe-fmt-installer`](../../src/firmware-tools/libs/formats/ngfxe-fmt-installer/) | `fw-formats` · ns | 6.3k | Installer formats: PE and NE overlays, Freeman, zip self-extractors, Wise, InstallShield launchers and cabinets, MS-CAB | bytes, fw-codec, fw-core; (dev) digest, testkit | `isc` 1.6k, `mscf` 1.1k, `freeman` 918 |
 | [`ngfxe-fmt-phoenix`](../../src/firmware-tools/libs/formats/ngfxe-fmt-phoenix/) | `fw-formats` · ns | 4.8k | Nokia flash files: Phoenix TLV containers (.fls/.fia) with records, sums and address spaces, BB5 partitions, DCT-3 FIASCO | bytes, digest, fw-codec, fw-core, fw-kb; (dev) testkit | `bb5` 1.3k, `record` 599, `fiasco` 589, `model` 546, `space` 527, `format` 502 |
 | [`ngfxe-fmt-pm`](../../src/firmware-tools/libs/formats/ngfxe-fmt-pm/) | `fw-formats` · ns | 2.6k | Permanent memory, the privacy boundary: the .pm text, the PMM reader and the FileManager reader | bytes, fw-core; (dev) testkit | — |
@@ -702,7 +715,15 @@ The product catalog's library: its facts read, held to their schema and written 
 |---|---|---|---|---|---|
 | [`ngfxe-catalog-facts`](../../src/product-catalog/libs/facts/ngfxe-catalog-facts/) | `catalog` · host | 7.2k | The product catalog's facts: read, checked against schema 7 and written canonically, with page blocks and picture records | digest, host; (dev) testkit | `schema` 1.3k, `render` 891, `photos` 880, `overview` 809 |
 
-### `src/shared/libs/base/` — 5 crates, layer `base`
+### `src/shared/apps/` — 1 crate, layer `apps`
+
+What both products' pages run: the preview module, the decoders of the pictures a browser has none for.
+
+| Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
+|---|---|---|---|---|---|
+| [`ngfxe-web-preview`](../../src/shared/apps/ngfxe-web-preview/) | `apps` · app | 171 | The pages' preview module: the decoders of the pictures a browser has none for, in a wasm module and worker of their own | media, media-image | — |
+
+### `src/shared/libs/base/` — 7 crates, layer `base`
 
 Leaf libraries every product uses: bytes, digests, signatures, ZIP archives and the JPEG encoders' tables (layer `base`, which every layer may reach).
 
@@ -711,6 +732,8 @@ Leaf libraries every product uses: bytes, digests, signatures, ZIP archives and 
 | [`ngfxe-bytes`](../../src/shared/libs/base/ngfxe-bytes/) | `base` · ns | 2.6k | Byte sources and readers: ReadAt sources, endian reads, hex, Base64, percent-encoding and C number syntax | — | — |
 | [`ngfxe-digest`](../../src/shared/libs/base/ngfxe-digest/) | `base` · ns | 929 | Checksums and hashes both tracks share: FNV-1a and named folds, sums, CRCs, MD5, SHA-1, SHA-256, HMAC, SplitMix64, CodeId | bytes | — |
 | [`ngfxe-jpeg`](../../src/shared/libs/base/ngfxe-jpeg/) | `base` · ns | 511 | What baseline JPEG encoders share: T.81 Annex K's tables, IJG quality scaling, Huffman codes and an FF-stuffing bit writer | — | — |
+| [`ngfxe-media`](../../src/shared/libs/base/ngfxe-media/) | `base` · ns | 5.6k | What phones' files are and how they are named: kinds from bytes, whether a file is whole, safe names, decoders' limits | bytes, digest, zip | `personal` 2.1k, `mms` 937, `kind` 750, `names` 584 |
+| [`ngfxe-media-image`](../../src/shared/libs/base/ngfxe-media-image/) | `base` · ns | 780 | The pictures of old phones that a browser does not decode, or not whole: GIF's frames and WBMP | media | — |
 | [`ngfxe-signing`](../../src/shared/libs/base/ngfxe-signing/) | `base` · std-h | 405 | ngfxe's detached Ed25519 signatures (ngfxe.sig/1), made from a seed and checked against trusted keys, and its public keys | digest | — |
 | [`ngfxe-zip`](../../src/shared/libs/base/ngfxe-zip/) | `base` · ns | 770 | ZIP archives: a reader bounded by the caller's limits, and a writer that gives the same bytes for the same files | bytes, digest | — |
 
@@ -760,7 +783,7 @@ The fuzz harnesses; beside them the cargo-fuzz targets, a workspace of their own
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-fuzz`](../../tools/fuzz/ngfxe-fuzz/) | `dev` · dev | 3.2k | The fuzz harnesses: one per parser family, their synthetic seeds, and the stable fuzz smoke that runs them | app-model, args, bytes, catalogue, content, cpu-arm, desc, digest, emu-core, emu-instruments, emu-proto, emu-script, emu-session, emu-spec, emu-state, fmt-archive, fmt-dp, fmt-installer, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-codec, fw-core, fw-crypt, fw-kb, fw-mcu, fw-vfs, gsm, host, images, ipnet, pc, phonet, registry, skin, testkit, transcode, ws, xlat, xlat-c55x, zip | — |
+| [`ngfxe-fuzz`](../../tools/fuzz/ngfxe-fuzz/) | `dev` · dev | 4.3k | The fuzz harnesses: one per parser family, their synthetic seeds, and the stable fuzz smoke that runs them | app-files, app-model, app-proto, args, bytes, catalogue, content, cpu-arm, desc, digest, emu-core, emu-instruments, emu-proto, emu-script, emu-session, emu-spec, emu-state, fmt-archive, fmt-cnt, fmt-dp, fmt-fat, fmt-installer, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-codec, fw-core, fw-crypt, fw-kb, fw-mcu, fw-media, fw-vfs, gsm, host, hostlink, images, ipnet, media, media-image, pc, phonet, registry, skin, testkit, transcode, ws, xlat, xlat-c55x, zip | `seeds` 1.7k, `net` 521 |
 
 ### `tools/lab/` — 3 crates, layer `dev`
 
@@ -798,7 +821,7 @@ Test support: `ngfxe-testkit` for both tracks, `ngfxe-emu-testkit` for the emula
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-tests`](../../tests/) | `dev` · dev | 7.4k | Trials across crates or with firmware, and their shared library: the build table, a die or its loud skip, the rigs | app-factory, assembly, bts, bytes, c55x-kit, catalogue, cli, content, cpu-c55x, desc, digest, dsp, dsp-hle-mdi, emu-bus, emu-core, emu-factory, emu-instruments, emu-machine, emu-proto, emu-script, emu-session, emu-state, fw-core, fw-facade, fw-host, fw-mcu, host, hostlink, images, images-publish, ip-lead3, ip-upp, isa-c55x, mdi, node-upp, scenarios, site-policy, skin, testkit, trial-builds, vnet; (dev) app-driver, app-model, app-proto, app-shell, args, c55x-ref, cpu-arm, device-bench, emu-spec, emu-testkit, fmt-archive, fmt-dp, fmt-installer, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-analyze, fw-cli, fw-codec, fw-crypt, fw-kb, fw-write, gsm, ip-wd2, ipnet, node-tiku, parity, part-audio, part-display, part-input, part-mem, part-rf, part-wireless, parts, pc, pc-tcp, phonet, pmic-uem, signing, sounds, subsys-lead3, um, xlat, xlat-c55x, xlat-native, xlat-testkit | `analysis` 1.0k |
+| [`ngfxe-tests`](../../tests/) | `dev` · dev | 7.1k + 64.5k tests | Trials across crates or with firmware, and their shared library: the build table, a die or its loud skip, the rigs | app-factory, assembly, bts, bytes, c55x-kit, catalogue, cli, content, cpu-c55x, desc, digest, dsp, dsp-hle-mdi, emu-bus, emu-core, emu-factory, emu-instruments, emu-machine, emu-proto, emu-script, emu-session, emu-state, fw-core, fw-facade, fw-host, fw-mcu, fw-media, host, hostlink, images, images-publish, ip-lead3, ip-upp, isa-c55x, mdi, media, node-upp, scenarios, site-policy, skin, testkit, trial-builds, vnet; (dev) app-driver, app-files, app-model, app-proto, app-shell, args, c55x-ref, cpu-arm, device-bench, emu-spec, emu-testkit, fmt-archive, fmt-dp, fmt-installer, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-analyze, fw-cli, fw-codec, fw-crypt, fw-kb, fw-write, gsm, ip-wd2, ipnet, node-tiku, parity, part-audio, part-display, part-input, part-mem, part-rf, part-wireless, parts, pc, pc-tcp, phonet, pmic-uem, signing, sounds, subsys-lead3, um, xlat, xlat-c55x, xlat-native, xlat-testkit | `analysis` 1.0k |
 | [`xtask`](../../tools/xtask/) | `dev` · dev | 67.7k | The gate and the developer commands of the ngfxe workspace | app-model, bytes, catalog-facts, catalogue, desc, digest, emu-proto, fw-core, fw-kb, host, images, images-publish, registry, signing, site-policy, skin, sounds, testkit, update, ws, zip | `checks` 18.2k, `gen` 12.8k, `ship` 11.4k, `gate` 7.3k |
 <!-- @generated end crates -->
 

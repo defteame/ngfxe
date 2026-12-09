@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The previews' classes for a page's stylesheet: a page that shows one imports this after the kit's styles, so
+   Tailwind generates the classes only the previews use (the layer lint holds every app that imports the package to
+   importing this). */
+@source "./";

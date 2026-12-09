@@ -23,16 +23,21 @@
 //! NE and Freeman installers, WinZip and Wise self-extractors). [`tiku`]: the TIKU/WD2 cipher's slow reference, written
 //! in the plaintext's domain, and TIKU MCU images and WD2 cores around it. And [`die`]: the parts of the synthetic
 //! DCT-4 die the tools' tests share (an MCU image, a language pack, a `.pm`, the runs and the erase areas) and the
-//! family-B installer that carries them — the die itself is assembled by the code under test. [`rar`]: RAR 4 and RAR 5
+//! family-B installer that carries them — the die itself is assembled by the code under test. [`phone`]: a whole flash
+//! image with a person's files on it, with [`fat`] (FAT12 and FAT16 volumes) and [`cnt`] (the sector store the 3220 keeps
+//! one in). [`rar`]: RAR 4 and RAR 5
 //! containers around stored members and literal-only streams under one fixed, hand-built code — no compressor.
 
+pub mod album;
 pub mod bb5;
 pub mod care;
+pub mod cnt;
 pub mod crypt;
 pub mod dct3;
 pub mod deflate;
 pub mod die;
 pub mod dpc;
+pub mod fat;
 pub mod is_chunk;
 pub mod isc;
 pub mod launcher;
@@ -42,6 +47,7 @@ pub mod mszip;
 pub mod pe;
 pub mod pftw;
 pub mod phoenix;
+pub mod phone;
 pub mod pmm;
 pub mod ppm;
 pub mod rar;

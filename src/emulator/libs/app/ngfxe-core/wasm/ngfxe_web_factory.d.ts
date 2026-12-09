@@ -34,7 +34,8 @@ export function variants(build: string, names: string[], files: Uint8Array[]): s
 
 /** What a build returns: the image and its stamp for the page's die cache (`dies/`-relative paths), its SHA-256, and
  *  whether it is byte for byte the build's reference image (or, without a product file, the image pinned in its
- *  place). */
+ *  place). The TIKU factory module also returns the image's other media beside it (`media`: the 6230's NAND,
+ *  `<die id>/r<N>/final.nand`). */
 export interface FactoryBuilt {
   die_rel: string;
   die: Uint8Array;
@@ -42,6 +43,7 @@ export interface FactoryBuilt {
   stamp: Uint8Array;
   sha256: string;
   reference: boolean;
+  media?: { rel: string; bytes: Uint8Array }[];
 }
 
 /** Builds `build`'s image from the files a person gave for it, whole: `files`, each named in `names` (a folder's by its

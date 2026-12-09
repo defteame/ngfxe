@@ -31,7 +31,7 @@ mod speed {
     use std::process::ExitCode;
     use std::time::Instant;
 
-    use ngfxe_app_driver::driver::{FrameHeader, Host, Job, Launch, Next, PageEvent, Persist, Phone};
+    use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone};
     use ngfxe_app_model::command::PhoneCmd;
     use ngfxe_app_model::keymap::KeyMap;
     use ngfxe_app_proto::face::Face;
@@ -54,8 +54,8 @@ mod speed {
         fn frame(&mut self, _header: &FrameHeader, _rgb: &[u8]) {}
         fn pcm(&mut self, _first: u64, _samples: &[i16]) {}
         fn audio_flush(&mut self) {}
-        fn persist(&mut self, _p: &Persist<'_>) -> Result<(), String> {
-            Ok(())
+        fn persist(&mut self, _p: &Persist<'_>) -> Result<Given, String> {
+            Ok(Given::Kept)
         }
         fn job(&mut self, _job: Job) {}
         fn download(&mut self, _name: &str, _bytes: Vec<u8>) {}
@@ -155,6 +155,7 @@ mod speed {
             map: KeyMap::builtin(),
             dir: std::env::temp_dir().join("ngfxe_native_speed").display().to_string(),
             keep: None,
+            as_kept: true,
             replay: None,
             snapshots: Vec::new(),
             sound: false,
@@ -165,8 +166,9 @@ mod speed {
             takes: Vec::new(),
             sounds_kept: 20,
             ota: Vec::new(),
+            ports: ngfxe_app_driver::driver::Ports::default(),
         });
-        let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, [None, None], [None, None], &mut h).ok()?);
+        let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, &mut h).ok()?);
         p.command(PhoneCmd::FullSpeed(true), &mut h);
         Some(timed(from, to, || {
             let _ = matches!(p.step(&mut h), Next::Wait);

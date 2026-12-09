@@ -3,9 +3,12 @@
 //! The tree: the rows flattened from the roots as the user expanded them, each row's view (label, badges, tones), the
 //! open → tree timings and a pending selection, and the state as JSON.
 
-use ngfxe_fw_proto::IntegrityStateDto;
+use ngfxe_fw_proto::{IntegrityStateDto, NodeKindDto, PrivacyDto};
 
 use super::*;
+
+/// What the label of a phone's own data says.
+const OWN_DATA: &str = "The phone's own data: its IMEI, its settings, a person's files";
 
 impl Explorer {
     pub(super) fn flatten(&mut self) {
@@ -24,11 +27,6 @@ impl Explorer {
             return;
         }
         let Some(n) = self.nodes.get(path) else { return };
-        if let Some(d) = n.die.done() {
-            for k in 0..d.regions.len() {
-                rows.push(RowKey::Region(path.to_owned(), k, depth + 1));
-            }
-        }
         match &n.children {
             Fetch::Loading(_) => rows.push(RowKey::Loading(path.to_owned(), depth + 1)),
             Fetch::Failed(_) => rows.push(RowKey::Failed(path.to_owned(), depth + 1)),
@@ -41,6 +39,12 @@ impl Explorer {
                 }
             }
             Fetch::NotAsked => {}
+        }
+        // an image's parts as views first, then its flash as it lies
+        if let Some(d) = n.die.done() {
+            for k in 0..d.regions.len() {
+                rows.push(RowKey::Region(path.to_owned(), k, depth + 1));
+            }
         }
     }
 
@@ -58,12 +62,8 @@ impl Explorer {
                     return Row::default();
                 };
                 let mut badges = Vec::new();
-                if reg.privacy >= ngfxe_fw_proto::PrivacyDto::UnitData {
-                    badges.push(badge(
-                        reg.privacy.name(),
-                        Tone::Privacy,
-                        String::from("Unit data: masked unless revealed"),
-                    ));
+                if reg.privacy >= PrivacyDto::UnitData {
+                    badges.push(badge(reg.privacy.name(), Tone::Privacy, String::from(OWN_DATA)));
                 }
                 Row {
                     kind: RowKind::Region,
@@ -128,8 +128,14 @@ impl Explorer {
         let r = &n.record;
         let mut detail = Vec::new();
         let mut badges = Vec::new();
+        let words = self.view_words(path);
+        if let Some((_, holds)) = &words
+            && !holds.is_empty()
+        {
+            detail.push(holds.clone());
+        }
         if let Some(i) = &r.info {
-            if let Some(f) = &i.format {
+            if let Some(f) = i.format.as_ref().filter(|_| words.is_none()) {
                 detail.push(f.id.clone());
             }
             let tone = match i.outcome {
@@ -156,20 +162,10 @@ impl Explorer {
         if let Some(s) = r.size {
             detail.push(human(s));
         }
-        if r.privacy >= ngfxe_fw_proto::PrivacyDto::UnitData || self.reveal.contains(path) {
-            badges.push(badge(
-                if self.reveal.contains(path) {
-                    "revealed"
-                } else {
-                    r.privacy.name()
-                },
-                Tone::Privacy,
-                String::from(if self.reveal.contains(path) {
-                    "Unit data revealed on this node"
-                } else {
-                    "Privacy class"
-                }),
-            ));
+        // said once for a store of a phone's flash image, not on each thing in it
+        let within = r.kind != NodeKindDto::View && self.image_of(path).is_some();
+        if r.privacy >= PrivacyDto::UnitData && !within {
+            badges.push(badge(r.privacy.name(), Tone::Privacy, String::from(OWN_DATA)));
         }
         if let Some(d) = n.die.done() {
             // what its map is: a whole die, or the MCU image alone
@@ -182,13 +178,13 @@ impl Explorer {
         }
         Row {
             depth,
-            label: r.name.clone(),
+            label: words.as_ref().map_or_else(|| r.name.clone(), |(w, _)| String::from(*w)),
             detail: detail.join(" · "),
             expandable: n.expandable(),
             expanded: self.expanded.contains(path),
             loading: n.info.is_some() || n.children.loading() || n.die.loading(),
             selected: self.selection == Some(Sel::Node(path.to_owned())),
-            view: r.kind == ngfxe_fw_proto::NodeKindDto::View,
+            view: r.kind == NodeKindDto::View,
             badges,
             tip: path.to_owned(),
             ..Row::default()

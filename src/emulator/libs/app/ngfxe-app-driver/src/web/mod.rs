@@ -16,10 +16,10 @@
 //!   (`run::serve_requests`); the phone's commands never wait for them.
 //! - Storage ([`ngfxe_app_shell::web::store`]): OPFS through synchronous access handles, else IndexedDB, else memory
 //!   (Node); a whole file is written at once (a temporary moved over it). The kept die is written whole when a phone
-//!   opens and stays open while it runs; its changed blocks are committed through its journal
-//!   ([`ngfxe_app_shell::journal`]: the folder never mixes two moments) and then written in place, synchronously,
-//!   within the asking task. The keeper writes `rtc.txt` whole once the die's state is committed. IndexedDB puts the
-//!   die whole with its clock in one transaction.
+//!   opens and stays open while it runs; its changed blocks, the SIM card and the clock are committed through its journal
+//!   ([`ngfxe_app_shell::journal`]: the folder never mixes two moments) and the blocks then written in place,
+//!   synchronously, within the asking task; the card and the clock reach their own files when the phone closes, or at the
+//!   next opening. IndexedDB puts the die whole with both in one transaction.
 //! - The display ([`crate::display`]): the LCD drawn into the `OffscreenCanvas` the page transferred, at an integer
 //!   scale, dimmed as the display's light leaves it. Sound goes to the audio worklet's `MessagePort`, also transferred
 //!   here.
@@ -40,6 +40,7 @@ pub mod library;
 mod live;
 mod makers;
 mod owner;
+mod phone_files;
 mod phones;
 mod probe;
 mod relay;
@@ -52,7 +53,7 @@ pub mod skins;
 mod storage;
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
 use js_sys::{Array, ArrayBuffer, Function, Object, Reflect, Uint8Array};
@@ -72,7 +73,7 @@ pub use self::exports::{CoreHandle, factory_revision, machine_behaviour, main, s
 use self::host::{Services, with_phone};
 use self::live::{take_audio_port, to_phone};
 use self::probe::{ProbeRun, start_probe};
-use self::run::{display_blank, kick_keeper, phone_command, schedule, try_download};
+use self::run::{display_blank, kick_keeper, phone_command, schedule, try_download, try_download_parts};
 use crate::driver::Phone;
 use ngfxe_app_shell::web::store::{Store, js_err};
 use ngfxe_app_shell::web::{files, set_timeout};
@@ -133,8 +134,6 @@ pub struct Core {
     pending: Vec<PhoneCmd>,
     /// The running (or opening) phone's lock across the origin's tabs (`owner`): one owner a phone folder.
     owned: Option<owner::Owned>,
-    /// The files the storage refused the keeper, said once each until one is written again (`run::kick_keeper`).
-    refused: BTreeSet<String>,
     keeping: bool,
     /// The keeper's appends (`crate::keeper::keeper_due`): when it last started on some (`Performance::now`, ms), and
     /// whether the next kick writes them regardless of time (a stop, a pause, the page hidden).
@@ -162,6 +161,9 @@ pub struct Core {
     keys: ngfxe_app_shell::keys::Keys,
     /// The live camera the page attached, by name: kept across phones (its live microphone is the services').
     live_camera: Option<String>,
+    /// The phones whose own files are open, by the key they were opened with, each with the port of its files worker
+    /// (`phone_files`).
+    files: BTreeMap<String, MessagePort>,
     /// The phones powered on so far: the PC module knows a new phone by it ([`CoreHandle::pc_ident`]).
     phones: u32,
     /// The installed skin packages ([`skins`]): each face lists those that fit it; those it cannot use, with why.

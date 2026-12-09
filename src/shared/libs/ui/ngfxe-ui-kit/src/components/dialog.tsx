@@ -138,7 +138,7 @@ const dialogLayout = cva("", {
       sections: "gap-0 p-0 phone:p-0 phone:pb-[env(safe-area-inset-bottom,0px)]",
     },
     /** At the window's left, the page beside it seen (the overlay does not dim it). */
-    beside: { false: "", true: "left-4 translate-x-0" },
+    beside: { false: "", true: "left-4" },
     /** Keeps its top where it opened while the body grows (a form whose parts open); on a phone, full height from the
      *  start. */
     grows: {
@@ -146,6 +146,8 @@ const dialogLayout = cva("", {
       true: "mx-auto mt-[max(var(--spacing-pad),8dvh)] mb-auto max-h-[calc(100dvh-max(var(--spacing-pad),8dvh)-var(--spacing-pad)-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] phone:h-full",
     },
   },
+  // at the left: no room shared out on that side (on a phone, the sheet's own place)
+  compoundVariants: [{ beside: true, className: "ml-0" }],
   defaultVariants: { layout: "plain", beside: false, grows: false },
 });
 

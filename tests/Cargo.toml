@@ -40,6 +40,8 @@ ngfxe-cpu-c55x = { workspace = true, features = ["trace", "harness"] }
 ngfxe-c55x-kit.workspace = true
 # content made in code, which the web, desktop and content trials install
 ngfxe-content = { workspace = true, features = ["fixture"] }
+# a JAD's attributes, held equal to the network's and the cover's readers
+ngfxe-media.workspace = true
 ngfxe-dsp.workspace = true
 ngfxe-dsp-hle-mdi.workspace = true
 ngfxe-emu-bus.workspace = true
@@ -61,6 +63,8 @@ ngfxe-bytes.workspace = true
 ngfxe-fw-core.workspace = true
 # the 6230's packages opened from the library's zip; the BB5 corpus walked as host files (spill outside the tree)
 ngfxe-fw-host.workspace = true
+# a phone's files out of its die, held to the phone's own listing
+ngfxe-fw-media.workspace = true
 # the image facts: the DSP's top bank, the chain's MCU answers
 ngfxe-fw-mcu.workspace = true
 # the virtual PC in process (`virtual-pc`, which the web build leaves out)
@@ -173,6 +177,8 @@ regex.workspace = true
 # folders, input and key maps on the boards' faces, phone folders and pre-built images, all natively
 ngfxe-app-driver = { workspace = true, features = ["native"] }
 ngfxe-app-shell = { workspace = true, features = ["native"] }
+# a phone's files as the apps read them from its flash
+ngfxe-app-files.workspace = true
 # the host-link peers the trials drive as the PC
 ngfxe-pc-tcp.workspace = true
 # content installed on tested builds: the install flow and the file system's messages
@@ -236,7 +242,27 @@ harness = false              # the 6230's bring-up die from its own package
 required-features = ["tiku"]
 
 [[test]]
+name = "tiku_radio"
+harness = false              # the 6230 on the virtual network: camp, calls and short messages both ways
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_first_boot"
+harness = false              # the 6230's die by the factory's first boot, and the phone started from it
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_panel"
+harness = false              # the 6230's front panel and lights from its node
+required-features = ["tiku"]
+
+[[test]]
 name = "tiku_media"          # a machine with a NOR and a NAND saves, loads and replays exactly; no firmware
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_idle"
+harness = false              # the 6230's idle gate: the MCU asleep at idle, a snapshot taken asleep
 required-features = ["tiku"]
 
 [[test]]
@@ -368,6 +394,10 @@ name = "factory"
 harness = false  # the factory's inputs and, --ignored, the whole build
 
 [[test]]
+name = "phone_media"
+harness = false      # every build's files out of its die; as the phone lists them, --ignored
+
+[[test]]
 name = "pm_readings"
 harness = false      # against the reference tools' readings
 
@@ -434,6 +464,10 @@ harness = false  # the DSP's AMR codec in the kernel harness against 3GPP TS 26.
 [[test]]
 name = "session_links"
 harness = false        # the link pumps under the audit, and a client of ngfxe run: --ignored
+
+[[test]]
+name = "cable_serial"
+harness = false       # Nokia PC Suite's opening on the cable, and the way back to FBUS: --ignored
 
 [[test]]
 name = "audit_boots"

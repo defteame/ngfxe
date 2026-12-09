@@ -14,10 +14,12 @@ workspace = true
 
 [features]
 # TypeScript for the studio protocol (`cargo xtask gen ts`). Off in every shipped build; this crate's tests turn it on.
-ts = ["dep:ts-rs", "dep:serde_json"]
+ts = ["dep:ts-rs", "dep:serde_json", "ngfxe-media/ts"]
 
 # serde alone (no_std + alloc) types the studio protocol and the identify record; the CLI writes its other documents.
 [dependencies]
+# the kinds of a phone's files
+ngfxe-media = { workspace = true, features = ["serde"] }
 serde = { workspace = true }
 ts-rs = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

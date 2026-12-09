@@ -12,10 +12,11 @@
 //! `tests/fuzz_targets.rs`.
 //!
 //! **Allocations are watched as libFuzzer watches them.** A recording global allocator (`smoke/recorder.rs`, the
-//! smoke's one module with `unsafe`) serves every request unchanged and keeps, per thread, the largest one; a harness
-//! that asks for more than [`ALLOC_LIMIT`] in one request — libFuzzer's default `-malloc_limit_mb`, 2,048 MiB — fails
-//! its trial, even where the operating system would have granted it lazily (Windows commits zeroed memory without
-//! touching it; nothing else would notice). A finding the smoke has made is pinned in [`KNOWN_ALLOCATIONS`] with its
+//! smoke's one module with `unsafe`) serves every request unchanged and keeps, per thread, the largest one and the most
+//! held at once; a harness that asks for more than [`ALLOC_LIMIT`] in one request — libFuzzer's default
+//! `-malloc_limit_mb`, 2,048 MiB — fails its trial, even where the operating system would have granted it lazily (Windows
+//! commits zeroed memory without touching it; nothing else would notice), and so does one that holds more than
+//! [`HELD_LIMIT`] in however many pieces. A finding the smoke has made is pinned in [`KNOWN_ALLOCATIONS`] with its
 //! minimal input, which must still reproduce it: the day a fix lands, the trial says so and the entry goes. A fixed one
 //! stays in [`FIXED_ALLOCATIONS`], its input held to the limit, or to less where the finding was smaller.
 
@@ -29,13 +30,17 @@ use ngfxe_testkit::Rng;
 #[path = "smoke/recorder.rs"]
 mod recorder;
 
-use recorder::largest_since;
+use recorder::asked_by;
 
-/// The largest input the smoke builds.
-const MAX_INPUT: usize = 64 * 1024;
+/// The largest input the smoke builds: the largest seed, with a little room.
+const MAX_INPUT: usize = 320 * 1024;
 
 /// The largest single allocation a harness may request: libFuzzer's default `-malloc_limit_mb` (its `-rss_limit_mb`).
 const ALLOC_LIMIT: usize = 2048 << 20;
+
+/// The most a harness may hold at once: many times what any input needs, and a quarter of what the desktop's files helper
+/// is given.
+const HELD_LIMIT: usize = 256 << 20;
 
 /// An LST1 header declaring one region of 0xFFFF_FFF0 bytes with its bytes present, and none of them: 52 bytes.
 fn lst1_region_bomb() -> Vec<u8> {
@@ -102,12 +107,14 @@ fn tiff_samples_bomb() -> Vec<u8> {
 }
 
 /// A finding of this smoke, pinned: the harness, what it is, a minimal input that must still produce it, and, once
-/// fixed, the most that input may ask for in one request ([`ALLOC_LIMIT`], or less for a finding below it).
+/// fixed, the most that input may ask for in one request ([`ALLOC_LIMIT`], or less for a finding below it) and may hold at
+/// once ([`HELD_LIMIT`], or less).
 struct Known {
     harness: &'static str,
     finding: &'static str,
     input: fn() -> Vec<u8>,
     most: usize,
+    held: usize,
 }
 
 /// The pinned allocation findings.
@@ -122,6 +129,7 @@ const FIXED_ALLOCATIONS: &[Known] = &[
                   chunk at a time)",
         input: lst1_region_bomb,
         most: ALLOC_LIMIT,
+        held: HELD_LIMIT,
     },
     Known {
         harness: "archive",
@@ -130,6 +138,7 @@ const FIXED_ALLOCATIONS: &[Known] = &[
                   by libFuzzer; fixed: a payload longer than the file is refused first)",
         input: ia_meta_payload_bomb,
         most: ALLOC_LIMIT,
+        held: HELD_LIMIT,
     },
     Known {
         harness: "xlat_profile",
@@ -137,6 +146,7 @@ const FIXED_ALLOCATIONS: &[Known] = &[
                   (fixed: bounded by the bytes left)",
         input: xlp3_count_bomb,
         most: 1 << 20,
+        held: HELD_LIMIT,
     },
     Known {
         harness: "skin",
@@ -146,6 +156,24 @@ const FIXED_ALLOCATIONS: &[Known] = &[
                   first)",
         input: tiff_samples_bomb,
         most: ALLOC_LIMIT,
+        held: HELD_LIMIT,
+    },
+    Known {
+        harness: "fat",
+        finding: "ngfxe_fmt_fat kept every folder's whole chain of clusters, one by one: 8,000 folders that name one \
+                  chain held over 2 GiB from under 300 KB of input, in small pieces (fixed: a folder's chain is followed \
+                  when the folder is read, its neighbours joined, and no more clusters in all than the volume has)",
+        input: ngfxe_fuzz::seeds::folders_of_one_chain,
+        most: ALLOC_LIMIT,
+        held: 16 << 20,
+    },
+    Known {
+        harness: "pm",
+        finding: "ngfxe_fmt_pm's scan read a page each time the page table names it, with its findings as texts: an image \
+                  of 128 KiB whose table names one page 500 times held over 450 MiB (fixed: a page is read once)",
+        input: ngfxe_fuzz::seeds::one_page_named_often,
+        most: ALLOC_LIMIT,
+        held: 16 << 20,
     },
 ];
 
@@ -281,7 +309,8 @@ fn known(t: &Target) -> Option<&'static Known> {
 
 fn run_one(t: &Target, data: &[u8], what: &str) -> Result<(), Failed> {
     let mut outcome = Ok(());
-    let largest = largest_since(|| outcome = catch_unwind(AssertUnwindSafe(|| (t.run)(data))));
+    let asked = asked_by(|| outcome = catch_unwind(AssertUnwindSafe(|| (t.run)(data))));
+    let largest = asked.largest;
     if let Err(p) = outcome {
         return Err(format!(
             "{} panicked on {what} ({} bytes, {}…): {}; the input is in {}",
@@ -305,6 +334,18 @@ fn run_one(t: &Target, data: &[u8], what: &str) -> Result<(), Failed> {
         )
         .into());
     }
+    if asked.held > HELD_LIMIT && known(t).is_none() {
+        return Err(format!(
+            "{} held {} bytes at once on {what} ({} bytes, {}…), over {} MiB; the input is in {}",
+            t.name,
+            asked.held,
+            data.len(),
+            head(data),
+            HELD_LIMIT >> 20,
+            keep(t.name, data).display()
+        )
+        .into());
+    }
     Ok(())
 }
 
@@ -315,13 +356,13 @@ fn smoke(t: &'static Target) -> Result<(), Failed> {
     }
     if let Some(k) = known(t) {
         let bomb = (k.input)();
-        let largest = largest_since(|| {
+        let asked = asked_by(|| {
             let _ = catch_unwind(AssertUnwindSafe(|| (t.run)(&bomb)));
         });
-        if largest <= ALLOC_LIMIT {
+        if asked.largest <= ALLOC_LIMIT && asked.held <= HELD_LIMIT {
             return Err(format!(
-                "{}: the pinned finding no longer reproduces (its input's largest allocation is {largest} bytes) -- \
-                 the fix has landed: remove it from KNOWN_ALLOCATIONS: {}",
+                "{}: the pinned finding no longer reproduces ({asked:?}) -- the fix has landed: remove it from \
+                 KNOWN_ALLOCATIONS: {}",
                 t.name, k.finding
             )
             .into());
@@ -329,13 +370,13 @@ fn smoke(t: &'static Target) -> Result<(), Failed> {
     }
     for k in FIXED_ALLOCATIONS.iter().filter(|k| k.harness == t.name) {
         let bomb = (k.input)();
-        let largest = largest_since(|| {
+        let asked = asked_by(|| {
             let _ = catch_unwind(AssertUnwindSafe(|| (t.run)(&bomb)));
         });
-        if largest > k.most {
+        if asked.largest > k.most || asked.held > k.held {
             return Err(format!(
-                "{}: a fixed finding is back (its input's largest allocation is {largest} bytes, over its {}): {}",
-                t.name, k.most, k.finding
+                "{}: a fixed finding is back ({asked:?}, over its {} in one request and {} at once): {}",
+                t.name, k.most, k.held, k.finding
             )
             .into());
         }

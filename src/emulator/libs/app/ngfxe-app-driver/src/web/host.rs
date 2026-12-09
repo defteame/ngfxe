@@ -21,20 +21,48 @@ use super::makers::{compile_us, makings, makings_done};
 use super::run::{kick_keeper, media_type, post_download};
 use super::{Port, Shared, console_error, internet, post_on, relay};
 use crate::display::Screen;
-use crate::driver::{FrameHeader, Host, Job, PcIn, PcOut, Persist, Phone};
-use ngfxe_app_shell::journal::{Commit, Journal};
+use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, PcIn, PcOut, Persist, Phone};
+use crate::refusals::{self, Refusals};
+use ngfxe_app_shell::journal::{Commit, Journal, State, With};
 use ngfxe_app_shell::web::store::{SyncFile, js_err};
 
 /// The running phone's kept files (`library::power`'s `open_kept`): its die, open for its changing blocks, and in OPFS
-/// the journal they are committed through first (`ngfxe_app_shell::journal`: the folder then holds the last state kept
-/// or the new one, never a mix).
+/// the journal they are committed through first, with the SIM card's contents and the clock (`ngfxe_app_shell::journal`:
+/// the folder then holds the last state kept or the new one, never a mix).
 pub(super) struct Kept {
     /// The kept die.
     pub(super) die: SyncFile,
-    /// The journal's two files; none in IndexedDB, whose die is put whole, with its clock, in one transaction.
+    /// The journal's two files; none in IndexedDB, whose die is put whole, with its card and its clock, in one
+    /// transaction.
     pub(super) journal: Option<[SyncFile; 2]>,
     /// What this session committed.
     pub(super) state: Journal,
+    /// IndexedDB: when each state not answered yet was given, seconds since 1970.
+    pub(super) given: VecDeque<i64>,
+}
+
+impl Kept {
+    /// What became of a state IndexedDB was given, once the browser has answered: when it was given, or why it was not
+    /// kept (the storage's words, for the console too).
+    pub(super) fn answered(&mut self) -> Option<Result<i64, String>> {
+        let r = self.die.answered()?;
+        let unix = self.given.pop_front().unwrap_or_default();
+        Some(match r {
+            Ok(()) => Ok(unix),
+            Err(raw) => Err(plain("the kept state", &raw)),
+        })
+    }
+}
+
+/// The browser refused `what` for `raw`: its words to the console, a person's given back.
+pub(super) fn plain(what: &str, raw: &str) -> String {
+    noted(what, raw);
+    refusals::browser(raw).to_owned()
+}
+
+/// The browser's words for a refusal of `what`, to the console: a full storage is no error of the page's.
+pub(super) fn noted(what: &str, raw: &str) {
+    web_sys::console::info_1(&JsValue::from_str(&format!("{what} not written: {raw}")));
 }
 
 /// The display: the page's canvas and what it shows.
@@ -57,9 +85,12 @@ pub(super) struct Services {
     pub(super) audio: Option<MessagePort>,
     /// The sink's number: one more at each port the page attaches (the driver's `Host::audio_sink`; 0 before any).
     pub(super) audio_sink: u32,
-    /// The running phone's kept die and its journal, open (`library::power`'s `open_kept`; its backup domain is written
-    /// whole through the keeper).
+    /// The running phone's kept die and its journal, open (`library::power`'s `open_kept`).
     pub(super) keep: Option<Kept>,
+    /// What the storage refuses of the running phone's other files (its log, a sound): the phone says it.
+    pub(super) refusals: Refusals,
+    /// The running phone's files workers' ports, while its own files are open (`super::phone_files`).
+    pub(super) files: Vec<MessagePort>,
     /// The folder's files waiting for the keeper, in order, numbered as given.
     pub(super) jobs: crate::keeper::Queue,
     /// The display: the canvas the page transferred, and what it shows.
@@ -98,6 +129,8 @@ impl Services {
             audio: None,
             audio_sink: 0,
             keep: None,
+            refusals: Refusals::default(),
+            files: Vec::new(),
             jobs: crate::keeper::Queue::default(),
             display: None,
             mic: None,
@@ -240,47 +273,91 @@ impl Host for Services {
         }
     }
 
-    fn persist(&mut self, p: &Persist<'_>) -> Result<(), String> {
-        // the clock: a whole file through the keeper (`Store::write`: a temporary moved over it), never cut in place,
-        // and never ahead of the die: given once the die's state is committed
-        let clock = Job::Write {
-            path: p.rtc_path.to_owned(),
-            bytes: p.rtc.clone(),
+    fn persist(&mut self, p: &Persist<'_>) -> Result<Given, String> {
+        // a log whose lines were refused is tried again, at the state's pace
+        for path in self.refusals.again() {
+            self.jobs.push(Job::Log {
+                path,
+                lines: Vec::new(),
+            });
+        }
+        let whole = |jobs: &mut crate::keeper::Queue, files: &[With]| {
+            for (path, bytes) in files {
+                jobs.push(Job::Write {
+                    path: path.clone(),
+                    bytes: bytes.clone(),
+                });
+            }
         };
         // a phone with no medium the session can read keeps no die (`library::power`'s `open_kept`)
         if p.die.is_empty() {
-            self.jobs.push(clock);
-            return Ok(());
+            whole(&mut self.jobs, p.with);
+            return Ok(Given::Kept);
         }
+        let refused = |raw: &str| Err(plain("the kept state", raw));
         let Some(k) = self.keep.as_mut() else {
-            return Err("the kept die is not open".to_owned());
+            return refused("the kept die is not open");
         };
-        if k.die.size()? != p.die.len() as u64 {
-            return Err("the kept die is not the size of the phone's memory".to_owned());
+        match k.die.size() {
+            Ok(n) if n == p.die.len() as u64 => {}
+            Ok(_) => return refused("the kept die is not the size of the phone's memory"),
+            Err(e) => return refused(&e),
         }
         let Some(journal) = &k.journal else {
-            // IndexedDB: the die's record, its changed blocks laid in, put whole with the clock — both, or neither
+            // IndexedDB: the die's record, its changed blocks laid in, put whole with the rest: all of it, or none
             for &b in p.blocks {
                 let at = b * crate::driver::BLOCK;
                 let end = (at + crate::driver::BLOCK).min(p.die.len());
-                k.die.write_at(at as u64, &p.die[at..end])?;
+                if let Err(e) = k.die.write_at(at as u64, &p.die[at..end]) {
+                    return refused(&e);
+                }
             }
-            return k.die.put_with(&[(p.rtc_path, &p.rtc)]);
+            let rest: Vec<(&str, &[u8])> = p
+                .with
+                .iter()
+                .chain(p.media)
+                .map(|(path, b)| (path.as_str(), b.as_slice()))
+                .collect();
+            if let Err(e) = k.die.put_with(&rest) {
+                return refused(&e);
+            }
+            k.given.push_back(p.unix);
+            return Ok(Given::Later);
         };
-        // OPFS: the changed blocks committed through the journal, then written into the die in place (a die behind its
-        // committed state is brought up to it by the next commit or opening)
-        match k.state.commit(
-            &k.die,
-            [&journal[0], &journal[1]],
-            p.die,
-            crate::driver::BLOCK,
-            p.blocks,
-        ) {
+        // OPFS: the changed blocks, the card and the clock committed through the journal, then the blocks written into
+        // the die in place (a die behind its committed state is brought up to it by the next commit or opening)
+        let with: Vec<With> = p
+            .with
+            .iter()
+            .map(|(path, b)| (p.within(path).to_owned(), b.clone()))
+            .collect();
+        let state = State {
+            image: p.die,
+            block: crate::driver::BLOCK,
+            changed: p.blocks,
+            with: &with,
+        };
+        match k.state.commit(&k.die, [&journal[0], &journal[1]], &state) {
             Commit::Kept | Commit::KeptBehind(_) => {
-                self.jobs.push(clock);
-                Ok(())
+                // the die's other media are too large for a record: each a whole file through the keeper, after it
+                whole(&mut self.jobs, p.media);
+                Ok(Given::Kept)
             }
-            Commit::NotKept(e) => Err(e),
+            Commit::NotKept(e) => refused(&e),
+        }
+    }
+
+    fn kept_late(&mut self) -> Option<Result<i64, String>> {
+        self.keep.as_mut()?.answered()
+    }
+
+    fn refusal(&mut self) -> Option<String> {
+        self.refusals.look()
+    }
+
+    fn files(&mut self, f: &FilesFeed<'_>) {
+        for port in &self.files {
+            super::phone_files::feed(port, f);
         }
     }
 
@@ -393,7 +470,7 @@ impl Host for Services {
 
     /// The PC module's hook, called with the slice's news: the guest time and step (`BigInt`s), the links the PC holds
     /// (bits: 1 FBUS, 2 IrDA), the phone's bytes on each (`Uint8Array`s), the notes on each (arrays of strings), the
-    /// links a restore re-plugged (bits); it answers `{ fbus, ir, want, lines, busy }` (the PC module's
+    /// links a restore re-plugged (bits), and whether there is a SIM card in the phone; it answers `{ fbus, ir, want, lines, busy }` (the PC module's
     /// `VirtualPc.exchange`). The hook calls nothing of this module: the core is borrowed while it runs.
     fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
         let hook = self.pc_hook.as_ref()?;
@@ -408,6 +485,7 @@ impl Host for Services {
         args.push(&notes(&x.links[0]));
         args.push(&notes(&x.links[1]));
         args.push(&JsValue::from(bits(|l| l.replugged)));
+        args.push(&JsValue::from_bool(x.card));
         let r = match hook.apply(&JsValue::NULL, &args) {
             Ok(r) if r.is_object() => r,
             Ok(_) => return Some(PcOut::default()),

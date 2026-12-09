@@ -9,7 +9,9 @@
 # 2026-09-29 (the sound after the synthesiser: the three `final.nor` rows), 2026-10-08 (the test network's name in
 # the permanent memory: RH-20's two `final.nor` rows and RM-37 03.10's `stageA.nor`) and 2026-12-05 (the network's own
 # name, MACHINE_BEHAVIOUR 31: RH-20 04.08's and RM-37 03.10's `final.nor` and `stageA.nor`, re-recorded with
-# NGFXE_TRIAL_RECORD; 03.10's `final.nor` reads one warning more, 74); pages, records, errors, the other warnings and
+# NGFXE_TRIAL_RECORD; 03.10's `final.nor` reads one warning more, 74). On 2026-12-08 the two RH-20 builds' dies
+# read one error fewer each: their one file in fragments is no longer taken for a record there are several of (E-DUP,
+# where the reference reader leaves the fragment link out). Pages, records, the other errors and warnings and the
 # verdicts as recorded.
 input	pages	records	errors	warnings	text	python
 1100-RH18.pm into dec_0408.bin	103	25	0	7	1c86c2c942b81a1e	same
@@ -66,11 +68,11 @@ A1_6610.pm into dec_0408.bin	103	47	0	0	d15980a409a520c1	same
 A1_7250.pm into dec_0408.bin	103	47	0	0	77753faa11776c1f	same
 N-GAGE.pm into dec_0408.bin	103	56	0	0	5e2eb8258ec6b0e8	same
 N-Gage QD.pm into dec_0408.bin	103	55	0	0	ac291438fc6e86ab	same
-dies:rh20-0408/r3/final.nor	103	2877	101	103	1f6bd31c309ca0db	same
+dies:rh20-0408/r3/final.nor	103	2877	100	103	e7ee4595ee3fb688	same
 dies:rh20-0408/r3/work/pmm.flat	103	61	0	0	f823d5708f9f7704	same
-dies:rh20-0408/r3/work/stageA.nor	103	2844	100	96	829fc9c7d252ccda	same
-dies:rh20-0634/r3/final.nor	103	2464	101	101	6b4079deeebb6d00	pmm-multi-device
-dies:rh20-0634/r3/work/stageA.nor	103	2418	100	100	7a10368d169a8aea	pmm-multi-device
+dies:rh20-0408/r3/work/stageA.nor	103	2844	99	96	726acfcd365fd2fd	same
+dies:rh20-0634/r3/final.nor	103	2464	100	101	57550050958d690f	pmm-multi-device
+dies:rh20-0634/r3/work/stageA.nor	103	2418	99	100	c4b334b089173a6c	pmm-multi-device
 dies:rm37-0310/r3/final.nor	102	1296	100	74	aa855276f1202e30	pmm-multi-device
 dies:rm37-0310/r3/work/stageA.nor	102	1270	98	68	1e1c7fb699f0e18f	pmm-multi-device
 n36big.pm into dec_0408.bin	103	50	0	0	7f72040b7cf15f00	same

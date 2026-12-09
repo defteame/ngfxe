@@ -15,7 +15,8 @@ assembly ([the machine is a library](../../../../../docs/decisions.md#the-machin
   folder saves, the LCD as the canvas shows it, and an unpaced run to a step count.
 - `web` (wasm32): the web core itself, its event loop, the launcher's requests over the shell's storage, imports and
   exports, the canvas, the audio worklet's port and the WebSocket links.
-- `native` (feature `native`): the same driver on the desktop's threads, folders and sound (`cpal`).
+- `native` (feature `native`): the same driver on the desktop's threads, folders and sound (`cpal`), and a phone's files
+  through a helper process ([a phone's files](../../../../../docs/architecture/apps.md#a-phones-files)).
 
 What the driver and `ngfxe run` both do around a slice is `ngfxe-hostlink`'s. The virtual PC is a module of its own
 (`ngfxe-web-pc` in the browser), lent the phone's cable.
@@ -28,7 +29,8 @@ feature `dsp-lle`), which `@ngfxe/core`'s worker loads when a page asks for the 
 ([which runs by default](../../../../../docs/architecture/processors-and-dsp.md#which-runs-by-default)). It checks each
 module's graph (no GUI toolkit, no PC, no LLE mode in the machine module) and its size budget; `npm run preview` serves
 the result. The pre-built images are the worker script's: it fetches and checks them and installs a die through the
-core's `import`. Natively the binary `ngfxe-web-core` only prints what it is.
+core's `import`. Natively the binary `ngfxe-web-core` only prints what it is; with the feature `native` and
+`--files-helper` it is the desktop's files helper, for the tests.
 
 The native tests need the feature: `cargo test -p ngfxe-app-driver --features native`. `examples/native_speed.rs`
 measures the machine's speed natively three ways over the same steps:

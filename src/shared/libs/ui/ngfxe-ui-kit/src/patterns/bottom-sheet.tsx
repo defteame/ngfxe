@@ -67,7 +67,12 @@ function BottomSheet({
     <Surface value={surface}>
       <DrawerPrimitive.Root
         open={open}
-        onOpenChange={(o) => {
+        onOpenChange={(o, why) => {
+          // an Escape a dialog over the sheet took (it prevents its default) closes that dialog alone
+          if (!o && why.reason === "escape-key" && why.event.defaultPrevented) {
+            why.cancel();
+            return;
+          }
           onOpenChange(o);
         }}
         swipeDirection="down"

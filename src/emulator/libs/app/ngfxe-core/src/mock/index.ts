@@ -64,6 +64,8 @@ import type {
   ContentView,
   Event,
   Face,
+  FilesDeleted,
+  FilesSaved,
   FirmwareFile,
   ImageCard,
   ImageTransfer,
@@ -74,6 +76,7 @@ import type {
   KeyBindings,
   KeyVerdict,
   Model,
+  PersonalData,
   PhoneCommand,
   PhoneOptions,
   PhoneState,
@@ -409,6 +412,56 @@ export class MockCore implements NgfxeCore {
     return Promise.reject(new Error("the mock builds no flash image"));
   }
 
+  /** The mock's phones have no flash, so no files of their own: it announces no `phone_files`. */
+  openFiles(key: string): void {
+    const why = "the mock's phones have no files";
+    this.emit({ type: "files", key, state: "failed", source: "kept", prebuilt: false, files: [], error: why });
+  }
+
+  refreshFiles(key: string): void {
+    this.openFiles(key);
+  }
+
+  closeFiles(): void {
+    // nothing is open
+  }
+
+  cancelFiles(): void {
+    // nothing is saved
+  }
+
+  fileBytes(): Promise<Blob> {
+    return Promise.reject(new Error("the mock's phones have no files"));
+  }
+
+  filePicture(): Promise<Blob> {
+    return Promise.reject(new Error("the mock's phones have no files"));
+  }
+
+  saveFiles(): Promise<FilesSaved> {
+    return Promise.reject(new Error("the mock's phones have no files"));
+  }
+
+  exportFiles(): Promise<FilesSaved> {
+    return Promise.reject(new Error("the mock's phones have no files"));
+  }
+
+  readPersonal(): Promise<PersonalData> {
+    return Promise.reject(new Error("the mock's phones hold no personal data"));
+  }
+
+  stopPersonal(): void {
+    // nothing is read
+  }
+
+  deleteFiles(): Promise<FilesDeleted> {
+    return Promise.resolve({ files: 0, error: "the mock's phones have no files" });
+  }
+
+  stopDelete(): void {
+    // nothing is deleted
+  }
+
   cancelBuild(): void {
     // nothing is built
   }
@@ -577,9 +630,9 @@ export class MockCore implements NgfxeCore {
     return d;
   }
 
-  async exportImage(key: string, name: string): Promise<DownloadEvent> {
+  async exportImage(key: string, name: string, snapshot?: string): Promise<DownloadEvent> {
     await this.readyP;
-    if (!this.entries.some((x) => x.key === key)) {
+    if (snapshot === undefined && !this.entries.some((x) => x.key === key)) {
       const text = `Export flash image: ${key} is not in the mock's memory`;
       this.notice(text, true);
       throw new Error(text);
@@ -604,6 +657,10 @@ export class MockCore implements NgfxeCore {
 
   pick(what: PickFor): void {
     this.notTheWebs(`a host's own dialog (${what})`);
+  }
+
+  dropInto(): void {
+    this.notTheWebs("a drop onto a host's window");
   }
 
   openFolder(): void {

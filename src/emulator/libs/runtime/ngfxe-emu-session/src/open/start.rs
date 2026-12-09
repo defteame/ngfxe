@@ -128,10 +128,14 @@ impl Session {
     pub fn open(o: SessionOptions, inputs: SessionInputs) -> Result<Session, OpenError> {
         let o = Box::new(o);
         let mut b = build(&o, &inputs)?;
+        // what a new card holds, before a kept one is laid on it (`header`)
+        let sim_made = b.assembled.machine.nodes().iter().find_map(PhoneIo::sim_card);
         let scn = header(&mut b, &o, &inputs)?;
         let (a, h, pad, keys, fbus) = (b.assembled, b.h, b.pad, b.script_keys, b.fbus_script.cloned());
         let (scene, ident) = (b.l.scene.take(), b.ident.take());
-        Session::start(o, &inputs, (a, ident), h, (pad, keys, fbus, scene), scn)
+        let mut s = Session::start(o, &inputs, (a, ident), h, (pad, keys, fbus, scene), scn)?;
+        s.sim_made = sim_made;
+        Ok(s)
     }
 
     /// Arms the machine's scripts, builds the drivers, restores `--snapshot-in` and makes the session.
@@ -305,6 +309,7 @@ impl Session {
             end_snapshot_step: None,
             end_snapshot_error: None,
             speed: inputs.speed.clone(),
+            sim_made: None,
         };
         // the DR4T header (and a restored run's nothing more) for the frontend's file
         {
@@ -336,7 +341,7 @@ impl Session {
 
 /// The replay log's header: the canonical options; the start media's SHA-256s, the image's first (under its board slot,
 /// `Assembled::image_slot`), then each other medium the frontend gave (`SessionInputs::media`, laid beside it:
-/// [`media`]) in the machine's order; the RTC the machine started from; every host blob's SHA-256; and the machine's
+/// [`media`]) in the machine's order and the kept SIM card's contents ([`media::SIM`]); the RTC the machine started from; every host blob's SHA-256; and the machine's
 /// behaviour number (`behaviour`). The landmark set is a blob either way: a `--signatures` file by its text's SHA-256,
 /// the built-in set the assembly resolved (`builtin`) by its identity (`SetDef::identity`).
 fn replay_header(
@@ -358,6 +363,9 @@ fn replay_header(
         if let Some((s, Ok(b))) = inputs.media.iter().find(|(s, _)| s.0 == slot) {
             start_media.push((s.clone(), sha256(b)));
         }
+    }
+    if let Some((s, Ok(b))) = inputs.media.iter().find(|(s, _)| s.0 == media::SIM) {
+        start_media.push((s.clone(), sha256(b)));
     }
     for (kind, i) in [
         (BlobKind::Ppm, &inputs.ppm),

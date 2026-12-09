@@ -9,6 +9,12 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# The `tiku` family, in bring-up, in no default bundle: a person's own package of a build its procedure makes by name
+# only (the TIKU bring-up lay) identified and built as any other's (`personal`). `ngfxe-app-driver`'s and
+# `ngfxe-web-factory`'s `tiku` turn it on; without it every module builds as it did.
+tiku = ["ngfxe-emu-session/tiku"]
+
 [lints]
 workspace = true
 

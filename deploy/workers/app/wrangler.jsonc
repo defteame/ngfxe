@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // The app's Worker (`wrangler deploy --config <this, copied beside the built site> --name <the environment's Worker>
 // --var MANIFEST:<the environment's pointer>`): the built app in ./site as static files, worker.mjs for /images/* (the
-// registry's images, from the files' bucket) and /clear-data (*Clear all data*'s last step). Never a workers.dev or
-// preview address: the app is reached only at its own host, dev's behind its access code's rule, prod's public.
+// registry's images, from the files' bucket, for a page loaded before the app read them from files.ngfxe.com) and
+// /clear-data (*Clear all data*'s last step). Never a workers.dev or preview address: the app is reached only at its
+// own host, dev's behind its access code's rule, prod's public.
 {
   "main": "./worker.mjs",
   "compatibility_date": "2026-10-01",

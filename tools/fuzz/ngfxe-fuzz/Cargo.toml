@@ -15,13 +15,17 @@ workspace = true
 # Every parser the harnesses drive, and the builders of their seeds. A dev crate, so it may reach anything
 # (repo-policy.toml [layers] dev).
 [dependencies]
+ngfxe-app-files = { workspace = true }   # a phone's files as the apps follow and save them (files_followed)
 ngfxe-app-model = { workspace = true }
+ngfxe-app-proto = { workspace = true }
 ngfxe-args = { workspace = true }
 ngfxe-bytes = { workspace = true }
 ngfxe-content = { workspace = true }
+ngfxe-media = { workspace = true }
+ngfxe-media-image = { workspace = true }
 ngfxe-cpu-arm = { workspace = true }
 ngfxe-desc = { workspace = true }
-ngfxe-digest = { workspace = true }    # each harness's seed stream (FNV-1a of its name)
+ngfxe-digest = { workspace = true }      # each harness's seed stream (FNV-1a of its name)
 # the registered builds' content caps (the content harness)
 ngfxe-catalogue = { workspace = true, features = ["upp"] }
 ngfxe-emu-core = { workspace = true }
@@ -32,6 +36,8 @@ ngfxe-emu-session = { workspace = true }
 ngfxe-emu-spec = { workspace = true }                           # the step-count parser (the session_spec harness)
 ngfxe-emu-state = { workspace = true }
 ngfxe-fmt-archive = { workspace = true, features = ["sevenz"] }
+ngfxe-fmt-cnt = { workspace = true }
+ngfxe-fmt-fat = { workspace = true }
 ngfxe-fmt-dp = { workspace = true }
 ngfxe-fmt-installer = { workspace = true }
 ngfxe-fmt-phoenix = { workspace = true }
@@ -42,6 +48,7 @@ ngfxe-fw-codec = { workspace = true, features = ["lzx"] }       # the LZX decode
 ngfxe-fw-core = { workspace = true }
 ngfxe-fw-crypt = { workspace = true }
 ngfxe-fw-kb = { workspace = true }
+ngfxe-fw-media = { workspace = true, features = ["analysis"] }
 ngfxe-fw-mcu = { workspace = true }
 ngfxe-fw-vfs = { workspace = true }
 ngfxe-gsm = { workspace = true }
@@ -50,6 +57,7 @@ ngfxe-images = { workspace = true }                             # the images har
 ngfxe-registry = { workspace = true }                           # a registry's index and parts (the registry harness)
 ngfxe-ipnet = { workspace = true }                              # the operator's IP network (the ipnet harness)
 ngfxe-pc = { workspace = true }                                 # the PC's readers (pc_link), job outcomes (content)
+ngfxe-hostlink = { workspace = true }                           # a PC tool's first bytes, or a browser's (the link_guard harness)
 ngfxe-ws = { workspace = true }                                 # a WebSocket client's frames (the ws harness)
 ngfxe-phonet = { workspace = true }
 ngfxe-testkit = { workspace = true }

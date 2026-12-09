@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // The web core's storage under stress: the core under Node on the OPFS stand-in (test/opfs.ts: Chrome's rule, one open
-// access handle per file), a phone run at full speed from power-on — its boot writes the session's log slice after
+// access handle per file), a phone run at full speed from power-on — its boot writes the session's logs slice after
 // slice — and meanwhile, round after round: a snapshot saved, the library refreshed (every row identified, the running
 // phone's flash image among them), Export phone instance. It passes when the stand-in refused no access handle (the
 // core never asked for a second handle on a file), no file failed to be written or read, every zip holds the session's
-// log and its flash image, and every snapshot's download came. It also times each snapshot: the command to its notice
-// (the machine's turn) and to its download. Run under `--expose-gc`, it collects garbage every 10 ms, so a request
-// whose file handle the core let go too soon is lost (the stand-in's rule) and the export waiting on it never ends:
-// each is given 60 s. Prints one JSON line; exits 0 when it passed.
+// replay log and its flash image, never the lines it printed, and every snapshot's download came. It also times each
+// snapshot: the command to its notice (the machine's turn) and to its download. Run under `--expose-gc`, it collects
+// garbage every 10 ms, so a request whose file handle the core let go too soon is lost (the stand-in's rule) and the
+// export waiting on it never ends: each is given 60 s. Prints one JSON line; exits 0 when it passed.
 //
 //   node --expose-gc opfs-race.ts --wasm DIR --image FILE [--rounds N]
 
@@ -82,7 +82,7 @@ try {
   const options = model.options.find(([k]) => k === row.key)?.[1] ?? model.defaults;
   await core.open(row.key, { ...options, sound: false, keep_state: true });
   core.command({ cmd: "full_speed", on: true });
-  const zips: { entries: number; log: boolean; die: boolean; ms: number }[] = [];
+  const zips: { entries: number; replay: boolean; log: boolean; die: boolean; ms: number }[] = [];
   const snaps: { taken_ms: number | null; download_ms: number | null }[] = [];
   let steps = 0;
   core.on("status", (s) => {
@@ -105,9 +105,9 @@ try {
       }),
     ];
     core.command({ cmd: "save_snapshot" });
-    // the library, every row identified (the running phone's flash image among them), while the log is written
+    // the library, every row identified (the running phone's flash image among them), while the logs are written
     const refreshed = core.refresh();
-    // Export phone instance while the log is written
+    // Export phone instance while the logs are written
     const t1 = performance.now();
     const z = await Promise.race([
       core.exportPhone(""),
@@ -119,6 +119,7 @@ try {
     const names = zipNames(new Uint8Array(await z.blob.arrayBuffer()));
     zips.push({
       entries: names.length,
+      replay: names.some((n) => n.endsWith("/session.ngrl")),
       log: names.some((n) => n.endsWith("/session.log")),
       die: names.some((n) => n.endsWith("/media/upp.nor")),
       ms: Math.round(performance.now() - t1),
@@ -148,7 +149,7 @@ try {
     tally.refused.length === 0 &&
     tally.lost.length === 0 &&
     errors.length === 0 &&
-    zips.every((z) => z.log && z.die) &&
+    zips.every((z) => z.replay && !z.log && z.die) &&
     snaps.every((s) => s.download_ms !== null);
 } catch (e) {
   result.error = String(e instanceof Error ? (e.stack ?? e.message) : e);

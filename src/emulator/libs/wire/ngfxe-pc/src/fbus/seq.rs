@@ -614,6 +614,39 @@ pub async fn exchange(link: &mut Link, typ: u8, payload: &[u8]) -> Result<Exchan
     Ok(Exchange::from(&m))
 }
 
+/// How long a frame with no answer waits for its ACK, and how often it is sent.
+const ACK_WAIT: (Duration, u32) = (Duration::from_secs(2), 3);
+
+/// `ngfxe fbus reset`: the phone made ready for any tool, whatever the last one left behind.
+///
+/// - Its cable speaks FBUS again, where Nokia PC Suite left it a serial port ([`super::link::TO_FBUS`]).
+/// - It sends the cable no more indications. Gammu asks for some, the phone keeps sending them to whoever comes next, and
+///   gnokii fails on one it does not know.
+/// - It expects sequence number 0 ([`super::link::closing_frame`]), which is where Gammu starts and never says so.
+///
+/// # Errors
+///
+/// [`Error::NoAnswer`] when the phone did not answer on the cable.
+pub async fn reset(link: &mut Link) -> Result<(), Error> {
+    let (typ, payload) = super::link::NO_INDICATIONS;
+    link.to_fbus().await;
+    for _ in 0..ACK_WAIT.1 {
+        link.acks.clear();
+        link.first = true;
+        link.seq = 0;
+        link.send(typ, &payload);
+        if link
+            .acked(typ, ACK_WAIT.0)
+            .await
+            .is_some_and(|a| a.seq & !SEQ_ACK_MASK == 0)
+        {
+            link.finish();
+            return Ok(());
+        }
+    }
+    Err(Error::NoAnswer(String::from("the phone did not answer on the cable")))
+}
+
 /// One request of a [`Script`] and the answer it waits for.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Step {

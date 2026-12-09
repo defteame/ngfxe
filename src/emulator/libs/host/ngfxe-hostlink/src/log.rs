@@ -14,6 +14,10 @@
 //! preamble, SIR's extra BOFs and the pad after an EOF) are skipped. `>>` is towards the phone (logged when the pump
 //! takes the bytes from the client), `<<` from it.
 //!
+//! What a PC tool and the phone say is shown whole: the person asked to see it. What ngfxe's own PC and the phone say
+//! carries the person's contacts, messages and files, so its frames are shown by type, sequence and length alone
+//! ([`Show::Outline`]): a log is often sent to someone else.
+//!
 //! IrLAP's control names are a copy of `ngfxe-pc`'s (`irda::lap::name_of`): `ngfxe-pc` is a dependency only with the
 //! feature `virtual-pc`, and the web core, which logs its links too, is built without it. A test with the feature on
 //! holds the copy equal to the original for every control byte.
@@ -28,6 +32,15 @@ pub enum LogKind {
     Fbus,
     /// IrDA SIR frames, IrLAP named (`--ir-tcp`).
     Sir,
+}
+
+/// How much of a frame a line shows.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Show {
+    /// Its payload too: a PC tool's session.
+    Whole,
+    /// Its type, sequence and length, never a byte of its payload: ngfxe's own PC.
+    Outline,
 }
 
 /// A frame's bytes may run this long before the splitter gives up on it.
@@ -109,9 +122,10 @@ impl LinkLog {
     }
 
     /// Feeds bytes that crossed at step `steps`, guest tick `tick`; the lines of the frames they complete go onto
-    /// `out`.
-    pub fn feed(&mut self, bytes: &[u8], to_phone: bool, steps: u64, tick: u64, out: &mut Vec<String>) {
+    /// `out`, as much of each as `show` says.
+    pub fn feed(&mut self, bytes: &[u8], to_phone: bool, show: Show, steps: u64, tick: u64, out: &mut Vec<String>) {
         let head = Head {
+            show,
             name: self.name,
             way: if to_phone { ">>" } else { "<<" },
             steps,
@@ -132,6 +146,7 @@ impl LinkLog {
 
 /// What every line of one pump starts with.
 struct Head {
+    show: Show,
     name: &'static str,
     way: &'static str,
     steps: u64,
@@ -162,13 +177,18 @@ fn fbus_line(f: &[u8], h: &Head) -> String {
     );
     if len >= 2 {
         let pl = len - 2;
-        s.push_str(&format!(" ftg {:02X} seq {:02X}:", blk[len - 2], blk[len - 1]));
-        let show = pl.min(48);
-        for b in &blk[..show] {
-            s.push_str(&format!(" {b:02X}"));
-        }
-        if pl > show {
-            s.push_str(&format!(" ... ({pl} bytes)"));
+        s.push_str(&format!(" ftg {:02X} seq {:02X}", blk[len - 2], blk[len - 1]));
+        if h.show == Show::Outline {
+            s.push_str(&format!(" ({pl} bytes)"));
+        } else {
+            let show = pl.min(48);
+            s.push(':');
+            for b in &blk[..show] {
+                s.push_str(&format!(" {b:02X}"));
+            }
+            if pl > show {
+                s.push_str(&format!(" ... ({pl} bytes)"));
+            }
         }
     }
     s.push_str(bad);
@@ -209,13 +229,16 @@ fn sir_line(f: &[u8], h: &Head) -> String {
     let mut s = format!("{} {} a={:02X} c={:02X}", h.start(), irlap_name(f[0], f[1]), f[0], f[1]);
     let info = n - 4;
     if info != 0 {
-        s.push_str(&format!(" len {info}:"));
-        let show = info.min(40);
-        for b in &f[2..2 + show] {
-            s.push_str(&format!(" {b:02X}"));
-        }
-        if info > show {
-            s.push_str(" ...");
+        s.push_str(&format!(" len {info}"));
+        if h.show == Show::Whole {
+            let show = info.min(40);
+            s.push(':');
+            for b in &f[2..2 + show] {
+                s.push_str(&format!(" {b:02X}"));
+            }
+            if info > show {
+                s.push_str(" ...");
+            }
         }
     }
     s.push_str(bad);
@@ -285,26 +308,26 @@ mod tests {
             0x1B,
             &[0x00, 0x01, 0x00, 0x07, 0x01, 0x00, 0x01, 0x60],
         ));
-        log.feed(&stream[..5], true, 123_456_789, 123_456_788, &mut out);
+        log.feed(&stream[..5], true, Show::Whole, 123_456_789, 123_456_788, &mut out);
         assert!(out.is_empty(), "half a frame");
-        log.feed(&stream[5..], true, 123_456_789, 123_456_788, &mut out);
+        log.feed(&stream[5..], true, Show::Whole, 123_456_789, 123_456_788, &mut out);
         assert_eq!(
             out,
             ["FBUS >> @123456789 4.748338s 1B from 0C ftg 01 seq 60: 00 01 00 07 01 00"]
         );
         out.clear();
         let mut ack = fbus(0x0C, 0x00, fbus::TYPE_ACK, &[0x1B, 0x00]);
-        log.feed(&ack, false, 123_460_000, 123_459_990, &mut out);
+        log.feed(&ack, false, Show::Whole, 123_460_000, 123_459_990, &mut out);
         assert_eq!(out, ["FBUS << @123460000 4.748461s ack 1B seq 00"]);
         out.clear();
         let n = ack.len();
         ack[n - 1] ^= 0xFF;
-        log.feed(&ack, false, 5, 26_000_000, &mut out);
+        log.feed(&ack, false, Show::Whole, 5, 26_000_000, &mut out);
         assert_eq!(out, ["FBUS << @5 1.000000s ack 1B seq 00  BAD CHECKSUM"]);
         out.clear();
         // a long block shows 48 bytes and its length
         let big: Vec<u8> = (0..60u8).collect();
-        log.feed(&fbus(0x0C, 0x00, 0x02, &big), false, 1, 0, &mut out);
+        log.feed(&fbus(0x0C, 0x00, 0x02, &big), false, Show::Whole, 1, 0, &mut out);
         assert!(
             out[0].starts_with("FBUS << @1 0.000000s 02 to 0C ftg 3A seq 3B: 00 01 02"),
             "{}",
@@ -313,13 +336,37 @@ mod tests {
         assert!(out[0].ends_with(" 2E 2F ... (58 bytes)"), "{}", out[0]);
     }
 
+    /// ngfxe's own PC: a contact written over the cable leaves neither its name nor its number in the log.
+    #[test]
+    fn the_pc_s_own_frames_are_logged_without_their_payload() {
+        let name: Vec<u8> = "Alice".encode_utf16().flat_map(u16::to_be_bytes).collect();
+        let mut block = vec![0x00, 0x01, 0x00, 0x0B];
+        block.extend(&name);
+        block.extend([0x01, 0x41]);
+        let mut log = LinkLog::new("FBUS", LogKind::Fbus, 26_000_000);
+        let mut out = Vec::new();
+        let wire = fbus(0x00, 0x0C, 0x03, &block);
+        log.feed(&wire, true, Show::Outline, 1, 26_000_000, &mut out);
+        assert_eq!(out, ["FBUS >> @1 1.000000s 03 from 0C ftg 01 seq 41 (14 bytes)"]);
+        out.clear();
+        log.feed(&wire, true, Show::Whole, 1, 26_000_000, &mut out);
+        assert!(out[0].contains("00 41 00 6C 00 69"), "a tool's is whole: {}", out[0]);
+        out.clear();
+        let mut ir = LinkLog::new("IR", LogKind::Sir, 1);
+        let frame = [0x01u8, 0x46, 0x41, 0x6C];
+        let fcs = crc16_x25(&frame).to_le_bytes();
+        let wire: Vec<u8> = [0xC0].into_iter().chain(frame).chain(fcs).chain([0xC1]).collect();
+        ir.feed(&wire, true, Show::Outline, 1, 0, &mut out);
+        assert_eq!(out, ["IR   >> @1 0.000000s I ns=3 nr=2 a=01 c=46 len 2"]);
+    }
+
     #[test]
     fn a_length_past_the_frame_limit_is_not_a_frame() {
         let mut log = LinkLog::new("FBUS", LogKind::Fbus, 1);
         let mut out = Vec::new();
-        log.feed(&[0x1E, 0, 0, 0x02, 0x10, 0x00], true, 0, 0, &mut out);
+        log.feed(&[0x1E, 0, 0, 0x02, 0x10, 0x00], true, Show::Whole, 0, 0, &mut out);
         let f = fbus(0, 0x0C, 0x1B, &[1, 2]);
-        log.feed(&f, true, 0, 0, &mut out);
+        log.feed(&f, true, Show::Whole, 0, 0, &mut out);
         assert_eq!(out.len(), 1, "the splitter starts over after the bad length");
     }
 
@@ -340,13 +387,13 @@ mod tests {
         wire.push(0xC1);
         let mut log = LinkLog::new("IR", LogKind::Sir, 26_000_000);
         let mut out = Vec::new();
-        log.feed(&wire, false, 234_567_890, 234_567_889, &mut out);
+        log.feed(&wire, false, Show::Whole, 234_567_890, 234_567_889, &mut out);
         assert_eq!(out, ["IR   << @234567890 9.021842s SNRM a=FF c=93 len 4: 34 7D C0 56"]);
         out.clear();
-        log.feed(&[0xC0, 1, 2, 0xC1], true, 1, 0, &mut out);
+        log.feed(&[0xC0, 1, 2, 0xC1], true, Show::Whole, 1, 0, &mut out);
         assert_eq!(out, ["IR   >> @1 0.000000s runt (2 byte(s))"]);
         out.clear();
-        log.feed(&[0xC0, 0xFE, 0x63, 0, 0, 0xC1], true, 1, 0, &mut out);
+        log.feed(&[0xC0, 0xFE, 0x63, 0, 0, 0xC1], true, Show::Whole, 1, 0, &mut out);
         assert_eq!(out, ["IR   >> @1 0.000000s UA a=FE c=63  BAD FCS"]);
     }
 

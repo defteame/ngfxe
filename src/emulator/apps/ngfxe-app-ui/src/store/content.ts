@@ -19,8 +19,9 @@ import type { StoreApi } from "zustand/vanilla";
 import { formatPercent, formatSize } from "@ngfxe/ui-kit/format";
 
 import type { SendWay } from "@ngfxe/core";
-import type { Core, ImportFile, ItemView, Via } from "../core/types";
+import type { Core, ImportFile, ItemView, PhoneFolder, Via } from "../core/types";
 import type { DragGuess } from "../model/input/dropRoute";
+import { folderShown } from "./files";
 import type { AppState, ContentSlice, ContentState } from "./state";
 
 /** Whether an item ended (installed or refused). */
@@ -36,7 +37,7 @@ export function stageWords(i: ItemView): string {
     case "checked":
       return "Waiting";
     case "waiting_link":
-      return `Waiting for the link: ${s.words}`;
+      return `Waiting: ${s.words}`;
     case "sending":
       return `Sending: ${formatPercent(percent(i) ?? 0)} (${formatSize(s.done)} of ${formatSize(s.total)})`;
     case "waiting_phone":
@@ -95,12 +96,21 @@ function packageLine(s: Partial<Pick<AppState, "phone" | "info">>): string | nul
   return "Firmware files (.exe, .pm): to the build";
 }
 
-/** The overlay's words for a drag the browser describes as `guess`, given the page's state. */
+/** The overlay's words for a drag the browser describes as `guess`, given the page's state; `folder`: the folder of the
+ *  phone's that Phone content shows, which then takes it. */
 export function dropWords(
   s: Pick<AppState, "phone" | "content"> & Partial<Pick<AppState, "info">>,
   guess: DragGuess,
+  folder: PhoneFolder | null = null,
 ): DropWords {
   const target = contentTarget(s);
+  if (target === "phone" && folder !== null && guess === "content") {
+    return {
+      kind: "install",
+      title: `Drop to put into ${folder.held.words}`,
+      lines: ["Pictures and sounds go there, anything else where the phone keeps it"],
+    };
+  }
   if (target === "phone") {
     return guess === "content"
       ? { kind: "install", title: "Drop to install on the phone", lines: [INSTALLABLE] }
@@ -167,17 +177,24 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
   const patch = (p: Partial<ContentState>) => {
     set({ content: { ...get().content, ...p } });
   };
+  /** The queue shown beside the phone: a menu that stands over the page goes, or it would cover it. */
+  const show = () => {
+    patch({ open: true });
+    const { menu } = get();
+    if (menu.at === "sheet" && menu.sheetOpen) get().setSheet(false);
+  };
   // the queue as it changes (the core sends it whole)
   core.on("content", (view) => {
     // a queue that grew opens the panel, for files the host took in itself (its dialog, a drop onto its window) as for
     // the page's own
     const grew = view.items.length > (get().content.view?.items.length ?? 0);
-    patch({ view, open: get().content.open || grew });
+    patch({ view });
+    if (grew) show();
   });
   return {
     content: { available: core.install !== undefined, view: null, open: false },
 
-    installFiles(files) {
+    installFiles(files, folder) {
       if (files.length === 0) return;
       const s = get();
       if (!core.install || !s.content.available) {
@@ -190,8 +207,8 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
       }
       // by the phone's Send by, where their kind has it (the queue keeps it for the files to come)
       core.queue?.({ op: "prefer", via: sendVia(s.phone.options.send_by, s.phone.face.send_ways ?? []) });
-      core.install(files);
-      patch({ open: true });
+      core.install(files, folder);
+      show();
       const what = files.length === 1 ? (files[0]?.name ?? "1 file") : `${files.length} files`;
       s.showNotice({ text: `Installing ${what}…`, error: false });
     },
@@ -224,7 +241,7 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
         tell(`${ct} not installed: ${why}${firmware.length > 0 ? `; ${fw} added` : ""}`, true);
         return;
       }
-      get().installFiles(content);
+      get().installFiles(content, folderShown(get()) ?? undefined);
       if (firmware.length > 0) tell(`Queued ${ct}; added ${fw}`, false);
     },
 
@@ -243,7 +260,8 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
     },
 
     showContent(open) {
-      patch({ open });
+      if (open) show();
+      else patch({ open });
     },
 
     forgetContent() {

@@ -18,6 +18,8 @@ ngfxe-fw-codec = { workspace = true }
 ngfxe-fw-core = { workspace = true }
 # an extracted member's SHA-256, a long name's tag
 ngfxe-digest = { workspace = true }
+# which characters and names a safe path may not hold
+ngfxe-media = { workspace = true }
 
 [dev-dependencies]
 miniz_oxide = { workspace = true }

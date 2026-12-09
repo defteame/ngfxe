@@ -6,7 +6,7 @@
 //! `application/vnd.wap.mms-message`, to push port 2948 in a port-addressed binary short message from the service
 //! centre. The five measured phones take it and fetch the message at once \[C:run\].
 
-use ngfxe_ipnet::wsph;
+use ngfxe_media::wsp as encodings;
 
 use crate::ota::{Message, prov, wsp};
 use crate::{CStr, Effects, Vnet, vout};
@@ -15,7 +15,7 @@ use crate::{CStr, Effects, Vnet, vout};
 /// `x-wap-application:mms.ua` is 4), both short integers.
 const APP_ID_MMS: [u8; 2] = [0x80 | 0x2F, 0x80 | 0x04];
 /// `application/vnd.wap.mms-message` as a short integer (OMNA's well-known number).
-const MEDIA_MMS: u8 = 0x80 | wsph::MMS_MESSAGE;
+const MEDIA_MMS: u8 = 0x80 | encodings::MMS_MESSAGE;
 
 /// Whether a short message's user data (header length octet, header, datagram) is the first part of an MMS
 /// notification push: after the header come the transaction id, the Push PDU type, a one-octet headers length and the

@@ -10,29 +10,67 @@
 import type {
   ContentView,
   DragGuess,
+  FilesDeleted,
+  FilesDeleting,
+  FilesExport,
+  FilesSaved,
+  FilesSaving,
+  FilesView,
   ImageTransfer,
   KeyInput as CoreKeyInput,
   Model,
   NgfxeCore,
+  PersonalData,
+  PersonalFound,
+  PersonalList,
+  PersonalView,
+  PhoneApp,
+  PhoneFile,
+  PhoneFolder,
   ProbeFiles,
   ProbeRequest,
   ProbeResult,
   RelayHealth,
   StorageUse,
 } from "@ngfxe/core";
+import type { Decoder, FileView } from "@ngfxe/preview";
 
 export type {
   BatteryChoice,
   BuildProgress,
   BuildSupport,
+  Calendar,
+  CalendarEvent,
+  Call,
+  Contact,
+  ContactNumberKind,
+  MessagePicture,
+  MultimediaMessage,
+  MultimediaPart,
+  NoSim,
+  Personal,
+  PersonalData,
+  PersonalFound,
+  PersonalList,
+  PersonalRow,
+  PersonalView,
+  TextMessage,
   DieSupport,
   ConfigApplies,
   ConfigGroup,
   ConfigItem,
   ConfigKind,
   ContentChoice,
+  FileFrom,
+  FileGroup,
   FileKind,
   FileRole,
+  FilesDeleted,
+  FilesDeleting,
+  FilesExport,
+  FilesSaved,
+  FilesSaving,
+  FilesView,
   FirmwareFile,
   FlashMember,
   FormSupport,
@@ -51,7 +89,10 @@ export type {
   VibraAhead,
   VibraHeard,
   PackageFile,
+  PhoneApp,
   PhoneCard,
+  PhoneFile,
+  PhoneFolder,
   RevisionSupport,
   SnapshotInfo,
   Support,
@@ -71,6 +112,9 @@ export type {
   Face,
   ImportFor,
   InternetView,
+  LinkStatus,
+  LinkView,
+  LinksView,
   KeyFunction,
   KeyKind,
   Look,
@@ -174,6 +218,9 @@ export interface Variants {
   entries: import("@ngfxe/core").VariantOffer[];
   why?: string;
 }
+
+/** A file's kind as the previews know it. */
+export type FileKindShown = FileView["kind"];
 
 /** The host's cameras and microphones (`host_capture`), by name. */
 export interface HostDevices {
@@ -357,6 +404,15 @@ export interface CoreEvents {
   offered: FirmwareFile[];
   /** The way to the site's gateway changed (the web core's alone). */
   gateway: GatewayView;
+  /** A phone's own files, while they are open (`Core.openFiles`): as they are read, and whenever they change. */
+  files: FilesView;
+  /** A save or an export of a phone's files under way. */
+  filesSaving: FilesSaving;
+  /** A delete of the running phone's files that waits or is under way. */
+  filesDeleting: FilesDeleting;
+  /** How far the reads of the running phone's personal data are (`Core.readPersonal`), and a list of it once read. */
+  personal: PersonalView;
+  personalFound: PersonalFound;
   /** The person's skins: after the core is ready and after every change (an import, a deletion, a duplicate, a rename,
    *  a draft discarded). */
   skins: Omit<SkinLibrary, "type">;
@@ -418,6 +474,7 @@ type CoreWhereHad = Partial<
     | "cancelImage"
     | "queue"
     | "pick"
+    | "dropInto"
     | "openFolder"
     | "closeWindow"
     | "holdClose"
@@ -443,16 +500,24 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   refresh(): void;
   /** Hands files to the core (`NgfxeCore.import`): images and folders to keep, a camera picture, a WAV, a snapshot. */
   importFiles(files: ImportFile[], purpose: ImportFor): void;
-  /** `NgfxeCore.exportPhone`: it arrives as a `download`; rejects with why. */
-  exportPhone(key: string): Promise<void>;
+  /** `NgfxeCore.exportPhone`: it arrives as a `download`; rejects with why. `history: false`: without its snapshots and
+   *  replay logs. */
+  exportPhone(key: string, options?: { history?: boolean }): Promise<void>;
   /** `NgfxeCore.exportImage`: a `download` (or the host's save dialog); rejects with why. */
-  exportImage(key: string, name: string): Promise<void>;
+  exportImage(key: string, name: string, snapshot?: string): Promise<void>;
   /** The DSP every phone this core powers on runs with (`NgfxeCore.dsp`). */
   dsp(): DspMode;
   /** Runs every phone from now on with this DSP (the launcher's choice, with no phone running): the machine's core
    *  starts its other module and resolves once it answers; rejects with why, the core unchanged. The demo core only
    *  takes the choice. */
   setDsp?: (dsp: DspMode) => Promise<void>;
+  /** The family whose machine module this core runs (`@ngfxe/core`'s FAMILIES), null for today's modules. */
+  family?: () => string | null;
+  /** The families the page offers apart (`./family.ts`): their models listed, their phones run on their own modules. */
+  families?: () => readonly string[];
+  /** Runs `family`'s machine module from now on (null: today's), with no phone running: the core is ended and the
+   *  other module started over the same storage; resolves once it answers, rejects with why, the core unchanged. */
+  setFamily?: (family: string | null) => Promise<void>;
   /** Ends the running phone's session (`NgfxeCore.close`); its state is kept. */
   closePhone(): void;
   /** What this browser lacks to show a running phone, in a person's words (null: nothing). */
@@ -510,16 +575,47 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   probe?: (request: ProbeRequest, image: Blob, more?: ProbeFiles) => Promise<ProbeResult>;
   /** `NgfxeCore.fetchImage`, `replace` the stored file's fate; the demo has none. */
   fetchImage?: (id: string, replace: boolean) => Promise<string>;
-  /** `NgfxeCore.install` of the page's files; the demo has none. */
-  install?: (files: File[]) => void;
+  /** `NgfxeCore.install` of the page's files, into a folder of the phone's Gallery where one is named; the demo has none. */
+  install?: (files: File[], folder?: PhoneFolder) => void;
   /** The host's cameras and microphones (`host_capture`). */
   devices?: () => Promise<HostDevices>;
   /** A phone's snapshots, newest first (`""`: the running phone's): also a `snapshots` event. */
   snapshots(key: string): Promise<{ key: string; list: SnapshotInfo[] }>;
-  /** Files offered for a build, identified (`build_images`): the page's files, or the host's paths. */
-  firmwareFiles?: (files: readonly (File | ImportFile)[] | readonly string[]) => Promise<FirmwareFile[]>;
+  /** Files offered for a build, identified (`build_images`): the page's files, or the host's paths; `product`: the
+   *  model whose page offers them. */
+  firmwareFiles?: (
+    files: readonly (File | ImportFile)[] | readonly string[],
+    product?: string,
+  ) => Promise<FirmwareFile[]>;
   /** `NgfxeCore.firmwareVariants`, in the app's shape. */
   firmwareVariants?: (build: string, paths: readonly string[]) => Promise<Variants>;
+  /** Opens a phone's own files (`""`: the running phone's, followed as it keeps its memory; else a phone that does not
+   *  run here, as it was last kept): `files` events, until `closeFiles`. Absent where the host reads none
+   *  (`phone_files`). */
+  openFiles?: (key: string) => void;
+  /** Reads a phone's files again now. */
+  refreshFiles?: (key: string) => void;
+  closeFiles?: (key: string) => void;
+  /** A file's bytes, for a thumbnail or a preview; rejects with why there are none. */
+  fileBytes?: (key: string, id: string) => Promise<Blob>;
+  /** Saves files of a phone, multimedia messages and their parts, and personal data beside them: in a browser a download (several as one zip), else where the host's own dialog says, never
+   *  over another file. Resolves once written, or cancelled. */
+  saveFiles?: (key: string, ids: readonly string[], personal?: PersonalData) => Promise<FilesSaved>;
+  /** *Export all content…*, saved as `saveFiles` saves. */
+  exportFiles?: (key: string, what: FilesExport) => Promise<FilesSaved>;
+  /** Stops a phone's save or export under way. */
+  cancelFiles?: (key: string) => void;
+  /** Reads lists of the running phone's personal data over its cable, one after another: `personal` events say how far
+   *  each is, `personalFound` events carry them. Resolves with them all; rejects with why one cannot be read, or with an
+   *  `AbortError` when they were stopped. The core keeps none of it. */
+  readPersonal?: (lists: readonly PersonalList[]) => Promise<PersonalData>;
+  stopPersonal?: () => void;
+  /** Has the running phone delete files of its Gallery over its cable (`held` ones; the person was asked): each only while
+   *  it is the one listed. Resolves with what became of them, the listing following; one delete at a time. */
+  deleteFiles?: (files: readonly (PhoneFile | PhoneApp)[]) => Promise<FilesDeleted>;
+  stopDelete?: () => void;
+  /** The host's decoder of the pictures the page has none for, and the kinds it is for; absent: the page's own alone. */
+  pictures?: { readonly kinds: readonly FileKindShown[]; readonly decode: Decoder };
   /** What the core keeps, by kind, and in a browser what the page keeps beside it (*Storage…*). */
   storage(): Promise<StorageReport>;
   /** Removes what no phone uses (`NgfxeCore.removeLeftovers`); resolves with what is kept after. */

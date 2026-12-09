@@ -200,13 +200,13 @@ environment variables, folder and command names) stay as they are.
 | Install | putting content on a running phone |
 | Delete / Remove | gone for good / off a list or out of a slot |
 | Start, Stop / Switch on, Switch off | a phone instance / the phone's power key |
-| Export / Save | a file the app can import again / kept in the app, or the phone's output (a snapshot, a sound, a log) |
+| Export / Save | a file the app can import again, or a phone's contents in open formats for other programs (Export all content) / kept in the app, the phone's output (a snapshot, a sound, a log), or a phone's own files |
 | Settings / Configuration | the app's menu / one phone instance's options |
 | phone, phone instance, model | the emulated Nokia; a saved phone with its memory, configuration and snapshots; the 6220, by name |
 | this computer, this browser, this device | the desktop app's storage; the web app's storage; the person's hardware on the web |
 | flash image | a phone's whole flash memory, which a phone instance runs |
 | firmware, firmware files, data package installer | Nokia's software; what a person brings; Nokia's `.exe` |
-| registry, pre-built | a server of flash images; a flash image from one |
+| registry, pre-built | a server of flash images; a flash image from one, or a file that came with the phone |
 | catalog / catalogue | the product facts (`src/product-catalog`) / the crate `ngfxe-catalogue`, in code docs only |
 | type designator / product code | RH-20 / Nokia's seven-digit sales code |
 | skin, look | what a person imports, edits and exports; one way a skin shows the phone |
@@ -224,6 +224,7 @@ is British (colour, licence).
 Fork, branch from `main`, and open a pull request with one concern: what it changes, why, what you measured, and the
 gate's last line. A golden move is a pull request of its own.
 
-To report a problem, say which phone and firmware build, how you ran it (desktop, browser and its version, command
-line), what you did and what you saw. Never attach firmware, a phone image, a snapshot or a replay log: they hold
-Nokia's code or your own data. Security issues go by [SECURITY.md](SECURITY.md).
+To report a problem, use the issue form (*Issues › New issue › Report a problem*): it asks for the phone, the firmware
+version and how you ran it. For anything else, see [getting help](.github/SUPPORT.md). Never attach firmware, a flash
+image, an exported phone instance, an export of a phone's files, contacts or messages, a snapshot or a replay log: they
+hold Nokia's code, your own data or other people's. Security issues go by [SECURITY.md](SECURITY.md).

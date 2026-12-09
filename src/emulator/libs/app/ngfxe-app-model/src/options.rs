@@ -304,6 +304,18 @@ pub const ACCESS_ALLOW: &str = "allow";
 /// Or never: the test card, the test sound stays.
 pub const ACCESS_DENY: &str = "deny";
 
+/// Whether two links would want the same port, however each is written (`5555`, `127.0.0.1:5555`); port 0 is any free
+/// one.
+fn same_port(a: &str, b: &str) -> bool {
+    let port = |s: &str| {
+        s.rsplit(':')
+            .next()
+            .and_then(|p| p.parse::<u16>().ok())
+            .filter(|p| *p != 0)
+    };
+    port(a).is_some_and(|p| port(b) == Some(p))
+}
+
 /// [`PhoneOptions::mic_file`] for the host's own microphone asked for when the phone starts listening.
 pub const MIC_ASK: &str = "ask";
 
@@ -469,7 +481,7 @@ impl PhoneOptions {
             .find(|a| !a.is_empty() && !listen_ok(a))
         {
             Some(format!("{bad}: use PORT or ADDR:PORT."))
-        } else if !self.fbus_tcp.is_empty() && self.fbus_tcp == self.ir_tcp {
+        } else if same_port(&self.fbus_tcp, &self.ir_tcp) {
             Some("The FBUS cable and infrared need different ports.".to_owned())
         } else if !self.codec.is_empty() && SpeechCodec::from_name(&self.codec).is_none() {
             Some(format!(

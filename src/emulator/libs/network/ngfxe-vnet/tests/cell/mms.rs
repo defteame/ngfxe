@@ -6,7 +6,8 @@
 use super::*;
 
 use ngfxe_emu_core::mms::{MmsMessage, MmsPart};
-use ngfxe_ipnet::mms::pdu;
+use ngfxe_ipnet::mms::PARTS_MAX;
+use ngfxe_media::mms as pdu;
 
 /// The MMS settings: client provisioning names the browser and the MMS client (`w4`, through the set's proxy
 /// `TO-PROXY` to the MMSC's `ADDR`; ProvCont's page 1 tokens 0x36, 0x39, 0x34), to the push port; the OTA settings
@@ -80,7 +81,7 @@ fn test_mms_notification_to_ms() {
         &[0x06, 0x03, 0xBE, 0xAF, 0x84],
         "Push, the MMS media, the MMS user agent"
     );
-    let n = pdu::read(&push[6..]).expect("an m-notification-ind");
+    let n = pdu::read(&push[6..], PARTS_MAX).expect("an m-notification-ind");
     assert_eq!(
         (n.kind, n.from.as_str(), n.subject.as_str(), n.location.as_str()),
         (pdu::ty::NOTIFICATION_IND, "+15551234", "Hi", "http://mms.operator/m/1")
@@ -115,7 +116,10 @@ fn test_mms_retrieved_date_is_the_networks_day() {
         ..ngfxe_ipnet::gate::Req::default()
     };
     let conf = n.user_plane.ip.mms_mut().unwrap().serve(&req).body;
-    assert_eq!(pdu::read(&conf).map(|p| p.kind), Some(pdu::ty::RETRIEVE_CONF));
+    assert_eq!(
+        pdu::read(&conf, PARTS_MAX).map(|p| p.kind),
+        Some(pdu::ty::RETRIEVE_CONF)
+    );
     // the head's text fields are ASCII and the version's octet is 0x9x: the first 0x85 is `Date`, a long integer
     let at = conf.iter().position(|&b| b == 0x85).expect("a Date");
     let len = usize::from(conf[at + 1]);

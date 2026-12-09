@@ -27,4 +27,5 @@ pub mod launch;
 pub mod library;
 pub mod premade;
 pub mod registries;
+pub mod savesfile;
 pub mod skins;

@@ -18,6 +18,7 @@ use ngfxe_emu_state::Registry;
 use ngfxe_emu_state::Visit;
 use ngfxe_part_mem::nor::cmd::*;
 use ngfxe_part_mem::nor::die::{mode, op};
+use ngfxe_part_mem::nor::state::die_of;
 use ngfxe_part_mem::nor::{
     CellOrder, Cmdset, NEVER, NorAttach, NorAttachConfig, NorConfig, NorDev, NorError, NorFetch, NorJedec, NorSection,
     cmdset_for_mfr,
@@ -623,6 +624,51 @@ fn test_nor_attach_state_roundtrip() {
     assert_eq!(vb, va, "the image");
     assert!(a.stores.bytes(a.die) == b.stores.bytes(b.die));
     assert_eq!(b.region(FLASH_BASE).kind, a.region(FLASH_BASE).kind);
+}
+
+/// A saved section read without a machine (`nor::state::die_of`): the die as it was, and a refusal for another base, for
+/// a section cut short anywhere and for a chunk no save writes.
+#[test]
+fn a_saved_section_gives_the_die_back() {
+    let mut f = Fx::new(&AMD_ROW, true, false).unwrap();
+    for (at, v) in [(0x2_0000, 0x1234), (0x2_0002, 0x5678), (0x7F_FFFE, 0x9ABC)] {
+        f.amd_unlock(FLASH_BASE);
+        f.wr(FLASH_BASE + 0x0AAA, AMD_PROGRAM);
+        f.wr(FLASH_BASE + at, v);
+        f.tick(T_PROGRAM + 1);
+        assert_eq!(f.rd(FLASH_BASE + at), v);
+    }
+    let mut reg = Registry::new();
+    reg.register("nor", 1).unwrap();
+    let saved = reg
+        .save(&mut |_: usize, v: &mut dyn ngfxe_emu_state::Visitor| {
+            NorSection {
+                att: &mut f.devs.nor,
+                stores: &mut f.stores,
+            }
+            .visit(v);
+        })
+        .unwrap();
+    let range = ngfxe_emu_state::Framing::new(&saved).next().unwrap().unwrap().range;
+    let section = &saved[range];
+    let die = die_of(section, &K_IMAGE).unwrap();
+    assert!(die == f.stores.bytes(f.die), "the die");
+    assert_eq!(
+        die_of(section, &K_IMAGE[1..]).unwrap_err(),
+        "it was not taken on this flash image"
+    );
+    // the counters after the array are not the die's
+    let array = section.len() - 2 * (4 + 4096) - 200;
+    for n in (0..array).step_by(7).chain([section.len() - 4096]) {
+        assert!(die_of(&section[..n], &K_IMAGE).is_err(), "{n}");
+    }
+    let mut bad = section.to_vec();
+    let at = bad.windows(4).rposition(|w| w == 0x7F_F000u32.to_le_bytes()).unwrap();
+    bad[at] = 1;
+    assert_eq!(
+        die_of(&bad, &K_IMAGE).unwrap_err(),
+        "the flash in it has a piece at 0x007FF001"
+    );
 }
 
 /// The machine's two sections over a fixture, in registration order.

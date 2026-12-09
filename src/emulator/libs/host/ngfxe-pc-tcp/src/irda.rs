@@ -49,6 +49,8 @@ pub enum Error {
     Closed,
     /// The phone sent what the peer cannot go on from.
     Protocol(String),
+    /// The phone refused a request: what was asked, and its response code ([`obex::response_words`] has its words).
+    Refused(String, u8),
     /// The host's error.
     Io(io::Error),
 }
@@ -57,6 +59,13 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Timeout(s) | Error::Protocol(s) => f.write_str(s),
+            Error::Refused(what, code) => {
+                write!(
+                    f,
+                    "{} (its answer to OBEX {what}: {code:#04x})",
+                    obex::response_words(*code)
+                )
+            }
             Error::Closed => f.write_str("the emulator closed the air"),
             Error::Io(e) => write!(f, "{e}"),
         }
@@ -78,8 +87,7 @@ impl From<ngfxe_pc::irda::Error> for Error {
             ngfxe_pc::irda::Error::Closed => Error::Closed,
             ngfxe_pc::irda::Error::Protocol(s) => Error::Protocol(s),
             ngfxe_pc::irda::Error::Keep(s) => Error::Io(io::Error::other(s)),
-            // folder browsing's refusals: no flow of the peers' own puts a folder, so none reaches here
-            e @ ngfxe_pc::irda::Error::Refused { .. } => Error::Protocol(e.to_string()),
+            ngfxe_pc::irda::Error::Refused { what, code } => Error::Refused(what, code),
         }
     }
 }
@@ -124,8 +132,8 @@ pub fn receive<W: Wire>(
 ///
 /// # Errors
 ///
-/// [`Error::Timeout`] when no device answered the discovery, the phone did not answer SNRM, its IAS names no OBEX
-/// server, or OBEX refused; the air's.
+/// [`Error::Timeout`] when no device answered the discovery, the phone did not answer SNRM or its IAS names no OBEX
+/// server; [`Error::Refused`] when the phone refused the object; the air's.
 pub fn send<W: Wire>(
     mut wire: W,
     data: &[u8],

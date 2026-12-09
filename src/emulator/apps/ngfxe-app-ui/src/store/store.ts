@@ -5,8 +5,8 @@
 // core and the page's side effects (downloads, the audio context, the file pickers, stored preferences) are given to
 // the store, so a test drives it with the mock core and fakes. The domains come in as slices spread into this store:
 // the pre-built images' offer (`./premade.ts`), the phones (`./phones.ts`), the live camera and microphone
-// (`./live.ts`), the install queue (`./content.ts`), the multimedia messages (`./mms.ts`), *Try it* (`./tryIt.ts`), the
-// privacy notice (`./privacy.ts`) and the UI (`./ui.ts`).
+// (`./live.ts`), the install queue (`./content.ts`), the multimedia messages (`./mms.ts`), a phone's own files
+// (`./files.ts`), *Try it* (`./tryIt.ts`), the privacy notice (`./privacy.ts`) and the UI (`./ui.ts`).
 //
 // The DSP is each phone's own (LLE, the phone's DSP code on the core's LLE module, by default; or HLE), changed On
 // restart: starting a phone of the other DSP starts the core's other module first (`Core.setDsp`), and the page's
@@ -29,16 +29,20 @@ import type {
   Support,
 } from "../core/types";
 import { dspAllowed, firmwareOf } from "../model/library/models";
-import { imageFileName } from "../model/library/imageName";
+import { imageFileName, snapshotImageName } from "../model/library/imageName";
+import { snapshotName } from "../model/library/words";
 import { isTake } from "../model/options/dsp";
 import { takeAt } from "../model/status/takeWords";
 import { keptSounds, soundsKeptOf } from "../model/options/soundsKept";
 import { hostCan } from "./can";
 import { AUDIO_QUEUE_KEY, audioQueueOf, PAGE_DEFAULT } from "./audioQueue";
+import { portsFound } from "../model/options/links";
 import { checkOptions, defaultOptions } from "../model/options/options";
 import { errorText } from "../shared/lib/text";
 import { contentSlice } from "./content";
-import { phonesSlice } from "./phones";
+import { filesSlice } from "./files";
+import { personalSlice } from "./personal";
+import { cardOf, phonesSlice } from "./phones";
 import { clampScale } from "../model/skin/layout";
 import {
   chosen,
@@ -77,6 +81,8 @@ import { feelSlice, followMotor, followVibra } from "./feel";
 import { runWindowCommand } from "./windowCommands";
 import { freeWithin, heldElsewhere, lockOfKey, takeOver } from "../core/owner";
 import { DSP_KEY } from "../core/dsp";
+import { FAMILY_KEY } from "../core/family";
+import { familyHeld, familyModel, familyOfferedFor } from "../model/library/families";
 import { skinsSlice } from "./skins";
 import { uiSlice } from "./ui";
 import { diag, diagNow } from "../shared/lib/diag";
@@ -125,15 +131,12 @@ export {
   DITHER_KIND_KEY,
   ditherGainOf,
   ditherInUse,
-  groupOf,
   IMMERSIVE_KEY,
   MEDIA_GROUP,
   MENU_SECTIONS,
   menuOpenOf,
   menuSections,
   menuShown,
-  NO_SECTION,
-  sectionOf,
   stripShown,
   type DialogName,
   type MenuAt,
@@ -210,6 +213,10 @@ export function tailOf(old: readonly string[], more: readonly string[], n: numbe
   const room = n - more.length;
   return [...(old.length > room ? old.slice(-room) : old), ...more];
 }
+
+/** A phone the firmware reset by itself, once it has been started again. */
+export const RESET_BY_TOOL = "The phone restarted after a request from a PC tool.";
+export const RESET_ALONE = "The phone restarted after a reset.";
 
 /** A host link's own line (`FBUS client 127.0.0.1:5555 connected at step N`), not a frame (`<<`, `>>`). */
 export function isLinkLine(l: string): boolean {
@@ -402,6 +409,25 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       get().logBook.clear();
     };
 
+    /** An export asked of the core: its refusal said once (words the core said of it already, in its notice, are not said
+     *  again). */
+    const saidOnce = async (ask: () => Promise<void>) => {
+      const said = new Set<string>();
+      const off = core.on("notice", (n) => {
+        if (n.error) said.add(n.text);
+      });
+      try {
+        await ask();
+      } catch (e) {
+        const text = errorText(e);
+        if (said.has(text)) return;
+        if (get().phone) get().showNotice({ text, error: true });
+        else get().say(text, true);
+      } finally {
+        off();
+      }
+    };
+
     const subscribe = () => {
       // the page's theme changed: the stage by its rule again (a choice of the person's still wins: `stageFor`)
       deps.onTheme?.(() => {
@@ -443,6 +469,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         notePhones(lib);
         // the library after a close: the phone's files are written
         if (get().closing) set({ closing: false, message: closedWords });
+        noteFamily(lib);
       });
       core.on("report", (report) => {
         // the images an import of images brought: those the library lists now that it did not before (the library
@@ -472,13 +499,20 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         patchPhone({ status });
         // an identified accessory pulled out: noticed at the phone's next key press (a plug's is none)
         if (p?.popPortPulled === true && keyPressed(p.face, status)) patchPhone({ popPortPulled: false });
+        // a link that asked for a free port has one: the phone keeps it
+        const ports = p ? portsFound(p.options, status.links) : null;
+        if (p && ports !== null) {
+          const options = { ...p.options, ...ports };
+          patchPhone({ options });
+          remembered(p.key, options, ports);
+        }
         // the phone's use of its camera and microphone: asked for, or let go a while after (`./live.ts`)
         get().usesSaid({ camera: status.camera_in_use, mic: status.mic_in_use });
         // the plugs the phone is left with, kept as they change, so its next start from its memory puts them back
         // (`../model/options/plugs.ts`)
         const kept = p ? keptAfter(p.face, p.status, status, p.options) : null;
         if (p && kept !== null) {
-          const options = { ...p.options, ...kept };
+          const options = { ...p.options, ...ports, ...kept };
           patchPhone({ options });
           remembered(p.key, options, kept);
         }
@@ -510,9 +544,21 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           get().detachLive();
           get().forgetContent();
           get().forgetMms();
+          get().forgetFiles();
+          get().forgetPersonal();
           return;
         }
         patchPhone({ state });
+        // the firmware reset the phone by itself, as a real one does at a request it cannot take: started again from its
+        // memory, with what waited for a restart
+        if (typeof state === "object" && "reset" in state && get().phone) {
+          const words = state.reset.tool ? RESET_BY_TOOL : RESET_ALONE;
+          void get()
+            .restartNow(true)
+            .then(() => {
+              get().showNotice({ text: words, error: false });
+            });
+        }
       });
       core.on("notice", (n) => {
         get().showNotice(n);
@@ -623,6 +669,23 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       if (fresh) askStorage();
     };
 
+    /** The family module kept for the next load as the library holds the family's phones and images: while the core
+     *  runs a family's module, kept where the library holds one of its items or the page is its model's, else
+     *  forgotten (the next load starts today's modules); while it runs today's, an image the family's factory made
+     *  (known by its build, its model unknown to today's core) starts the family's module. */
+    const noteFamily = (lib: Library) => {
+      if (lib.busy) return;
+      const s = get();
+      const offered = core.families?.() ?? [];
+      if (s.family !== null) {
+        const onPage = s.route === "model" && familyOfferedFor(s.flow.product, offered) === s.family;
+        deps.prefs.set(FAMILY_KEY, familyHeld(lib, s.family) || onPage ? s.family : "");
+        return;
+      }
+      const held = offered.find((f) => familyHeld(lib, f));
+      if (held !== undefined && !s.phone && !s.dspBusy) void get().setFamily(held);
+    };
+
     /** Opens the phone the store just set up; a refusal becomes the failure view's. */
     const openIt = async (key: string, options: PhoneOptions, from?: RestartFrom) => {
       try {
@@ -649,6 +712,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       ...mmsSlice(core, set, get, (d) => {
         deps.save(d);
       }),
+      ...filesSlice(core, set, get),
+      ...personalSlice(core, set, get),
       ...tryItSlice(core, set, get, deps.prefs),
       ...privacySlice(deps.prefs),
       ...logSlice(set, get, deps),
@@ -685,6 +750,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       downloads: [],
       dsp: core.dsp(),
       dspBusy: false,
+      family: core.family?.() ?? null,
       sounds: [],
       soundsLetGo: 0,
       playing: null,
@@ -801,41 +867,20 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         get().say("The phone will start afresh from its flash image.");
       },
 
-      async exportPhone(key) {
-        // the zip arrives as the core's `download`; a refusal is said once (words the core said of it already, in its
-        // notice, are not said again)
-        const said = new Set<string>();
-        const off = core.on("notice", (n) => {
-          if (n.error) said.add(n.text);
-        });
-        try {
-          await core.exportPhone(key);
-        } catch (e) {
-          const text = errorText(e);
-          if (said.has(text)) return;
-          if (get().phone) get().showNotice({ text, error: true });
-          else get().say(text, true);
-        } finally {
-          off();
-        }
+      async exportPhone(key, options) {
+        // the zip arrives as the core's `download`
+        await saidOnce(() => core.exportPhone(key, options));
       },
 
       async exportImage(key) {
         const image = get().library?.images.find((i) => i.key === key);
-        // a refusal said once, as Export phone's (`exportPhone`)
-        const said = new Set<string>();
-        const off = core.on("notice", (n) => {
-          if (n.error) said.add(n.text);
-        });
-        try {
-          const firmware = image ? firmwareOf(get().support, image.build, image.firmware) : "";
-          await core.exportImage(key, imageFileName(image, key, firmware));
-        } catch (e) {
-          const text = errorText(e);
-          if (!said.has(text)) get().say(text, true);
-        } finally {
-          off();
-        }
+        const firmware = image ? firmwareOf(get().support, image.build, image.firmware) : "";
+        await saidOnce(() => core.exportImage(key, imageFileName(image, key, firmware)));
+      },
+
+      async exportSnapshotImage(key, s) {
+        const name = snapshotImageName(cardOf(get(), key)?.name ?? "", snapshotName(s));
+        await saidOnce(() => core.exportImage(key, name, s.file));
       },
 
       async powerOn(key, keep = false, from, owned = false) {
@@ -960,11 +1005,15 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const name = nameOf(s.library, k, s.support);
         s.forgetContent();
         s.forgetMms();
+        s.forgetFiles();
+        s.forgetPersonal();
         forgetLog();
         set({
           message: { text: `Starting ${name}…`, error: false },
           notice: null,
           dialog: null,
+          // the menu at Actions, whichever section the last phone was left at
+          menu: { ...get().menu, section: "actions", group: null },
           phone: {
             key: k,
             options,
@@ -1122,6 +1171,40 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         }
       },
 
+      async setFamily(family) {
+        const s = get();
+        if (!core.setFamily || family === s.family) return;
+        if (family !== null && !(core.families?.() ?? []).includes(family)) return;
+        if (s.phone) {
+          s.say("Stop the phone first", true);
+          return;
+        }
+        // the core's worker is started again: a pre-built image coming down would be cut (it resumes, but say so first)
+        if (Object.values(s.images.transfers).some((t) => t.kind === "running")) {
+          s.say("Wait for the download to finish", true);
+          return;
+        }
+        if (s.dspBusy) return;
+        const model = familyModel(s.support, family ?? s.family);
+        set({ dspBusy: true, message: { text: `Loading the ${model}…`, error: false } });
+        try {
+          await core.setFamily(family);
+          deps.prefs.set(FAMILY_KEY, family ?? "");
+          const info = await core.ready();
+          set({ family, dspBusy: false, info, message: { text: `Ready for the ${model}`, error: false } });
+          set({ keymap: await core.keymap() });
+          // the new core lists the library itself, and has its own registry's listing to make
+          get().refresh();
+          if (get().images.shown) void get().listImages();
+        } catch (e) {
+          set({
+            family: core.family?.() ?? null,
+            dspBusy: false,
+            message: { text: `The ${model} did not load: ${errorText(e)}`, error: true },
+          });
+        }
+      },
+
       saveSound(name) {
         const t = get().sounds.find((x) => x.name === name);
         if (!t) return;
@@ -1176,6 +1259,12 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           return;
         }
         set({ ask: null, stopProblem: null });
+        // what waited for a restart is kept with the phone: its next start has it
+        const { options: waits, dsp } = get().pending;
+        const options = { ...p.options, ...waits };
+        if (!deleting && Object.keys(waits).length > 0 && checkOptions(options) === null)
+          remembered(p.key, options, waits);
+        if (!deleting && dsp !== null) core.editPhone(p.key, { dsp });
         get().closePhone(note, deleting);
         // Home, whichever page it was started from: its *Saved* lists the phone, with the stopped line; a model's page
         // keeps what it showed, a click away
@@ -1217,6 +1306,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         get().detachLive();
         get().forgetContent();
         get().forgetMms();
+        get().forgetFiles();
+        get().forgetPersonal();
       },
 
       phoneCommand(c) {

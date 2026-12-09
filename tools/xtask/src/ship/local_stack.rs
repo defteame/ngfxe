@@ -147,14 +147,9 @@ fn checks(root: &Path, project: &str, env: &[(&str, String)], site: u16, gw: u16
     let origin = format!("http://127.0.0.1:{site}");
     let gw_origin = format!("http://127.0.0.1:{gw}");
     // the local environment's origins, as its env.json's `connect_origins` sorts them: the stack's gateway and its relay
-    // WebSocket's, and `ngfxe bridge` at its own port (the PC tools' links of a page on this
-    // machine)
-    let bridge = format!("ws://127.0.0.1:{}", ngfxe_site_policy::BRIDGE_PORT);
-    let mut connect = vec![
-        gw_origin.clone(),
-        bridge.clone(),
-        gw_origin.replacen("http://", "ws://", 1),
-    ];
+    // WebSocket's, and `ngfxe bridge` at each of its ports (the PC tools' links)
+    let mut connect = ngfxe_site_policy::bridge_origins();
+    connect.extend([gw_origin.clone(), gw_origin.replacen("http://", "ws://", 1)]);
     connect.sort();
     let policy = ngfxe_site_policy::csp(&connect);
     // the site
@@ -176,7 +171,9 @@ fn checks(root: &Path, project: &str, env: &[(&str, String)], site: u16, gw: u16
                 .as_ref()
                 .and_then(|f| f.internet.as_ref())
                 .is_some_and(|r| r.relay == format!("{gw_origin}/api/internet/v1"))
-            && file.as_ref().is_some_and(|f| f.links == Some(Some(bridge.clone()))),
+            && file
+                .as_ref()
+                .is_some_and(|f| f.links.as_ref().and_then(Option::as_deref) == Some(ngfxe_app_model::env::BRIDGE)),
     );
     let pass = site_get(site, "/pass/", None)?;
     let script = site_get(site, "/pass/pass.js", None)?;

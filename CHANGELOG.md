@@ -4,6 +4,86 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## Unreleased
+
+Your phone's files, contacts and messages can be looked at and taken off it, PC tools work on ngfxe.com too, and the
+firmware studio opens a phone's flash image.
+
+### Phone content
+
+- *Phone content*, beside a running phone and in a phone's menu on Home, shows what a phone holds: its photos and videos,
+  pictures, tones and recordings, music, apps, themes and every other file. Pictures are shown, animated GIFs and
+  wireless bitmaps among them, and the files you choose are saved. It works for the five shipped phones, running or not.
+- A running phone's contacts, messages, calendar and calls are there too, read over its cable with nothing on the phone
+  changed. A stopped phone has its multimedia messages.
+- *Add files…* sends files to a running phone, each to where the phone keeps its kind, or into the folder of the Gallery
+  that is open. *Delete…* deletes files from the Gallery. On the 6220, the 6610i and the 7250i it deletes Java apps too,
+  with what they saved.
+- Java apps and games are listed by their own names and icons.
+- The lists can be searched and sorted. *Show pre-built content* leaves out what came with the phone, in every list and in
+  the numbers beside the kinds.
+- *Export all content…* takes it all at once, in open formats with a README: a zip in the browser, a folder or a zip in the
+  desktop app.
+- `ngfxe files list`, `save` and `export` do the same from a flash image or a phone instance, with no phone running.
+- The desktop app lets a phone finish writing its newest file before it stops, and `ngfxe run --install` ends only once
+  the phone's flash is quiet.
+- Export phone instance… can leave out the snapshots, replays, screenshots, captured sounds and sent multimedia messages. It
+  no longer holds the last session's log or paths of your computer. An imported phone opens no port for PC tools until you
+  turn one on, and asks before it uses your camera or microphone.
+
+### Firmware studio
+
+- A phone's flash image opens to the phone's files: the Gallery, tones, messages and Java apps, the 3220's Gallery too.
+  Pictures are shown, and any file opens as hex.
+- Save… saves one file, and Save all… puts them all in one zip, with or without what came with the phone.
+- The files deleted on the phone and still in its memory are listed too, each to look at and save by itself. Older copies
+  shows what is left of a file's earlier versions. The 3220's deleted files are not listed yet.
+- Records lists what the phone's permanent memory holds, with what is known of each record. The hex view says what the
+  bytes belong to.
+- Compare with… holds two flash images against each other: the files and records added, removed and changed, and their
+  bytes side by side.
+- A file shows and exports whole. Nothing is masked any more, so there is nothing to reveal; a small label marks a phone's
+  own data.
+- A 6230's files are not read yet.
+
+### Flash images and the firmware tools
+
+- Export flash image, in a snapshot's ⋯ menu, saves the phone's memory as it was when the snapshot was taken. On the
+  command line it is `ngfxe snapshot media`.
+- `ngfxe-fw fs list`, `extract` and `compare` read the 3220's Gallery too, and `fs list --json` has each file as
+  `ngfxe files list --json` prints it.
+
+### PC tools
+
+- PC tools such as Gammu and gnokii work with a phone on app.ngfxe.com, through `ngfxe bridge` on your computer. Links are
+  off until you turn one on, and the page looks for the bridge only then. Safari does not let a site do this.
+- A link is turned on, moved and turned off while the phone runs. PC tools says what it is doing, offers a free port when
+  one is taken, and has the tools' settings to copy.
+- Security: while a link was on, a web page open in your browser could send commands to the phone through the link's
+  port. Connections from a browser are now closed at once.
+- Nokia PC Suite 5.62 connects over the cable to the 6220, 6610i, 7250i and 3220, from a Windows XP virtual machine. It
+  does not connect to the 5140.
+- `ngfxe irda gateway` lets PC tools use the phone's infrared, and `ngfxe fbus reset` makes a phone ready for the next
+  tool.
+- Files come over the cable without the phone sending them twice, and a slow tool is waited for.
+- When a tool's request makes the firmware reset the phone, the app starts it again and says so.
+- A replay made in 0.3.1 or before, in which Nokia PC Suite opened the cable, runs differently from there on.
+
+### App
+
+- A phone keeps its SIM card between starts, with the texts and contacts on it. Reset puts a new one in. A card's file
+  that cannot be read is kept, never overwritten.
+- An install that waits for infrared no longer holds up the ones that go over the cable.
+- A phone always starts with its menu at Actions, not at the section last used.
+- The Windows download has the command line too, `ngfxe.exe`.
+- Ready-made images on ngfxe.com download straight from files.ngfxe.com.
+
+### Project
+
+- GitHub has a form for problem reports, and a page on [getting help](.github/SUPPORT.md).
+- The Nokia 6230 is being worked on: in a developer build it calls and sends texts on the emulated network. ngfxe.com and
+  the Windows download do not offer it yet.
+
 ## 0.3.1 — 2026-12-06
 
 The skin editor is on for everyone, the apps fit narrow windows and fingers better, the browser's storage keeps its

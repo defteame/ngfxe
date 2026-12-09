@@ -239,11 +239,11 @@ impl Command {
             },
             "remove" => Command::Remove { key: f.string("key")? },
             "reset" => Command::Reset { key: f.string("key")? },
-            "export" => Command::Export { key: f.string("key")? },
-            "export_image" => Command::ExportImage {
+            "export" => Command::Export {
                 key: f.string("key")?,
-                name: f.string("name")?,
+                without_history: f.opt_boolean("without_history")?.unwrap_or_default(),
             },
+            "export_image" => return export_image(&f),
             "open" => Command::Open {
                 key: f.string("key")?,
                 options: f.serde("options")?,
@@ -302,13 +302,18 @@ impl Command {
             "live_mic" => Command::LiveMic {
                 name: f.opt_string("name")?,
             },
-            "catalog" | "fetch_image" | "cancel_image" | "install" | "content" | "pick" | "drop" | "open_folder"
-            | "devices" | "close_window" | "hold_close" | "dsp" | "audio_queue" | "online" | "storage"
-            | "remove_leftovers" | "clear_data" => return services(&f),
+            "catalog" | "fetch_image" | "cancel_image" | "install" | "content" | "pick" | "drop" | "drop_into"
+            | "open_folder" | "devices" | "close_window" | "hold_close" | "dsp" | "audio_queue" | "online"
+            | "storage" | "remove_leftovers" | "clear_data" | "read_personal" | "stop_personal" | "delete_files"
+            | "stop_delete" => {
+                return services(&f);
+            }
             "make_phone" | "edit_phone" | "copy_phone" | "snapshots" | "name_snapshot" | "remove_snapshot"
             | "firmware" | "firmware_files" | "build_image" | "firmware_variants" | "cancel_build" => {
                 return library(&f);
             }
+            "open_files" | "refresh_files" | "close_files" | "file_bytes" | "save_files" | "export_files"
+            | "cancel_files" => return phone_files(&f),
             other => return Err(JsonError(format!("unknown variant `{other}` of `type`"))),
         })
     }
@@ -385,6 +390,16 @@ fn skins(f: &Fields<'_>) -> Result<Command, JsonError> {
     })
 }
 
+/// *Export flash image…* (`export_image`), read apart for the same reason as [`hello`].
+#[inline(never)]
+fn export_image(f: &Fields<'_>) -> Result<Command, JsonError> {
+    Ok(Command::ExportImage {
+        key: f.string("key")?,
+        name: f.string("name")?,
+        snapshot: f.opt_string("snapshot")?,
+    })
+}
+
 /// The page's `hello`, read apart (it carries the speed switches) for the same reason as [`library`].
 #[inline(never)]
 fn hello(f: &Fields<'_>) -> Result<Command, JsonError> {
@@ -419,15 +434,28 @@ fn services(f: &Fields<'_>) -> Result<Command, JsonError> {
         "cancel_image" => Command::CancelImage { id: f.string("id")? },
         "install" => Command::Install {
             names: f.strings("names")?,
+            folder: f.opt_serde("folder")?,
         },
         "content" => Command::Content {
             cmd: queue_cmd(f.get("cmd")?)?,
         },
+        "read_personal" => Command::ReadPersonal {
+            lists: f.serde("lists")?,
+        },
+        "stop_personal" => Command::StopPersonal,
+        "delete_files" => Command::DeleteFiles {
+            files: f.serde("files")?,
+        },
+        "stop_delete" => Command::StopDelete,
         "pick" => Command::Pick {
             what: f.unit("what", &PICKS)?,
+            folder: f.opt_serde("folder")?,
         },
         "drop" => Command::Drop {
             paths: f.strings("paths")?,
+        },
+        "drop_into" => Command::DropInto {
+            folder: f.opt_serde("folder")?,
         },
         "open_folder" => Command::OpenFolder { key: f.string("key")? },
         "devices" => Command::Devices,
@@ -494,6 +522,37 @@ fn library(f: &Fields<'_>) -> Result<Command, JsonError> {
         "cancel_build" => Command::CancelBuild {
             build: f.string("build")?,
         },
+        other => return Err(JsonError(format!("unknown variant `{other}` of `type`"))),
+    })
+}
+
+/// A phone's own files' commands, read apart to keep [`Command::from_value`]'s frame small.
+#[inline(never)]
+fn phone_files(f: &Fields<'_>) -> Result<Command, JsonError> {
+    let key = f.string("key")?;
+    Ok(match f.tag {
+        "open_files" => Command::OpenFiles { key },
+        "refresh_files" => Command::RefreshFiles { key },
+        "close_files" => Command::CloseFiles { key },
+        "file_bytes" => Command::FileBytes {
+            key,
+            id: f.string("id")?,
+            max: f.opt_uint("max")?,
+            picture: f.opt_boolean("picture")?.unwrap_or_default(),
+        },
+        "save_files" => Command::SaveFiles {
+            key,
+            ids: f.strings("ids")?,
+            personal: f.opt_serde("personal")?,
+        },
+        "export_files" => Command::ExportFiles {
+            key,
+            groups: f.serde("groups")?,
+            prebuilt: f.boolean("prebuilt")?,
+            zip: f.opt_boolean("zip")?.unwrap_or_default(),
+            personal: f.opt_serde("personal")?,
+        },
+        "cancel_files" => Command::CancelFiles { key },
         other => return Err(JsonError(format!("unknown variant `{other}` of `type`"))),
     })
 }
@@ -571,6 +630,11 @@ impl PhoneCommand {
             "resume" => PhoneCommand::Resume,
             "run_for" => PhoneCommand::RunFor { ms: f.uint("ms")? },
             "full_speed" => PhoneCommand::FullSpeed { on: f.boolean("on")? },
+            "links" => PhoneCommand::Links {
+                fbus: f.string("fbus")?,
+                ir: f.string("ir")?,
+                log: f.boolean("log")?,
+            },
             "save_snapshot" => PhoneCommand::SaveSnapshot {
                 name: f.opt_string("name")?,
             },

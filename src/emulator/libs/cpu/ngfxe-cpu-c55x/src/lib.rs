@@ -82,7 +82,7 @@ pub use crate::config::{Config, IntmWindow, PageModel, StatusLayout, Unmapped};
 pub use crate::cost::{CostClass, CostModel};
 pub use crate::cpu::{Boundary, Last, Lead3, Step};
 pub use crate::exec::{Core, Ea, Exec};
-pub use crate::facts::{CoreFacts, MmapHigh, MmrPages, St2High, VectorReturn, VectorSlot};
+pub use crate::facts::{CircularZero, CoreFacts, MmapHigh, MmrPages, St2High, VectorReturn, VectorSlot};
 #[cfg(any(test, feature = "harness"))]
 pub use crate::harness::BareBus;
 pub use crate::icache::{ICache, ICacheModel};

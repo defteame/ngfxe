@@ -43,6 +43,8 @@ mcu-xlat-wasm = ["xlat-wasm", "ngfxe-node-upp?/mcu-xlat-wasm"]
 # LST1 traces read in order (`lst1::replay`)
 ngfxe-bytes = { workspace = true }
 ngfxe-digest = { workspace = true }
+# the `medium` section's name and version (`media`)
+ngfxe-emu-bus = { workspace = true }
 ngfxe-emu-core = { workspace = true }
 # the flash check at reset, the landmarks, the DR4T header
 ngfxe-emu-instruments = { workspace = true }

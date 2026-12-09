@@ -5,6 +5,7 @@
 
 use ngfxe_cpu_arm::{FIQ_LINE, IRQ_LINE};
 use ngfxe_emu_core::IrqInputs;
+use ngfxe_emu_instruments::panic::PanicKind;
 
 use super::*;
 
@@ -128,7 +129,8 @@ impl UppNode {
         if f.sw.rewind
             && let Some(what) = hit.rewind_what
         {
-            f.cx.fx.diag(Diag::Rewind { what, step: n });
+            let reset = hit.kind == PanicKind::Reset;
+            f.cx.fx.diag(Diag::Rewind { what, step: n, reset });
         }
         hit.halt
     }
@@ -283,6 +285,7 @@ pub(crate) fn report_cpu_abort(cpu: &Arm7tdmi<Arm7tdmiBe32, Fab>, f: &mut Fab) {
         f.cx.fx.diag(Diag::Rewind {
             what: String::from(what),
             step,
+            reset: false,
         });
     }
 }

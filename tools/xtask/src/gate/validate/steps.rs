@@ -234,7 +234,7 @@ impl Row {
 /// `check-features`) hold three invariants: cargo unifies features across a build, so a feature only adds; a family is
 /// a build feature that selects crates, never behaviour (the family-feature rule), so with a family off the workspace
 /// still builds and refuses its boards in words; and a package's own targets build with the features they name.
-pub(super) static STEPS: [Row; 175] = [
+pub(super) static STEPS: [Row; 180] = [
     // ---- the fast tier ----------------------------------------------------------------------------------------
     Row::new("fmt", "fmt", In::Fast, Run::Step(fmt_step)),
     Row::new("clippy", "clippy", In::Fast, Run::Step(clippy_step)),
@@ -599,7 +599,8 @@ pub(super) static STEPS: [Row; 175] = [
         ),
     )
     .of("tiku"),
-    // the family's firmware on its node to its scheduler, and its die made from its package (needs NGFXE_FIRMWARES)
+    // the family's firmware on its node to its scheduler, its bring-up die laid from its package, and its die made by
+    // the first boot (needs NGFXE_FIRMWARES)
     Row::new(
         "features-tiku-boot",
         "check-features: the tiku family's firmware trials",
@@ -617,9 +618,12 @@ pub(super) static STEPS: [Row; 175] = [
                 "tiku_boot",
                 "--test",
                 "tiku_bringup",
+                "--test",
+                "tiku_first_boot",
                 "--locked",
             ],
-            "the tiku family's firmware no longer reaches its scheduler on its node, or its bring-up die moved",
+            "the tiku family's firmware no longer reaches its scheduler on its node, its bring-up die moved, or its \
+             first boot no longer makes its die",
         ),
     )
     .of("tiku"),
@@ -671,6 +675,22 @@ pub(super) static STEPS: [Row; 175] = [
         In::Default,
         Run::Step(midlets_step),
     ),
+    // each build's files as its reader gives them from the flash, against the phone's own listing over the cable
+    Row::new(
+        "phone-media",
+        "phone files (each build's flash read, against the phone's own listing over the cable)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["phone_media"],
+            args: &["--ignored"],
+            threads: Threads::Quota,
+            envs: &[],
+            harness: Harness::Mimic,
+            needs: Needs::Die,
+        }),
+    )
+    .on_builds("upp"),
     // the internet row (internet_row): on each DSP it offers, every build loads mix.test's deck from the canned internet,
     // the content adapted and as served, and where it runs Java takes Hello over the air from the operator and from a
     // site of the internet in both settings, and runs Net test's own connections to the canned echo, each cell within
@@ -774,13 +794,14 @@ pub(super) static STEPS: [Row; 175] = [
             needs: Needs::Die,
         }),
     ).on_builds("upp"),
+    // and the cable as a serial port: Nokia PC Suite's opening, the modem's answers and the way back (`cable_serial`)
     Row::new(
         "session-links",
         "host links under the audit, and a client of ngfxe run (session_links)",
         In::Default,
         Run::Trial(Trial {
             package: "ngfxe-tests",
-            tests: &["session_links"],
+            tests: &["session_links", "cable_serial"],
             args: &["--ignored"],
             threads: Threads::QuotaUpTo(6),
             envs: &[],
@@ -815,6 +836,54 @@ pub(super) static STEPS: [Row; 175] = [
             tests: &["content_install"],
             args: &["--ignored"],
             threads: Threads::QuotaUpTo(6),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // a contact and a text message put on the SIM card in one session, read in the next from the card's file beside the
+    // die, and that session's replay
+    Row::new(
+        "sim-kept",
+        "the SIM card kept between a phone's sessions, with its replay, on the shipped models (sim_kept)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["sim_kept"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(5),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // contacts, messages, calendar and calls written through the phone's own ways, read over the cable and exported; a
+    // file of the Gallery read, deleted, and its number's next file left alone
+    Row::new(
+        "personal-data",
+        "personal data read over the cable and exported, and files put and deleted, on the shipped models (personal_data, phone_changes)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["personal_data", "phone_changes"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(5),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // every file the flash holds read over the cable too, an install back from the flash image, a photo, a clip and a
+    // sound taken once they are whole; the 3220's Gallery is the longest
+    Row::new(
+        "phone-files",
+        "a phone's files from its flash: the phone's own, an install's, and none taken before it is whole (phone_files)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["phone_files"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(9),
             envs: &[],
             harness: Harness::Libtest,
             needs: Needs::Nothing,
@@ -926,6 +995,22 @@ pub(super) static STEPS: [Row; 175] = [
             needs: Needs::Nothing,
         }),
     ).of("upp").gui(),
+    // the desktop's core with a phone's files: listed, saved and exported by the files helper, a file whole though its phone
+    // was stopped as it wrote it; a phone its firmware reset, started again from its kept memory on every shipped model
+    Row::new(
+        "desktop-trials",
+        "the desktop's core with a phone's files, a disk that refuses its state, and a phone its firmware reset (native_files, native_kept, tool_links)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-app-driver",
+            tests: &["native_files", "native_kept", "tool_links"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(3),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).of("upp").gui(),
     Row::new("linux-leg", "Linux leg (Docker rust:{toolchain})", In::Default, Run::Check(crate::linux::docker::gate)),
     // its tools fetched by SHA-256 on first use; its tool-free half is also in xtask's tests
     Row::new(
@@ -1000,8 +1085,8 @@ pub(super) static STEPS: [Row; 175] = [
             needs: Needs::Gateway,
         }),
     ).of("upp").gui(),
-    // headless Chrome driving the studio page over fixtures made in code: the Die view, the keys, the hex view masked
-    // until revealed, exports, the installer walked to its MCU image
+    // headless Chrome driving the studio page over fixtures made in code: the Die view, the keys, the hex view, an
+    // export, a phone's files, the installer walked to its MCU image
     Row::new(
         "web-studio-browser",
         "web studio: in the browser (web_studio: a die and an installer explored)",

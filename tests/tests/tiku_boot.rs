@@ -131,11 +131,22 @@ fn node(fw: &Corpus, knobs: &TikuOptions) -> Result<(TikuNode, u32), Failed> {
             trace: None,
         },
         knobs,
+        net_off(knobs)?,
         media,
         &Accel::default(),
     )
     .map_err(fail)?;
     Ok((n, raw.mcu_bytes))
+}
+
+/// No cell on the air (`--net off`): the network as `ngfxe run` builds it, the radio hearing the noise floor.
+pub(crate) fn net_off(k: &TikuOptions) -> Result<Box<dyn ngfxe_bts::Network>, Failed> {
+    let w = ngfxe_assembly::WorldOptions {
+        cell: None,
+        ..ngfxe_assembly::WorldOptions::default()
+    };
+    let net = ngfxe_assembly::world::tiku_network(&w, k, TIME_BASE.step_hz()).map_err(fail)?;
+    Ok(net)
 }
 
 /// The node's fabric under a core the trial drives, logging accesses as the test bus does.
@@ -637,9 +648,15 @@ fn to_the_scheduler(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         seen.idle_store,
         Some((BRAIN, CCR_BIT)),
     )?;
-    c.ok(
-        "and leaves the bit set again",
+    // the idle gate: the MCU's clock stops at that store until an interrupt, and the path sets the bit again after the
+    // wake, so the run ends with the bit set or the core waiting at the store's next instruction
+    let (set, asleep) = (
         n.fab().d.brain.output(Row::Ccr) & CCR_BIT != 0,
+        n.core().waiting() && n.core().pc() == at::IDLE_STORE,
+    );
+    c.ok(
+        &format!("and sets the bit again after the wake: the bit set {set}, the MCU asleep at the store {asleep}"),
+        set || asleep,
     )?;
     say(&format!(
         "05.50 on the node: {STEPS} steps, {} instructions, irq {} fiq {}; the NOR's identity at step {:?}, the \

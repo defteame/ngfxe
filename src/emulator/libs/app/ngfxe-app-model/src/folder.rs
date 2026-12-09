@@ -7,18 +7,20 @@
 //! | Path | What |
 //! |---|---|
 //! | `phone.toml` | the phone's record: its name, when it was made and last started, its DSP, the image it was made from and what it was made as ([`RECORD_FILE`], [`PhoneRecord`]) |
-//! | `media/upp.nor` | the phone's own die (one file per media slot; `upp.nor` for DCT-4), persisted incrementally |
+//! | `media/upp.nor` | the phone's own die (one file per media slot; `upp.nor` for DCT-4; a 6230's NAND beside it, `upp.nand`: [`beside_die`]), persisted incrementally |
+//! | `media/upp.sim` | what is on the phone's SIM card: its contacts and messages (`ngfxe_emu_session::open::media::SIM`), beside the die; `media/upp.sim.bad`, one that held no card this ngfxe knows, moved aside |
 //! | `rtc.txt` | the UEM's backup domain: the clock and its alarm survive (`--rtc`'s file, `ngfxe_host::rtc`) |
 //! | `options.toml` | the options it runs with ([`crate::options`]) |
 //! | `image.stamp` | the source image's path, size, SHA-256 and factory stamp ([`ImageStamp`]) |
+//! | `prebuilt.tsv` | the files that came with the phone, made from its flash image as the phone is made ([`PREBUILT_FILE`]) |
 //! | `machine.txt` | the machine behaviour its state was last written under ([`MACHINE_FILE`], `ngfxe_app_shell::kept`) |
 //! | `snapshots/` | `snap-YYYYMMDD-HHMMSS.snap`, the window's saves (`--snapshot-in` files); in LLE mode `snap-lle-…` and the rewind ring's `rewind-lle-<step>.snap` (each restores in its own mode) |
 //! | `screenshots/` | `window-….png` (the whole window) and `screen-….png` (the screen alone, exact) |
-//! | `replays/<n>/` | each logged session's replay log (`session.ngrl`, [`REPLAY_LOG`]) and its start media (`start.nor`, [`START_DIE`]: the die it opened from, where it kept a copy) |
+//! | `replays/<n>/` | each logged session's replay log (`session.ngrl`, [`REPLAY_LOG`]) and its start media (`start.nor`, [`START_DIE`]: the die it opened from, where it kept a copy, with `start.sim` beside it) |
 //! | `sounds/` | natively, in LLE mode: `sound-lle-….wav`, each sound the phone made, whole in machine time |
 //! | `mms/` | the multimedia messages the phone sent, `mms/<time>-<number>/<part>` ([`crate::mms::SENT_DIR`]) |
 //! | `ota/` | the Java apps offered to it over the air (*Java app over the air…*), each `<name>.jad` and `<name>.jar` by the name the operator's server gave it: offered again at every start ([`OTA_DIR`]) |
-//! | `session.log` | what the last session printed |
+//! | `session.log` | what the last session printed; in no export ([`crate::travel`]) |
 //! | `dsp-xlat.xlp` | in LLE mode, the DSP translator's profile: the next session's warm start ([`XLAT_PROFILE`]) |
 //!
 //! This module is the folder's shape and its small text formats; the host writes the files (natively the phone's keeper
@@ -42,6 +44,8 @@ pub const STAMP_FILE: &str = "image.stamp";
 pub const SNAPSHOTS_DIR: &str = "snapshots";
 /// The screenshots.
 pub const SCREENSHOTS_DIR: &str = "screenshots";
+/// LLE mode's whole sounds.
+pub const SOUNDS_DIR: &str = "sounds";
 /// The replay logs.
 pub const REPLAYS_DIR: &str = "replays";
 /// A replay folder's replay log (`replays/<n>/session.ngrl`): the log a session keeps there.
@@ -51,6 +55,9 @@ pub const REPLAY_LOG: &str = "session.ngrl";
 pub const START_DIE: &str = "start.nor";
 /// What the last session printed.
 pub const SESSION_LOG: &str = "session.log";
+/// On the desktop, the kept state's files named while they take their places (`ngfxe_host::files::write_together`): whoever
+/// opens the folder next puts them there.
+pub const COMMIT_FILE: &str = "kept.commit";
 /// The Java apps offered to the phone over the air: each suite's descriptor and archive (`<name>.jad`, `<name>.jar`),
 /// written when the operator's server took it and offered again at each start, since the offer is the server's and in
 /// no snapshot (as `ngfxe run --ota-offer` offers its files at each run). At most the server's 8 suites, each 16 KiB
@@ -146,6 +153,9 @@ use ngfxe_host::clock::unix_of;
 
 /// A phone's record.
 pub const RECORD_FILE: &str = "phone.toml";
+/// The files that came with the phone, by path, length and checksum: which of its files are pre-built. Written as the
+/// phone is made, from its flash image, so it lasts when the image goes.
+pub const PREBUILT_FILE: &str = "prebuilt.tsv";
 /// The machine behaviour its kept state was last written under.
 pub const MACHINE_FILE: &str = "machine.txt";
 /// What follows a snapshot's file name in the name of the file that holds the name the person gave it
@@ -186,6 +196,9 @@ pub struct PhoneRecord {
     /// `ngfxe_catalogue::fitted`).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub fitted: BTreeMap<String, String>,
+    /// It was imported: what is in it came by a file, perhaps someone else's.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub imported: bool,
 }
 
 impl PhoneRecord {
@@ -345,6 +358,23 @@ impl ImageStamp {
     }
 }
 
+/// Whether `name`, a file of the media folder, is kept beside the die: one that shares its stem, by the session's rule
+/// for what lies beside a die (`upp.sim`, the SIM card's contents, and `upp.nand`, the 6230's NAND, beside `upp.nor`;
+/// `ngfxe_emu_session::open::media::beside`). The die itself is not.
+#[must_use]
+pub fn beside_die(name: &str) -> bool {
+    let stem = |n: &str| n.rsplit_once('.').map(|(s, _)| s.to_owned());
+    name != NOR_FILE && stem(name).is_some() && stem(name) == stem(NOR_FILE)
+}
+
+/// Whether the folder's file `rel` is a SIM card's that was moved aside (`media/upp.sim.bad`, `media/upp.sim.bad2`): the
+/// contacts and messages of a card the phone no longer has.
+#[must_use]
+pub fn card_aside(rel: &str) -> bool {
+    let name = rel.strip_prefix(MEDIA_DIR).and_then(|n| n.strip_prefix('/'));
+    name.is_some_and(|n| n.contains(".sim.bad"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -461,5 +491,15 @@ mod tests {
         assert!(!s.source_unknown());
         assert!(ImageStamp::default().source_unknown());
         assert_eq!(ImageStamp::from_toml("size = \"x\""), None);
+    }
+
+    /// A medium kept beside the die shares its stem; the die, another file of the folder and a name with no extension
+    /// are none.
+    #[test]
+    fn a_medium_beside_the_die_shares_its_stem() {
+        assert!(beside_die("upp.nand") && beside_die(&NOR_FILE.replace("nor", "sim")));
+        for n in [NOR_FILE, "card.png", "upp", "tiku.nand", "upp.nor.bak"] {
+            assert!(!beside_die(n), "{n}");
+        }
     }
 }

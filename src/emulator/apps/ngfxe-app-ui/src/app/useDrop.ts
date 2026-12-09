@@ -4,12 +4,13 @@
 
 import { useEffect, useState } from "react";
 
-import type { Core } from "../core/types";
+import type { Core, PhoneFolder } from "../core/types";
 import { dropEntries, walkEntries } from "../core/files";
 import { guessDrag, planDrop } from "../model/input/dropRoute";
 
 import { hostCan } from "../store/can";
 import { dropWords, type DropWords } from "../store/content";
+import { folderShown } from "../store/files";
 import type { AppStore } from "../store/store";
 import { isPackageFile, onlyPackageFile } from "../model/input/packageDrop";
 
@@ -29,19 +30,33 @@ function hasFiles(e: DragEvent): boolean {
  *  browser tells of them before the drop). Dropped anywhere, each goes by what it holds, not where it lands
  *  (`../model/input/dropRoute.ts`): content to the running phone's install queue, firmware (folders walked) to the list
  *  of phones. A host whose window takes the drop itself (the desktop's shell: the page sees no drag) says what the
- *  dragged files hold (the core's `drag`), and the same words show. */
+ *  dragged files hold (the core's `drag`), and the same words show; it is told the folder of the phone's that Phone content
+ *  shows, so that what is dropped goes there as it does here. */
 export function useDrop(store: AppStore, core: Core): DropWords | null {
   const [over, setOver] = useState<DropWords | null>(null);
   useEffect(
     () =>
       core.on("drag", (guess) => {
-        setOver(guess === null ? null : dropWords(store.getState(), guess));
+        setOver(guess === null ? null : dropWords(store.getState(), guess, folderShown(store.getState())));
       }),
     [store, core],
   );
   useEffect(() => {
+    let told: PhoneFolder | null = null;
+    const tell = () => {
+      const s = store.getState();
+      const folder = hostCan(s, "host_dialogs") ? folderShown(s) : null;
+      if (folder === told) return;
+      told = folder;
+      core.dropInto?.(folder);
+    };
+    tell();
+    return store.subscribe(tell);
+  }, [store, core]);
+  useEffect(() => {
     let depth = 0;
-    const words = (e: DragEvent) => dropWords(store.getState(), guessDrag(e.dataTransfer));
+    const words = (e: DragEvent) =>
+      dropWords(store.getState(), guessDrag(e.dataTransfer), folderShown(store.getState()));
     const enter = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault();

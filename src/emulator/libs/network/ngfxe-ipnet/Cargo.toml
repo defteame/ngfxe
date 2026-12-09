@@ -16,5 +16,7 @@ workspace = true
 ngfxe-emu-core.workspace = true
 # the state visit's interface (`Visit`, `Visitor`, `Skip`)
 ngfxe-emu-state.workspace = true
+# a multimedia message's PDU, and WSP's encodings
+ngfxe-media.workspace = true
 # the gateway's content rules: internet answers adapted for a 2003 browser
 ngfxe-transcode.workspace = true

@@ -3,6 +3,9 @@
 //! The writer: each member's local header and data (APPNOTE §4.3.7), then the central directory (§4.3.12) and the end
 //! record (§4.3.16); version 2.0 needed and made by (MS-DOS attributes), no extra field, no comment, no ZIP64 (a file
 //! or an archive that would need it is refused). The same files, options and stamps always write the same bytes.
+//!
+//! [`Writer`] holds the archive; [`StreamWriter`] gives its pieces as they come, for a caller that writes or sends them on
+//! and never holds more than a file.
 
 use alloc::borrow::ToOwned;
 use alloc::string::String;
@@ -13,8 +16,12 @@ use crate::read::{CENTRAL, END, LOCAL};
 
 /// The general-purpose flag's bit 11: the names are UTF-8 (§4.4.4).
 const UTF8: u16 = 1 << 11;
+/// The general-purpose flag's bit 3: the CRC-32 and the sizes follow the data (§4.4.4).
+const FOLLOWS: u16 = 1 << 3;
 /// Version 2.0 (§4.4.2, §4.4.3): deflate, MS-DOS attributes.
 const VERSION: u16 = 20;
+/// A data descriptor's signature (§4.3.9).
+const DESCRIPTOR: u32 = 0x0807_4B50;
 
 /// How each member is kept.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -88,14 +95,112 @@ fn put32(v: &mut Vec<u8>, x: u32) {
     v.extend_from_slice(&x.to_le_bytes());
 }
 
+/// A member's fields, as its local header and its directory entry both give them.
+struct Fields<'n> {
+    name: &'n str,
+    flags: u16,
+    method: u16,
+    at: DosTime,
+    crc: u32,
+    compressed: u32,
+    size: u32,
+}
+
+impl Fields<'_> {
+    /// The fields both headers hold, from the version needed to the name's length.
+    fn put(&self, out: &mut Vec<u8>, name_len: u16) {
+        put16(out, VERSION); // needed
+        put16(out, self.flags);
+        put16(out, self.method);
+        put16(out, self.at.time);
+        put16(out, self.at.date);
+        put32(out, self.crc);
+        put32(out, self.compressed);
+        put32(out, self.size);
+        put16(out, name_len);
+    }
+
+    /// The local header (§4.3.7), up to the data.
+    fn local(&self, out: &mut Vec<u8>, name_len: u16) {
+        put32(out, LOCAL);
+        self.put(out, name_len);
+        put16(out, 0); // extra
+        out.extend_from_slice(self.name.as_bytes());
+    }
+}
+
+/// The central directory being collected.
+#[derive(Debug)]
+struct Directory {
+    entries: Vec<u8>,
+    count: u16,
+    flags: u16,
+}
+
+/// Where the next member goes: its offset, its name's length, and the directory's count with it.
+struct Place {
+    offset: u32,
+    name_len: u16,
+    count: u16,
+}
+
+impl Directory {
+    const fn new(utf8: bool) -> Directory {
+        Directory {
+            entries: Vec::new(),
+            count: 0,
+            flags: if utf8 { UTF8 } else { 0 },
+        }
+    }
+
+    /// The place of a member `name` at `offset`, nothing added yet.
+    fn place(&self, name: &str, offset: u64) -> Result<Place, WriteError> {
+        Ok(Place {
+            name_len: u16::try_from(name.len()).map_err(|_| WriteError::NameTooLong(name.to_owned()))?,
+            offset: u32::try_from(offset).map_err(|_| WriteError::ArchiveTooLarge)?,
+            count: self.count.checked_add(1).ok_or(WriteError::TooManyFiles)?,
+        })
+    }
+
+    /// The member's entry (§4.3.12).
+    fn add(&mut self, f: &Fields<'_>, at: &Place) {
+        self.count = at.count;
+        let c = &mut self.entries;
+        put32(c, CENTRAL);
+        put16(c, VERSION); // made by: MS-DOS attributes
+        f.put(c, at.name_len);
+        put16(c, 0); // extra
+        put16(c, 0); // comment
+        put16(c, 0); // disk
+        put16(c, 0); // internal attributes
+        put32(c, 0); // external attributes
+        put32(c, at.offset);
+        c.extend_from_slice(f.name.as_bytes());
+    }
+
+    /// The directory and the end record (§4.3.16), for an archive whose members end at `at`.
+    fn finish(mut self, at: u64) -> Result<Vec<u8>, WriteError> {
+        let at = u32::try_from(at).map_err(|_| WriteError::ArchiveTooLarge)?;
+        let size = u32::try_from(self.entries.len()).map_err(|_| WriteError::DirectoryTooLarge)?;
+        let out = &mut self.entries;
+        put32(out, END);
+        put16(out, 0); // this disk
+        put16(out, 0); // the directory's disk
+        put16(out, self.count);
+        put16(out, self.count);
+        put32(out, size);
+        put32(out, at);
+        put16(out, 0); // comment
+        Ok(self.entries)
+    }
+}
+
 /// An archive being written, a member at a time. Each member's method is its call's ([`Writer::add`] stores,
 /// [`Writer::add_smallest`] deflates when that is smaller), so a writer that only stores links no deflater.
 #[derive(Debug)]
 pub struct Writer {
     out: Vec<u8>,
-    central: Vec<u8>,
-    count: u16,
-    flags: u16,
+    directory: Directory,
 }
 
 impl Writer {
@@ -104,9 +209,7 @@ impl Writer {
     pub fn new(utf8: bool) -> Writer {
         Writer {
             out: Vec::new(),
-            central: Vec::new(),
-            count: 0,
-            flags: if utf8 { UTF8 } else { 0 },
+            directory: Directory::new(utf8),
         }
     }
 
@@ -136,52 +239,25 @@ impl Writer {
     ) -> Result<(), WriteError> {
         let too_large = || WriteError::FileTooLarge(name.to_owned());
         let size = u32::try_from(bytes.len()).map_err(|_| too_large())?;
-        let name_len = u16::try_from(name.len()).map_err(|_| WriteError::NameTooLong(name.to_owned()))?;
-        let offset = u32::try_from(self.out.len()).map_err(|_| WriteError::ArchiveTooLarge)?;
-        let count = self.count.checked_add(1).ok_or(WriteError::TooManyFiles)?;
+        let place = self.directory.place(name, self.out.len() as u64)?;
         let crc = ngfxe_digest::crc32(bytes);
         let deflated = deflate(bytes);
         let (method, data): (u16, &[u8]) = match &deflated {
             Some(d) if d.len() < bytes.len() => (8, d),
             _ => (0, bytes),
         };
-        let csize = u32::try_from(data.len()).map_err(|_| too_large())?;
-        self.count = count;
-        // the local header (§4.3.7)
-        let out = &mut self.out;
-        put32(out, LOCAL);
-        put16(out, VERSION); // needed
-        put16(out, self.flags);
-        put16(out, method);
-        put16(out, at.time);
-        put16(out, at.date);
-        put32(out, crc);
-        put32(out, csize);
-        put32(out, size);
-        put16(out, name_len);
-        put16(out, 0); // extra
-        out.extend_from_slice(name.as_bytes());
-        out.extend_from_slice(data);
-        // its central directory entry (§4.3.12)
-        let c = &mut self.central;
-        put32(c, CENTRAL);
-        put16(c, VERSION); // made by: MS-DOS attributes
-        put16(c, VERSION); // needed
-        put16(c, self.flags);
-        put16(c, method);
-        put16(c, at.time);
-        put16(c, at.date);
-        put32(c, crc);
-        put32(c, csize);
-        put32(c, size);
-        put16(c, name_len);
-        put16(c, 0); // extra
-        put16(c, 0); // comment
-        put16(c, 0); // disk
-        put16(c, 0); // internal attributes
-        put32(c, 0); // external attributes
-        put32(c, offset);
-        c.extend_from_slice(name.as_bytes());
+        let fields = Fields {
+            name,
+            flags: self.directory.flags,
+            method,
+            at,
+            crc,
+            compressed: u32::try_from(data.len()).map_err(|_| too_large())?,
+            size,
+        };
+        fields.local(&mut self.out, place.name_len);
+        self.out.extend_from_slice(data);
+        self.directory.add(&fields, &place);
         Ok(())
     }
 
@@ -190,20 +266,145 @@ impl Writer {
     /// # Errors
     /// An archive or a directory past 4 GiB.
     pub fn finish(mut self) -> Result<Vec<u8>, WriteError> {
-        let at = u32::try_from(self.out.len()).map_err(|_| WriteError::ArchiveTooLarge)?;
-        let size = u32::try_from(self.central.len()).map_err(|_| WriteError::DirectoryTooLarge)?;
-        self.out.append(&mut self.central);
-        // the end record (§4.3.16)
-        let out = &mut self.out;
-        put32(out, END);
-        put16(out, 0); // this disk
-        put16(out, 0); // the directory's disk
-        put16(out, self.count);
-        put16(out, self.count);
-        put32(out, size);
-        put32(out, at);
-        put16(out, 0); // comment
+        let mut rest = self.directory.finish(self.out.len() as u64)?;
+        self.out.append(&mut rest);
         Ok(self.out)
+    }
+}
+
+/// An archive of stored files given out as it is made: every call returns the bytes that come next, which the caller
+/// writes or sends on before the next call. A file held whole is [`StreamWriter::file`]: the archive is then the one
+/// [`Writer`] makes, byte for byte. A file that comes in parts is [`StreamWriter::begin`]: its CRC-32 and size follow its
+/// data.
+#[derive(Debug)]
+pub struct StreamWriter {
+    directory: Directory,
+    /// The bytes given out so far, the files' own among them.
+    given: u64,
+}
+
+impl StreamWriter {
+    /// An empty archive, its names flagged UTF-8 when `utf8`.
+    #[must_use]
+    pub fn new(utf8: bool) -> StreamWriter {
+        StreamWriter {
+            directory: Directory::new(utf8),
+            given: 0,
+        }
+    }
+
+    /// The header of a file held whole: its name in the archive and its bytes, stamped `at`. The caller gives out the
+    /// header, then `bytes`.
+    ///
+    /// # Errors
+    /// As [`Writer::add`]'s; nothing is added then.
+    pub fn file(&mut self, name: &str, bytes: &[u8], at: DosTime) -> Result<Vec<u8>, WriteError> {
+        let size = u32::try_from(bytes.len()).map_err(|_| WriteError::FileTooLarge(name.to_owned()))?;
+        let place = self.directory.place(name, self.given)?;
+        let fields = Fields {
+            name,
+            flags: self.directory.flags,
+            method: 0,
+            at,
+            crc: ngfxe_digest::crc32(bytes),
+            compressed: size,
+            size,
+        };
+        let mut header = Vec::new();
+        fields.local(&mut header, place.name_len);
+        self.directory.add(&fields, &place);
+        self.give(header.len());
+        self.give(bytes.len());
+        Ok(header)
+    }
+
+    /// Begins a file that comes in parts, stamped `at`. Every part goes through [`Part::add`], and [`Part::end`] ends the
+    /// file; a file given up is an archive given up.
+    ///
+    /// # Errors
+    /// An archive past 4 GiB, a name past 65,535 bytes, more than 65,535 files; nothing is added then.
+    pub fn begin<'w>(&'w mut self, name: &'w str, at: DosTime) -> Result<Part<'w>, WriteError> {
+        let place = self.directory.place(name, self.given)?;
+        let fields = Fields {
+            name,
+            flags: self.directory.flags | FOLLOWS,
+            method: 0,
+            at,
+            crc: 0,
+            compressed: 0,
+            size: 0,
+        };
+        let mut header = Vec::new();
+        fields.local(&mut header, place.name_len);
+        self.give(header.len());
+        Ok(Part {
+            to: self,
+            fields,
+            place,
+            header,
+            crc: ngfxe_digest::Crc32::new(),
+            size: 0,
+        })
+    }
+
+    /// The archive's last bytes: the central directory and the end record.
+    ///
+    /// # Errors
+    /// An archive or a directory past 4 GiB.
+    pub fn finish(self) -> Result<Vec<u8>, WriteError> {
+        self.directory.finish(self.given)
+    }
+
+    fn give(&mut self, n: usize) {
+        self.given = self.given.saturating_add(n as u64);
+    }
+}
+
+/// A file that comes in parts, in a [`StreamWriter`]'s archive.
+pub struct Part<'w> {
+    to: &'w mut StreamWriter,
+    fields: Fields<'w>,
+    place: Place,
+    header: Vec<u8>,
+    crc: ngfxe_digest::Crc32,
+    size: u32,
+}
+
+impl Part<'_> {
+    /// The file's header, which the caller gives out before the first part.
+    #[must_use]
+    pub fn header(&self) -> &[u8] {
+        &self.header
+    }
+
+    /// Counts the file's next bytes, which the caller gives out.
+    ///
+    /// # Errors
+    /// [`WriteError::FileTooLarge`] past 4 GiB.
+    pub fn add(&mut self, part: &[u8]) -> Result<(), WriteError> {
+        self.size = u32::try_from(part.len())
+            .ok()
+            .and_then(|n| self.size.checked_add(n))
+            .ok_or_else(|| WriteError::FileTooLarge(self.fields.name.to_owned()))?;
+        self.crc.update(part);
+        self.to.give(part.len());
+        Ok(())
+    }
+
+    /// Ends the file: its data descriptor (§4.3.9), which the caller gives out after the last part.
+    #[must_use]
+    pub fn end(mut self) -> Vec<u8> {
+        self.fields.crc = self.crc.finalize();
+        self.fields.compressed = self.size;
+        self.fields.size = self.size;
+        let mut out = Vec::new();
+        put32(&mut out, DESCRIPTOR);
+        put32(&mut out, self.fields.crc);
+        put32(&mut out, self.fields.compressed);
+        put32(&mut out, self.fields.size);
+        self.to.directory.add(&self.fields, &self.place);
+        self.to.give(out.len());
+        out
     }
 }
 

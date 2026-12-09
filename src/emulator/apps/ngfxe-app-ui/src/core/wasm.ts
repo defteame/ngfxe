@@ -11,12 +11,15 @@
 // The DSP: the core's worker runs the LLE module (the phone's own DSP code, the default) or the machine module (HLE
 // mode), chosen when it starts (the page's stored choice, or `?dsp=`). `setDsp` starts the other: the core is ended, a
 // new worker loads the other module over the same storage, and every listener the app gave moves to it. If it does not
-// start, the previous one starts again and the app is told why.
+// start, the previous one starts again and the app is told why. A family of models still being brought up that the
+// page offers (./family.ts) has its own machine module, which runs every phone: `setFamily` starts it (or today's
+// again) the same way, the DSP kept.
 
 import { createCore as createNgCore, lacking, lackingWords, reportOf, skinImageUrl } from "@ngfxe/core";
 import type { BrowserScope, CoreOptions, EnvFile, NgfxeCore, SkinPackage, DspMode } from "@ngfxe/core";
 
 import { dspOf, storedDsp } from "./dsp";
+import { offeredFamilies, storedFamily } from "./family";
 
 import { builtinKeymapText } from "./builtinKeymaps";
 import { draftOpenedOf, openedOf } from "./skinOpen";
@@ -29,6 +32,7 @@ import { asError, errorText } from "../shared/lib/text";
 import { browserUse, clearBrowser } from "./browserStorage";
 import { clearStorage } from "@ngfxe/ui-kit/storage";
 import { deadline } from "../shared/lib/deadline";
+import { browserPictures, hostPictures } from "./pictures";
 import type {
   Core,
   CoreEventName,
@@ -132,9 +136,13 @@ interface AdaptOptions {
   kind: "wasm" | "mock";
   /** Where the host links go, for the About dialog. */
   links: string;
-  /** A new core with this DSP, for `setDsp`: the machine's own or the LLE module's worker. Without it the core keeps
-   *  the DSP it was made with. */
-  remake?: (dsp: DspMode) => NgfxeCore;
+  /** A new core with this DSP and this family's module (null: today's), for `setDsp` and `setFamily`: the machine's
+   *  own, the LLE module's or the family's worker. Without it the core keeps the DSP and module it was made with. */
+  remake?: (dsp: DspMode, family: string | null) => NgfxeCore;
+  /** The family whose module the first core runs (null or left out: today's). */
+  family?: string | null;
+  /** The families the page offers apart. */
+  families?: readonly string[];
   /** The browser a phone's screen is handed over in (to the core's worker), asked what it lacks before a phone powers
    *  on (`@ngfxe/core`'s needs). None: nothing asked (the desktop's core draws natively; a test's scripted core). */
   browser?: BrowserScope;
@@ -144,9 +152,13 @@ interface AdaptOptions {
 export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
   const browser = opts.browser;
   let ng = first;
+  let family: string | null = opts.family ?? null;
   let attached = new WeakSet<HTMLCanvasElement>();
   let scale = 1;
   let display = false;
+  /** Whether the core dims the screen as its light goes: where the running phone's board names a display light (one
+   *  that names none shows its screen lit). */
+  let dims = true;
   let stats: Record<string, unknown> | null = null;
   const statsOf = (c: NgfxeCore) =>
     c.on("stats", (s) => {
@@ -273,6 +285,26 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         return ng.on("gateway", (e) => {
           emit({ health: e.health, internetOff: e.internet_off ?? null, relayOff: e.relay_off ?? null });
         });
+      case "files":
+        return ng.on("files", (e) => {
+          emit(untag(e));
+        });
+      case "personal":
+        return ng.on("personal", (e) => {
+          emit({ rows: e.rows });
+        });
+      case "personalFound":
+        return ng.on("personal_found", (e) => {
+          emit(untag(e));
+        });
+      case "filesDeleting":
+        return ng.on("files_deleting", (e) => {
+          emit(untag(e));
+        });
+      case "filesSaving":
+        return ng.on("files_saving", (e) => {
+          emit(untag(e));
+        });
       case "skins":
         return ng.on("skin_library", (e) => {
           emit(untag(e));
@@ -338,18 +370,36 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       return ng.persist();
     },
     dsp: () => ng.dsp,
+    family: () => family,
+    families: () => opts.families ?? [],
     ...(opts.remake
       ? {
           async setDsp(dsp: DspMode) {
             const remake = opts.remake;
             if (!remake || dsp === ng.dsp) return;
             const before = ng.dsp;
-            swap(() => remake(dsp));
+            swap(() => remake(dsp, family));
             try {
               await ng.ready();
             } catch (e) {
               // the other module did not start: the previous one again, and the app told why
-              swap(() => remake(before));
+              swap(() => remake(before, family));
+              throw asError(e);
+            }
+          },
+          async setFamily(next: string | null) {
+            const remake = opts.remake;
+            if (!remake || next === family) return;
+            const before = family;
+            const dsp = ng.dsp;
+            swap(() => remake(dsp, next));
+            family = next;
+            try {
+              await ng.ready();
+            } catch (e) {
+              // the family's module did not start: the previous one again, and the app told why
+              swap(() => remake(dsp, before));
+              family = before;
               throw asError(e);
             }
           },
@@ -374,15 +424,23 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     reset: (key) => {
       ng.reset(key);
     },
-    async exportPhone(key) {
+    async exportPhone(key, options) {
       // the zip arrives as the core's `download` event (the answer is the same file: not saved twice)
-      await ng.exportPhone(key);
+      await ng.exportPhone(key, options);
     },
-    async exportImage(key, name) {
+    async exportImage(key, name, snapshot) {
       // the file arrives as the core's `download` event, like Export phone's zip
-      await ng.exportImage(key, name);
+      await ng.exportImage(key, name, snapshot);
     },
-    open: (key, options, from) => ng.open(key, options, from),
+    async open(key, options, from) {
+      const face = await ng.open(key, options, from);
+      const lit = face.lights.some((l) => l.kind === "display");
+      if (lit !== dims) {
+        dims = lit;
+        if (display) ng.setDisplay({ scale, dim: dims });
+      }
+      return face;
+    },
     closePhone() {
       display = false;
       ng.close();
@@ -393,12 +451,12 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       // a canvas's control is transferred once (React's development mode mounts twice)
       if (attached.has(canvas)) return;
       attached.add(canvas);
-      ng.attachDisplay(canvas, { scale, dim: true });
+      ng.attachDisplay(canvas, { scale, dim: dims });
       display = true;
     },
     displayScale(s) {
       scale = s;
-      if (display) ng.setDisplay({ scale, dim: true });
+      if (display) ng.setDisplay({ scale, dim: dims });
     },
     async attachAudio(context, queueMs, destination) {
       // a host that plays the sound itself (the desktop's) takes no page audio; the sink's motor follows the buzz's
@@ -502,12 +560,15 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     cancelImage: (id) => {
       ng.cancelImage(id);
     },
-    install: (files) => {
-      ng.install(files);
+    install: (files, folder) => {
+      ng.install(files, folder);
     },
     // the host's own services: answered by a host that announces them
-    pick: (what) => {
-      ng.pick(what);
+    pick: (what, folder) => {
+      ng.pick(what, folder);
+    },
+    dropInto: (folder) => {
+      ng.dropInto(folder);
     },
     openFolder: (key) => {
       ng.openFolder(key);
@@ -543,6 +604,32 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     keepDsp: (dsp) => {
       ng.keepDsp(dsp);
     },
+    // a phone's own files (`phone_files`)
+    openFiles: (key) => {
+      ng.openFiles(key);
+    },
+    refreshFiles: (key) => {
+      ng.refreshFiles(key);
+    },
+    closeFiles: (key) => {
+      ng.closeFiles(key);
+    },
+    fileBytes: (key, id) => ng.fileBytes(key, id),
+    saveFiles: (key, ids, personal) => ng.saveFiles(key, ids, personal),
+    exportFiles: (key, what) => ng.exportFiles(key, what),
+    cancelFiles: (key) => {
+      ng.cancelFiles(key);
+    },
+    readPersonal: (lists) => ng.readPersonal(lists),
+    stopPersonal: () => {
+      ng.stopPersonal();
+    },
+    deleteFiles: (files) => ng.deleteFiles(files),
+    stopDelete: () => {
+      ng.stopDelete();
+    },
+    // the desktop's page runs no module of its own: its core's host decodes
+    ...(inDesktop() ? hostPictures(ng) : { pictures: browserPictures() }),
     // the phones and their snapshots, the firmware this ngfxe builds
     makePhone: (image, name, options, dsp) => ng.makePhone(image, name, options, dsp),
     editPhone: (key, change) => {
@@ -557,7 +644,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       ng.removeSnapshot(key, file);
     },
     firmware: () => ng.firmware(),
-    firmwareFiles: (files) => ng.firmwareFiles(files),
+    firmwareFiles: (files, product) => ng.firmwareFiles(files, product),
     firmwareVariants: (build, paths) => ng.firmwareVariants(build, paths),
     buildImage: (build, paths, variant) => ng.buildImage(build, paths, variant),
     cancelBuild: (build) => {
@@ -659,15 +746,28 @@ export async function createWasmCore(
   }
   // the pre-built images' registry: the query's, else the environment's (with the site's cookies), else the page's own
   Object.assign(options, imagesOf(env, flags, window.location.href));
-  const remake = (dsp: DspMode) => createNgCore({ ...options, dsp });
+  // the families of models still being brought up the page offers (in a browser, the Release flag's), and the one whose
+  // module this browser last ran for a phone it holds
+  const families = offeredFamilies(flags, inDesktop());
+  if (families.length > 0) options.families = families;
+  const family = storedFamily(families);
+  const remake = (dsp: DspMode, f: string | null) =>
+    createNgCore({ ...options, dsp, ...(f === null ? {} : { family: f }) });
   // a host that keeps the DSP choice (`host_dsp`: the desktop's `dsp.toml`) wins over this page's stored choice, unless
   // the query asks for one (`?dsp=`: the tests')
   const asked = q.get("dsp") === "hle" || q.get("dsp") === "lle";
-  const first = createNgCore({ ...options, dsp: dspOf(search, storedDsp(search)), dspFromHost: !asked });
+  const first = createNgCore({
+    ...options,
+    dsp: dspOf(search, storedDsp(search)),
+    dspFromHost: !asked,
+    ...(family === null ? {} : { family }),
+  });
   return adaptCore(first, {
     kind: "wasm",
     links: links === "" ? "off on this site" : links,
     remake,
+    family,
+    families,
     // the page's browser, whose worker draws the screen; the desktop's core draws it natively
     ...(inDesktop() ? {} : { browser: globalThis as BrowserScope }),
   });

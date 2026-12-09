@@ -538,11 +538,28 @@ fn the_settings_formats_are_appended() {
     assert!(SettingsFormat::Ptt.by_content() && !SettingsFormat::CpMms.by_content());
 }
 
-/// The newest formats (options 7, replay 17), and each fixture's format number.
+/// A session that starts with a kept SIM card is written as format 18, whatever else it has, and reads back as
+/// written: [`LOG_17`]'s and [`LOG_10`]'s sessions with the card's pin as one more start medium. Without it the format is
+/// the one it was.
 #[test]
-fn the_formats_are_options_6_and_7_and_replay_10_to_17() {
-    assert_eq!((OPTIONS_FORMAT, REPLAY_FORMAT), (7, 17));
-    assert_eq!(Saved::ReplayLog.format(), 17);
+fn a_log_with_a_kept_sim_card_is_format_18() {
+    for (mut header, records, plain) in [
+        (relay_log().0, relay_log().1, 17u16),
+        (no_gprs(&kept_log().0), kept_log().1, 10),
+    ] {
+        assert_eq!(encode_replay_header(&header).unwrap()[4..6], plain.to_le_bytes());
+        header.start_media.push((MediaSlot(String::from("sim")), [0x51; 32]));
+        let log = log_of(&header, &records);
+        assert_eq!(log[4..6], 18u16.to_le_bytes());
+        assert_eq!(decode_replay(&log).expect("format 18 reads"), (header, records));
+    }
+}
+
+/// The newest formats (options 7, replay 18), and each fixture's format number.
+#[test]
+fn the_formats_are_options_6_and_7_and_replay_10_to_18() {
+    assert_eq!((OPTIONS_FORMAT, REPLAY_FORMAT), (7, 18));
+    assert_eq!(Saved::ReplayLog.format(), 18);
     assert_eq!(LOG_17[4..6], 17u16.to_le_bytes(), "the fixture is format 17");
     assert_eq!(LOG_14[4..6], 14u16.to_le_bytes(), "the fixture is format 14");
     assert_eq!(LOG_15[4..6], 15u16.to_le_bytes(), "the fixture is format 15");
@@ -1036,7 +1053,7 @@ fn a_format_10_replay_log_reads_and_writes_byte_for_byte() {
     assert_eq!(log_of(&header, &records)[4..6], 15u16.to_le_bytes());
 }
 
-/// Every other format is refused by its number, naming the file: 0 to 9 (no release wrote them) and any past 17. Only
+/// Every other format is refused by its number, naming the file: 0 to 9 (no release wrote them) and any past 18. Only
 /// the number is judged: the bytes after it are a valid format 10 log.
 #[test]
 fn every_other_format_is_refused_by_its_number() {
@@ -1062,11 +1079,11 @@ fn a_refusal_says_why() {
     assert_eq!(
         say(Saved::ReplayLog, 9),
         "the replay log is of format 9, from before the first release; this build reads formats \
-         10 to 17"
+         10 to 18"
     );
     assert_eq!(
-        say(Saved::ReplayLog, 18),
-        "the replay log is of format 18, a newer build's; this build reads formats 10 to 17"
+        say(Saved::ReplayLog, 19),
+        "the replay log is of format 19, a newer build's; this build reads formats 10 to 18"
     );
 }
 

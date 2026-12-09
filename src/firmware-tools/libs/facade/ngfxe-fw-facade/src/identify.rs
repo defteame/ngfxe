@@ -48,7 +48,7 @@ pub fn outcome_text(o: &Outcome) -> String {
             "{}: cipher {}, key {}, {} range{}",
             o.name(),
             cipher.map_or_else(|| String::from("unknown"), |c| c.to_string()),
-            crate::rpc::key_state(key),
+            crate::convert::key_state(key),
             ranges.len(),
             if ranges.len() == 1 { "" } else { "s" }
         ),

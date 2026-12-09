@@ -11,7 +11,8 @@
 //! stage reached goes to the page as a `build` event, and the end carries the image's key and whether it is byte for
 //! byte the build's reference image (or, without a product file, the one it pins); the die's `origin` says *built*, and
 //! the library follows. A build waits only for the files its row in the factory's table does not mark optional.
-//! `cancel_build` stops a build between stages (the stage under way ends first; reported).
+//! `cancel_build` stops a build between stages (the stage under way ends first; reported), and a TIKU first boot
+//! within its stage too (`ngfxe_emu_factory::watch`).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -79,6 +80,11 @@ impl Host for CacheHost {
     }
 
     fn progress(&self, reached: Progress) {
+        // a build told by the phone's steps has its parts told in place of the stage counts
+        #[cfg(feature = "tiku")]
+        if ngfxe_emu_factory::watch::watching() {
+            return;
+        }
         let _ = self.me.send(In::Build(
             self.build.clone(),
             BuildProgress::Running {
@@ -91,6 +97,18 @@ impl Host for CacheHost {
 
     fn cancelled(&self) -> bool {
         self.cancel.load(Ordering::Relaxed)
+    }
+
+    /// A TIKU first boot told by the phone's steps (`ngfxe_emu_factory::watch`), as `build` events; a cancel stops the
+    /// stage under way.
+    #[cfg(feature = "tiku")]
+    fn teller(&self) -> Option<ngfxe_emu_factory::watch::Teller> {
+        let (me, build, cancel) = (self.me.clone(), self.build.clone(), Arc::clone(&self.cancel));
+        Some(Box::new(move |words: &str, done, of| {
+            let stage = words.to_owned();
+            let _ = me.send(In::Build(build.clone(), BuildProgress::Running { stage, done, of }));
+            !cancel.load(Ordering::Relaxed)
+        }))
     }
 }
 
@@ -192,11 +210,25 @@ fn run(build: &str, variant: Option<&str>, paths: &[PathBuf], host: &CacheHost) 
     Ok((built, die))
 }
 
+/// The factory's table, with the models of the family being brought up where this build has one: the desktop offers
+/// them, the page marks them as early.
+pub(super) fn table() -> ngfxe_emu_factory::support::Support {
+    #[cfg(feature = "tiku")]
+    {
+        let mut t = ngfxe_emu_factory::support::table();
+        t.models.extend(ngfxe_app_shell::intake::bringup_models());
+        t.models.sort_by(|a, b| a.model.cmp(&b.model));
+        t
+    }
+    #[cfg(not(feature = "tiku"))]
+    ngfxe_emu_factory::support::table()
+}
+
 /// The files of `build`'s row in the factory's table that a build waits for (those not marked optional) and was not
 /// given, by name; a version no build registers by its own row (the product file optional where its product is built
 /// without one); `None` for a build that is neither.
 fn missing_files(build: &str, installer: bool, pm: bool) -> Option<Vec<String>> {
-    use ngfxe_emu_factory::support::{FileRole, table};
+    use ngfxe_emu_factory::support::FileRole;
     let t = table();
     let unlisted =
         ngfxe_emu_factory::unlisted::Unlisted::by_id(build).and_then(|u| u.support("the data package installer"));

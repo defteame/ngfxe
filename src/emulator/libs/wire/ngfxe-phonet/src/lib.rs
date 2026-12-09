@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! FBUS v2 framing (the codec under the PC's engines), the ISI header, and the Phonet file system's messages.
+//! FBUS v2 framing (the codec under the PC's engines), the ISI header, and the messages of the phone's services a PC
+//! asks: the file system's, the phonebook's, the text messages', the calendar's and the security service's.
 //!
 //! Nothing here is snapshot state: a restore re-plugs the host links. `no_std` + `alloc`, no host access, no global
 //! state.
@@ -9,7 +10,12 @@
 
 extern crate alloc;
 
+pub mod cal;
 pub mod fbus;
 pub mod fs;
 pub mod isi;
+pub mod pbk;
+pub mod scan;
+pub mod security;
+pub mod sms;
 pub mod text;

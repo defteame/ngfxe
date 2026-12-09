@@ -241,7 +241,7 @@ pub(crate) fn build(
         host,
         t0,
     );
-    make::finish(host, b, &say, &c.die, c.profile.as_deref(), stamp)
+    make::finish(host, b, &say, &c.die, &[], c.profile.as_deref(), stamp)
 }
 
 /// A product file's store fills the permanent memory's area from its start, so for a recipe with one, `inp`'s store

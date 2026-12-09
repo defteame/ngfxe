@@ -711,9 +711,12 @@ mod tests {
                 .collect();
             assert_eq!(window, f.plugs, "{}", b.id);
             // what each key is for, as the protocol carries it: the phone's power button, headset button and plugs find
-            // the keys the board gives those functions (on these boards, the keys so named)
+            // the keys the board gives those functions (on these boards, the keys so named); every board has its power
+            // button, and the plugs all four or none (none on a board whose node does not read them yet)
             use ngfxe_app_proto::face::KeyFunction;
             assert_eq!(face.functions.len(), face.names.len(), "{}", b.id);
+            let pad = ngfxe_catalogue::face::keypad(b).expect("a keypad");
+            let mut functions = 0;
             for (function, name) in [
                 (KeyFunction::Power, "power"),
                 (KeyFunction::Hook, "hook"),
@@ -722,12 +725,19 @@ mod tests {
                 (KeyFunction::SimOut, "simout"),
             ] {
                 assert_eq!(face.key_with(function), face.key(name), "{}: {name}", b.id);
-                assert!(face.key_with(function).is_some(), "{}: {name}", b.id);
+                let given = pad.keys.iter().any(|k| k.name == name && !k.functions.is_empty());
+                assert_eq!(face.key_with(function).is_some(), given, "{}: {name}", b.id);
+                functions += usize::from(given);
             }
-            assert_eq!(face.functions.iter().filter(|f| !f.is_empty()).count(), 5, "{}", b.id);
+            assert!(functions == 5 || functions == 1, "{}", b.id);
+            assert_eq!(
+                face.functions.iter().filter(|f| !f.is_empty()).count(),
+                functions,
+                "{}",
+                b.id
+            );
             // the keymat's keys, the board's keypad as the catalogue lists it (every key with no function): 22 on the
             // boards with the 22-key matrix, the 3220's 21 (without the volume keys, with `select`)
-            let pad = ngfxe_catalogue::face::keypad(b).expect("a keypad");
             let keymat = pad.keys.iter().filter(|k| k.functions.is_empty()).count();
             assert_eq!(face.key_count(), keymat, "{}", b.id);
             // the skins' device: the same keys, each function in the manifest's words

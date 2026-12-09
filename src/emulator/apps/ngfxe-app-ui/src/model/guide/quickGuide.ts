@@ -17,6 +17,7 @@ import { REPOSITORY } from "@ngfxe/brand/project";
 
 import type { ShortcutInfo, Support } from "../../core/types";
 import { shortcutOf } from "../input/shortcuts";
+import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../files/words";
 import { SERVICES_TITLE } from "../messages/services";
 import { OTA_OFFER } from "../messages/ota";
 import { NOTICES_TITLE } from "../notices/recent";
@@ -208,16 +209,22 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
         f.desktop
           ? [
               "Your phones are kept on this computer, in ngfxe's data folder. ",
-              ui("Export phone instance…"),
+              ui(`${EXPORT_INSTANCE}…`),
               ", in Actions, saves one as a file with its memory, settings and snapshots.",
             ]
           : [
               "Your phones are kept in this browser, which may clear its storage. ",
-              ui("Export phone instance"),
+              ui(`${EXPORT_INSTANCE}…`),
               ", in Actions, saves one as a file with its memory, settings and snapshots; ",
               ui("Import phone instance…"),
               " on Home takes it back.",
             ],
+        [
+          ui(FILES_TITLE),
+          ` saves your photos, messages and other files to this ${f.desktop ? "computer" : "device"}; `,
+          ui(EXPORT_ALL),
+          " takes everything the phone holds.",
+        ],
         [
           "A snapshot saves the whole phone at one moment, to load later. ",
           ui("Settings › Storage…"),

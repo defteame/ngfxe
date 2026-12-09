@@ -26,13 +26,14 @@ export interface PcAnswer {
   busy: boolean;
 }
 
-/** The browser's virtual PC of one phone: the install flow and the PC's engines. */
+/** The browser's virtual PC of one phone: the install flow, the reads of personal data and the PC's engines. */
 export class VirtualPc {
   free(): void;
   /** The running phone's (the core's `pc_ident`): its identity and the links its board has (bits). */
   constructor(product: string, version: string, links: number);
-  /** Files dropped or picked (`names[i]`'s bytes `files[i]`; a JAD and its JAR together): checked, planned, queued. */
-  add(names: string[], files: Uint8Array[]): void;
+  /** Files dropped or picked (`names[i]`'s bytes `files[i]`; a JAD and its JAR together): checked, planned, queued; into
+   *  a folder of the phone's where a person chose one (the protocol's `FolderHeld`, JSON). */
+  add(names: string[], files: Uint8Array[], folder: string | undefined): void;
   /** A change to the queue: the protocol's `QueueCmd` as JSON. Throws when it does not read. */
   command(json: string): void;
   /** One slice's exchange: the core's hook's arguments, as they come. */
@@ -45,7 +46,24 @@ export class VirtualPc {
     fbus_notes: string[],
     ir_notes: string[],
     replugged: number,
+    card: boolean,
   ): PcAnswer;
   /** The queue (the protocol's `ContentView`, JSON) when it changed since the last call. */
   view(): string | undefined;
+  /** Reads lists of the phone's personal data (the protocol's `PersonalList`s, JSON). Throws when they do not read. */
+  read_personal(lists: string): void;
+  /** Stops those reads. */
+  stop_personal(): void;
+  /** How far they are (the protocol's `PersonalView`, JSON) when it changed since the last call. */
+  personal(): string | undefined;
+  /** The lists read since the last call (each the protocol's `PersonalFound`, JSON). */
+  personal_found(): string[];
+  /** Deletes files of the phone (the protocol's `FileHeld`s, JSON). Throws when they do not read. */
+  delete_files(files: string): void;
+  /** Stops the delete. */
+  stop_delete(): void;
+  /** The delete that waits or is under way (the protocol's `FilesDeleting`, JSON) when it moved since the last call. */
+  deleting(): string | undefined;
+  /** The deletes that ended since the last call (each the protocol's `FilesDeleted`, JSON). */
+  deleted(): string[];
 }

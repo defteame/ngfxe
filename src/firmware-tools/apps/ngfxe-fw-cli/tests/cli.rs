@@ -4,7 +4,7 @@
 //! are missing.
 //!
 //! - Synthetic: usage and exit codes; `mcu tiku-dsp` and `mcu tiku-chip` on a synthesised TIKU image, and their
-//!   refusal of another kind of image.
+//!   refusal of another kind of image; `fs list`, `extract` and `compare` on a made phone.
 //! - `identify`, byte for byte: six synthesised inputs (an MCU image, a language pack's Phoenix container and window,
 //!   a content pack's window, a `.pm`, unknown bytes) as `--json` and as text, against `tests/golden/identify.txt`.
 //! - The MCU facts: on every input of `ngfxe-fw-mcu`'s `tests/golden/mcu-facts-ref.tsv` (hash-only, recorded on the
@@ -246,6 +246,81 @@ fn tiku_verbs() -> Result<(), Failed> {
     let o = other.to_str().unwrap();
     c.eq("tiku-dsp refuses", run(&["mcu", "tiku-dsp", o]).0, 3)?;
     c.eq("tiku-chip refuses", run(&["mcu", "tiku-chip", o]).0, 3)?;
+    c.finish()
+}
+
+/// `fs list`, `extract` and `compare` on a made phone with a Gallery in a volume of its own: every store's files in one
+/// listing, a file cut short left out, two files at one path never one over the other, and no file's name on stderr.
+fn files_verbs() -> Result<(), Failed> {
+    use ngfxe_testkit::synth::fat::{FatFile, FatSpec, volume};
+    use ngfxe_testkit::synth::phone::{FileSpec, PhoneSpec, phone};
+    use ngfxe_testkit::synth::ppm::{FmanEntry, WindowSpec, window};
+    let mut c = Checks::new("files");
+    let t = TempDir::new("fw-cli-files").map_err(fail)?;
+    let at = |name: &str| t.path().join(name).display().to_string();
+    let made = phone(&PhoneSpec {
+        files: vec![
+            FileSpec::new("java/a.jar", 0x10_0001, b"one"),
+            FileSpec::new("java/a.jar", 0x10_0001, b"two!"),
+            FileSpec {
+                size: 9,
+                ..FileSpec::new("java/cut.jar", 0x10_0001, b"cut")
+            },
+        ],
+        sectors: ngfxe_testkit::synth::cnt::store(&ngfxe_testkit::synth::cnt::slots_of(&volume(&FatSpec::phone(
+            vec![FatFile::new("photos/Image001.jpg", &[7; 600])],
+        )))),
+        ..PhoneSpec::default()
+    });
+    let (die, ucp, out) = (at("phone.nor"), at("content.ucp"), at("out"));
+    std::fs::write(&die, &made.die).map_err(fail)?;
+    let (code, text, _) = run(&["fs", "list", &die]);
+    let lines = [
+        "dir         0  /",
+        "dir         0  /java",
+        "file        3  /java/a.jar",
+        "file        4  /java/a.jar",
+        "file        9  /java/cut.jar",
+        "dir         0  /photos",
+        "file      600  /photos/Image001.jpg",
+        "7 objects",
+    ];
+    c.eq("list", (code, text.lines().collect::<Vec<_>>()), (0, lines.to_vec()))?;
+    let (code, text, err) = run(&["fs", "extract", &die, "--out", &out]);
+    c.eq("extract", code, 4)?;
+    c.ok(
+        &format!("what it wrote: {text}"),
+        text.starts_with("extracted 2 files") && text.trim_end().ends_with("1 bad, 1 failed"),
+    )?;
+    c.ok(
+        &format!("by their numbers: {err}"),
+        err.lines()
+            .any(|l| l.trim() == format!("bad      object {}", made.ids[2]))
+            && err.contains(&format!("failed   object {}: ", made.ids[1]))
+            && !err.contains("jar"),
+    )?;
+    let read = |p: &str| std::fs::read(t.path().join("out").join(p)).ok();
+    c.eq("the first of the two", read("java/a.jar"), Some(b"one".to_vec()))?;
+    c.eq("the Gallery's", read("photos/Image001.jpg"), Some(vec![7; 600]))?;
+    c.eq("none cut short", read("java/cut.jar"), None)?;
+    let content = [
+        FmanEntry::file("/photos/", "Image001.jpg", 1, &[7; 600]),
+        FmanEntry::file("/java/", "b.jar", 1, b"b"),
+    ];
+    std::fs::write(&ucp, window(&WindowSpec::ucp(&content))).map_err(fail)?;
+    let (code, text, _) = run(&["fs", "compare", &die, &ucp]);
+    let lines = [
+        "MISSING /java/b.jar",
+        "-- 1 UCP file(s) byte-identical on the die (600 bytes), 0 UCP folder(s), 1 problem(s)",
+    ];
+    c.eq("compare", (code, text.lines().collect::<Vec<_>>()), (1, lines.to_vec()))?;
+    let blank = at("blank.nor");
+    std::fs::write(&blank, vec![0xFF; 4096]).map_err(fail)?;
+    let (code, _, err) = run(&["fs", "list", &blank]);
+    c.ok(
+        &format!("no phone's: {code} {err}"),
+        code != 0 && err.contains("whose files can be read"),
+    )?;
     c.finish()
 }
 
@@ -660,6 +735,10 @@ fn nfp_key(dct3: &Corpus, c: &mut Checks) -> Result<(), Failed> {
 fn main() {
     let mut trials = vec![
         Trial::test("ngfxe-fw: usage and exit codes", usage),
+        Trial::test(
+            "ngfxe-fw: a made phone's files listed, written out and compared",
+            files_verbs,
+        ),
         Trial::test(
             "ngfxe-fw: identify prints the golden's bytes of six synthesised inputs (--json and text)",
             identify_golden,

@@ -13,6 +13,19 @@
 //! | [`MmapHigh`]: an `mmap()` operand at `60h`–`7Fh` | stops (SPRU374G p. 5-237: past the MMRs) | reaches the word of page 0 | its A-DSP's vectors write word `0x7F` by `mmap()` and its handler reads it back the same way |
 //! | [`St2High`]: bits 12–14 of MMR `0x4B` (`ST2_55`) as read | as the status layout keeps them | 0 | its C-DSP's handler indexes a 32-entry table with the word its vector wrote there (`0x0C`): read with the layout's bits, `0x700C`, it calls through an empty slot |
 //! | [`MmrPages`]: the main data pages whose first 96 words are the MMRs, under the Lead3's page model | every page | the pages below a bound; those from it hold memory there | its A-DSP's decoder, starting the start-up sound, searches its stream from data word `0x630035` on, one word at a time, through words `0x00`–`0x5F` of main data page `0x63` (its flash window, in the node's map), and reads them as the stream. It applies \[S\] to a pointer's operands (`*ARn`, `*CDP`, their lanes), the stacks, a debugger's word and the word after an MMR block's end. A direct (`@k`) or absolute (`*abs16(#k)`, `*(#k23)`) operand keeps the reference reading: a branch on the fact there would change the machine code of a core with the reference facts, and the die's start reaches its idle screen through its pointers |
+//! | [`CircularZero`]: a pointer used and not moved in a circular buffer of zero words | stops (SPRU371F §6.11.2: undefined) | the buffer's start plus the pointer, as the address formula reads with no index bit | its A-DSP's speech filter, as a call is answered, reads `*AR7` (`0x29`) under the circular qualifier with `BK47` never written (`MACR.CR *AR7, *CDP+` at `0x820F17`), the other operands' buffers set just before; a pointer moved there would stop the core still |
+
+/// What a pointer used and not moved addresses in a circular buffer of zero words ([`crate::unit::ea`]'s circular
+/// stage).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CircularZero {
+    /// The core stops: SPRU371F §6.11.2 asks for the buffer size register to be initialised first; the reference.
+    Stops,
+    /// The buffer's start plus the pointer, as the address formula reads with no index bit (the pointer's low N bits
+    /// are its index, N the smallest with 2^N above the size: US 6,363,470 \[R\]). A pointer moved in such a buffer still
+    /// stops the core.
+    Linear,
+}
 
 /// The return a die keeps for the Lead3's vector bits `10` ([`crate::StackMode::of_vector_on`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -75,6 +88,8 @@ pub struct CoreFacts {
     pub st2_high: St2High,
     /// The MMR pages (not for a direct or absolute operand).
     pub mmr_pages: MmrPages,
+    /// A pointer used and not moved in a circular buffer of zero words.
+    pub circular_zero: CircularZero,
 }
 
 impl CoreFacts {
@@ -85,6 +100,7 @@ impl CoreFacts {
         mmap_high: MmapHigh::Stops,
         st2_high: St2High::Layout,
         mmr_pages: MmrPages::Every,
+        circular_zero: CircularZero::Stops,
     };
 
     /// Whether every fact is the reference's.
@@ -95,5 +111,6 @@ impl CoreFacts {
             && matches!(self.mmap_high, MmapHigh::Stops)
             && matches!(self.st2_high, St2High::Layout)
             && matches!(self.mmr_pages, MmrPages::Every)
+            && matches!(self.circular_zero, CircularZero::Stops)
     }
 }

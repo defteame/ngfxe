@@ -143,6 +143,7 @@ mod tests {
         let r = RewindFailure {
             what: "data abort".to_owned(),
             step: 1_000,
+            reset: false,
             capture: Some(RewindCapture {
                 step: 400,
                 seq: 7,

@@ -17,6 +17,9 @@
 #            --snapshot-at the mark's step, must equal it section for section but for the scenario's own.
 #   {scene}  in args: a still picture the bench writes (colour bars over a grey ramp, as the scenario runner's), so
 #            the camera's viewfinder is a still screen; the path is the options identity's spelling on both sides.
+#   steps, keys  in place of script: a state reached with no scenario (a family whose run takes no scripted user yet,
+#            `classes-tiku.toml`): from power-on by `keys` (`STEP:KEY[:HOLD]`, steps from power-on) to step `steps`,
+#            one `ngfxe run` writing the snapshot and a second the same; `prep` as with a script.
 #
 # [class.NAME] -- what is measured:
 #   build, held    the die and the state it starts from (none: power-on)

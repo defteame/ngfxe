@@ -124,6 +124,9 @@ pub struct Fab {
     pub quiet_until: u64,
     /// A device access since the core's lines were last worked out.
     pub(crate) lines_stale: bool,
+    /// The speed switches, and whether a DSP's input may have moved since the DSPs were last sampled
+    /// ([`crate::levers`]). Not state.
+    pub levers: crate::levers::Levers,
     /// The source the part names for the last bus abort the CPU took.
     pub abort_source: &'static str,
     /// What stops the run at the step's tail.
@@ -201,6 +204,7 @@ impl Fab {
             ids,
             quiet_until: 0,
             lines_stale: true,
+            levers: crate::levers::Levers::default(),
             abort_source: "",
             stop: None,
             fetch: FetchCache::NONE,
@@ -414,6 +418,7 @@ impl Fab {
     #[inline]
     fn after_cpu_access(&mut self) -> bool {
         self.lines_stale = true;
+        self.levers.dsp_stale = true;
         self.flush_lines();
         if let Some(r) = self.d.refused.take() {
             self.stop = Some(format!(
@@ -603,6 +608,7 @@ impl Fab {
         self.drain();
         self.d.accif.tick(&mut self.cx.fx, now);
         self.drain();
+        self.radio_tick(now);
         self.codec_tick(now);
         let t = Time(ticks(now));
         for k in 0..self.d.counters.len() {
@@ -616,7 +622,29 @@ impl Fab {
         let _ = self.cx.fx.take_touched();
         self.quiet_until = self.tick_due();
         self.lines_stale = true;
+        self.levers.dsp_stale = true;
         self.take_trace();
+    }
+
+    /// The radio's paths at `now` (`crate::radio`), after the CTSI's tick: the timing engine's TX line to the TX FSM,
+    /// the receive path (the RX window, its strobes, the FSMs' due entries, the cell's frames), the transmit path, and
+    /// the TX window into the power chip's burst sample. Without LLE mode the timing engine has no outputs and nothing
+    /// moves but the FSMs' and the network's dues.
+    fn radio_tick(&mut self, now: u64) {
+        use ngfxe_ip_upp::ctsi::{dsp, tdma};
+        let c = &self.d.ctsi.ctsi;
+        let half = c.dsp_half();
+        let enabled = half.is_some_and(|h| h.rtc & dsp::RTC_RX != 0);
+        let tx_enabled = half.is_some_and(|h| h.rtc & dsp::RTC_TX != 0);
+        let (lines, pulses) = c.tdma_outputs().unwrap_or((0, [0; 2]));
+        let strobes = pulses[usize::from(tdma::PULSE_RX)];
+        let tx = lines & (1 << tdma::LINE_TX) != 0;
+        let d = &mut *self.d;
+        d.radio_tx_line(now, tx);
+        d.radio_rx(now, enabled, strobes, &mut self.cx.fx);
+        d.radio_tx(now, tx, tx_enabled, &mut self.cx.fx);
+        d.radio.tx_window(tx, now, &mut d.uem);
+        self.drain();
     }
 
     /// Ends the codec interface's frames due by `now`: each frame's words go to the mixer in clips (`crate::codec`), a
@@ -682,6 +710,7 @@ impl Fab {
         due = due.min(d.uif.tick_due(None::<&ngfxe_ip_upp::uif::NoCamera>));
         due = due.min(d.accif.tick_due());
         due = due.min(d.codec.due());
+        due = due.min(d.radio_due());
         for c in &d.counters {
             let t = c.next_due();
             if !t.is_never() {
@@ -740,6 +769,13 @@ impl Fab {
         d.audio.stop_all(self.cx.now);
         Device::reset(&mut *d.mfi, kind, &mut self.cx);
         Device::reset(&mut d.scu, kind, &mut self.cx);
+        Device::reset(&mut d.coder, kind, &mut self.cx);
+        // the staged receive block goes with the MFI's window; the network does not reset with the phone, and the die's
+        // reset line is PUP's again
+        if let Some(c) = d.radio.cell.as_deref_mut() {
+            c.rx.n_staged = 0;
+        }
+        d.radio.resample(&d.pup);
         for l in &mut d.latches {
             Device::reset(l, kind, &mut self.cx);
         }
@@ -747,11 +783,13 @@ impl Fab {
         self.rhea_latch = Default::default();
         self.shared_past = Default::default();
         self.d.mail = Default::default();
+        self.d.dsps_mail = Default::default();
         self.drain();
         self.d.nor.reset(&mut self.cx.fx);
         self.drain();
         self.quiet_until = 0;
         self.lines_stale = true;
+        self.levers.dsp_stale = true;
     }
 
     /// Zeroes the volatile memories when PURX is released.
@@ -870,6 +908,20 @@ impl ArmBus for Fab {
             _ => Width::W32,
         };
         self.plain_store() && self.view.write_plain(&mut self.stores, pa, w, value)
+    }
+
+    /// A translation table word for the MMU's walk, read as the shared default reads it but not counted among the
+    /// MCU's reads: the walk is the MMU's, and how often it walks follows its TLB, which a load empties (the TLB is not
+    /// state), so a count of walks would part a loaded machine's saved counters from the unbroken run's \[C:run: one
+    /// walk more after a load moved `n_reads`, the only byte that differed 4 M steps on\].
+    fn table_read(&mut self, pa: u32) -> Data {
+        let reads = self.view.counters().n_reads;
+        let d = match self.read_plain(pa, 4) {
+            Some(v) => Data::ok(v),
+            None => self.read32(pa, &Origin::default()),
+        };
+        self.view.counters_mut().n_reads = reads;
+        d
     }
 
     fn read32(&mut self, pa: u32, ctx: &Origin) -> Data {

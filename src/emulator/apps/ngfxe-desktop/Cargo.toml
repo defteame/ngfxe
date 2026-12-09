@@ -22,6 +22,10 @@ workspace = true
 # The end-to-end tier's host: scripted dialog answers, noted folders, drags played as Tauri plays them
 # (src/test_host.rs) and focus changes read through Win32 (src/foreground.rs). Never in a package.
 test-host = ["windows/Win32_Foundation", "windows/Win32_System_Threading", "windows/Win32_UI_WindowsAndMessaging"]
+# The `tiku` family, in bring-up, in no default bundle (`ngfxe-app-driver`'s `tiku`): a desktop app built with it lists
+# the Nokia 6230 among the models, marked as early, builds its die from a person's own package and runs it. The release
+# is built without it.
+tiku = ["ngfxe-app-driver/tiku"]
 
 [dependencies]
 ngfxe-app-driver = { workspace = true, features = ["native"] }

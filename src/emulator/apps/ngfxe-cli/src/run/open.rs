@@ -4,7 +4,6 @@
 //! and JAR ([`cover_suite_files`]) and the DSP resolved against the image ([`dsp_at_the_edge`]). Shared by
 //! `ngfxe run`, `ngfxe snapshot schema` and `ngfxe identify`, which read an image as a run does.
 
-use ngfxe_content::manifest::{Attributes, Grammar};
 use ngfxe_emu_proto::api::BlobKind;
 use ngfxe_emu_proto::options::{DspChoice, SessionOptions};
 use ngfxe_emu_session::SessionInputs;
@@ -12,6 +11,7 @@ use ngfxe_emu_session::dsp::DspRequest;
 use ngfxe_host::files::{self, ReadError};
 use ngfxe_host::placement::Policy;
 use ngfxe_hostlink::frontend;
+use ngfxe_media::manifest::{Attributes, Grammar};
 
 use super::install;
 
@@ -57,10 +57,10 @@ pub(crate) fn inputs(o: &SessionOptions, builtin: bool, now_unix: i64, placement
         ));
     }
     // a flash image's other media, the files beside a `--flash` image named by their slots (none on a board of one
-    // medium): each read, or why not; the session lays each, or lays it erased and says so
+    // medium): each read, or why not; the session lays each, or lays one that is missing erased and says so
     for (slot, path) in ngfxe_emu_session::open::media::media_beside(o, &i) {
-        let m = frontend::inputs::file(BlobKind::Image, &path, Some(STAGE_MAX));
-        i.media.push((slot, m));
+        i.media
+            .push((slot, frontend::inputs::file_beside(&path, Some(STAGE_MAX))));
     }
     if let Some(p) = &o.media.pmm {
         i.pmm = Some(frontend::inputs::file(BlobKind::Pmm, p.as_str(), Some(STAGE_MAX)));

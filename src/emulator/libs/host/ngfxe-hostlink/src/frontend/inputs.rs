@@ -106,6 +106,19 @@ pub fn file(kind: BlobKind, path: &str, limit: Option<u64>) -> Input<Vec<u8>> {
     })
 }
 
+/// A file that lies beside a die and may be missing (`ngfxe_emu_session::open::media`): not there is [`InputWhy::Missing`]
+/// and starts with a new card or an erased medium; there and not to be read, after a moment's patience, is a refusal.
+///
+/// [`InputWhy::Missing`]: ngfxe_emu_session::inputs::InputWhy::Missing
+#[cfg(not(target_arch = "wasm32"))]
+pub fn file_beside(path: &str, limit: Option<u64>) -> Input<Vec<u8>> {
+    files::read_again(path, limit).map_err(|e| match e {
+        ReadError::Missing => InputError::missing(BlobKind::Image, path),
+        ReadError::CannotOpen => InputError::cannot_open(BlobKind::Image, path),
+        ReadError::Unread(n) => InputError::unread(BlobKind::Image, path, n),
+    })
+}
+
 /// A text file the options name.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn text(kind: BlobKind, path: &str) -> Input<String> {

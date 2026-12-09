@@ -11,8 +11,13 @@
 //!
 //! Natively the endpoint is a TCP port (`tcp::TcpEndpoint`); on the web, a WebSocket to `ngfxe bridge`.
 
+use crate::state::LinkState;
+
 /// Bytes held for a client that is not keeping up.
 pub const OUT_CAP: usize = 65_536;
+/// How long a tool may take none of the bytes that wait for it. One that is stopped in a debugger, or whose machine is
+/// suspended, is then let go, and the link is free.
+pub const STALL: core::time::Duration = core::time::Duration::from_secs(5);
 /// Bytes read ahead of the reader.
 pub const IN_CAP: usize = 8_192;
 
@@ -38,6 +43,30 @@ pub struct Counts {
     pub clients: u64,
     /// Clients refused while one was connected.
     pub refused: u64,
+    /// Connections closed because their first bytes were a browser's, not a PC tool's (`crate::guard`).
+    pub not_tools: u64,
+    /// Clients let go because they stopped reading ([`STALL`]).
+    pub stalled: u64,
+}
+
+/// An endpoint a running phone's frontend opens, which may take many turns of its loop: natively none, on the web as
+/// long as the search for the bridge and the browser's question take.
+pub trait Opens: Endpoint + Sized {
+    /// An endpoint on its way.
+    type Opening;
+
+    /// Starts to open the link `name` (`fbus`, `ir`) at `listen` (`PORT` or `ADDR:PORT`), at wall `now_us`. `bridge` is
+    /// where a web page finds `ngfxe bridge`; a native host has none.
+    fn begin(bridge: &[String], name: &str, listen: &str, now_us: u64) -> Self::Opening;
+
+    /// The endpoint once it listens, or what the opening has come to at wall `now_us`.
+    ///
+    /// # Errors
+    /// The state to show meanwhile, or the last one ([`Opens::over`]).
+    fn step(o: &mut Self::Opening, now_us: u64) -> Result<Self, LinkState>;
+
+    /// Whether the opening has ended without an endpoint.
+    fn over(o: &Self::Opening) -> bool;
 }
 
 /// A host link's far end, polled by the frontend.
@@ -69,6 +98,29 @@ pub trait Endpoint {
 
     /// The counts.
     fn counts(&self) -> Counts;
+
+    /// Whether the endpoint itself is gone for good, not its client (the bridge stopped): nothing more can connect.
+    fn lost(&self) -> bool {
+        false
+    }
+
+    /// What the link is doing, its client's bytes counted from `since` (the counts when it connected).
+    fn state(&self, since: Counts) -> LinkState {
+        if self.lost() {
+            LinkState::BridgeGone
+        } else if self.connected() {
+            let n = self.counts();
+            LinkState::Connected {
+                peer: String::from(self.peer()),
+                bytes_in: n.bytes_in.saturating_sub(since.bytes_in),
+                bytes_out: n.bytes_out.saturating_sub(since.bytes_out),
+            }
+        } else {
+            LinkState::Listening {
+                addr: String::from(self.addr()),
+            }
+        }
+    }
 
     /// The session's guest time, given before each poll. A far end in process (the virtual PC) runs on it; a socket
     /// ignores it.

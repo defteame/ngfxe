@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The node's front panel and lights, read from its parts as they stand: the power chip's outputs (its light drivers
+//! and the vibra, `ngfxe_pmic_uem`'s pure readings of its registers), its charger, headset and SIM inputs, the SIM
+//! UART's holder and the mixer. Nothing here is state: every value follows from the parts' own registers and
+//! sections, so a restored machine answers as the saved one did.
+//!
+//! The lights are the board's list (`ngfxe_desc::light::node_lights`: its own, or the display and keypad lights on
+//! the outputs its power chip's setup routes them to), each at its output's level while the rails are up. A light on a
+//! SoC pin is refused at the build: no board of the family wires one. No change is recorded between reads
+//! (`PhoneIo::light_edges`): a reader sees each light as lit when it asks.
+
+use alloc::vec::Vec;
+
+use ngfxe_desc::ResolvedNode;
+use ngfxe_desc::companion::uem::LightOutput;
+use ngfxe_desc::light::{LightSource, PmicLight, node_lights};
+use ngfxe_emu_core::build::NodeRefusal;
+use ngfxe_emu_core::surface::{Headset, Light, LightKind, Panel, SimHolder, Supply, SurfaceParts, Tone, Vibra};
+use ngfxe_ip_upp::simif::CardSlot;
+use ngfxe_pmic_uem::Uem;
+
+use crate::TikuNode;
+
+/// What the node answers of the surface: every part of the panel, and the radio the world's network binds
+/// (`TikuNode::network_lent`).
+pub(crate) const ANSWERS: SurfaceParts = SurfaceParts::POWERED
+    .with(SurfaceParts::TONE)
+    .with(SurfaceParts::VIBRA)
+    .with(SurfaceParts::SUPPLY)
+    .with(SurfaceParts::HEADSET)
+    .with(SurfaceParts::SIM)
+    .with(SurfaceParts::NETWORK);
+
+/// A light of the board on the node: its name, what it is for, its colour, and the power chip's output it takes its
+/// level from.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct LightRow {
+    id: &'static str,
+    kind: LightKind,
+    rgb: Option<[u8; 3]>,
+    output: LightOutput,
+}
+
+/// The board's lights on the node, in its list's order. Wiring, not state.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Lights(Vec<LightRow>);
+
+impl Lights {
+    /// The lights of `n`'s node: each on an output of its power chip.
+    ///
+    /// # Errors
+    ///
+    /// [`NodeRefusal`]: a light on a SoC pin, which this node does not drive.
+    pub(crate) fn of(n: &ResolvedNode) -> Result<Lights, NodeRefusal> {
+        node_lights(n.node)
+            .map(|l| match l.source {
+                LightSource::Output(PmicLight::Uem(output)) => Ok(LightRow {
+                    id: l.id,
+                    kind: l.kind,
+                    rgb: l.rgb,
+                    output,
+                }),
+                _ => Err(NodeRefusal(alloc::format!(
+                    "board {}: light '{}' is on a pin of the die, which the TIKU node does not drive",
+                    n.board.id,
+                    l.id
+                ))),
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map(Lights)
+    }
+
+    /// Each light as lit by `uem`'s drivers, dark while the rails are down (`on`).
+    fn lit(&self, uem: &Uem, on: bool, out: &mut Vec<Light>) {
+        let l = uem.lights();
+        out.extend(self.0.iter().map(|r| Light {
+            id: r.id,
+            kind: r.kind,
+            level: if on {
+                match r.output {
+                    LightOutput::Dlight => l.dlight,
+                    LightOutput::Klight => l.klight,
+                    LightOutput::Called2 => l.called2,
+                }
+            } else {
+                0
+            },
+            rgb: r.rgb,
+        }));
+    }
+}
+
+impl TikuNode {
+    /// The front panel as it stands: the rails, the mixer's sound, the power chip's vibra, supply, charger and
+    /// headset, and the SIM holder.
+    pub(crate) fn panel_now(&self) -> Panel {
+        let f = &*self.fab;
+        let d = &*f.d;
+        let u = &d.uem;
+        let v = u.vibra();
+        let charger = u.charger_present;
+        Panel {
+            powered: Some(self.on),
+            tone: Some(Tone {
+                on: self.on && d.audio.sounding().0,
+            }),
+            vibra: Some(Vibra {
+                on: self.on && v.on,
+                level: v.level,
+            }),
+            supply: Some(Supply {
+                rails: self.on,
+                charger,
+                charging: charger && u.charge_switch(f.cx.now).closed,
+                battery_mv: ngfxe_part_power::vbat_mv(u.adc_read(ngfxe_pmic_uem::ADC_CH_VBAT)),
+                cell_permille: None,
+            }),
+            headset: Some(Headset {
+                present: u.headset_present,
+                hook: u.hook_pressed,
+            }),
+            sim: Some(match d.simif.card {
+                CardSlot::In => SimHolder::In,
+                CardSlot::Out => SimHolder::Out,
+                CardSlot::Empty => SimHolder::Empty,
+            }),
+            accessory: None,
+        }
+    }
+
+    /// The board's lights as lit now.
+    pub(crate) fn lights_now(&self, out: &mut Vec<Light>) {
+        let d = &*self.fab.d;
+        d.lights.lit(&d.uem, self.on, out);
+    }
+}

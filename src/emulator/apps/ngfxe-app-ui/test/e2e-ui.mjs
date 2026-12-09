@@ -317,6 +317,10 @@ export function uiScenes({ page, opt, url, withQuery }) {
         await press(q, true, '[data-menu="sheet"] [data-sheet-more]');
         await until(() => has(q, '[role="menuitem"]'), 5000, "the ⋯'s items");
         await sleep(400);
+        // the sections that are no tab are the ⋯'s
+        r.logs = await q.eval(
+          `[...document.querySelectorAll('[role="menuitem"]')].some((i) => i.textContent.trim() === "Logs")`,
+        );
         await press(q, true, '[role="menuitem"]', "Keyboard map");
         r.keymap = await until(
           () => has(q, '[data-menu="sheet"] [data-section-body="keyboard"]'),
@@ -344,11 +348,12 @@ export function uiScenes({ page, opt, url, withQuery }) {
       r.dialog.bottom === 0 &&
       r.dialog.width === r.dialog.window &&
       r.errors.length === 0 &&
-      r.sheetHead?.tabs.join() === "actions,config,snapshots,status,logs" &&
+      r.sheetHead?.tabs.join() === "actions,files,config,snapshots,status" &&
       r.sheetHead.heights[0] === r.sheetHead.heights[1] &&
       r.sheetHead.centred &&
       r.sheetHead.gap >= 4 &&
       r.keymap === true &&
+      r.logs === true &&
       r.errors2.length === 0;
     return { ok, ...r };
   }

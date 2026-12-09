@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MPL-2.0
+// What a phone's files worker is told and says (./run.ts): by the core's worker over a port of their own (the phone's
+// flash: `ngfxe-app-driver`'s src/web/phone_files.rs writes these), and by the page (./page.ts).
+
+import type {
+  FileGroup,
+  FilesSaved,
+  FilesSaving,
+  FilesSource,
+  FilesState,
+  FilesView,
+  PersonalData,
+} from "../generated/protocol.ts";
+
+/** What the core's worker sends: the phone's flash, whole or the blocks that changed, its bytes transferred; what tells
+ *  its pre-built files; that what was read is no longer the phone's; that its flash could not be had. */
+export type Feed =
+  | {
+      type: "flash";
+      source: FilesSource;
+      at: number | null;
+      whole: boolean;
+      running: boolean;
+      paused: boolean;
+      followed: boolean;
+      guest_us: number;
+      blocks: Uint32Array;
+      /** Each block seen to change, then the phone's own time it was last seen to, microseconds. */
+      changed: Float64Array;
+      bytes: ArrayBuffer;
+    }
+  | { type: "prebuilt"; tsv: string }
+  /** The flash image the phone was made from: the worker answers on the port with `{ prebuilt }`, to be kept. */
+  | { type: "image"; bytes: ArrayBuffer }
+  | { type: "dropped"; state: FilesState }
+  | { type: "failed"; why: string };
+
+/** What the files are of: the phone as the page calls it, its name, model and firmware. */
+export interface About {
+  key: string;
+  name: string;
+  model: string;
+  firmware: string;
+}
+
+/** What the page asks. */
+export type FilesIn =
+  /** The files module, or why there is none (./worker.ts, before its work begins). */
+  | { type: "module"; module: WebAssembly.Module | null; why?: string }
+  | { type: "start"; about: About; port: MessagePort }
+  | { type: "bytes"; id: number; file: string; max?: number }
+  | { type: "save"; id: number; ids: string[]; personal?: PersonalData; today: string }
+  | { type: "export"; id: number; groups: FileGroup[]; prebuilt: boolean; personal?: PersonalData; today: string }
+  | { type: "cancel" };
+
+/** What the worker answers. */
+export type FilesOut =
+  /** It reads a flash now: no answer within `READ_MS` (./page.ts) and the page ends it. */
+  | { type: "busy" }
+  | { type: "idle" }
+  | { type: "view"; view: FilesView }
+  | { type: "bytes"; id: number; blob: Blob; total?: number }
+  | { type: "saving"; id: number; saving: FilesSaving }
+  /** A save is over, with the file it made (null: cancelled, or nothing was there to write). */
+  | { type: "saved"; id: number; saved: FilesSaved; blob: Blob | null }
+  | { type: "refused"; id: number; why: string }
+  /** The module did not load, or trapped: the worker does nothing more. */
+  | { type: "broken"; why: string };

@@ -24,7 +24,7 @@ pub(crate) struct Shipped {
 }
 
 /// The modules `build` makes (module docs of `web`), in the order `size`, `sizes.json` and the gate's notes read them.
-pub(crate) const MODULES: [Shipped; 8] = [
+pub(crate) const MODULES: [Shipped; 12] = [
     Shipped {
         module: Module {
             package: "ngfxe-app-driver",
@@ -75,6 +75,40 @@ pub(crate) const MODULES: [Shipped; 8] = [
         whose: "its own",
         why: "loaded when a phone first needs a built-in sound decoded",
         wasm_dir: CORE_WASM_DIR,
+    },
+    Shipped {
+        module: Module {
+            package: "ngfxe-web-files",
+            bin: "ngfxe-web-files",
+            features: &[],
+            profile: "wasm-machine",
+            out_name: FILES_OUT,
+            opt_level: "-O3",
+            strip: true,
+        },
+        label: "the files module",
+        key: "files",
+        budget_br: FILES_BUDGET_BR,
+        whose: "its own",
+        why: "run in a worker of its own when a page opens a phone's files",
+        wasm_dir: CORE_WASM_DIR,
+    },
+    Shipped {
+        module: Module {
+            package: "ngfxe-web-preview",
+            bin: "ngfxe-web-preview",
+            features: &[],
+            profile: "wasm-ui",
+            out_name: PREVIEW_OUT,
+            opt_level: "-Oz",
+            strip: true,
+        },
+        label: "the preview module",
+        key: "preview",
+        budget_br: PREVIEW_BUDGET_BR,
+        whose: "its own",
+        why: "run in a worker of its own when a page first shows a picture the browser has no decoder for",
+        wasm_dir: PREVIEW_WASM_DIR,
     },
     Shipped {
         module: Module {
@@ -161,6 +195,40 @@ pub(crate) const MODULES: [Shipped; 8] = [
         why: "the tools' engine, in a worker the studio's core starts",
         wasm_dir: STUDIO_WASM_DIR,
     },
+    Shipped {
+        module: Module {
+            package: "ngfxe-app-driver",
+            bin: "ngfxe-web-core",
+            features: TIKU_FEATURES,
+            profile: "wasm-machine",
+            out_name: TIKU_OUT,
+            opt_level: "-O3",
+            strip: true,
+        },
+        label: "the TIKU machine module",
+        key: "machine_tiku",
+        budget_br: TIKU_BUDGET_BR,
+        whose: "its own",
+        why: "loaded instead of the machine module on a page that holds or makes a TIKU phone",
+        wasm_dir: CORE_WASM_DIR,
+    },
+    Shipped {
+        module: Module {
+            package: "ngfxe-web-factory",
+            bin: "ngfxe-web-factory",
+            features: FACTORY_TIKU_FEATURES,
+            profile: "wasm-machine",
+            out_name: FACTORY_TIKU_OUT,
+            opt_level: "-O3",
+            strip: true,
+        },
+        label: "the TIKU factory module",
+        key: "factory_tiku",
+        budget_br: FACTORY_TIKU_BUDGET_BR,
+        whose: "its own",
+        why: "run in the factory's worker for a TIKU build, or the files a page gives for one",
+        wasm_dir: CORE_WASM_DIR,
+    },
 ];
 
 /// The web core's module's name (`ngfxe_web_core.js`, `ngfxe_web_core_bg.wasm`).
@@ -169,6 +237,10 @@ pub(crate) const CORE_OUT: &str = "ngfxe_web_core";
 const PC_OUT: &str = "ngfxe_web_pc";
 /// The sounds module's name (`ngfxe_web_sounds.js`, `ngfxe_web_sounds_bg.wasm`).
 const SOUNDS_OUT: &str = "ngfxe_web_sounds";
+/// The files module's name (`ngfxe_web_files.js`, `ngfxe_web_files_bg.wasm`).
+const FILES_OUT: &str = "ngfxe_web_files";
+/// The preview module's name (`ngfxe_web_preview.js`, `ngfxe_web_preview_bg.wasm`).
+const PREVIEW_OUT: &str = "ngfxe_web_preview";
 /// The LLE module's name (`ngfxe_web_core_lle.js`, `ngfxe_web_core_lle_bg.wasm`).
 const LLE_OUT: &str = "ngfxe_web_core_lle";
 /// The factory module's name (`ngfxe_web_factory.js`, `ngfxe_web_factory_bg.wasm`).
@@ -188,25 +260,52 @@ pub(super) const STUDIO_FEATURES: &[&str] = &["--no-default-features"];
 pub(super) const STUDIO_ENGINE_FEATURES: &[&str] = &["--no-default-features", "--features", "engine"];
 /// What cargo is given for the LLE module: the web core's feature that turns LLE mode on (its `Cargo.toml`).
 pub(super) const LLE_FEATURES: &[&str] = &["--features", "dsp-lle"];
-/// Where `@ngfxe/core` finds the emulator's modules (the core's, the PC's, the sounds', the factory's), from the
+/// The TIKU family's machine module's name (`ngfxe_web_machine_tiku.js`, `ngfxe_web_machine_tiku_bg.wasm`): named by
+/// the family, as today's modules will be.
+const TIKU_OUT: &str = "ngfxe_web_machine_tiku";
+/// What cargo is given for the TIKU machine module: the LLE module's core with the family (its node crate through the
+/// session, its images identified by the shell), so one core holds the whole library and runs every phone of either
+/// family; a UPP visitor never loads it.
+pub(super) const TIKU_FEATURES: &[&str] = &["--features", "tiku,dsp-lle"];
+/// The TIKU family's factory module's name (`ngfxe_web_factory_tiku.js`, `ngfxe_web_factory_tiku_bg.wasm`).
+const FACTORY_TIKU_OUT: &str = "ngfxe_web_factory_tiku";
+/// What cargo is given for the TIKU factory module: the factory with the family (a TIKU package identified, its die
+/// laid) and LLE mode (TIKU's DSP cores run their own code, interpreted, wherever its procedure boots the phone).
+pub(super) const FACTORY_TIKU_FEATURES: &[&str] = &["--features", "tiku,dsp-lle"];
+/// Where `@ngfxe/core` finds the emulator's modules (the core's, the PC's, the sounds', the files', the factory's), from the
 /// repository's root.
 pub(crate) const CORE_WASM_DIR: &str = "src/emulator/libs/app/ngfxe-core/wasm";
+/// Where `@ngfxe/preview` finds its module, from the repository's root.
+const PREVIEW_WASM_DIR: &str = "src/shared/libs/ui/ngfxe-preview/wasm";
 /// Where `@ngfxe/fw-studio-client` finds the firmware studio's two modules, from the repository's root.
 const STUDIO_WASM_DIR: &str = "src/firmware-tools/libs/facade/ngfxe-fw-studio-client/wasm";
 
-/// The machine module's budget by the budget rule (module docs of `web`): 1,413,833 B brotli after `wasm-opt` (133).
-const MACHINE_BUDGET_BR: u64 = 1_556_000;
-/// The PC module's budget: 180,999 B brotli after `wasm-opt -O3` (133).
-const PC_BUDGET_BR: u64 = 200_000;
+/// The machine module's budget by the budget rule (module docs of `web`): 1,533,432 B brotli after `wasm-opt` (133),
+/// with the hand-over of a phone's files, the kept state as one, the links to PC tools and what an import may bring.
+const MACHINE_BUDGET_BR: u64 = 1_687_000;
+/// The PC module's budget: 230,218 B brotli after `wasm-opt -O3` (133), with the reads of personal data.
+const PC_BUDGET_BR: u64 = 254_000;
 /// The sounds module's budget: 108,923 B brotli after `wasm-opt -O3` (133).
 const SOUNDS_BUDGET_BR: u64 = 120_000;
-/// The LLE module's budget: 1,955,697 B brotli after `wasm-opt` (133).
-const LLE_BUDGET_BR: u64 = 2_152_000;
-/// The factory module's budget: 1,189,137 B brotli before `wasm-opt`.
-const FACTORY_BUDGET_BR: u64 = 1_309_000;
+/// The files module's budget: 249,398 B brotli after `wasm-opt -O3` (133), with every store's reader, the multimedia messages,
+/// the exports of personal data, and the unpacking of a Java app's manifest and icon.
+const FILES_BUDGET_BR: u64 = 275_000;
+/// The preview module's budget: 11,300 B brotli before `wasm-opt`.
+const PREVIEW_BUDGET_BR: u64 = 13_000;
+/// The LLE module's budget: 2,152,519 B brotli after `wasm-opt` (133), with the same.
+const LLE_BUDGET_BR: u64 = 2_368_000;
+/// The factory module's budget: 1,313,815 B brotli after `wasm-opt -O3` (133), with the reader of a phone's files its check
+/// is made by.
+const FACTORY_BUDGET_BR: u64 = 1_445_000;
 /// The factory's LLE module's budget: 1,537,748 B brotli.
 const FACTORY_LLE_BUDGET_BR: u64 = 1_692_000;
-/// The firmware studio's core module's budget: 142,116 B brotli after `wasm-opt -Oz` (133).
-const STUDIO_BUDGET_BR: u64 = 157_000;
-/// The firmware studio's engine module's budget: 440,304 B brotli after `wasm-opt -O3` (133).
-const STUDIO_ENGINE_BUDGET_BR: u64 = 485_000;
+/// The firmware studio's core module's budget: 176,693 B brotli after `wasm-opt -Oz` (133), with a phone's files and
+/// records, and two images compared.
+const STUDIO_BUDGET_BR: u64 = 195_000;
+/// The firmware studio's engine module's budget: 580,316 B brotli after `wasm-opt -O3` (133), with every reader of
+/// a phone's memory.
+const STUDIO_ENGINE_BUDGET_BR: u64 = 639_000;
+/// The TIKU machine module's budget: 2,202,934 B brotli after `wasm-opt -O3` (133).
+const TIKU_BUDGET_BR: u64 = 2_424_000;
+/// The TIKU factory module's budget: 1,728,711 B brotli after `wasm-opt -O3` (133).
+const FACTORY_TIKU_BUDGET_BR: u64 = 1_902_000;

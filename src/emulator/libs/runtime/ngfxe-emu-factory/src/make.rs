@@ -41,8 +41,8 @@ use crate::procedure::dct4::{self, names};
 use crate::recipe::BuildRecipe;
 use crate::stages::{self, Answer, extraction_answer, factory_set_check};
 use crate::stamp::{
-    AnswerStamp, BoardKey, BringupStamp, DieStamp, Final, HostStamp, Key, Laid, LayStamp, McuStamp, Producer, SCHEMA,
-    StageA, StageC, Stamp, fingerprint,
+    AnswerStamp, BoardKey, BringupStamp, DieStamp, Final, HostStamp, Key, Laid, LayStamp, McuStamp, MediumStamp,
+    Producer, SCHEMA, StageA, StageC, Stamp, fingerprint,
 };
 
 /// The directory of `build` at [`FACTORY_REV`], relative to the cache's `dies/` (the layout `ngfxe_emu_proto::factory`
@@ -515,6 +515,8 @@ pub(crate) struct C {
     pub(crate) profile: Option<Vec<u8>>,
     /// The die it left.
     pub(crate) die: Vec<u8>,
+    /// The other media it left, by slot (the 6230's NAND); none on a board of one medium.
+    pub(crate) others: Vec<(String, Vec<u8>)>,
     answers: Vec<Answer>,
     off_at: u64,
     off_reason: String,
@@ -549,19 +551,74 @@ pub(crate) fn stage_c(
         write(host, &work(&r.build, "stageC.log"), c.log().as_bytes())?;
     }
     let (answers, off_at, off_reason) = factory_set_check(&c)?;
+    Ok(answered(c, answers, (off_at, off_reason), say))
+}
+
+/// Stage C's run's lines once its answers were found, and what it left.
+fn answered(c: stages::Run, answers: Vec<Answer>, (off_at, off_reason): (u64, String), say: &mut Say<'_>) -> C {
     say.line(String::from("stage C: the factory set, answered"));
     say.progress(Progress::FactorySet);
     for x in &answers {
         say.line(format!("  {:<54} at step {}  ({})", x.what, x.at, HexSpaced(&x.bytes)));
     }
     say.line(format!("  {:<54} at step {off_at}  ({off_reason})", "the phone off"));
-    Ok(C {
+    C {
         profile: c.profile,
         die: c.die,
+        others: c.others,
         answers,
         off_at,
         off_reason,
-    })
+    }
+}
+
+/// Stage C on a board of several media: the procedure's options `o` with its factory set at `set_at` and its power-off
+/// at `off_at` (answered as `set`), the NOR `laid` and the other media `media` by slot, the recipe's DSP; the
+/// factory set, the switch-off, the answers checked. `warm` as [`stage_c`]'s.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one stage: the recipe, the host, the build's options, the stage's options and times, its media and lines"
+)]
+#[inline(never)]
+pub(crate) fn stage_c_media(
+    r: &BuildRecipe,
+    host: &dyn Host,
+    opts: &Options,
+    (o, set_at, off_at, set): (ngfxe_emu_proto::options::SessionOptions, u64, u64, &'static str),
+    laid: &[u8],
+    media: Vec<(ngfxe_emu_proto::common::MediaSlot, ngfxe_emu_session::Input<Vec<u8>>)>,
+    warm: Option<Vec<u8>>,
+    say: &mut Say<'_>,
+) -> Result<C, FactoryError> {
+    say.line(String::from("stage C: the factory set, then power off"));
+    say.progress(Progress::FactorySet);
+    let c = stages::run(
+        Stage::StageC,
+        with_dsp(o, r),
+        SessionInputs {
+            image: Some(Ok(laid.to_vec())),
+            media,
+            builtin_signatures: false,
+            dsp_xlat_profile: warm,
+            ..SessionInputs::default()
+        },
+    )?;
+    if opts.keep_work {
+        write(host, &work(&r.build, "stageC.log"), c.log().as_bytes())?;
+    }
+    let (answers, at, why) = stages::factory_set_check_at(&c, (set_at, off_at), set)?;
+    Ok(answered(c, answers, (at, why), say))
+}
+
+/// The stamp's record of a die's other media ([`DieStamp::media`]).
+pub(crate) fn media_stamps(others: &[(String, Vec<u8>)]) -> Vec<MediumStamp> {
+    others
+        .iter()
+        .map(|(slot, b)| MediumStamp {
+            slot: slot.clone(),
+            image: fingerprint(b),
+        })
+        .collect()
 }
 
 /// The reason a cancelled build fails with, at the stage it would have run next ([`Host::cancelled`]).
@@ -722,14 +779,15 @@ pub(crate) fn stamp(
     })
 }
 
-/// Writes the build's log, its die and its stamp to the cache, and beside them the DSP translator's profile its stages
-/// left (`profile`), where they booted the DSP's own code translated. Every procedure makes a die of one medium, so
-/// [`DieStamp::media`] stays empty (the cache still reads the media a stamp names).
+/// Writes the build's log, its die, its other media (`others`, by slot, each [`medium_path`]; the stamp's
+/// [`DieStamp::media`] names them) and its stamp to the cache, and beside them the DSP translator's profile its stages
+/// left (`profile`), where they booted the DSP's own code translated. A die of one medium has no others.
 pub(crate) fn finish(
     host: &dyn Host,
     b: &str,
     say: &Say<'_>,
     die: &[u8],
+    others: &[(String, Vec<u8>)],
     profile: Option<&[u8]>,
     stamp: Box<Stamp>,
 ) -> Result<Box<Stamp>, FactoryError> {
@@ -740,6 +798,9 @@ pub(crate) fn finish(
     )?;
     if let Some(p) = profile {
         write(host, &profile_path(b), p)?;
+    }
+    for (slot, bytes) in others {
+        write(host, &medium_path(b, slot), bytes)?;
     }
     write(host, &die_path(b), die)?;
     write(host, &stamp_path(b), stamp.to_json().as_bytes())?;

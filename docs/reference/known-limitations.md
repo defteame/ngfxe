@@ -10,10 +10,19 @@ unmodified; the shortfalls are in the hardware models and the emulated network a
 
 - Offered in both apps and on the command line: the Nokia 6220 (RH-20), 6610i (RM-37), 3220 (RH-37), 5140
   (NPL-5) and 7250i (NHL-4JX).
-- The Nokia 6230 (RH-12, on the TIKU chip) is not offered in the apps. A developer build of the command line
-  (`--features tiku`) runs its firmware to the idle screen with its panel, keys and SIM, its DSPs on their own code and
-  its sound (the start-up tune, key tones, a ringing tone); it has no radio, cable, memory card or microphone, and takes
-  nothing a person adds.
+- The Nokia 6230 (RH-12, on the TIKU chip) is still being brought up. A developer build of the command line
+  (`--features tiku`) runs its firmware to the idle screen with its panel, keys and SIM, its DSPs on their own code,
+  its sound (the start-up tune, key tones, a ringing tone), the FBUS cable and its radio on the virtual network: it
+  camps, calls with the far end heard, and sends and receives short messages, with no packet data (GPRS, WAP, MMS)
+  yet. It has no infrared, memory card or microphone, and takes nothing a person adds. Its factory image comes from
+  the package's first boot without the variant's own settings (wallpaper, bookmarks, download links, menu shortcuts,
+  certificates): the phone keeps its firmware's. The image is not published yet, as it holds two flash memories. The
+  apps offer it marked *Early* only where set for it: the web app with the flag `models.early` (on in dev and in a
+  local build), the desktop app built with `--features tiku`. Both make its image from a person's own installer by
+  the same first boot, which takes a few minutes (about four and a half in Chrome on a busy computer). Each phone
+  keeps both its flash memories, the NOR and the NAND (the gallery's storage). It runs at about a quarter of real time
+  on the desktop, slower during a call and slower in a browser. Its status bar shows its power, battery, lights and
+  vibra, and its screen dims with its light. It has no charger, headset or SIM-out keys yet.
 - The DSP stand-in (high-level emulation, `--dsp hle`) is offered only for the 6220's and the 6610i's builds. Every
   phone's default, and the only mode of the others, runs the DSP's own code (low-level emulation, LLE).
 
@@ -33,8 +42,9 @@ unmodified; the shortfalls are in the hardware models and the emulated network a
 | SIM | A built-in test SIM only: fixed authentication, no SIM Toolkit; a PIN or none. Some of its control bits are stored, not acted on. | all five |
 | Camera | Stills come from ngfxe's own JPEG encoder; the camera accelerator is emulated at its interface. | all five |
 | FM radio | Five emulated stations playing built-in sounds, heard in mono; a headset must be plugged in, as on the phone. | 6220, 6610i, 5140, 7250i (the 3220 has no radio) |
-| Infrared | Slow infrared (SIR) only. | 6220, 6610i, 5140, 7250i (the 3220 has none) |
-| FBUS cable | The UART sets no error bits and has no ring-buffer mode. | all five |
+| Infrared | Slow infrared (SIR) only. PC tools reach it through `ngfxe irda gateway` ([how](../guide/running-ngfxe.md#infrared)). | 6220, 6610i, 5140, 7250i (the 3220 has none) |
+| FBUS cable | The UART sets no error bits and does not detect a PC's rate: both ends always run at the phone's. | all five |
+| A request the firmware cannot take | Some requests of old PC tools make the firmware reset the phone, gnokii's `--getprofile` among them. The apps start the phone again from its memory and say so; `ngfxe run` ends. | all five |
 | Accessories | The stereo headset and the TTY adapter (HDA-10) are not offered: no identity is known for either. | all five |
 | Functional covers | The 3220's Fun Shell: its presence, its link and the Java suite it installs; not its own software, its LEDs (the app draws them) or its motion sensor. The 5140's GPS shell: its link only, no GPS answers. | 3220, 5140 |
 | Push-to-talk | The operator's service inside the emulated network, with its test peers; two emulated phones in one group only from the command line (`--poc-link`). | 5140 |
@@ -51,11 +61,12 @@ Both run the same core, so a phone behaves the same in each; what differs is wha
 | Platform | a browser | Windows only |
 | Real web pages in the phone's browser | through the site's gateway (`ngfxe-gateway`), where the site has one: on the hosted site, to public addresses on ports 80, 443 and 8080; off without one | your computer's own connection |
 | Java's own connections (`socket://`, `datagram://`) | the gateway's relay, where the site switches it on: on ngfxe.com, TCP to ports 80, 110, 143, 443, 993, 995 and 8080 and no UDP; a gateway you run yourself can also allow chosen UDP ports ([the relay](../../src/hosting/apps/ngfxe-gateway/README.md#the-relay)) | TCP and UDP to the public internet, any port but 25 |
-| PC tools over the FBUS cable or infrared | only through `ngfxe bridge` on your computer; off on the hosted site | the app listens on TCP itself |
+| PC tools over the FBUS cable or infrared | through `ngfxe bridge` on your computer, once the browser has asked you ([how](../guide/running-ngfxe.md#bridge)); not in Safari on an `https` site | the app listens on TCP itself |
 | Camera and microphone | the browser's, as it allows | the computer's, which the app asks once per phone |
 | The DSP stand-in | a second module: switching restarts the core, the phone stopped | one core runs both |
 | The DSP's own code | translated to WebAssembly; fast only on a cross-origin isolated page, slow elsewhere | translated to native code |
 | Snapshots | kept in the browser's storage, each also downloaded | files |
+| The 6230 (*Early*) | its own module, downloaded on a page that holds or makes one, where the page offers it | in a build with `--features tiku` |
 
 The command line (`ngfxe run`) has more DSP choices (`null`, `shadow`, `replay:FILE`), plays replay logs back and links
 two push-to-talk phones; it plays no sound (`--audio-out` writes a WAV file), and its camera and microphone are a file,
@@ -126,7 +137,7 @@ DSP runs its firmware's program (LLE, every phone's default); the stand-in is hi
 | `ngfxe-ip-upp::brain` | L1 | L2 | DMA adds no time; only the LCD, camera and IrDA request lines exist. | A DMA from another peripheral stalls; a refresh near its timeout. | yes |
 | `ngfxe-part-mem::nor` | L1 | L2 | Program and erase take a fixed typical time; one cut short by a reset still completes. | A reset mid-erase. | yes |
 | `ngfxe-ip-upp::ctsi` | L2 | L3 | Timers are not cycle-accurate; a deep sleep stops only the main processor. | Anything that times a sleep. | yes |
-| `ngfxe-ip-upp::ACCIF` | L1 | L2 | The FBUS UART sets no error bits and has no ring-buffer mode; IrDA is SIR only. | A driver polling a bit that never moves. | yes |
+| `ngfxe-ip-upp::ACCIF` | L1 | L2 | The FBUS UART sets no error bits and has no rate detection; IrDA is SIR only. | A driver polling a bit that never moves. | yes |
 | `ngfxe-ip-upp::EBUSC` | L1 | L2 | Wait states, the flash write-enable and bus errors have no effect. | A flash write outside the driver's enable bracket. | yes |
 | `ngfxe-ip-upp::LEAD3MMI` | L1 | L1 | The DSP memory interface's settings are latched, not applied. | Nothing the firmware reads. | yes |
 | `ngfxe-ip-upp::DSPMIF` | L1 | L1 | DSP start and bank hand-overs are latched; bank ownership is not enforced. | Firmware that stops the DSP. | yes |
@@ -174,21 +185,19 @@ DSP runs its firmware's program (LLE, every phone's default); the stand-in is hi
 | `ngfxe-node-tiku::rom.status` | L0 | L1 | The boot ROM: the status entry returns `0x90` (the constant Nokia's x86 build of the 6230i uses); the part's value is unread. Bit 8 clear makes the security data read `0xFF`. | A die or feature needing the security data; the entry's other callers, which no boot reaches. | yes |
 | `ngfxe-node-tiku::boot-stage` | L0 | L1 | The on-chip boot stage leaves one bit, `SCR` bit 2 set at reset; its other effects are unread, and a ROM address other than the three declared stops the run. | A block the stage leaves otherwise; firmware reaching another ROM entry. | yes |
 | `ngfxe-node-tiku::mcu-clock` | L1 | L2 | The MCU runs at a fixed 123.5 MHz; PLL writes and the firmware's clock switch change nothing. | The firmware's own calibrations; anything timed by counting instructions. | yes |
-| `ngfxe-node-tiku::idle-gate` | L0 | L1 | The MCU runs through its idle path: `CCR.CLEAR` bit 23 (the store it stops at) stops no clock. | A run's speed at idle; power accounting. | yes |
+| `ngfxe-node-tiku::idle-gate` | L1 | L2 | The MCU's clock stops at the idle routine's store to BRAIN's `CCR.CLEAR` naming bit 23, derived from the 6220's idle routine, not measured on a 6230; an interrupt either controller would deliver restarts it at once, with no restart time, and the stop is not counted. | A wake the phone takes time over; power accounting; firmware that stops at another store. | yes |
 | `ngfxe-node-tiku::dsps-held` | L0 | L2 | Without LLE mode (the feature `dsp-lle`) both DSP cores are held in reset with their interfaces and shared RAM live; the power-state task never hears from them and resets the phone at 5.4 s of machine time (step 140.7 M). With LLE mode both run their own code, timed as the `dsp-timing` row says. | A run past that point without LLE mode; with it, anything timed by the DSPs' speed. | yes |
-| `ngfxe-ip-wd2::brain.pda` | L1 | L2 | Own code (TIKU's die): the system controller keeps its rows; three status bits follow the clock switch's control bits, the rest read 0; nothing it gates is modelled. | A wait on another status bit; a clock or reset the software relies on. | yes |
+| `ngfxe-ip-wd2::brain.pda` | L1 | L2 | Own code (TIKU's die): the system controller keeps its rows; three status bits follow the clock switch's control bits, the rest read 0; nothing it gates is modelled but the MCU's stop (`CCR.CLEAR` bit 23). | A wait on another status bit; a clock or reset the software relies on. | yes |
 | `ngfxe-ip-wd2::icv` | L1 | L2 | Own code (TIKU's die): each interrupt line's sense (edge or level) is chosen where the software does not show it. | A source needing the other sense: lost or repeated interrupts. | yes |
 | `ngfxe-ip-wd2::sdma` | L0 | L2 | Own code (TIKU's die): the system DMA is a store (each channel's `ID` reads what the boot checks); only a channel routed to the display port moves data, at once; the rest move nothing. | Another DMA's client: the camera, the card, USB, the accessory port; a display driver timing its frame. | yes |
 | `ngfxe-ip-tiku::tc` | L0 | L1 | Own code: the memory controller is a store (the LCD controller's words kept, their effect unknown); its copy engine is refused. | Software starting the copy engine or needing the LCD controller to act. | yes |
 | `ngfxe-part-power::zocus` | L1 | L2 | The TIKU EDGE boards' current gauge reads a fixed zero current: the count at its zero point (`0x7FFF`), 1638 for both divisors, the sleep clock's ticks in a 50 ms unit inside the driver's window (`0x449`–`0xA6F`). | A current or fuel-gauge reading; a charging display; a decision taken on the battery's current. | yes |
 | `ngfxe-node-tiku::rhea-latch` | L0 | L1 | A DSP's I/O port no block declares is a 16-bit cell that stores what is written; its first access prints a line. | A `RHEA` line on stderr; a DSP waiting on a bit it sets. | yes |
 | `ngfxe-node-tiku::dsp-shared-ram` | L0 | L1 | The RAM the two DSPs share at data word `0x200000` is 64 KiB, the smallest bank holding what the image reaches (up to `0x2041CC`); its true size is unread; an access past that reach prints a line. | A `SHARED` line on stderr. | yes |
-| `ngfxe-node-tiku::mfi` | L0 | L1 | The C-DSP: MFI is the UPP's model and its SIO-A the UPP's DBUS target, by assumption; only the idle flag and its transfers are used, and what TIKU's DBUS registers do is unread. | The C-DSP waiting on an MFI request or FSM event; a DBUS register's effect. | yes |
 | `ngfxe-node-tiku::ctsi-dsp-half` | L0 | L1 | In LLE mode: the CTSI's timing engine is the UPP's, driven by the UPP block's DSP half (the C-DSP its master); that half's interrupt masks stay at reset and its DSP requests read zero; the quarter bit is 12 system clocks; `CTSIPSFTCCWVR` is a store. | Reading the half's masks or requests as a TIKU DSP's; code writing `CTSIPSFTCCWVR` (a `[ctsi]` line on stderr). | yes |
-| `ngfxe-node-tiku::scu` | L0 | L1 | The C-DSP: SCU, the RF-bus master, is the UPP's model by assumption, with no RF die behind it: no frame is answered, a read keeps what its registers held, its scheduled command registers are latches. | The C-DSP reading the RF die; anything the RF die's state decides. | yes |
-| `ngfxe-node-tiku::dsp-routes` | L0 | L1 | In LLE mode: a CTSI request reaches a Lead3 vector only where the DSPs' handlers are read (bank 9 at vector 14 on both; on the A-DSP bank 2 at 12, bank 5 bit 5 at 4, bank 6 bits 14–15 at 5); others reach none, and nothing raises bank 6 yet. | A DSP waiting on another CTSI interrupt: frame timing, RF events, its serial port. | yes |
-| `ngfxe-node-tiku::mail` | L1 | L2 | In LLE mode: the mail interrupts are raised from the rings' cursors by the UPP's rule, not by a register the silicon has (no code shows one); a cursor moved outside its ring raises nothing. | A record posted and taken back in one run; mail raised at another moment than the silicon's. | yes |
-| `ngfxe-node-tiku::coder` | L0 | L1 | The C-DSP: the CODER block (the 2G body's `+0x300`) is a latch block; no channel coding is done. | A DSP waiting on it: a call, a received burst, a coded frame. | yes |
+| `ngfxe-node-tiku::dsp-routes` | L0 | L1 | In LLE mode: a CTSI request reaches a Lead3 vector only where the DSPs' handlers are read (bank 9 at vector 14 on both; on the C-DSP banks 5 to 7 at the UPP's vectors 7, 9, 10, 13 and 15 and MFI's requests at 2 and 3; on the A-DSP bank 2 at 12, bank 5 bit 5 at 4, bank 6 bits 14–15 at 5); others reach none, and nothing raises bank 6 for the A-DSP yet. | A DSP waiting on another CTSI interrupt: bank 8, its serial port. | yes |
+| `ngfxe-node-tiku::mail` | L1 | L2 | In LLE mode: the mail interrupts, the MCU's mailboxes' and the DSPs' one in their shared RAM, are raised from the rings' cursors by the UPP's rule, not by a register the silicon has (no code shows one); a cursor moved outside its ring raises nothing; which of the DSPs' two lines each way is "there is mail" is a reading. | A record posted and taken back in one run; mail raised at another moment than the silicon's. | yes |
+| `ngfxe-node-tiku::radio-calibration` | L1 | L2 | In LLE mode: the receive chain's level calibration and the transmit lead are the UPP boards' (the RF die is the 6220's part); the C-DSP's sleep handshake event (`CTSIIIDR9` bit 6) is raised on the A-DSP's idle configuration with the clock generator's domain, not by a register the silicon is known to have. | The bars' reading of the cell's level; a burst's timing at the network; a sleep the A-DSP enters another way. | yes |
 | `ngfxe-node-tiku::rxm` | L0 | L1 | The C-DSP: the RXM block (`+0x600`) is a latch block; no receive modem work is done. | A DSP waiting on it: a call, a received burst, a coded frame. | yes |
 | `ngfxe-node-tiku::bif` | L0 | L1 | The BIF block (`+0xA00`) is a latch block. | A DSP waiting on it: a call, a received burst, a coded frame. | yes |
 | `ngfxe-node-tiku::dsp-timing` | L1 | L2 | In LLE mode: the DSPs' waits use the UPP8M boards' numbers (NOR access and burst, shared RAM, instruction cache); TIKU's own memory timings are unread. | Anything timed by the DSPs' speed: when they report, how long a frame's work takes. | yes |

@@ -144,7 +144,7 @@ pub(crate) fn build(
         host,
         t0,
     );
-    make::finish(host, b, &say, &c.die, c.profile.as_deref(), stamp)
+    make::finish(host, b, &say, &c.die, &[], c.profile.as_deref(), stamp)
 }
 
 #[cfg(test)]
@@ -175,6 +175,7 @@ mod tests {
                 base: 0x0182_0000,
                 areas: vec![(0x0182_0000, 0x01A3_FFFF)],
             }),
+            ucp_at: None,
             pmm: None,
             before_extract_ms: 0,
             before_extract_from: String::new(),

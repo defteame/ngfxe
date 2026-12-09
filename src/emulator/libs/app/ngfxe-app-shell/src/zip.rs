@@ -12,7 +12,7 @@
 //! several, is refused.
 
 use ngfxe_app_model::folder::{MEDIA_DIR, NOR_FILE};
-use ngfxe_zip::{DosTime, Error, Form, Limits, Names, Rules, Writer};
+use ngfxe_zip::{DosTime, Error, Form, Limits, Names, Rules, StreamWriter, Writer};
 
 /// An archive being written.
 pub struct Zip(Writer);
@@ -55,6 +55,40 @@ impl Zip {
     }
 
     /// The archive's bytes.
+    ///
+    /// # Errors
+    /// An archive past 4 GiB.
+    pub fn finish(self) -> Result<Vec<u8>, String> {
+        self.0.finish().map_err(|e| e.to_string())
+    }
+}
+
+/// An archive given out piece by piece as it is made ([`Zip`]'s, byte for byte): the host writes each piece, or hands it
+/// on, before it asks for the next, so it never holds more than a file.
+pub struct Stream(StreamWriter);
+
+impl Default for Stream {
+    fn default() -> Stream {
+        Stream(StreamWriter::new(true))
+    }
+}
+
+impl Stream {
+    /// An empty archive.
+    #[must_use]
+    pub fn new() -> Stream {
+        Stream::default()
+    }
+
+    /// The header of a file, as [`Zip::add`] adds one: the caller gives it out, then `bytes`.
+    ///
+    /// # Errors
+    /// As [`Zip::add`]'s.
+    pub fn file(&mut self, name: &str, bytes: &[u8], unix: u64) -> Result<Vec<u8>, String> {
+        self.0.file(name, bytes, dos_time(unix)).map_err(|e| e.to_string())
+    }
+
+    /// The archive's last bytes.
     ///
     /// # Errors
     /// An archive past 4 GiB.

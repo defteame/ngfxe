@@ -2,7 +2,8 @@
 
 //! Writes the studio's synthesised fixtures (`tests/support/mod.rs`, built in code) for a hand run of the page's
 //! end-to-end drivers (`src/firmware-tools/apps/ngfxe-fw-studio-ui/test/`): the die at the path given, the installer
-//! beside it as `synthetic.exe`. `tests/tests/web_studio.rs` and `desktop_studio.rs` write their own.
+//! beside it as `synthetic.exe`, a phone's flash image with made files as `phone.nor` and one of its pictures as
+//! `sunset.png`. `tests/tests/web_studio.rs` and `desktop_studio.rs` write their own.
 //!
 //! ```text
 //! cargo run -p ngfxe-fw-studio --example synth_fixture -- OUT.nor
@@ -20,8 +21,14 @@ fn main() -> std::process::ExitCode {
         eprintln!("usage: synth_fixture OUT.nor");
         return std::process::ExitCode::from(2);
     };
-    let exe = out.with_file_name("synthetic.exe");
-    for (path, bytes) in [(&out, support::die()), (&exe, support::installer())] {
+    let beside = |name: &str| out.with_file_name(name);
+    let (exe, phone, picture) = (beside("synthetic.exe"), beside("phone.nor"), beside("sunset.png"));
+    for (path, bytes) in [
+        (&out, support::die()),
+        (&exe, support::installer()),
+        (&phone, ngfxe_testkit::synth::album::album()),
+        (&picture, ngfxe_testkit::synth::album::sunset()),
+    ] {
         if let Err(e) = std::fs::write(path, &bytes) {
             eprintln!("synth_fixture: {}: {e}", path.display());
             return std::process::ExitCode::from(1);

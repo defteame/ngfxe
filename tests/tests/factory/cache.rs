@@ -77,7 +77,7 @@ fn plant(r: &BuildRecipe, host: &MemHost, machine: u32) -> Vec<u8> {
 /// Each registered build's key and image name (`r<N>-m<M>`) carry its procedure's revision and its board's
 /// machine-behaviour number (`ngfxe_emu_factory::pair_of`): `FACTORY_REV` and `MACHINE_BEHAVIOUR` for every registered
 /// build, so no reference die's key, cache directory or image id moves. The DCT-4 procedures record the factory's
-/// revision, the TIKU lay its own; the protocol's `OF_FACTORY_REV` equals the procedure table's.
+/// revision, the TIKU procedure its own; the protocol's `OF_FACTORY_REV` equals the procedure table's.
 pub(super) fn pairs_are_per_build() -> Result<(), Failed> {
     use ngfxe_emu_factory::procedure::{PROCEDURES, dct4_areas, dct4_image, dct4_tiku};
     use ngfxe_emu_factory::{FACTORY_REV, MACHINE_BEHAVIOUR, revision_of_record};
@@ -99,7 +99,7 @@ pub(super) fn pairs_are_per_build() -> Result<(), Failed> {
         )?;
     }
     c.eq(
-        "the TIKU lay's revision of record: its own",
+        "the TIKU procedure's revision of record: its own",
         revision_of_record(dct4_tiku::PROCEDURE),
         Some(dct4_tiku::REVISION),
     )?;

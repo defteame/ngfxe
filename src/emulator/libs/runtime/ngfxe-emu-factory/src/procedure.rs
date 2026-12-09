@@ -2,7 +2,7 @@
 
 //! The lay procedures: how the factory makes a die of a build, by the procedure its package rule names
 //! (`PackageRule::procedure`). [`PROCEDURES`] has a row for each, and each has a module: the S40 lay ([`dct4`]), the
-//! image lay ([`dct4_image`]), the areas' lay ([`dct4_areas`]) and the TIKU bring-up lay ([`dct4_tiku`]).
+//! image lay ([`dct4_image`]), the areas' lay ([`dct4_areas`]) and the TIKU first boot ([`dct4_tiku`]).
 //!
 //! Each procedure's revision is its row of `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`, which hosts that do not
 //! link the factory read. The key of a procedure with no row in [`PROCEDURES`] is refused (`crate::make::key`).
@@ -87,8 +87,8 @@ pub static PROCEDURES: [Procedure; 4] = [
         id: dct4_tiku::PROCEDURE,
         revision: dct4_tiku::REVISION,
         of_record: dct4_tiku::REVISION,
-        boots: false,
-        content: None,
+        boots: true,
+        content: Some(ImageRole::Ucp),
         make: dct4_tiku::build,
         by_name: Some(dct4_tiku::recipe),
     },
@@ -132,7 +132,7 @@ mod tests {
                 ("dct4", true, Some(ImageRole::Ucp), false),
                 ("dct4-image", true, Some(ImageRole::ContentImage), false),
                 ("dct4-areas", true, Some(ImageRole::Ucp), false),
-                ("dct4-tiku", false, None, true),
+                ("dct4-tiku", true, Some(ImageRole::Ucp), true),
             ]
         );
         for p in &PROCEDURES {

@@ -58,11 +58,12 @@ export function besideOf(builds: readonly BuildSupport[]): [FileRole, FileNeed][
 }
 
 /** The die id a build writes (`ngfxe-catalogue`'s `ids::variant_die_id`; `readDieId` reads it): the build's, its
- *  variant's slug for a non-reference variant, `-bare` without a product file. A kept image is known by it
+ *  variant's slug for a non-reference variant, `-bare` without a product file where the build takes one (a build whose
+ *  row names none, the 6230's, is made from its installer under its own id). A kept image is known by it
  *  (`ImageCard.build`). */
-export function dieIdOf(build: string, slug: string | null, productFile: boolean): string {
+export function dieIdOf(build: string, slug: string | null, productFile: boolean, takesProductFile = true): string {
   const own = slug !== null ? `${build}-${slug}` : build;
-  return productFile ? own : `${own}-bare`;
+  return productFile || !takesProductFile ? own : `${own}-bare`;
 }
 
 /** The hardware revisions a build runs on, in words, where the model has more than one. */

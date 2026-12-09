@@ -14,6 +14,7 @@
 //! - [`Writer`] and [`write`](fn@write): the files in the caller's order, each stored or deflated at level 9 when that
 //!   is smaller ([`Method`]), its names flagged UTF-8 or not ([`Options`]), stamped with the caller's MS-DOS time
 //!   ([`DosTime`]).
+//! - [`StreamWriter`]: the same archive, its files stored, given out piece by piece as it is made.
 //!
 //! The CRC-32 is `ngfxe-digest`'s. `no_std` + `alloc`; nothing here panics.
 
@@ -37,4 +38,4 @@ mod read;
 mod write;
 
 pub use read::{Entry, Error, Form, Limits, Names, Rules, Zip, members};
-pub use write::{DosTime, Method, Options, WriteError, Writer, write};
+pub use write::{DosTime, Method, Options, Part, StreamWriter, WriteError, Writer, write};

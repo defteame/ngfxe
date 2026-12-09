@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The studio page's store: what the core's events said, and the view's own state (centre view, bottom panel, hex
-// width, dialogs). Only the view's preferences are kept per browser: never a reveal, a path or a byte.
+// width, dialogs). Only the view's preferences are kept per browser: never a path or a byte.
 
 import { createStore, type StoreApi } from "zustand/vanilla";
 
@@ -11,8 +11,13 @@ import type {
   Command,
   DiagnosticDto,
   Event,
+  Fetched,
   HexWindow,
+  ImageRef,
   JobView,
+  PhoneCompare,
+  PhoneFiles,
+  PhoneRecords,
   Row,
   SelectionView,
   StatusView,
@@ -21,17 +26,19 @@ import type {
 import { saveDownload } from "@ngfxe/host-web/download";
 import { HUE_KEY, applyAppearance, MODE_KEY, readAppearance, type Hue, type Mode } from "@ngfxe/ui-kit/theme";
 
+import { TABS, type Tab } from "../model/tabs";
+import type { TextMode } from "../model/format";
 import { browserPrefs, type Prefs } from "../shared/lib/prefs";
 
 export { browserPrefs, type Prefs };
 
-/** The centre's views. */
-export type Tab = "details" | "hex" | "die";
+/** What the Contents view lists of a phone's flash image. */
+export type ContentsKind = "files" | "records";
 /** The bottom panel's views. */
 export type Bottom = "jobs" | "log" | "diagnostics";
 
 /** A dialog over the window. */
-export type Dialog = { kind: "reveal"; path: string } | { kind: "export_p2" } | { kind: "about" } | null;
+export type Dialog = { kind: "about" } | null;
 
 /** What the client must do: send a command (the browser's `File`s beside an `open`). */
 interface Sender {
@@ -41,6 +48,13 @@ interface Sender {
 /** The log's tail the page keeps, and the diagnostics. */
 const LOG_KEEP = 500;
 const DIAG_KEEP = 2_000;
+
+/** A node's bytes asked for: them, why there are none, or neither while they are on their way. */
+interface Got {
+  path: string;
+  bytes: Blob | null;
+  problem: string | null;
+}
 
 export interface StudioState {
   /** The core said `ready`. */
@@ -59,8 +73,19 @@ export interface StudioState {
   scrollTo: number | null;
   /** The selection. */
   selection: SelectionView | null;
-  /** The hex window. */
+  /** The files and the records of the phone's flash image the selection is in. */
+  files: Fetched<PhoneFiles>;
+  records: Fetched<PhoneRecords>;
+  /** The last file's bytes asked for its preview (none yet: on their way). */
+  preview: Got | null;
+  /** The phones' flash images open, and two of them held against each other. */
+  images: ImageRef[];
+  compare: Fetched<PhoneCompare>;
+  /** One thing's bytes in each of the two, asked for to be shown side by side. */
+  pair: { a: Got | null; b: Got | null } | null;
+  /** The hex window, and the last one that moved the position (kept until the hex view has taken it). */
   hex: HexWindow | null;
+  jump: HexWindow | null;
   jobs: JobView[];
   log: string[];
   logDropped: number;
@@ -76,9 +101,11 @@ export interface StudioState {
   panic: string | null;
   // the view's own
   tab: Tab;
+  contents: ContentsKind;
   bottom: Bottom;
   bottomShown: boolean;
   hexCols: 16 | 32;
+  hexText: TextMode;
   dialog: Dialog;
   palette: boolean;
   mode: Mode;
@@ -86,17 +113,25 @@ export interface StudioState {
   hue: Hue | null;
   // actions
   send(command: Command, files?: readonly File[]): void;
-  apply(event: Event, bytes?: ArrayBuffer): void;
+  apply(event: Event, bytes?: Blob): void;
   setTab(t: Tab): void;
+  setContents(c: ContentsKind): void;
+  /** Asks for the bytes of a phone's file, for its preview. */
+  wantPreview(path: string): void;
+  /** Asks for the bytes of one thing in each of two images (null: one has none). */
+  wantPair(a: string | null, b: string | null): void;
+  /** Holds the image `b` against `a` and shows what differs. */
+  startCompare(a: string, b: string): void;
   setBottom(b: Bottom): void;
   setBottomShown(on: boolean): void;
   setHexCols(c: 16 | 32): void;
+  setHexText(m: TextMode): void;
   setDialog(d: Dialog): void;
   setPalette(on: boolean): void;
   setMode(m: Mode): void;
   setHue(a: Hue): void;
-  /** Exports the selection: asks again first when its unit data are revealed. */
-  askExport(): void;
+  /** Exports the selection; a phone's file is saved as the phone named it. */
+  exportSelected(): void;
   /** Closes the selection's file. */
   closeSelected(): void;
 }
@@ -105,6 +140,12 @@ export type StudioStore = StoreApi<StudioState>;
 
 const VIEW_KEY = "ngfxe.studio.view";
 
+const NOTHING = { state: "not_asked", value: null, error: null } as const;
+
+function isTab(v: unknown): v is Tab {
+  return TABS.some((t) => t === v);
+}
+
 /** The view's kept preferences, from their stored text; the defaults when there is none or it does not read. */
 export function readView(text: string | null): { tab: Tab; bottom: boolean; hexCols: 16 | 32 } {
   const d = { tab: "details" as Tab, bottom: true, hexCols: 16 as 16 | 32 };
@@ -112,7 +153,8 @@ export function readView(text: string | null): { tab: Tab; bottom: boolean; hexC
   try {
     const v = JSON.parse(text) as Partial<{ tab: unknown; bottom: unknown; hex_cols: unknown }>;
     return {
-      tab: v.tab === "hex" || v.tab === "die" || v.tab === "details" ? v.tab : d.tab,
+      // a comparison is not kept, so neither is its view
+      tab: isTab(v.tab) && v.tab !== "compare" ? v.tab : d.tab,
       bottom: typeof v.bottom === "boolean" ? v.bottom : d.bottom,
       hexCols: v.hex_cols === 32 ? 32 : 16,
     };
@@ -130,7 +172,7 @@ function pick(a: { mode: Mode; hue: Hue | null }): { mode: Mode; hue: Hue | null
 export function createStudioStore(sender: Sender, prefs: Prefs = browserPrefs, search = ""): StudioStore {
   const view = readView(prefs.get(VIEW_KEY));
   const asked = new URLSearchParams(search).get("tab");
-  const tab: Tab = asked === "hex" || asked === "die" || asked === "details" ? asked : view.tab;
+  const tab: Tab = isTab(asked) ? asked : view.tab;
   const keep = (s: Pick<StudioState, "tab" | "bottomShown" | "hexCols">) => {
     prefs.set(VIEW_KEY, JSON.stringify({ tab: s.tab, bottom: s.bottomShown, hex_cols: s.hexCols }));
   };
@@ -146,7 +188,14 @@ export function createStudioStore(sender: Sender, prefs: Prefs = browserPrefs, s
     rows: [],
     scrollTo: null,
     selection: null,
+    files: NOTHING,
+    records: NOTHING,
+    preview: null,
+    images: [],
+    compare: NOTHING,
+    pair: null,
     hex: null,
+    jump: null,
     jobs: [],
     log: [],
     logDropped: 0,
@@ -158,9 +207,11 @@ export function createStudioStore(sender: Sender, prefs: Prefs = browserPrefs, s
     error: null,
     panic: null,
     tab,
+    contents: "files",
     bottom: "jobs",
     bottomShown: view.bottom,
     hexCols: view.hexCols,
+    hexText: "ascii",
     dialog: null,
     palette: false,
     // the mode and hue are per origin (`@ngfxe/ui-kit/theme`): the emulator's page uses the same two keys
@@ -196,8 +247,38 @@ export function createStudioStore(sender: Sender, prefs: Prefs = browserPrefs, s
         case "selection":
           set({ selection: event.selection });
           return;
+        case "files": {
+          // a person's bytes go with their files: closed, or another image chosen
+          const p = get().preview;
+          const kept = p !== null && event.files.value?.files.some((f) => f.path === p.path) === true;
+          set({ files: event.files, preview: kept ? p : null });
+          return;
+        }
+        case "records":
+          set({ records: event.records });
+          return;
+        case "images":
+          set({ images: event.images });
+          return;
+        case "compare":
+          // a pair's bytes are of the two images compared: asked for again with the new answer
+          set({ compare: event.compare, pair: null });
+          return;
+        case "file_bytes": {
+          const got = { path: event.path, bytes: bytes ?? null, problem: event.problem };
+          const { preview, pair } = get();
+          if (preview?.path === event.path) set({ preview: got });
+          if (pair?.a?.path === event.path || pair?.b?.path === event.path)
+            set({
+              pair: {
+                a: pair.a?.path === event.path ? got : pair.a,
+                b: pair.b?.path === event.path ? got : pair.b,
+              },
+            });
+          return;
+        }
         case "hex":
-          set({ hex: event.window });
+          set({ hex: event.window, ...(event.window?.jumped === true ? { jump: event.window } : {}) });
           return;
         case "jobs":
           set({ jobs: event.jobs });
@@ -224,7 +305,7 @@ export function createStudioStore(sender: Sender, prefs: Prefs = browserPrefs, s
           return;
         case "download":
           if (bytes) saveDownload(event.name, new Blob([bytes], { type: "application/octet-stream" }));
-          set({ downloaded: { name: event.name, size: bytes?.byteLength ?? 0, at: Date.now() } });
+          set({ downloaded: { name: event.name, size: bytes?.size ?? 0, at: Date.now() } });
           return;
         case "probe":
           return;
@@ -240,6 +321,22 @@ export function createStudioStore(sender: Sender, prefs: Prefs = browserPrefs, s
       set({ tab: t });
       keep(get());
     },
+    setContents(c) {
+      if (c !== get().contents) set({ contents: c });
+    },
+    wantPreview(path) {
+      set({ preview: { path, bytes: null, problem: null } });
+      sender.send({ type: "file_bytes", path });
+    },
+    wantPair(a, b) {
+      const of = (path: string | null) => (path === null ? null : { path, bytes: null, problem: null });
+      set({ pair: { a: of(a), b: of(b) } });
+      for (const path of [a, b]) if (path !== null) sender.send({ type: "file_bytes", path });
+    },
+    startCompare(a, b) {
+      sender.send({ type: "compare", a, b });
+      set({ tab: "compare" });
+    },
     setBottom(b) {
       set({ bottom: b, bottomShown: true });
       keep(get());
@@ -251,6 +348,9 @@ export function createStudioStore(sender: Sender, prefs: Prefs = browserPrefs, s
     setHexCols(c) {
       set({ hexCols: c });
       keep(get());
+    },
+    setHexText(m) {
+      set({ hexText: m });
     },
     setDialog(d) {
       set({ dialog: d });
@@ -268,11 +368,11 @@ export function createStudioStore(sender: Sender, prefs: Prefs = browserPrefs, s
       prefs.set(HUE_KEY, a);
       applyAppearance({ hue: a });
     },
-    askExport() {
+    exportSelected() {
       const s = get().selection;
       if (s?.record.size == null) return;
-      if (s.revealed) set({ dialog: { kind: "export_p2" } });
-      else sender.send({ type: "export", with_unit_data: false });
+      const file = get().files.value?.files.some((f) => f.path === s.path) === true;
+      sender.send(file ? { type: "save_file", path: s.path } : { type: "export" });
     },
     closeSelected() {
       const s = get().selection;

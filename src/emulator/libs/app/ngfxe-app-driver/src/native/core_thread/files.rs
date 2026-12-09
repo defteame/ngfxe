@@ -14,7 +14,8 @@
 //!   as above.
 //! - An exported instance's zip (*Import phone instance…*, a dropped zip that holds no package) is recognised as the
 //!   web's import does (`crate::exported`) and read with `ngfxe_app_shell::zip::instance`: its one phone folder written
-//!   into `phones/`, never over an existing one; a `.zip` of no instance or of several is refused; a file of another
+//!   into `phones/`, never over an existing one, as an import takes a phone in (`ngfxe_app_model::travel`: no port of its
+//!   PC tools open); a `.zip` of no instance or of several is refused; a file of another
 //!   name that holds none is judged like any other.
 //! - A drop goes by what it holds, as the web's does (`src/emulator/apps/ngfxe-app-ui/src/model/input/dropRoute.ts`): a
 //!   skin (a `.ngfxe-skin`, a folder with its `skin.json`; a `skin.toml` is refused with the reason) is imported;
@@ -33,12 +34,17 @@
 //!   the save dialog says, off the core thread; *Export flash image…* copies an image's file there, whole or not at
 //!   all.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::{self, QueueCmd};
+use ngfxe_app_model::files::{FileHeld, FilesDeleted, FolderHeld, words as deletes};
+use ngfxe_app_model::folder;
+use ngfxe_app_model::personal::{PersonalList, PersonalView, words};
 use ngfxe_app_model::store::layout::{self, Place};
+use ngfxe_app_model::travel;
 use ngfxe_app_proto::protocol::envelope::event_json;
 use ngfxe_app_proto::protocol::{
     DragGuess, Event, ImportFor, ImportReport, LeftOut, PickFor, SkinFileBytes, SkinFileCopy,
@@ -46,9 +52,12 @@ use ngfxe_app_proto::protocol::{
 use ngfxe_app_shell::intake;
 use ngfxe_app_shell::native::content::read_content;
 use ngfxe_app_shell::native::folders;
+use ngfxe_app_shell::native::launch::start_die;
 use ngfxe_app_shell::native::skins;
 use ngfxe_app_shell::skinedit::{self, Refusal};
+use ngfxe_app_shell::startdie::NO_START_DIE;
 use ngfxe_emu_proto::factory;
+use ngfxe_emu_session::snapshot;
 
 use super::{Core, In, Pace};
 use crate::exported::{self, Taken};
@@ -57,14 +66,16 @@ use ngfxe_app_shell::native::dialogs::Ask;
 
 /// What a dialog was asked for.
 pub(in crate::native) enum Asked {
-    /// A page's picker.
-    For(PickFor),
+    /// A page's picker; content may go into a folder of the phone's.
+    For(PickFor, Option<FolderHeld>),
     /// *Export phone instance*: the zip's name and the folder it holds.
     Export {
         /// The zip's name.
         name: String,
         /// The phone's folder.
         dir: PathBuf,
+        /// Its snapshots and replay logs too.
+        history: bool,
     },
     /// A skin package's *Export*: the file's name and the package's id.
     ExportSkin {
@@ -73,13 +84,58 @@ pub(in crate::native) enum Asked {
         /// The package's id.
         package: String,
     },
-    /// *Export image…*: the file's name and the image's file.
+    /// *Export flash image…*: the file's name and where the image is.
     ExportImage {
         /// The file's name.
         name: String,
-        /// The image's file.
-        from: PathBuf,
+        /// Where the image is.
+        from: ImageFrom,
     },
+    /// A save of a phone's own files: the key they were opened with, what it takes, whether it is one file, and whether
+    /// it is a zip.
+    PhoneFiles {
+        /// The key.
+        key: String,
+        /// What it takes.
+        what: crate::native::files_helper::What,
+        /// One file.
+        one: bool,
+        /// A zip.
+        zip: bool,
+    },
+}
+
+/// Where a flash image to export is.
+#[derive(Clone, Debug)]
+pub(in crate::native) enum ImageFrom {
+    /// A file of its own.
+    File(PathBuf),
+    /// In a snapshot.
+    Snapshot {
+        /// The snapshot's file.
+        file: PathBuf,
+        /// The phone's replays, whose start dies it may have been taken on.
+        replays: PathBuf,
+        /// The phone's image, which it may have been taken on too.
+        image: PathBuf,
+    },
+}
+
+impl ImageFrom {
+    /// Writes the image to `to`, whole or not at all.
+    fn write(&self, to: &Path) -> Result<(), String> {
+        match self {
+            ImageFrom::File(from) => folders::copy_atomic(from, to),
+            ImageFrom::Snapshot { file, replays, image } => {
+                let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
+                let die = bytes.get(..snapshot::HEAD).and_then(snapshot::die_of);
+                let (_, laid) = die
+                    .and_then(|die| start_die(replays, image, die))
+                    .ok_or_else(|| NO_START_DIE.to_owned())?;
+                folders::write_atomic(to, &snapshot::flash(&bytes, &laid)?)
+            }
+        }
+    }
 }
 
 /// What a dropped thing is (the web's routing).
@@ -203,7 +259,7 @@ pub(in crate::native) fn route(p: &Path) -> Routed {
     if content::PACKAGE_EXTS.contains(&ext.as_str()) {
         return Routed::Package;
     }
-    if ngfxe_content::sniff::sniff(&head, &name_of(p)) == ngfxe_content::sniff::Sniffed::Unknown {
+    if ngfxe_content::sniff(&head, &name_of(p)) == ngfxe_content::Kind::Unknown {
         Routed::Firmware
     } else {
         Routed::Content
@@ -243,19 +299,71 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// A phone folder's zip (as the web's *Export phone instance* makes it: its files under the folder's name, leaving out
-/// the partial files of an interrupted rename).
-fn zip_folder(dir: &Path) -> Result<Vec<u8>, String> {
+/// An imported phone's folder once it is all at `to`, each file an import decides about as `ngfxe_app_model::travel` settles
+/// it: what this computer opens by the name, however the file was spelled.
+fn took_in(to: &Path) -> Result<(), String> {
+    for name in travel::CHECKED {
+        let at = to.join(name);
+        let refused = |e: std::io::Error| format!("{}: {e}", at.display());
+        // a folder by that name is no file to read
+        if at.is_dir() {
+            std::fs::remove_dir_all(&at).map_err(refused)?;
+        }
+        match travel::settled(name, std::fs::read(&at).ok().as_deref()) {
+            Some(b) => folders::write_atomic(&at, &b)?,
+            None if at.exists() => std::fs::remove_file(&at).map_err(refused)?,
+            None => {}
+        }
+    }
+    Ok(())
+}
+
+/// A phone taken in to the new folder `to` by `fill`, a write of its state that was cut short finished, then settled
+/// ([`took_in`]); what is not taken in whole is taken away again, so it can be tried once more.
+fn take_phone(to: &Path, fill: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    let finish = || folders::PhoneDir::new(to.to_path_buf()).finish();
+    let r = fill().and_then(|()| finish()).and_then(|()| took_in(to));
+    if r.is_err() {
+        let _ = std::fs::remove_dir_all(to);
+    }
+    r
+}
+
+/// A phone folder's zip written at `to`, a file at a time (as the web's *Export phone instance* makes it: its files under
+/// the folder's name, each as it travels, `ngfxe_app_model::travel`; `history`: its snapshots and replay logs too),
+/// through a temporary moved over it.
+fn zip_folder(dir: &Path, to: &Path, history: bool) -> Result<(), String> {
+    let tmp = ngfxe_host::files::process_tmp(to);
+    let r = zip_into(dir, &tmp, history)
+        .and_then(|()| std::fs::rename(&tmp, to).map_err(|e| format!("{}: {e}", to.display())));
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    r
+}
+
+/// [`zip_folder`]'s archive written into the new file `at`.
+fn zip_into(dir: &Path, at: &Path, history: bool) -> Result<(), String> {
+    let refused = |e: std::io::Error| format!("{}: {e}", at.display());
+    if let Some(parent) = at.parent() {
+        std::fs::create_dir_all(parent).map_err(refused)?;
+    }
+    let mut out = std::fs::File::create(at).map_err(refused)?;
     let unix = folders::unix_now();
-    let mut zip = ngfxe_app_shell::zip::Zip::new();
+    let mut zip = ngfxe_app_shell::zip::Stream::new();
     for (rel, p) in walk(dir) {
-        if rel.ends_with(".tmp") {
+        let own = rel.split_once('/').map_or(rel.as_str(), |(_, own)| own);
+        if !travel::goes(own, history) {
             continue;
         }
         let bytes = std::fs::read(&p).map_err(|e| format!("{rel} does not read: {e}"))?;
-        zip.add(&rel, &bytes, unix)?;
+        let Some(b) = travel::given_out(own, &bytes, history) else {
+            continue;
+        };
+        out.write_all(&zip.file(&rel, &b, unix)?).map_err(refused)?;
+        out.write_all(&b).map_err(refused)?;
     }
-    zip.finish()
+    out.write_all(&zip.finish()?).map_err(refused)
 }
 
 impl Core {
@@ -272,11 +380,12 @@ impl Core {
         self.dir_for(key).map(|d| d.path)
     }
 
-    /// Asks the shell for a dialog on its own thread (one at a time); its answer comes back as [`In::Answered`].
-    fn ask(&mut self, asked: Asked, ask: Ask) {
+    /// Asks the shell for a dialog on its own thread (one at a time); its answer comes back as [`In::Answered`]. Whether
+    /// it was asked; if not, the request failed.
+    pub(super) fn ask(&mut self, asked: Asked, ask: Ask) -> bool {
         if self.asking {
             self.failed("A dialog is open: answer it first");
-            return;
+            return false;
         }
         self.asking = true;
         let (dialogs, me, req) = (std::sync::Arc::clone(&self.dialogs), self.me.clone(), self.serving);
@@ -289,16 +398,16 @@ impl Core {
         if spawned.is_err() {
             self.asking = false;
             self.failed("The dialog did not open: no thread for it");
+            return false;
         }
+        true
     }
 
     /// A page's picker, as the shell's own dialog (`Command::Pick`).
-    pub(super) fn pick(&mut self, what: PickFor) {
+    pub(super) fn pick(&mut self, what: PickFor, folder: Option<FolderHeld>) {
         let dir = match what {
             PickFor::Images => self.roots.caches.first().cloned(),
-            PickFor::Snapshot => self
-                .running_dir()
-                .map(|d| d.join(ngfxe_app_model::folder::SNAPSHOTS_DIR)),
+            PickFor::Snapshot => self.running_dir().map(|d| d.join(folder::SNAPSHOTS_DIR)),
             _ => None,
         };
         if what == PickFor::Snapshot && self.phone.is_none() {
@@ -307,21 +416,26 @@ impl Core {
             ));
             return;
         }
-        self.ask(Asked::For(what), Ask::of(what, dir));
+        self.ask(Asked::For(what, folder), Ask::of(what, dir));
     }
 
     /// A dialog's answer: what was picked taken in, or *Export phone instance*'s zip written.
     pub(super) fn answered(&mut self, asked: Asked, paths: Vec<PathBuf>) {
         match asked {
-            Asked::Export { name, dir } => self.write_export(name, dir, paths.into_iter().next()),
+            Asked::Export { name, dir, history } => {
+                self.write_export(name, dir, history, paths.into_iter().next());
+            }
             Asked::ExportImage { name, from } => self.write_image(name, from, paths.into_iter().next()),
             Asked::ExportSkin { name, package } => self.write_skin(name, &package, paths.into_iter().next()),
+            Asked::PhoneFiles { key, what, one, zip } => {
+                self.files_to(&key, what, (one, zip), paths.into_iter().next());
+            }
             // a dialog given up answers nothing
-            Asked::For(_) if paths.is_empty() => {}
-            Asked::For(PickFor::Images | PickFor::Folder | PickFor::Instance) => self.import(&paths),
-            Asked::For(PickFor::Camera) => self.imported_file(ImportFor::Camera, &paths[0]),
-            Asked::For(PickFor::Mic) => self.imported_file(ImportFor::Mic, &paths[0]),
-            Asked::For(PickFor::Snapshot) => {
+            Asked::For(..) if paths.is_empty() => {}
+            Asked::For(PickFor::Images | PickFor::Folder | PickFor::Instance, _) => self.import(&paths),
+            Asked::For(PickFor::Camera, _) => self.imported_file(ImportFor::Camera, &paths[0]),
+            Asked::For(PickFor::Mic, _) => self.imported_file(ImportFor::Mic, &paths[0]),
+            Asked::For(PickFor::Snapshot, _) => {
                 let path = paths[0].display().to_string();
                 if self.phone.is_some() {
                     self.load_snapshot(Some(path));
@@ -331,13 +445,13 @@ impl Core {
                     ));
                 }
             }
-            Asked::For(PickFor::Content) => self.install_content(&paths),
-            Asked::For(PickFor::Skin | PickFor::SkinFolder) => {
+            Asked::For(PickFor::Content, folder) => self.install_content(&paths, folder.as_ref()),
+            Asked::For(PickFor::Skin | PickFor::SkinFolder, _) => {
                 let report = self.install_skins(&paths);
                 self.skins_changed(report);
             }
             // a firmware package's files, or its folder, for a build: identified
-            Asked::For(PickFor::Firmware | PickFor::FirmwareFolder) => self.firmware_files(paths),
+            Asked::For(PickFor::Firmware | PickFor::FirmwareFolder, _) => self.firmware_files(paths),
         }
     }
 
@@ -384,7 +498,8 @@ impl Core {
             self.import(&firmware);
         }
         if !content.is_empty() {
-            self.install_content(&content);
+            let folder = self.drop_into.clone();
+            self.install_content(&content, folder.as_ref());
         }
     }
 
@@ -501,13 +616,16 @@ impl Core {
                 to.display()
             ));
         }
-        for (rel, bytes) in &i.files {
-            let at = ngfxe_host::files::under(&to, rel);
-            if let Err(e) = folders::write_atomic(&at, bytes) {
-                return left(e.to_string());
-            }
+        let fill = || {
+            i.files
+                .iter()
+                .filter_map(|(rel, b)| Some((rel, travel::taken_in(rel, b)?)))
+                .try_for_each(|(rel, b)| folders::write_atomic(&ngfxe_host::files::under(&to, rel), &b))
+        };
+        match take_phone(&to, fill) {
+            Ok(()) => Some(Ok(())),
+            Err(e) => left(e),
         }
-        Some(Ok(()))
     }
 
     /// A folder, read as the web's import reads one: its images and dies to be judged ([`Core::import`]), its phone
@@ -559,7 +677,7 @@ impl Core {
                     to.display()
                 )));
             } else {
-                match copy_dir(&from, &to) {
+                match take_phone(&to, || copy_dir(&from, &to)) {
                     Ok(()) => work.report.phones += 1,
                     Err(e) => work.report.left_out.push(left(format!("not copied: {e}"))),
                 }
@@ -897,8 +1015,8 @@ impl Core {
         }
     }
 
-    /// Content installed on the running phone, or why not.
-    fn install_content(&mut self, paths: &[PathBuf]) {
+    /// Content installed on the running phone, into a folder of its own a person chose, or why not.
+    fn install_content(&mut self, paths: &[PathBuf], folder: Option<&FolderHeld>) {
         let names: Vec<String> = paths.iter().map(|p| name_of(p)).collect();
         let what = if names.len() == 1 {
             names[0].clone()
@@ -932,7 +1050,7 @@ impl Core {
         pc.command(QueueCmd::Prefer {
             via: self.services.send_by,
         });
-        let _ = pc.add(files);
+        let _ = pc.add_into(files, folder);
         let view = pc.view_changed();
         // the driver told the PC's own module has work: the next slice lends it the cable
         p.pc_wake();
@@ -967,6 +1085,68 @@ impl Core {
         self.pace = Pace::Run;
     }
 
+    /// Lists of the running phone's personal data read over its cable (`Command::ReadPersonal`).
+    pub(super) fn read_personal(&mut self, lists: &[PersonalList]) {
+        let running = self.phone.as_mut().filter(|p| matches!(p.state(), PhoneState::Running));
+        let Some(p) = running else {
+            self.post(&Event::Personal(Box::new(PersonalView::failed(lists, words::NO_PHONE))));
+            return;
+        };
+        let ident = p.pc_ident();
+        let pc = self.services.pc.get_or_insert_with(|| PcModule::new(&ident));
+        pc.read_personal(lists);
+        let view = pc.personal_changed();
+        p.pc_wake();
+        if let Some(v) = view {
+            self.post(&Event::Personal(Box::new(v)));
+        }
+        self.pace = Pace::Run;
+    }
+
+    /// The person stopped those reads (`Command::StopPersonal`).
+    pub(super) fn stop_personal(&mut self) {
+        let Some(pc) = self.services.pc.as_mut() else { return };
+        pc.stop_personal();
+        if let Some(v) = pc.personal_changed() {
+            self.post(&Event::Personal(Box::new(v)));
+        }
+    }
+
+    /// Files of the running phone deleted over its cable (`Command::DeleteFiles`).
+    pub(super) fn delete_files(&mut self, files: Vec<FileHeld>) {
+        let running = self.phone.as_mut().filter(|p| matches!(p.state(), PhoneState::Running));
+        let Some(p) = running else {
+            let d = FilesDeleted::ended(deletes::NO_PHONE);
+            self.post(&Event::FilesDeleted(Box::new(d)));
+            return;
+        };
+        let ident = p.pc_ident();
+        self.services
+            .pc
+            .get_or_insert_with(|| PcModule::new(&ident))
+            .delete_files(files);
+        p.pc_wake();
+        self.said_of_deletes();
+        self.pace = Pace::Run;
+    }
+
+    /// The person stopped the delete (`Command::StopDelete`).
+    pub(super) fn stop_delete(&mut self) {
+        if let Some(pc) = self.services.pc.as_mut() {
+            pc.stop_delete();
+        }
+        self.said_of_deletes();
+    }
+
+    /// What the PC's module has to say of the deletes, without waiting for the phone's next slice.
+    fn said_of_deletes(&mut self) {
+        let Some(pc) = self.services.pc.as_mut() else { return };
+        let events = crate::native::host::deletes(pc);
+        for e in &events {
+            self.post(e);
+        }
+    }
+
     /// A phone folder opened in the file manager (`Command::OpenFolder`).
     pub(super) fn open_folder(&mut self, key: &str) {
         // *Storage…*'s: the data folder
@@ -990,7 +1170,7 @@ impl Core {
     }
 
     /// *Export phone instance* (`Command::Export`): where its zip goes asked of the save dialog.
-    pub(super) fn export(&mut self, key: &str) {
+    pub(super) fn export(&mut self, key: &str, history: bool) {
         let Some(dir) = self.folder_of(key) else {
             self.failed(if key.is_empty() {
                 "Export: no phone runs".to_owned()
@@ -1008,17 +1188,23 @@ impl Core {
         }
         let name = format!("{}.zip", name_of(&dir));
         let ask = Ask::export(&name);
-        self.ask(Asked::Export { name, dir }, ask);
+        self.ask(Asked::Export { name, dir, history }, ask);
     }
 
     /// *Export flash image…* (`Command::ExportImage`): asks the save dialog where the image's file goes (`name`
-    /// proposed).
-    pub(super) fn export_image(&mut self, key: &str, name: &str) {
-        let from = PathBuf::from(key);
-        if !from.is_file() {
-            self.failed(format!("Export flash image: {key} is not on this computer"));
+    /// proposed); with `snapshot`, the image of the phone `key` as that snapshot of it holds it.
+    pub(super) fn export_image(&mut self, key: &str, name: &str, snapshot: Option<&str>) {
+        let from = match snapshot {
+            Some(file) => self.image_in(key, file),
+            None => Some(PathBuf::from(key)).filter(|p| p.is_file()).map(ImageFrom::File),
+        };
+        let Some(from) = from else {
+            self.failed(match snapshot {
+                Some(file) => format!("Export flash image: {file} is not a snapshot of that phone"),
+                None => format!("Export flash image: {key} is not on this computer"),
+            });
             return;
-        }
+        };
         let ask = Ask::export_image(name);
         self.ask(
             Asked::ExportImage {
@@ -1029,8 +1215,8 @@ impl Core {
         );
     }
 
-    /// The image's file copied where the save dialog said, off the core thread: the file whole or not at all.
-    fn write_image(&mut self, name: String, from: PathBuf, to: Option<PathBuf>) {
+    /// The image's file written where the save dialog said, off the core thread: the file whole or not at all.
+    fn write_image(&mut self, name: String, from: ImageFrom, to: Option<PathBuf>) {
         let Some(to) = to else {
             self.post(&Event::Saved { name, path: None });
             return;
@@ -1039,7 +1225,7 @@ impl Core {
         let spawned = std::thread::Builder::new()
             .name("ngfxe-export-image".to_owned())
             .spawn(move || {
-                let r = folders::copy_atomic(&from, &to).map(|()| to);
+                let r = from.write(&to).map(|()| to);
                 let _ = me.send(In::ImageExported(name, r, req));
             });
         if spawned.is_err() {
@@ -1062,7 +1248,7 @@ impl Core {
     }
 
     /// The zip written where the save dialog said, off the core thread (what the keeper held written first).
-    fn write_export(&mut self, name: String, dir: PathBuf, to: Option<PathBuf>) {
+    fn write_export(&mut self, name: String, dir: PathBuf, history: bool, to: Option<PathBuf>) {
         let Some(to) = to else {
             self.post(&Event::Saved { name, path: None });
             return;
@@ -1076,14 +1262,29 @@ impl Core {
             self.failed(words);
             return;
         }
+        if let Err(why) = folders::PhoneDir::new(dir.clone()).finish() {
+            self.failed(format!(
+                "Export: the phone's state cannot be read now ({why}): nothing exported"
+            ));
+            return;
+        }
+        // a running phone whose last changes were refused: the zip holds it as kept before them
+        self.look_kept();
+        let since = self
+            .phone
+            .as_ref()
+            .filter(|p| super::slash(&dir) == p.dir())
+            .and_then(|p| p.unkept_since());
+        if let Some(since) = since {
+            let now = i64::try_from(folders::unix_now()).unwrap_or(0);
+            self.notice(Notice::error(crate::refusals::exported_older(now - since)));
+        }
         let (me, req) = (self.me.clone(), self.serving);
         let n = name.clone();
         let spawned = std::thread::Builder::new()
             .name("ngfxe-export".to_owned())
             .spawn(move || {
-                let r = zip_folder(&dir)
-                    .and_then(|b| folders::write_atomic(&to, &b))
-                    .map(|()| to);
+                let r = zip_folder(&dir, &to, history).map(|()| to);
                 let _ = me.send(In::Exported(n, r, req));
             });
         if spawned.is_err() {
@@ -1223,9 +1424,27 @@ mod tests {
         std::fs::write(p.join("rtc.txt.tmp"), b"partial").unwrap();
         let names: Vec<String> = walk(&p).into_iter().map(|(r, _)| r).collect();
         assert_eq!(names, ["ab12-x/media/upp.nor", "ab12-x/rtc.txt", "ab12-x/rtc.txt.tmp"]);
-        let zip = zip_folder(&p).unwrap();
-        let text = String::from_utf8_lossy(&zip);
-        assert!(text.contains("ab12-x/media/upp.nor") && text.contains("ab12-x/rtc.txt"));
-        assert!(!text.contains("rtc.txt.tmp"), "a rename's partial file is left out");
+        std::fs::create_dir_all(p.join("snapshots")).unwrap();
+        folders::write_atomic(&p.join("snapshots").join("snap-1.snap"), b"then").unwrap();
+        let to = d.join("out").join("x.zip");
+        let held = |history| {
+            zip_folder(&p, &to, history).unwrap();
+            let files = ngfxe_app_shell::zip::read(&std::fs::read(&to).unwrap()).unwrap();
+            files.into_iter().map(|(n, _)| n).collect::<Vec<String>>()
+        };
+        assert_eq!(
+            held(false),
+            ["ab12-x/media/upp.nor", "ab12-x/rtc.txt"],
+            "no partial file of a rename"
+        );
+        assert_eq!(
+            held(true).last().map(String::as_str),
+            Some("ab12-x/snapshots/snap-1.snap")
+        );
+        assert_eq!(
+            std::fs::read_dir(d.join("out")).unwrap().count(),
+            1,
+            "no temporary left"
+        );
     }
 }

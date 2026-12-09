@@ -25,6 +25,7 @@ import { HeldNotices } from "./HeldNotices";
 import { type MenuFocus, shownSection } from "./menuFocus";
 import { Scroller } from "./Scroller";
 import { SectionBody } from "./SectionBody";
+import { useSectionShown } from "./useSections";
 
 /** The panel: `focus`, the view's focus memory; `kept`, kept on the page while hidden (drawn ahead, out of sight,
  *  marked so); `actions`, its head's. */
@@ -37,7 +38,7 @@ export const MenuPanel = memo(function MenuPanel({
   kept?: boolean;
   actions?: ReactNode;
 }) {
-  const section = useApp((s) => s.menu.section) ?? "actions";
+  const section = useSectionShown();
   const asked = useApp((s) => s.menu.asked);
   const running = useApp((s) => s.phone !== null);
 

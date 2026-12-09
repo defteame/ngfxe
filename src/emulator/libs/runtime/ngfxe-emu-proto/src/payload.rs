@@ -231,6 +231,8 @@ pub struct RewindFailure {
     pub what: String,
     /// The step it failed at.
     pub step: u64,
+    /// The firmware reset the phone by itself, for a reason of its own: no assert, abort or other failure.
+    pub reset: bool,
     /// The ring's oldest capture; `None`: the ring holds none.
     pub capture: Option<RewindCapture>,
 }

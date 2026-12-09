@@ -13,7 +13,7 @@ use ngfxe_app_model::ota::{JAD_MAX, JAR_MAX, answered};
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::payload::OtaAnswer;
 use ngfxe_emu_session::Session;
-use ngfxe_hostlink::Endpoint;
+use ngfxe_hostlink::Opens;
 
 use super::Phone;
 use super::host::{Host, Job};
@@ -73,7 +73,7 @@ impl Offers {
     }
 }
 
-impl<E: Endpoint> Phone<E> {
+impl<E: Opens> Phone<E> {
     /// The suites the folder keeps, as the log says at the start: offered again, or kept and not offered where the
     /// phone's network has no internet for them.
     pub(super) fn say_kept(&self, h: &mut impl Host, kept: &[String], offered: &[String]) {

@@ -4,7 +4,9 @@
 // - The shell, kept at install, all or nothing: the page (`./`, the folder's address: a static host answers
 //   `index.html` there), its scripts, styles and fonts, icons, manifest, the access code's module (`pass/code.js`), and
 //   the core's modules (machine, LLE, sounds, PC), so the page and a phone open offline after one visit.
-// - Kept on use: the factory's two modules (about 10 MB that a person who never builds an image never loads).
+// - Kept on use: the factory's modules (about 10 MB that a person who never builds an image never loads), and every
+//   file of a family whose modules a page loads only for it (`@ngfxe/core`'s `families.ts`: its modules and their
+//   workers' scripts, each named with the family's name as a word), so a visitor who never meets it keeps none.
 // - Never: the worker itself, the build's records (`.vite/`), the access link's page and script (`pass/`, always the
 //   site's), *Try it*'s pages (`try/`), and the licence and notices beside the page.
 //
@@ -36,20 +38,32 @@ export interface BuildFile {
 /** The licence and notices beside the page: never kept. */
 const NOTICES: readonly string[] = ["LICENSE.txt", "NOTICE.txt", "THIRD-PARTY-NOTICES.txt"];
 
-/** Where a build file goes: kept at install, on use, or never. */
-export function kindOf(name: string): "shell" | "later" | null {
+/** Whether the file `file` is of the family `family`: its name holds the family's name as a word (`…_tiku_bg.wasm`,
+ *  `worker-tiku-….js`). */
+function ofFamily(file: string, family: string): boolean {
+  return file.split(/[-_.]/).includes(family);
+}
+
+/** Where a build file goes: kept at install, on use, or never; `families`: the families whose files are kept on use. */
+export function kindOf(name: string, families: readonly string[] = []): "shell" | "later" | null {
   if (name === WORKER_FILE || name.startsWith(".vite/") || name.startsWith("try/")) return null;
   if (NOTICES.includes(name)) return null;
   if (name.startsWith("pass/")) return name === "pass/code.js" ? "shell" : null;
   const file = name.slice(name.lastIndexOf("/") + 1);
   if (file.endsWith(".wasm") && file.startsWith("ngfxe_web_factory")) return "later";
+  if (families.some((f) => ofFamily(file, f))) return "later";
   return "shell";
 }
 
-/** The build's description, its files' bytes hashed by `hash` (a hex digest of the parts, in order). */
-export function describeBuild(files: readonly BuildFile[], hash: (parts: (string | Uint8Array)[]) => string): Build {
+/** The build's description, its files' bytes hashed by `hash` (a hex digest of the parts, in order); a file of one
+ *  of `families` is kept on use. */
+export function describeBuild(
+  files: readonly BuildFile[],
+  hash: (parts: (string | Uint8Array)[]) => string,
+  families: readonly string[] = [],
+): Build {
   const kept = files
-    .map((f) => ({ ...f, name: f.name === "index.html" ? PAGE : f.name, kind: kindOf(f.name) }))
+    .map((f) => ({ ...f, name: f.name === "index.html" ? PAGE : f.name, kind: kindOf(f.name, families) }))
     .filter((f) => f.kind !== null)
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const parts: (string | Uint8Array)[] = [];

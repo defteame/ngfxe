@@ -15,7 +15,7 @@ usage: ngfxe-bench classes (--aa | --base EXE | --wasm DIR [--node EXE] [--call 
        ngfxe-bench run BUILD --steps N [--snapshot-in FILE] [--net off|gprs=1|codec=NAME] [--camera FILE|pattern|none]
                          [--keys SPEC] [--speed-every N] [--audit off|full|sampled[:EVERY]] [--audit-control N]
                          [--run-ahead on|off] [--spin-skip on|off] [--quiet-ports on|off] [--quiet-phases on|off] [--mcu-wait on|off] [--mcu-count on|off] [--mcu-lead on|off]
-                         [--mcu-blocks on|off] [--plain on|off] [--mcu-xlat on|off|check]
+                         [--mcu-blocks on|off] [--plain on|off] [--mcu-xlat on|off|check] [--dsp-sample on|off]
                          [--mcu-xlat-sched here|hot:N|held:MAXUS[:SEED]|clean:0|1|widths:0|1|rounds:0|1|opt:L|ra:A|phases:0|1|arena:A|follow:N|split:0|1|resumes:0|1|decline:N|heads:0|1[,...]]
                          [--xlat machine|off|safe|native|sched:SPEC|wire:SPEC|wire1:SPEC|thread:MAXUS[:SEED]]
                          [--snapshot-out FILE]
@@ -44,13 +44,16 @@ usage: ngfxe-bench classes (--aa | --base EXE | --wasm DIR [--node EXE] [--call 
     --reps N         rounds (default 5)
     --ngfxe EXE      the built ngfxe that makes a held state the cache lacks (`cargo xtask bench` builds this tree's)
   run      the Rust machine alone on BUILD's die (a name in the dies' cache, or a file) for N steps, from power-on or
-           --snapshot-in; prints the `speed` lines and the variants' counts. Each lever switch keeps the machine's
-           state, for the lever's A/B:
+           --snapshot-in; prints the `speed` lines and the variants' counts (a TIKU die in a binary built with the
+           feature tiku: its other media from the files beside it, the MCU's and each DSP's instructions on the proxy
+           line). Each lever switch keeps the machine's state, for the lever's A/B:
     --run-ahead off     LLE mode's DSP run to each step's boundary alone
     --spin-skip off     run-ahead interprets every iteration of a waiting loop
     --quiet-ports off   every I/O access of the DSP an event that touches its step
     --plain off         every step the general step: no plain batch, no sleep skip (the fast variants' reference)
     --mcu-blocks on     the MCU's plain steps from its decoded block cache (off by default)
+    --dsp-sample off    a TIKU node's DSPs sampled after every MCU run and device phase, not only where an input can
+                        have moved
     --mcu-xlat MODE     the MCU's code: on translated (as the node is built, in LLE mode), off interpreted, check both
                         in lockstep (every translated run checked against the interpreter); prints `mcuxlat` lines
     --mcu-xlat-sched S  how the MCU's blocks are made (comma-separated): on the machine's thread, at their N-th

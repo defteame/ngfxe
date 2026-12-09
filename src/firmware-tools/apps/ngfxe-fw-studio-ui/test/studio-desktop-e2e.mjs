@@ -6,8 +6,8 @@
 // is in scratch folders outside the repository (`--data`, the die cache `NGFXE_CACHE`, exports), except the one export
 // refused inside the repository's work tree.
 //
-//   node test/studio-desktop-e2e.mjs --exe PATH --data DIR --die FILE --installer FILE --cache DIR --out DIR
-//        --repo DIR [--port P] [--timeout-ms N]
+//   node test/studio-desktop-e2e.mjs --exe PATH --data DIR --die FILE --installer FILE --phone FILE --picture FILE
+//        --cache DIR --out DIR --repo DIR [--port P] [--timeout-ms N]
 //
 // The steps, one program then another over the same `--data`:
 //
@@ -23,9 +23,10 @@
 //             category 0); the dialog asked as *Open a firmware file*
 //   drop      a copy of the die dropped on the window by its path (Tauri's drop): opened as a root of its own
 //   cache     File › Dies (the scratch cache's die): opened
-//   export    the die exported through the save dialog to the scratch folder (a file of its length, its unit data
-//             masked; the dialog offered the node's name); an export answered inside the repository's work tree
-//             refused, nothing written there
+//   export    the die exported through the save dialog to the scratch folder, byte for byte (the dialog offered the
+//             node's name); an export answered inside the repository's work tree refused, nothing written there
+//   phone     a phone's flash image (./studio-phone.mjs): its files listed, a picture drawn and saved, all of them saved
+//             through the save dialog, the image held against the die
 //   quit      File › Quit: the program ends (exit 0), and its web view's browser after it: the DevTools port answers
 //             nothing for a second, within 10 s of the Quit (one that stays longer is the program's fault, said as such);
 //             how long it took is in the step
@@ -40,6 +41,7 @@ import { basename, join, resolve } from "node:path";
 import { attachPage, sleep, startWebView } from "../../../../../tools/browser/cdp.mjs";
 import { windowChecks } from "../../../../../tools/browser/desktop-window.mjs";
 import { studioDriver } from "./studio-drive.mjs";
+import { phoneSteps } from "./studio-phone.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d = null) => {
@@ -50,6 +52,8 @@ const exe = opt("--exe");
 const data = opt("--data");
 const die = opt("--die") && resolve(opt("--die"));
 const installer = opt("--installer") && resolve(opt("--installer"));
+const phone = opt("--phone") && resolve(opt("--phone"));
+const picture = opt("--picture") && resolve(opt("--picture"));
 const cache = opt("--cache") && resolve(opt("--cache"));
 const out = opt("--out") && resolve(opt("--out"));
 const repo = opt("--repo") && resolve(opt("--repo"));
@@ -152,9 +156,10 @@ async function quit(d, program) {
 }
 
 async function main() {
-  if (!exe || !data || !die || !installer || !cache || !out || !repo) {
+  if (!exe || !data || !die || !installer || !phone || !picture || !cache || !out || !repo) {
     throw new Error(
-      "usage: studio-desktop-e2e.mjs --exe PATH --data DIR --die FILE --installer FILE --cache DIR --out DIR --repo DIR",
+      "usage: studio-desktop-e2e.mjs --exe PATH --data DIR --die FILE --installer FILE --phone FILE --picture FILE " +
+        "--cache DIR --out DIR --repo DIR",
     );
   }
   const step = (name, extra = {}) => steps.push({ step: name, ok: true, ...extra });
@@ -208,7 +213,7 @@ async function main() {
     const listed = await d.when((s) => s.rows.includes("final.nor"), "the cache's die opened");
     step("cache", { cached: listed.cached.map((c) => c.build) });
 
-    // the die exported through the save dialog: masked, of its length; one answered inside the work tree refused
+    // the die exported through the save dialog: its own bytes; one answered inside the work tree refused
     await d.row("synthetic.nor");
     const to = join(out, "export.nor");
     await p.host({ answer: [[to]] });
@@ -218,9 +223,7 @@ async function main() {
       "the export written",
     );
     const got = readFileSync(to);
-    if (got.length !== want.length) throw new Error(`the export is ${got.length} B, not ${want.length}`);
-    const masked = sha(got) !== sha(want);
-    if (!masked) throw new Error("the export holds the unit data unmasked");
+    if (sha(got) !== sha(want)) throw new Error(`the export's ${got.length} B are not the die's`);
     const offered = (await p.host({})).asked.find((a) => a.title === "Export")?.offered ?? null;
     const inside = join(repo, "studio-export-refused.nor");
     await p.host({ answer: [[inside]] });
@@ -232,11 +235,30 @@ async function main() {
     if (existsSync(inside)) throw new Error(`${inside} was written`);
     step("export", {
       bytes: statSync(to).size,
-      masked,
       offered,
       wrote: done.jobs.find((j) => j.state.kind === "done")?.state.text ?? null,
       refused: refused.jobs.find((j) => j.state.kind === "failed")?.state.why ?? null,
     });
+
+    // a phone's files: the dialogs answered with a file in the scratch folder
+    const files = await phoneSteps(p, d, {
+      phone,
+      picture,
+      die: "synthetic.nor",
+      timeoutMs,
+      open: async (f) => {
+        await p.host({ answer: [[f]] });
+        await d.button("Open…");
+      },
+      saved: async (suffix, press) => {
+        const at = join(out, `saved ${suffix}`);
+        await p.host({ answer: [[at]] });
+        await press();
+        await d.when((s) => s.jobs.some((j) => j.state.kind === "done" && j.state.text.includes(basename(at))), at);
+        return readFileSync(at);
+      },
+    });
+    step("phone", files);
 
     // File › Quit, the browser answering now the first program's
     const first = await devtools();

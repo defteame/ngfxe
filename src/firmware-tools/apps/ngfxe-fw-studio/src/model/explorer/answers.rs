@@ -108,7 +108,9 @@ impl Explorer {
                 }
                 // a node the selection is on: what its views need now that it is interpreted
                 if self.selection.as_ref().is_some_and(|s| s.path() == path) {
+                    self.ensure_identify(&path);
                     self.ensure_die(&path);
+                    self.ensure_files(&path);
                     self.retarget_hex();
                 }
                 // a deep link's node that is not there: said, and the deepest node that is shown instead
@@ -117,7 +119,7 @@ impl Explorer {
                 {
                     self.pending_select = None;
                     self.nodes.remove(&path);
-                    self.say(format!("Cannot show {path}: {}", e.message));
+                    self.say(format!("Cannot show {}: {}", self.called(&path), e.message));
                     let deepest = self
                         .roots
                         .iter()
@@ -182,6 +184,38 @@ impl Explorer {
                 }
                 self.rows_dirty = true;
             }
+            Pending::Files(path) => {
+                let Some(n) = self.nodes.get_mut(&path) else { return };
+                n.files = match is_ok(&a.terminal) {
+                    Ok(Body::Files(f)) => Fetch::Done(f.clone()),
+                    Ok(_) => Fetch::NotAsked,
+                    Err(e) => Fetch::Failed(e.clone()),
+                };
+                self.phone_changes += 1;
+            }
+            Pending::Records(path) => {
+                let Some(n) = self.nodes.get_mut(&path) else { return };
+                n.records = match is_ok(&a.terminal) {
+                    Ok(Body::Records(r)) => Fetch::Done(r.clone()),
+                    Ok(_) => Fetch::NotAsked,
+                    Err(e) => Fetch::Failed(e.clone()),
+                };
+                self.phone_changes += 1;
+            }
+            Pending::Structure => self.structured(id, &a.terminal),
+            Pending::Compare => self.held_against(id, &a.terminal),
+            Pending::Preview(path) => {
+                // closed since it was asked for
+                if self.image_of(&path).is_none() {
+                    return;
+                }
+                let got = match (is_ok(&a.terminal), a.data.into_iter().next()) {
+                    (Ok(Body::Read(_)), Some(bytes)) => Ok(bytes),
+                    (Err(e), _) => Err(e.message.clone()),
+                    _ => Err(String::from("No bytes came back")),
+                };
+                self.previews.push((path, got));
+            }
             Pending::Read(page) => {
                 if self.hex.owns(id) != Some(page) {
                     return;
@@ -193,7 +227,6 @@ impl Explorer {
                             start: r.range.start,
                             bytes,
                             holes: r.holes.clone(),
-                            masked: r.masked.clone(),
                         },
                     ),
                     (Err(e), _) if e.status != Status::Cancelled => self.hex.failed(page, e.clone()),
@@ -215,10 +248,11 @@ impl Explorer {
                         self.finished.push(Finished {
                             id,
                             dest: job.dest.clone(),
+                            called: job.file.clone().unwrap_or_else(|| x.name.clone()),
                             name: x.name.clone(),
+                            time: x.time.clone(),
                             bytes,
                             sha256: x.sha256.clone(),
-                            masked: x.masked.len(),
                         });
                     }
                     (Err(e), _) if e.status == Status::Cancelled => self.jobs[k].state = JobState::Cancelled,

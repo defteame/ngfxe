@@ -29,14 +29,13 @@ pub(super) fn roots_host(cache: PathBuf) -> Result<RootsHost, Failed> {
     })
 }
 
-/// The stages `r`'s procedure reports, in order: stage A begun and answered (S40 and areas lays) or a single laying
-/// (image lay), stage C begun and answered (not on the TIKU bring-up lay), the die.
+/// The stages `r`'s procedure reports, in order: stage A begun and answered (S40, areas and TIKU lays) or a single
+/// laying (image lay), stage C begun and answered, the die.
 pub(super) fn progress_of(r: &BuildRecipe) -> Vec<Progress> {
     use ngfxe_emu_factory::Progress::{Checked, DieChecked, Extracting, FactorySet, Inputs, Laid};
-    use ngfxe_emu_factory::procedure::{dct4_image, dct4_tiku};
+    use ngfxe_emu_factory::procedure::dct4_image;
     match r.procedure {
         p if p == dct4_image::PROCEDURE => vec![Inputs, Laid, FactorySet, FactorySet, DieChecked],
-        p if p == dct4_tiku::PROCEDURE => vec![Inputs, Laid, DieChecked],
         _ => vec![Inputs, Extracting, Checked, FactorySet, FactorySet, DieChecked],
     }
 }

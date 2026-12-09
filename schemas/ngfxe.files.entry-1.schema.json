@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ngfxe.com/schemas/ngfxe.files.entry-1.schema.json",
+  "title": "ngfxe files entry, version 1",
+  "description": "A file of a phone, as the command lines print it (ngfxe files list --json, one object a line). Unknown fields are allowed and ignored.",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "path",
+    "size",
+    "recorded_size",
+    "time",
+    "kind",
+    "kind_by",
+    "store",
+    "store_type",
+    "attributes",
+    "marks",
+    "crc16"
+  ],
+  "properties": {
+    "schema": { "const": "ngfxe.files.entry/1" },
+    "id": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Its id in this listing. For a file of the phone's FileManager, the id the phone's own file service takes."
+    },
+    "path": {
+      "type": "string",
+      "description": "Its path as the phone has it, from /. Names come from the phone: check them before using one as a path."
+    },
+    "size": { "type": "integer", "minimum": 0, "description": "Its size, bytes." },
+    "recorded_size": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "The size the phone recorded; null where it records none, as for a photo of its camera."
+    },
+    "time": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",
+      "description": "Its time by the phone's clock, which has no time zone and may have been wrong; null where it has none."
+    },
+    "kind": {
+      "enum": [
+        "jpeg",
+        "gif",
+        "png",
+        "bmp",
+        "wbmp",
+        "midi",
+        "nokia-tone",
+        "amr",
+        "amr-wb",
+        "mp3",
+        "aac",
+        "wav",
+        "3gp",
+        "mp4",
+        "jar",
+        "jad",
+        "java-data",
+        "theme",
+        "zip",
+        "mms",
+        "settings",
+        "vcard",
+        "vcalendar",
+        "html",
+        "wml",
+        "smil",
+        "xml",
+        "text",
+        "unknown"
+      ],
+      "description": "What it is."
+    },
+    "kind_by": {
+      "enum": ["magic", "store-type", "extension"],
+      "description": "What says so: its bytes, the type its store gives it, or its name."
+    },
+    "store": {
+      "enum": ["file-manager", "fat"],
+      "description": "What keeps it: the phone's FileManager, or a FAT volume in its flash."
+    },
+    "store_type": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "The type its store gives it: a hint, often wrong."
+    },
+    "attributes": {
+      "type": "string",
+      "pattern": "^[0-9A-F]{2}( [0-9A-F]{2}){0,3}$",
+      "description": "Its attributes, the store's bytes in hex."
+    },
+    "marks": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "prebuilt",
+          "forward-locked",
+          "being-written",
+          "cut-short",
+          "two-copies",
+          "no-data",
+          "deleted",
+          "older-copy"
+        ]
+      },
+      "description": "What else is known of it: it came with the phone; the phone keeps it from being sent on; the phone was writing it; it stops before its end; the phone was moving it; its bytes are missing; it was deleted; it is an earlier copy."
+    },
+    "crc16": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535,
+      "description": "The checksum of its bytes, as the phone's own file service computes it."
+    }
+  }
+}

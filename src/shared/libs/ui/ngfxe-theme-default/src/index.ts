@@ -270,6 +270,7 @@ export default defineTheme({
     "region-ppm": "oklch(0.62 0.13 155)",
     "region-ucp": "oklch(0.62 0.1 200)",
     "region-pmm": "oklch(0.72 0.15 65)",
+    "region-sectors": "oklch(0.66 0.17 35)",
     "region-erased": LIGHT.edge,
     "region-data": LIGHT.control,
     // the catalog browser: the photos' white ground, which a photo multiplies onto
@@ -363,6 +364,7 @@ export default defineTheme({
     "region-ppm": "oklch(0.68 0.13 155)",
     "region-ucp": "oklch(0.68 0.1 200)",
     "region-pmm": "oklch(0.76 0.15 65)",
+    "region-sectors": "oklch(0.7 0.16 35)",
     "region-erased": DARK.edge,
     "region-data": DARK.control,
     // a step below white: no glare on the dark page

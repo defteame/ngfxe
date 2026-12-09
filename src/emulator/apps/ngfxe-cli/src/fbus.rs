@@ -112,6 +112,12 @@ pub(crate) enum Cmd {
         #[command(flatten)]
         cable: Cable,
     },
+    /// Make the phone ready for another tool when one gets no answer: Gammu after gnokii, gnokii after Gammu, either
+    /// after Nokia PC Suite
+    Reset {
+        #[command(flatten)]
+        cable: Cable,
+    },
     /// One request and its answer: TYPE and the payload in hex (e.g. `1B 0001000701 00`)
     Send {
         #[command(flatten)]
@@ -139,6 +145,15 @@ fn parse_type(typ: &str) -> Option<u8> {
     }
 }
 
+/// What a command that reads nothing did: its words, or `{"done": true}`.
+fn done(con: &mut Console, words: &str, json: bool) {
+    if json {
+        print(con, &serde_json::json!({ "done": true }), true);
+    } else {
+        con.line(To::Out, words);
+    }
+}
+
 /// The command.
 pub(crate) fn main(cmd: Cmd, con: &mut Console) -> u8 {
     let cable = match &cmd {
@@ -147,6 +162,7 @@ pub(crate) fn main(cmd: Cmd, con: &mut Console) -> u8 {
         | Cmd::WritePhonebook { cable, .. }
         | Cmd::Sms { cable }
         | Cmd::Conformance { cable }
+        | Cmd::Reset { cable }
         | Cmd::Send { cable, .. } => cable,
     };
     let (addr, json, trace) = (cable.tcp.clone(), cable.json, cable.trace);
@@ -214,6 +230,10 @@ pub(crate) fn main(cmd: Cmd, con: &mut Console) -> u8 {
             ),
             Cmd::Sms { .. } => print(con, &seq::read_sms(&mut link)?, json),
             Cmd::Conformance { .. } => print(con, &seq::conformance(&mut link)?, json),
+            Cmd::Reset { .. } => {
+                seq::reset(&mut link)?;
+                done(con, "the phone is ready for another tool", json);
+            }
             Cmd::Send { .. } => {
                 if let Some((t, p)) = &send {
                     print(con, &seq::exchange(&mut link, *t, p)?, json);
@@ -222,6 +242,8 @@ pub(crate) fn main(cmd: Cmd, con: &mut Console) -> u8 {
         }
         Ok(())
     })();
+    // however it went, the next tool finds the phone ready
+    let _ = link.finish();
     drop(link);
     match r {
         Ok(()) => exit::OK,

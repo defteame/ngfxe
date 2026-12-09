@@ -22,7 +22,7 @@ import { runningPhone } from "../../test/app";
 
 type User = ReturnType<typeof userEvent.setup>;
 
-const EVERYDAY = ["Actions", "Configuration", "Keyboard", "Snapshots", "Status", "Logs"];
+const EVERYDAY = ["Actions", "Phone content", "Configuration", "Keyboard", "Snapshots", "Status", "Logs"];
 const MEDIA_COMMAND = "Menu: Status › Camera and microphone";
 
 /** The demo's phone running, the page on it; `kept`: what the browser kept before; `still`: the machine held still
@@ -129,10 +129,9 @@ describe("the developer options", () => {
     const icon = within(rail()).getByRole("button", { name: "Developer" });
     expect(icon).not.toHaveAttribute("aria-current");
     expect(icon.querySelector("svg")).not.toBeNull();
-    // it shows its section as the others do, and is kept
+    // it shows its section as the others do
     await user.click(icon);
     expect(shown()).toEqual(["Developer"]);
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBe("developer");
     const body = screen.getByRole("region", { name: "Developer" });
     expect(within(body).getByRole("heading", { level: 3, name: "Dither" })).toBeInTheDocument();
     expect(within(body).getByRole("slider", { name: "Dither amount" })).toHaveValue("100");
@@ -157,7 +156,6 @@ describe("the developer options", () => {
     await user.click(await within(palette).findByRole("option", { name: /Hide developer options/ }));
     expect(h.store.getState().developer).toBe(false);
     expect(h.store.getState().menu).toMatchObject({ panelOpen: true, section: null });
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBe("none");
     expect(icons().map((b) => b.getAttribute("aria-label"))).toEqual(EVERYDAY);
     expect(shown()).toEqual(["Actions"]);
     expect(screen.queryByRole("region", { name: "Developer" })).toBeNull();
@@ -180,7 +178,6 @@ describe("the developer options", () => {
       h.store.getState().setMenu(true, "developer");
     });
     expect(h.store.getState().menu).toMatchObject({ panelOpen: true, section: "status", asked });
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBe("status");
   });
 
   it("are in the keyboard's order only while shown: the icon after Logs'", async () => {
@@ -250,26 +247,13 @@ describe("the developer options", () => {
     expect(rail().querySelector('[aria-current="true"]')).toHaveAttribute("aria-label", "Actions");
   });
 
-  it("read back a kept open section of theirs only while shown: else it is a name the menu does not know", async () => {
-    // the sections the menu has, by the one switch
-    expect(menuSections(false)).toEqual(["actions", "config", "keyboard", "snapshots", "status", "logs"]);
+  it("are the last section of the menu, by the one switch", () => {
+    expect(menuSections(false)).toEqual(["actions", "files", "config", "keyboard", "snapshots", "status", "logs"]);
     expect(menuSections(true)).toEqual([...MENU_SECTIONS]);
     expect(MENU_SECTIONS.at(-1)).toBe("developer");
-    expect(sectionsShown(false).map((s) => s.words)).toEqual(EVERYDAY);
-    expect(sectionsShown(true).map((s) => s.words)).toEqual([...EVERYDAY, "Developer"]);
-    expect(sectionsShown(true).map((s) => s.id)).toEqual([...MENU_SECTIONS]);
-    // kept open, the options off since: Actions, as any unknown name
-    const off = await phone({ "ngfxe.menu.section": "developer" });
-    expect(off.store.getState().menu.section).toBe("actions");
-    expect(shown()).toEqual(["Actions"]);
-    expect(screen.queryByRole("button", { name: "Developer" })).toBeNull();
-  });
-
-  it("start at their section where it was left open and they are shown", async () => {
-    const on = await phone({ "ngfxe.menu.section": "developer", "ngfxe.developer": "on" });
-    expect(on.store.getState().menu.section).toBe("developer");
-    expect(shown()).toEqual(["Developer"]);
-    expect(screen.getByRole("region", { name: "Developer" })).toBeInTheDocument();
+    expect(sectionsShown(false, true).map((s) => s.words)).toEqual(EVERYDAY);
+    expect(sectionsShown(true, true).map((s) => s.words)).toEqual([...EVERYDAY, "Developer"]);
+    expect(sectionsShown(true, true).map((s) => s.id)).toEqual([...MENU_SECTIONS]);
   });
 
   it("are the palette's too, from anywhere — and their section is its command only while it is there", async () => {

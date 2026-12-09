@@ -21,8 +21,14 @@
 //!
 //! - bank 9 (`CTSIIIDR9`) at vector 14 on both: the C-DSP's OS interrupt `0x0C` (handler `0x022A2B`, bits 9, 8, 6 and
 //!   7) and the A-DSP's `0x17` (handler `0x02357B`, bits 2, 4, 1, 0 and 8);
-//! - on the A-DSP, bank 2 at vector 12 (`0x022DB6` reads `CTSIIIDR2`), and bank 5 bit 5, `HW_AudioInt`, at vector 4
-//!   (`0x024868` acknowledges it and reads `UIFCSTR`, as the UPP's handler does).
+//! - on the C-DSP, the radio's sources at the UPP's vectors: banks 5 to 7 as the UPP's DSP routes carry them
+//!   (vector 9 reads `CTSIIIDR5`, 7 and 13 `CTSIIIDR6`, 15 acknowledges `CTSIIIDR6` bit 7, 10 enters the OS's
+//!   interrupt `0x0E`, 05.50's handlers at `0x021748`, `0x022C0B`, `0x022C76`, `0x022029`), and MFI's requests on
+//!   their own lines to vectors 2 and 3 (`0x020BEA`, `0x02192C`, which read no `IIDR`);
+//! - on the A-DSP, bank 2 at vector 12 (`0x022DB6` reads `CTSIIIDR2`), bank 5 bit 5, `HW_AudioInt`, at vector 4
+//!   (`0x024868` acknowledges it and reads `UIFCSTR`, as the UPP's handler does), and bank 5 bits 8–11, the sleep
+//!   controller's and the timing engine's, at vector 9 as on the UPP (the OS's interrupt `0x1E`; the A-DSP's deep idle
+//!   unmasks bits 8, 10 and 11 to wake on them, `0x80ED9D`).
 //!
 //! A request no route carries reaches no vector (known-limitations row `ngfxe-node-tiku::dsp-routes`).
 
@@ -63,17 +69,72 @@ const DEBT: &[Fidelity] = &[
 /// The two DSPs' agents, C-DSP first.
 pub type Agents = [Lead3Agent<Fab>; 2];
 
+/// `RHEA_ICR`'s clock generator's domain: bit 4 \[C:fw: 05.50's A-DSP idle loop sets it, then the idle handshake and
+/// `IDLE`, while the C-DSP's awake flag (shared data word `0x20046C`) reads 0: `0x80ED7D`–`0x80EE25`\].
+pub const CLOCK_DOMAIN: u16 = 1 << 4;
+
+/// The C-DSP's source the A-DSP's idle configuration with the clock generator's domain raises: `CTSIIIDR9` bit 6,
+/// (bank from 0, bit) \[S\]. Before its deep sleep the C-DSP clears its awake flag, acknowledges this bit and waits for
+/// it with interrupts off (05.50 `0x025896`–`0x0258AE`) \[C:fw\]; the A-DSP, seeing the flag clear, writes `RHEA_ICR`
+/// with the clock generator's domain before its next `IDLE` \[C:fw\]. No other master writes a register in between, so
+/// the write is taken as the event. The silicon's source is \[U\]: an acknowledge of the A-DSP's clock request dropped.
+/// The same bit is the DSPs' mailbox's "the A-DSP took mail" (`crate::mail::DSPS`).
+pub const CLOCK_IDLE: (u32, u32) = (8, 6);
+
+/// The A-DSP's source the C-DSP's acknowledge of [`CLOCK_IDLE`] raises: `CTSIIIDR9` bit 0, (bank from 0, bit) \[S\].
+/// The C-DSP acknowledges that bit as it clears its awake flag before its deep sleep and as it sets it again after
+/// (05.50 `0x02589B`, `0x025996`) \[C:fw\]; the A-DSP's bank 9 handler takes bit 0 as a wake of its idle loop, which
+/// reads the flag again (`0x023611`–`0x02363E` marks it at data word `0x81A`, which the idle loop clears) \[C:fw\].
+/// Without a wake the A-DSP, idling with the clock generator's domain kept (a resource held when the C-DSP first
+/// asked), never reads the flag again and the C-DSP waits for ever \[C:run: after the start-up tune\]. The same bit is
+/// the DSPs' mailbox's "there is mail" (`crate::mail::DSPS`): the flag sits beside that mailbox's cursors.
+pub const CLOCK_ASK: (u32, u32) = (8, 0);
+
 /// The master clock, Hz: a DSP's clock domain is a ratio of it.
 const MASTER_HZ: u64 = crate::TIME_BASE.master_hz();
 
 /// Each DSP's routes, C-DSP first; a group is a CTSI bank, counted from 0.
 pub const ROUTES: [&[Route]; 2] = [
-    &[Route {
-        group: 8,
-        bits: 0xFFFF,
-        vector: 14,
-        sources: "CTSIIIDR9 (the OS's interrupt 0x0C)",
-    }],
+    &[
+        Route {
+            group: 8,
+            bits: 0xFFFF,
+            vector: 14,
+            sources: "CTSIIIDR9 (the OS's interrupt 0x0C)",
+        },
+        Route {
+            group: 4,
+            bits: 0x0F00,
+            vector: 9,
+            sources: "HW_SleepInt, HW_DSPRegEventTimeInt, HW_LatchTimingInt, HW_LoadTimingInt (CTSIIIDR5 bits 8-11)",
+        },
+        Route {
+            group: 5,
+            bits: 0x001C,
+            vector: 7,
+            sources: "HW_MFITxFSMInt, HW_MFIRxFSMInt, HW_TxRampInt (CTSIIIDR6 bits 2-4)",
+        },
+        Route {
+            group: 5,
+            bits: 0x3003,
+            vector: 13,
+            sources: "HW_CoderInt, a DSP-only source, HW_CDViterbiDecoderInt, HW_RFBusAccessCompleteInt (CTSIIIDR6 bits \
+                      0, 1, 12, 13)",
+        },
+        Route {
+            group: 5,
+            bits: 0x0180,
+            vector: 15,
+            sources: "HW_STIRxDInt, HW_STIBlockTInt (CTSIIIDR6 bits 7, 8)",
+        },
+        Route {
+            group: 6,
+            bits: 0x37FF,
+            vector: 10,
+            sources: "HW_GenFTCInt0..8, HW_FrameCounterInt, HW_FTCInt, HW_CDMiscInt, HW_FC2Int (CTSIIIDR7; the OS's \
+                      interrupt 0x0E)",
+        },
+    ],
     &[
         Route {
             group: 8,
@@ -99,19 +160,39 @@ pub const ROUTES: [&[Route]; 2] = [
             vector: 5,
             sources: "CTSIIIDR6 bits 14, 15",
         },
+        Route {
+            group: 4,
+            bits: 0x0F00,
+            vector: 9,
+            sources: "HW_SleepInt, HW_DSPRegEventTimeInt, HW_LatchTimingInt, HW_LoadTimingInt (CTSIIIDR5 bits 8-11; \
+                      the OS's interrupt 0x1E)",
+        },
     ],
 ];
 
 /// DSP `k`'s interrupt lines: the CTSI requests pending and unmasked on its side that a route carries ([`ROUTES`],
-/// `ngfxe_subsys_lead3::routes::lines`).
+/// `ngfxe_subsys_lead3::routes::lines`), and on the C-DSP MFI's receive and transmit requests on their own lines
+/// ([`crate::wiring::MFI_RX_VECTOR`], [`crate::wiring::MFI_TX_VECTOR`]).
 #[must_use]
-pub fn lines(c: &ngfxe_ip_upp::ctsi::tiku::TikuCtsi, k: usize) -> IrqInputs {
+pub fn lines(d: &crate::devs::Devs, k: usize) -> IrqInputs {
+    let c = &d.ctsi;
     let masks = if k == 0 { &c.part.cdsp_mask } else { &c.part.adsp_mask };
-    routes::lines(
+    let mut lines = routes::lines(
         ROUTES[k],
         |g| c.pending_word(g) & !masks.get(g).copied().unwrap_or(0xFFFF),
         ngfxe_cpu_c55x::int_line,
-    )
+    );
+    if k == 0 {
+        for (on, vector) in [
+            (d.mfi.rx_request(), crate::wiring::MFI_RX_VECTOR),
+            (d.mfi.tx_request(), crate::wiring::MFI_TX_VECTOR),
+        ] {
+            if on && let Some(v) = ngfxe_cpu_c55x::int_line(vector) {
+                lines.set(v, true);
+            }
+        }
+    }
+    lines
 }
 
 /// The two agents at power-on, each core in its hardware-reset state and held; `None` without LLE mode.
@@ -126,6 +207,7 @@ impl TikuNode {
     /// Samples each DSP's inputs at the node's time (hold, rings' gate, reset pulses, power, clock) and updates its
     /// `AgentInfo`: gate, clock domain, local time (the core's while it runs, else the node's).
     pub(crate) fn sample_dsps(&mut self) {
+        self.fab.levers.dsp_stale = false;
         let on = self.on;
         let Some(ag) = self.dsps.as_deref_mut() else {
             return;
@@ -155,7 +237,7 @@ impl TikuNode {
                 resets: a.agent.resets_seen(),
                 clock_stopped: false,
                 powered: on,
-                lines: lines(&f.d.ctsi, k),
+                lines: lines(&f.d, k),
                 bus_held: d.rings_stall(rings),
             };
             a.agent.sample(&i, t);
@@ -207,6 +289,10 @@ impl TikuNode {
         let api = if k == 0 { f.ids.api_c } else { f.ids.api_a };
         let cur = |f: &Fab, c| crate::mail::cursor(f.stores.bytes(api), m.cursors, c);
         let (head, took) = (cur(f, crate::mail::HEAD), cur(f, crate::mail::TOOK));
+        // and the DSPs' mailbox's (`crate::mail::DSPS`)
+        let d = crate::mail::DSPS.side(k);
+        let shared = |f: &Fab, c| crate::mail::cursor(f.stores.bytes(f.ids.dsp_shared), crate::mail::DSPS.cursors, c);
+        let (posted_before, took_before) = (shared(f, d.post), shared(f, d.take));
         f.running = 1 + k as u8;
         f.d.running = f.running;
         let exit = loop {
@@ -232,12 +318,29 @@ impl TikuNode {
             let _ = f.d.ctsi.raise_at(m.d2m.0, m.d2m.1);
             f.d.mail[k].n_d2m += 1;
             f.lines_stale = true;
+            f.levers.dsp_stale = true;
         }
         let taken = cur(f, crate::mail::TOOK);
         if taken != took && taken < m.rings.0 {
             let _ = f.d.ctsi.raise_at(m.m2d.0, m.m2d.1);
             f.d.mail[k].n_m2d += 1;
             f.lines_stale = true;
+            f.levers.dsp_stale = true;
+        }
+        // and on the DSPs' mailbox, the peer's
+        let posted = shared(f, d.post);
+        if posted != posted_before && posted < d.ring_out && posted != shared(f, d.peer_take) {
+            let _ = f.d.ctsi.raise_at(d.peer_in.0, d.peer_in.1);
+            f.d.dsps_mail[k].n_in += 1;
+            f.lines_stale = true;
+            f.levers.dsp_stale = true;
+        }
+        let taken = shared(f, d.take);
+        if taken != took_before && taken < d.ring_in {
+            let _ = f.d.ctsi.raise_at(d.peer_took.0, d.peer_took.1);
+            f.d.dsps_mail[k].n_took += 1;
+            f.lines_stale = true;
+            f.levers.dsp_stale = true;
         }
         match exit {
             RunExit::Gated => a.note_gated(f.cx.steps),
@@ -272,7 +375,7 @@ impl TikuNode {
     }
 
     /// Updates DSP `k`'s `AgentInfo` from its core without sampling (an untouched run moved no input).
-    fn follow_dsp(&mut self, k: usize) {
+    pub(crate) fn follow_dsp(&mut self, k: usize) {
         let Some(a) = self.dsps.as_deref().and_then(|ag| ag.get(k)) else {
             return;
         };

@@ -25,7 +25,8 @@
 //! ([`Brain::dsp_window`]).
 //!
 //! `AIDR` and `DRSR` route the SDMA's requests; the other rows gate clocks and release resets. The model keeps the
-//! rows; nothing they gate is modelled \[U\]. The reset values are 0 \[U\].
+//! rows; nothing they gate is modelled \[U\], but for one store: `CCR.CLEAR` naming bit 23 stops the MCU's clock
+//! ([`CCR_MCU_STOP`]), which the node takes from [`Brain::take_mcu_stop`]. The reset values are 0 \[U\].
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
 use ngfxe_emu_core::{Access, Ctx, Effects, ResetKind, Width};
@@ -101,6 +102,21 @@ pub const fn row_of(off: u32) -> Option<(usize, u32)> {
     }
 }
 
+/// `CCR` bit 23: a store to `CCR.CLEAR` naming it stops the MCU's clock until an interrupt \[D\].
+///
+/// The 6230's idle routine (05.50, image `0x1E8E`) runs with the core's IRQ and FIQ masked in the CPSR: it puts CTSI's
+/// two master mask ports back to their reset command (`CTSIMCUIMMR` and `CTSIMCUFMMR` ← 4), enables CTSI's two
+/// cascades in the interrupt controllers, waits for `CTSIARR`'s busy bit to clear, stores `CCR.CLEAR` ← bit 23 and
+/// then `CCR.SET` ← bit 23, and unmasks the core. The 6220's idle routine takes the same steps on the UPP and ends with
+/// the store that stops its MCU's clock, `CTSIMCUCCCR1` ← bit 4 \[C:run: 05.50 and the 6220's RH-20 build in ngfxe\].
+/// So the `CCR.CLEAR` store is the stop, and the `CCR.SET` after it the restore the UPP's hardware does at the wake.
+/// The model stops at the store whatever the bit held: the routine sets the bit again after every stop and the boot
+/// keeps what it reads, so the UPP's rule (a fall of the bit from 1) stops at the same stores if the bit is 1 out of
+/// reset, which no run shows \[U: `CCR`'s reset value\]. The clock switch in on-chip RAM clears bits 23 and 26
+/// together and stores the switch's command before it sets them again, so the clock may not stop there \[U\]; no
+/// run reaches it, and the model would stop the clock there too.
+pub const CCR_MCU_STOP: u32 = 1 << 23;
+
 /// `SSR1`'s bits no reached code reads; they read 0.
 pub const SSR1_UNREAD: u32 = !((1 << 28) | (1 << 29) | (1 << 30));
 /// `SSR2`'s bits no reached code reads: all.
@@ -128,6 +144,10 @@ pub struct Brain {
     /// Reads of the status words.
     #[state]
     pub n_status_reads: u64,
+    /// A store to `CCR.CLEAR` named [`CCR_MCU_STOP`] since the node last took it. Not state: the node takes it after
+    /// the storing instruction.
+    #[skip(transient)]
+    pub mcu_stop: bool,
 }
 
 /// The section's version.
@@ -149,6 +169,7 @@ impl Brain {
             out: [0; ROWS],
             n_writes: 0,
             n_status_reads: 0,
+            mcu_stop: false,
         }
     }
 
@@ -189,6 +210,12 @@ impl Brain {
     /// The reset: every word 0, the counts kept.
     pub fn reset_state(&mut self) {
         self.out = [0; ROWS];
+        self.mcu_stop = false;
+    }
+
+    /// Whether a store stopped the MCU's clock since the last call ([`CCR_MCU_STOP`]); clears it.
+    pub fn take_mcu_stop(&mut self) -> bool {
+        core::mem::take(&mut self.mcu_stop)
     }
 
     fn word(&mut self, off: u32) -> Option<&mut u32> {
@@ -220,6 +247,14 @@ impl Brain {
         }
     }
 
+    /// `CCR.CLEAR`: as every `CLEAR`; a store naming bit 23 is the MCU's stop ([`CCR_MCU_STOP`]).
+    fn ccr_clear_wr(&mut self, a: &Access, fx: &mut Effects, v: u32) {
+        self.clear_wr(a, fx, v);
+        if v & CCR_MCU_STOP != 0 {
+            self.mcu_stop = true;
+        }
+    }
+
     fn ssr1_rd(&mut self, _: &Access, _: &mut Effects) -> u32 {
         self.n_status_reads = self.n_status_reads.wrapping_add(1);
         self.ssr1()
@@ -239,7 +274,7 @@ regs! {
         0x0008 "SCR.CLEAR"        L1 off w(Brain::clear_wr);
         0x0010 "CCR.OUTPUT"       L1 off rw(Brain::output_rd, Brain::output_wr);
         0x0014 "CCR.SET"          L1 off w(Brain::set_wr);
-        0x0018 "CCR.CLEAR"        L1 off w(Brain::clear_wr);
+        0x0018 "CCR.CLEAR"        L1 off w(Brain::ccr_clear_wr);
         0x0020 "DSPCCR.OUTPUT"    L1 off rw(Brain::output_rd, Brain::output_wr);
         0x0024 "DSPCCR.SET"       L1 off w(Brain::set_wr);
         0x0028 "DSPCCR.CLEAR"     L1 off w(Brain::clear_wr);

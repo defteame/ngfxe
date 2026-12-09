@@ -17,8 +17,8 @@
 //! | `native` | the command line (`PATH[#NodePath]`, `--out`), the core thread and host the desktop window runs over (the window is the binary's `shell`), exports to files |
 //! | `web` | the studio worker (the core over the engine's worker) and the engine's worker (the facade over `File`s) |
 //!
-//! Privacy: the engine masks unit data unless the user reveals them for a node after a confirmation; a reveal is never
-//! kept, exporting revealed data asks again, and nothing is sent anywhere.
+//! Privacy: a file a person opens is shown and exported whole, a phone's own data with a label; the log, the notices and
+//! the jobs name no file of a phone's, and nothing is sent anywhere.
 
 #![allow(clippy::print_stdout, clippy::print_stderr)] // an app: it prints its usage, results and errors
 

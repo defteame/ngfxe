@@ -19,8 +19,8 @@
 //! `ArrayBuffer`s from the web worker), never as JSON numbers or base64.
 //!
 //! Privacy: each field's documentation says its class (paths and names private, a root being a host path; structure,
-//! sizes, offsets, versions, hashes and diagnostics public). The engine masks unit data unless the request reveals them
-//! for its node and lists the masked ranges ([`Masked`]); secrets never appear.
+//! sizes, offsets, versions, hashes and diagnostics public). A class is a label, for what a log may say and a row's chip: the
+//! engine answers a file's own bytes and names whole. A key or a password a person gives the tools is in no form here.
 //!
 //! | module | what |
 //! |---|---|
@@ -28,6 +28,7 @@
 //! | [`node`] | [`NodeRecord`] and the node's four channels as DTOs: format, [`OutcomeDto`], [`IntegrityDto`], [`DiagnosticDto`] |
 //! | [`identify`] | [`IdentifyRecord`]: one record of `ngfxe-fw identify --json` (`ngfxe.fw.identify/1`); a pack's facts, [`PackFacts`] |
 //! | [`die`] | [`DieReport`]: a die's map (MCU, hole, window, PMM, free space) and the die checks |
+//! | [`phone`] | a phone's flash image: [`PhoneFiles`], the files its stores hold; [`PhoneRecords`], its permanent memory |
 //! | [`frame`] | [`Body`], [`Reply`], [`Terminal`], [`ErrorDoc`], [`Event`], [`Capabilities`]; [`Answer`]: a terminal with its bytes |
 //! | [`studio`] | the firmware studio's protocol (`ngfxe.fw.studio/1`): the page's commands, the core's events |
 //! | `typescript` | (feature `ts`) the studio protocol's TypeScript, which `cargo xtask gen ts` writes |
@@ -46,15 +47,14 @@ pub mod die;
 pub mod frame;
 pub mod identify;
 pub mod node;
+pub mod phone;
 pub mod request;
 pub mod studio;
 #[cfg(feature = "ts")]
 pub mod typescript;
 
 pub use die::{DieCheckDto, DieRegion, DieReport, FmSummary, PmmSummary, RegionKind, WindowSummary};
-pub use frame::{
-    Answer, Body, Capabilities, ErrorDoc, Event, ExportBody, Listing, Masked, ReadBody, Reply, Status, Terminal,
-};
+pub use frame::{Answer, Body, Capabilities, ErrorDoc, Event, ExportBody, Listing, ReadBody, Reply, Status, Terminal};
 pub use identify::{
     ChecksumFacts, EntryFacts, FactTexts, IdentifyRecord, IdentityFacts, LanguageFacts, McuFacts, PackFacts,
     PhoenixFacts,
@@ -63,6 +63,10 @@ pub use node::{
     CheckDto, DiagnosticDto, EvidenceDto, FacetDto, FitDto, FormatDto, GapDto, IntegrityDto, IntegrityStateDto,
     NodeInfoDto, NodeKindDto, NodeRecord, OriginDto, OriginKindDto, OutcomeDto, PrivacyDto, SeverityDto, SpanDto,
     VerdictDto,
+};
+pub use phone::{
+    Change, ComparedFile, ComparedRecord, HexSpan, PhoneCompare, PhoneFile, PhoneFiles, PhoneMark, PhonePage,
+    PhoneRecord, PhoneRecords, PhoneStore, PhoneStoreFacts, RecordState, RecordUse, SpanFile, SpanKind, Structure,
 };
 pub use request::{ByteRange, Lane, Page, ReqId, Request, RequestEnvelope, RootSpec};
 

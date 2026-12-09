@@ -57,6 +57,14 @@ function tryPages(): Plugin {
 /** The page's static files, copied beside it as they are: its icons and its manifest. */
 const PUBLIC_DIR = fileURLToPath(new URL("public", import.meta.url));
 
+/** The families whose modules a page loads only for them (`@ngfxe/core`'s `families.ts`), by their generated tables
+ *  (`firmware-<family>.json`): the service worker keeps their files on use, never at install. */
+const FAMILIES: string[] = readdirSync(
+  fileURLToPath(new URL("../../libs/app/ngfxe-core/src/generated", import.meta.url)),
+)
+  .map((n) => /^firmware-([a-z0-9]+)\.json$/.exec(n)?.[1])
+  .filter((f): f is string => f !== undefined);
+
 /** The worker's placeholder as the bundle writes it: a string in quotes of any kind (the minifier's are backticks). */
 const QUOTED_PLACEHOLDER = new RegExp(`(["'\`])${BUILD_PLACEHOLDER}\\1`, "g");
 
@@ -149,11 +157,15 @@ function pwa(): Plugin {
           .map((o) => ({ name: o.fileName, bytes: o.type === "chunk" ? o.code : o.source }));
         for (const name of readdirSync(PUBLIC_DIR)) files.push({ name, bytes: readFileSync(join(PUBLIC_DIR, name)) });
         if (!files.some((f) => f.name === "index.html")) throw new Error(`the build has no page for ${WORKER_FILE}`);
-        const build = describeBuild(files, (parts) => {
-          const h = createHash("sha256");
-          for (const p of parts) h.update(p);
-          return h.digest("hex");
-        });
+        const build = describeBuild(
+          files,
+          (parts) => {
+            const h = createHash("sha256");
+            for (const p of parts) h.update(p);
+            return h.digest("hex");
+          },
+          FAMILIES,
+        );
         const found = sw.code.match(QUOTED_PLACEHOLDER)?.length ?? 0;
         if (found !== 1) throw new Error(`${WORKER_FILE}: its placeholder found ${found} times, where once`);
         sw.code = sw.code.replace(QUOTED_PLACEHOLDER, () => JSON.stringify(JSON.stringify(build)));
@@ -217,8 +229,22 @@ export default defineConfig({
       },
     },
   },
-  // the core's worker (`@ngfxe/core`, a module worker) awaits its module at its top level: an ES module, not an IIFE
-  worker: { format: "es" },
+  // the core's worker (`@ngfxe/core`, a module worker) awaits its module at its top level: an ES module, not an IIFE; the
+  // workers that read a phone's files, and decode its pictures, go where the site's policy lets a script reach no network
+  // (`ngfxe_site_policy`'s `ALONE_CSP`)
+  worker: {
+    format: "es",
+    rollupOptions: {
+      output: {
+        entryFileNames: (chunk) => {
+          const alone = /(?:^|[/])(?:(phone-files)|ngfxe-(preview)[/]src)[/]/.exec(chunk.facadeModuleId ?? "");
+          return alone === null
+            ? "assets/[name]-[hash].js"
+            : `assets/alone/${alone[1] === undefined ? "preview" : "files"}-[hash].js`;
+        },
+      },
+    },
+  },
   css: {
     modules: { localsConvention: "camelCaseOnly" },
   },

@@ -251,7 +251,12 @@ pub fn at_the_edge(
     let Ok(res) = crate::open::resolve(&crate::open::image_spec(src, o, inputs), o.board.id.as_deref()) else {
         return Ok(None);
     };
-    let media: Vec<&str> = inputs.media.iter().map(|(slot, _)| slot.0.as_str()).collect();
+    let media: Vec<&str> = inputs
+        .media
+        .iter()
+        .map(|(slot, _)| slot.0.as_str())
+        .filter(|s| *s != crate::open::media::SIM)
+        .collect();
     let m = DspMachine {
         media: &media,
         ..DspMachine::from(&res.resolved)

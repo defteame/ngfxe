@@ -32,6 +32,16 @@ impl Accif {
         self.fs_status(FS_TXEMPTY, false);
     }
 
+    /// A byte off the wire's far end, for the host; into a full FIFO, which loses its oldest.
+    pub(super) fn tx_out(&mut self, b: u8) {
+        if !self.to_host.put(b) {
+            let _ = self.to_host.get();
+            let _ = self.to_host.put(b);
+            self.n_host_drop += 1;
+        }
+        self.n_tx_bytes += 1;
+    }
+
     /// The special registers' read hooks: a read of these returns the hook's value, not the cell.
     pub(super) fn special_read(&mut self, off: u32) -> Option<u32> {
         Some(match off {

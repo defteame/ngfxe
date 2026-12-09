@@ -130,16 +130,12 @@ pub enum Request {
         page: Page,
     },
     /// A range of a node's bytes (at most the engine's `max_read`, [`crate::Capabilities::max_read`]), with the holes
-    /// that range crosses and the ranges masked for privacy.
+    /// that range crosses.
     Read {
         /// The node.
         path: String,
         /// The range; clamped to the node and to `max_read`.
         range: ByteRange,
-        /// Reveal this node's unit-data bytes (the user's per-node consent, never persisted; a secret is never
-        /// revealed).
-        #[serde(default)]
-        reveal: bool,
     },
     /// What `ngfxe-fw identify` says of the node ([`crate::IdentifyRecord`]).
     Identify {
@@ -151,6 +147,37 @@ pub enum Request {
         /// The node.
         path: String,
     },
+    /// The files of a phone's flash image ([`crate::PhoneFiles`]).
+    Files {
+        /// The image's node.
+        path: String,
+    },
+    /// The records and pages of a phone's flash image ([`crate::PhoneRecords`]): their headers, never their bytes.
+    Records {
+        /// The image's node.
+        path: String,
+    },
+    /// What a range of a phone's flash image, or of one of its records, is made of ([`crate::Structure`]).
+    Structure {
+        /// The node.
+        path: String,
+        /// The range (at most 64 KiB of it is answered).
+        range: ByteRange,
+    },
+    /// Two phones' flash images, or one phone's at two times, held against each other ([`crate::PhoneCompare`]).
+    Compare {
+        /// The first image's node.
+        a: String,
+        /// The second's.
+        b: String,
+    },
+    /// Every file of a phone's flash image in one archive (a job). Deleted files and older copies are never in it.
+    SaveAll {
+        /// The image's node.
+        path: String,
+        /// With the files that came with the phone.
+        prebuilt: bool,
+    },
     /// The node's bytes, or a range of them, whole for a file (a job: progress, cancellation).
     Export {
         /// The node.
@@ -158,9 +185,6 @@ pub enum Request {
         /// A range of the node (none: all of it).
         #[serde(default)]
         range: Option<ByteRange>,
-        /// Reveal this node's unit-data bytes (after the user's second, explicit confirmation).
-        #[serde(default)]
-        reveal: bool,
     },
 }
 
@@ -169,7 +193,7 @@ impl Request {
     #[must_use]
     pub const fn lane(&self) -> Lane {
         match self {
-            Request::Export { .. } => Lane::Job,
+            Request::Export { .. } | Request::SaveAll { .. } => Lane::Job,
             _ => Lane::Interactive,
         }
     }
@@ -185,6 +209,11 @@ impl Request {
             | Request::Read { path, .. }
             | Request::Identify { path }
             | Request::Die { path }
+            | Request::Files { path }
+            | Request::Records { path }
+            | Request::SaveAll { path, .. }
+            | Request::Structure { path, .. }
+            | Request::Compare { b: path, .. }
             | Request::Export { path, .. } => Some(path),
         }
     }
@@ -201,6 +230,11 @@ impl Request {
             Request::Read { .. } => "read",
             Request::Identify { .. } => "identify",
             Request::Die { .. } => "die",
+            Request::Files { .. } => "files",
+            Request::Records { .. } => "records",
+            Request::SaveAll { .. } => "save_all",
+            Request::Structure { .. } => "structure",
+            Request::Compare { .. } => "compare",
             Request::Export { .. } => "export",
         }
     }

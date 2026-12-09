@@ -155,39 +155,6 @@ pub fn index(b: &[u8]) -> Option<NfpIndex> {
     (out.get("MODEL").is_some() && out.get("TYPE").is_some()).then_some(out)
 }
 
-/// Where a header's credentials are, for a surface to redact them (secret: redacted field by field in text and hex
-/// views): the byte range of every `Password` key's value, each line's key compared ASCII
-/// case-insensitively. `None` when the text is not a single-byte text this rule can walk (a NUL in it: UTF-16), so
-/// the caller redacts all of it.
-#[must_use]
-pub fn password_values(text: &[u8]) -> Option<Vec<core::ops::Range<usize>>> {
-    if text.contains(&0) {
-        return None;
-    }
-    let mut out = Vec::new();
-    let mut at = 0usize;
-    for line in text.split(|b| *b == b'\n') {
-        let end = at.saturating_add(line.len());
-        if let Some(eq) = line.iter().position(|b| *b == b'=') {
-            let key = line.get(..eq).unwrap_or_default();
-            let key = key.trim_ascii();
-            if key.eq_ignore_ascii_case(b"Password") {
-                let value_end = if line.last() == Some(&b'\r') {
-                    end.saturating_sub(1)
-                } else {
-                    end
-                };
-                let start = at.saturating_add(eq).saturating_add(1);
-                if start < value_end {
-                    out.push(start..value_end);
-                }
-            }
-        }
-        at = end.saturating_add(1);
-    }
-    Some(out)
-}
-
 /// The `dp.nfp-header` format.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NfpHeaderFormat;
@@ -239,19 +206,8 @@ impl Format for NfpIndexFormat {
 
 #[cfg(test)]
 mod tests {
-    use super::{NfpHeader, index, password_values};
+    use super::{NfpHeader, index};
     use crate::ini::Ini;
-
-    #[test]
-    fn the_password_s_value_is_located_for_redaction() {
-        let t =
-            b"[Information]\r\nVersion=1.0\r\n password = synthetic-secret\r\nPASSWORD=x\n[Files]\r\nFlashFile=a\r\n";
-        let r = password_values(t).unwrap();
-        let values: alloc::vec::Vec<&[u8]> = r.iter().map(|x| &t[x.clone()]).collect();
-        assert_eq!(values, [&b" synthetic-secret"[..], b"x"]);
-        assert!(password_values(b"[Information]\r\nVersion=1\r\n").unwrap().is_empty());
-        assert!(password_values(b"P\0a\0s\0s\0").is_none(), "UTF-16: redact it all");
-    }
 
     #[test]
     fn headers_keep_no_password() {

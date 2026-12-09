@@ -239,8 +239,10 @@ fn the_native_core_runs_a_phone_from_the_protocol_over_the_desktops_folders() {
     assert!(!p.core.close_asked(), "no phone: nothing to ask");
     p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
     let ready = p.typed("ready", T);
+    // a core started without the program that reads a phone's files offers none of them (`native_files` has one)
     let caps: Vec<Value> = Capability::DESKTOP
         .iter()
+        .filter(|c| **c != Capability::PhoneFiles)
         .map(|c| serde_json::to_value(c).unwrap())
         .collect();
     assert_eq!(ready["capabilities"], Value::Array(caps));

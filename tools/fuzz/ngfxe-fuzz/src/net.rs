@@ -4,7 +4,8 @@
 //! GSM 7-bit text, SMS addresses and SUBMIT, CSN.1, LLC, RLC/MAC, LAPDm); and the parser families that read bytes the
 //! emulator does not control: the operator's gateway's content rules (live internet content under
 //! `--net internet=host`), the operator's IP network (the handset's packets, its saved sections), the PC's readers (a
-//! TCP socket under `ngfxe-pc-tcp`), a WebSocket client's frames (the hosted gateway's relay, `ngfxe bridge`).
+//! TCP socket under `ngfxe-pc-tcp`), what connects to a PC tool's port, a WebSocket client's frames (the hosted
+//! gateway's relay, `ngfxe bridge`).
 
 use ngfxe_emu_script::fbus::pc::ScriptedPc;
 use ngfxe_gsm::csn1::CsnReader;
@@ -354,7 +355,7 @@ pub fn ipnet(data: &[u8]) {
             let _ = wsph::read(rest);
             let _ = wsph::read_caps(rest);
             let mut k = 0;
-            while k < rest.len() && wsph::uintvar(rest, &mut k).is_some() {}
+            while k < rest.len() && ngfxe_media::wsp::uintvar(rest, &mut k).is_some() {}
             let mut name = [0u8; 256];
             let _ = dns::parse_query(rest, &mut name);
         }
@@ -412,7 +413,7 @@ pub fn pc_link(data: &[u8]) {
     };
     match sel % 5 {
         0 | 1 => {
-            let mut scan = Scan::new();
+            let mut scan = Scan::default();
             scan.push(rest);
             while let Some(f) = scan.next_frame() {
                 decoders(&f.block);
@@ -487,6 +488,33 @@ pub fn pc_link(data: &[u8]) {
                 let _ = task.poll(&io);
                 let _ = io.output();
             }
+        }
+    }
+}
+
+/// The guard on a PC tool's port (`ngfxe_hostlink::guard`), given the bytes whole and in pieces whose sizes the selector
+/// picks: a connection that is refused has given the phone nothing, and one that passes has given it every byte, in order.
+pub fn link_guard(data: &[u8]) {
+    use ngfxe_hostlink::guard::{Guard, Taken};
+    let (sel, rest) = pick(data);
+    for size in [rest.len().max(1), usize::from(sel % 16) + 1] {
+        let mut guard = Guard::default();
+        let mut passed = Vec::new();
+        let mut refused = false;
+        for piece in rest.chunks(size) {
+            match guard.take(piece) {
+                Taken::Held => assert!(passed.is_empty(), "a byte held after others passed"),
+                Taken::Pass(b) => passed.extend(b),
+                Taken::Refused => {
+                    refused = true;
+                    break;
+                }
+            }
+        }
+        if refused {
+            assert!(passed.is_empty(), "a refused connection reached the phone");
+        } else {
+            assert!(passed.is_empty() || passed == rest, "a tool's bytes changed on the way");
         }
     }
 }

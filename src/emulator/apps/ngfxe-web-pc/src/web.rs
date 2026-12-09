@@ -10,6 +10,8 @@ use js_sys::{Array, Object, Reflect, Uint8Array};
 use ngfxe_app_model::content::cable::{PcIdent, Seen};
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::{ContentFile, QueueCmd};
+use ngfxe_app_model::files::{FileHeld, FolderHeld};
+use ngfxe_app_model::personal::PersonalList;
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsCast as _, JsValue};
 
@@ -22,7 +24,7 @@ fn strings(a: &Array) -> Vec<String> {
     a.iter().filter_map(|v| v.as_string()).collect()
 }
 
-/// One phone's virtual PC: the install flow and the engines.
+/// One phone's virtual PC: the install flow, the reads of personal data and the engines.
 #[wasm_bindgen]
 pub struct VirtualPc {
     m: PcModule,
@@ -48,8 +50,15 @@ impl VirtualPc {
     }
 
     /// Queues files dropped or picked (`names[i]`'s bytes are `files[i]`, a `Uint8Array`; a JAD with its JAR), checked
-    /// and planned. The phone's next slices install them.
-    pub fn add(&mut self, names: &Array, files: &Array) {
+    /// and planned, into `folder` where a person chose one (the protocol's `FolderHeld` as JSON). The phone's next slices
+    /// install them.
+    ///
+    /// # Errors
+    /// The folder does not read.
+    pub fn add(&mut self, names: &Array, files: &Array, folder: Option<String>) -> Result<(), JsValue> {
+        let folder: Option<FolderHeld> = folder
+            .map(|f| serde_json::from_str(&f).map_err(|e| JsValue::from_str(&e.to_string())))
+            .transpose()?;
         let files = names
             .iter()
             .zip(files.iter())
@@ -59,7 +68,8 @@ impl VirtualPc {
                 Some(ContentFile::new(&name, bytes))
             })
             .collect();
-        let _ = self.m.add(files);
+        let _ = self.m.add_into(files, folder.as_ref());
+        Ok(())
     }
 
     /// A change to the queue (the protocol's `content` command's `cmd`, a `QueueCmd` as JSON): a route chosen, an item
@@ -76,8 +86,9 @@ impl VirtualPc {
     /// One slice's exchange (`ngfxe_app_model::content::module::PcModule::exchange`): the machine's guest time
     /// (nanoseconds) and step; the links whose cable the PC holds (`held`: bit 0 FBUS, bit 1 IrDA); the phone's bytes
     /// and the notes on waiting work (string arrays) on each link; the links a restore re-plugged (`replugged`, the
-    /// same bits). Returns `{ fbus, ir, want, lines, busy }`: the PC's bytes for each link, the links it wants (bits),
-    /// lines for the phone's log, and whether it has work left (then the machine module calls it again next slice).
+    /// same bits); whether there is a SIM `card` in the phone. Returns `{ fbus, ir, want, lines, busy }`: the PC's bytes for
+    /// each link, the links it wants (bits), lines for the phone's log, and whether it has work left (then the machine
+    /// module calls it again next slice).
     ///
     /// # Errors
     /// Only if the result object cannot be written.
@@ -95,6 +106,7 @@ impl VirtualPc {
         fbus_notes: &Array,
         ir_notes: &Array,
         replugged: u8,
+        card: bool,
     ) -> Result<Object, JsValue> {
         let seen = |k: u8, bytes: &[u8], notes: &Array| Seen {
             held: held & k != 0,
@@ -106,6 +118,7 @@ impl VirtualPc {
             Duration::from_nanos(guest_ns),
             steps,
             &[seen(1, fbus, fbus_notes), seen(2, ir, ir_notes)],
+            card,
         );
         let o = Object::new();
         Reflect::set(&o, &"fbus".into(), &Uint8Array::from(x.out[0].as_slice()))?;
@@ -125,5 +138,63 @@ impl VirtualPc {
     #[must_use]
     pub fn view(&mut self) -> Option<String> {
         self.m.view_changed().and_then(|v| serde_json::to_string(&v).ok())
+    }
+
+    /// Reads lists of the phone's personal data (the protocol's `PersonalList`s as JSON), between the installs.
+    ///
+    /// # Errors
+    /// The lists do not read.
+    pub fn read_personal(&mut self, lists: &str) -> Result<(), JsValue> {
+        let lists: Vec<PersonalList> = serde_json::from_str(lists).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        self.m.read_personal(&lists);
+        Ok(())
+    }
+
+    /// Stops those reads.
+    pub fn stop_personal(&mut self) {
+        self.m.stop_personal();
+    }
+
+    /// How far those reads are (the protocol's `PersonalView` as JSON), when that changed since the last call.
+    #[must_use]
+    pub fn personal(&mut self) -> Option<String> {
+        self.m.personal_changed().and_then(|v| serde_json::to_string(&v).ok())
+    }
+
+    /// The lists read since the last call (each the protocol's `PersonalFound` as JSON).
+    #[must_use]
+    pub fn personal_found(&mut self) -> Vec<String> {
+        let found = self.m.personal_found();
+        found.iter().filter_map(|f| serde_json::to_string(f).ok()).collect()
+    }
+
+    /// Deletes files of the phone (the protocol's `FileHeld`s as JSON), between the installs.
+    ///
+    /// # Errors
+    /// The files do not read.
+    pub fn delete_files(&mut self, files: &str) -> Result<(), JsValue> {
+        // the reason without the text it was found in: that has a person's names
+        let files: Vec<FileHeld> =
+            serde_json::from_str(files).map_err(|_| JsValue::from_str("the files to delete did not read"))?;
+        self.m.delete_files(files);
+        Ok(())
+    }
+
+    /// Stops the delete.
+    pub fn stop_delete(&mut self) {
+        self.m.stop_delete();
+    }
+
+    /// The delete that waits or is under way (the protocol's `FilesDeleting` as JSON), when it moved since the last call.
+    #[must_use]
+    pub fn deleting(&mut self) -> Option<String> {
+        self.m.files_deleting().and_then(|d| serde_json::to_string(&d).ok())
+    }
+
+    /// The deletes that ended since the last call (each the protocol's `FilesDeleted` as JSON).
+    #[must_use]
+    pub fn deleted(&mut self) -> Vec<String> {
+        let ended = self.m.files_deleted();
+        ended.iter().filter_map(|d| serde_json::to_string(d).ok()).collect()
     }
 }

@@ -20,7 +20,7 @@ use super::store_of;
 use crate::web::{Shared, notice, post};
 use ngfxe_app_model::store::layout::{self, DIES, IMAGES, PHONES, PhoneDir};
 use ngfxe_app_shell::cards::{self, FolderFacts, ImageFacts, RowKey};
-use ngfxe_app_shell::journal;
+use ngfxe_app_shell::journal::{self, Recovered};
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::library;
 use ngfxe_app_shell::web::library::{KeptDie, current_die, folder_facts, kept_die, phone_options, size_of, source_of};
@@ -28,41 +28,97 @@ use ngfxe_app_shell::web::phones::record_of;
 use ngfxe_app_shell::web::store::Store;
 use ngfxe_emu_proto::factory::STAMP;
 
+/// The files of `with` written into the phone's folder `dir`, each whole.
+///
+/// # Errors
+/// The storage's, for the first it refuses.
+pub(in crate::web) async fn put_with(store: &Store, dir: &PhoneDir, with: &[journal::With]) -> Result<(), String> {
+    for (rel, bytes) in with {
+        // the journal names the files a kept state has, and no others
+        let known = format!("{}/{rel}", dir.path) == dir.rtc()
+            || rel
+                .strip_prefix("media/")
+                .is_some_and(ngfxe_app_model::folder::beside_die);
+        if known {
+            store.write(&format!("{}/{rel}", dir.path), bytes).await?;
+        }
+    }
+    Ok(())
+}
+
 /// A phone folder's kept state as last committed (`ngfxe_app_shell::journal`): the newest whole record of its journal
-/// written into its die, then the journal released, so a write cut short by a closed page or browser is finished before
-/// the die is read. Nothing to do where the folder has no journal (a phone kept by IndexedDB, or closed whole).
+/// written into its die, the files it has (the SIM card, the clock) into theirs, then the journal released, so a write cut
+/// short by a closed page or browser is finished before the die is read. Nothing to do where the folder has no journal (a
+/// phone kept by IndexedDB, or closed whole). A storage with no room for those files leaves them in the journal, which
+/// stays: what it still holds is returned, and is the phone's card and clock.
 ///
 /// `wait`: how long a file another context holds is waited for, ms (a start's; a listing's none past the core's first
 /// moments).
 ///
 /// # Errors
 /// The storage's (a file another tab's core holds): the folder stays as it was, its journal kept for later.
-pub(in crate::web) async fn settle(store: &Store, dir: &PhoneDir, wait: f64) -> Result<(), String> {
+pub(in crate::web) async fn settle(store: &Store, dir: &PhoneDir, wait: f64) -> Result<Option<Recovered>, String> {
     let paths = dir.journal();
     let mut journal = Vec::with_capacity(2);
-    for p in &paths {
-        if store.exists(p).await
-            && let Some(f) = store.open_existing_waiting(p, wait).await
-        {
-            journal.push(f);
+    for (slot, p) in paths.iter().enumerate() {
+        if let Some(f) = store.open_existing_waiting(p, wait).await {
+            journal.push((slot, f));
+            continue;
         }
+        // one that is there and does not open may hold the newest record
+        let why = match store.missing(p).await {
+            Ok(true) => continue,
+            Ok(false) => "the journal does not open".to_owned(),
+            Err(e) => e,
+        };
+        for (_, f) in &journal {
+            f.close();
+        }
+        return Err(why);
     }
     if journal.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
-    let r = match store.open_existing_waiting(&dir.die(), wait).await {
+    let found = match store.open_existing_waiting(&dir.die(), wait).await {
         Some(die) => {
-            let files: Vec<_> = journal.iter().collect();
-            let r = journal::recover(&die, &files).map(|_| ());
+            let files: Vec<_> = journal.iter().map(|(_, f)| f).collect();
+            let r = journal::recover(&die, &files);
             die.close();
             r
         }
-        // no die: nothing a record could be written into
-        None => Ok(()),
+        None => match store.missing(&dir.die()).await {
+            // no die: nothing a record could be written into
+            Ok(true) => Ok(None),
+            Ok(false) => Err("the kept die does not open".to_owned()),
+            Err(e) => Err(e),
+        },
     };
-    // written into the die (or nothing to write): the journal emptied, then let go
-    let r = r.and_then(|()| journal.iter().try_for_each(|f| f.truncate(0).and_then(|()| f.flush())));
-    for f in &journal {
+    let found = match found {
+        Ok(f) => f.map(|r| Recovered {
+            // its file's place among the two
+            newest: (r.newest.0, journal[r.newest.1].0),
+            ..r
+        }),
+        Err(e) => {
+            for (_, f) in &journal {
+                f.close();
+            }
+            return Err(e);
+        }
+    };
+    if let Some(r) = &found
+        && put_with(store, dir, &r.with).await.is_err()
+    {
+        for (_, f) in &journal {
+            f.close();
+        }
+        return Ok(found);
+    }
+    // written into the folder (or nothing to write): the journal emptied, then let go
+    let r = journal
+        .iter()
+        .try_for_each(|(_, f)| f.truncate(0).and_then(|()| f.flush()));
+    for (_, f) in &journal {
         f.close();
     }
     if r.is_ok() {
@@ -70,7 +126,7 @@ pub(in crate::web) async fn settle(store: &Store, dir: &PhoneDir, wait: f64) -> 
             let _ = store.remove(p).await;
         }
     }
-    r
+    r.map(|()| None)
 }
 
 /// Whether `dir` is the running phone's folder (its journal in use: never settled under it).
@@ -389,6 +445,19 @@ async fn clean(w: &Shared, store: &Store) {
         save_recent(w).await;
         notice(w, Notice::info(intake::removed_words(&gone, intake::Kept::Copy)));
     }
+}
+
+/// The folder of the phone `key` names.
+#[must_use]
+pub(in crate::web) fn phone_dir(key: &str) -> Option<PhoneDir> {
+    RowKey::parse(key).folder().map(PhoneDir::of)
+}
+
+/// The key of the flash image the phone in `dir` was made from, where this browser has it.
+pub(in crate::web) async fn image_key(w: &Shared, store: &Store, dir: &PhoneDir) -> Option<String> {
+    let s = Box::pin(scan(w, store)).await;
+    let f = s.folders.iter().find(|f| f.slug == dir.slug())?;
+    f.image(&s.facts).map(|i| i.key.clone())
 }
 
 /// The image and folder of a row.

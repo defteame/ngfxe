@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::die::DieReport;
 use crate::identify::IdentifyRecord;
-use crate::node::{DiagnosticDto, NodeRecord, PrivacyDto};
+use crate::node::{DiagnosticDto, NodeRecord};
+use crate::phone::{PhoneCompare, PhoneFiles, PhoneRecords, Structure};
 use crate::request::ByteRange;
 
 /// What the core behind a transport offers (`ngfxe.fw.capabilities/1`, public).
@@ -45,17 +46,6 @@ pub struct Listing {
     pub records: Vec<NodeRecord>,
 }
 
-/// A range masked for privacy: its bytes are zero in the data, whatever they were.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Masked {
-    /// The range of the node's bytes.
-    pub range: ByteRange,
-    /// Its class.
-    pub class: PrivacyDto,
-    /// Why (`PMM record 5 payload`, `the per-unit hole`, …; public).
-    pub why: String,
-}
-
 /// A range of a node's bytes (`ngfxe.fw.read/1`); the bytes are the reply's first attachment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReadBody {
@@ -67,8 +57,6 @@ pub struct ReadBody {
     pub size: u64,
     /// Never-written ranges inside it (a hole is not a written `0xFF`).
     pub holes: Vec<ByteRange>,
-    /// Ranges masked for privacy inside it.
-    pub masked: Vec<Masked>,
 }
 
 /// A node's bytes whole, for a file (`ngfxe.fw.export/1`); the bytes are the reply's first attachment.
@@ -80,10 +68,11 @@ pub struct ExportBody {
     pub range: ByteRange,
     /// A file name for it (the node's name, made safe; private).
     pub name: String,
-    /// The SHA-256 of the bytes as exported, hex.
+    /// The time the phone gave it, for a file of a phone's flash image (`2004-12-07T18:03:00`, in the phone's own clock).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<String>,
+    /// The SHA-256 of the bytes, hex.
     pub sha256: String,
-    /// Ranges masked for privacy inside it.
-    pub masked: Vec<Masked>,
 }
 
 /// A terminal's body; `schema` names it.
@@ -108,7 +97,19 @@ pub enum Body {
     /// [`crate::Request::Die`].
     #[serde(rename = "ngfxe.fw.die-map/1")]
     Die(Box<DieReport>),
-    /// [`crate::Request::Export`].
+    /// [`crate::Request::Files`].
+    #[serde(rename = "ngfxe.fw.phone-files/1")]
+    Files(Box<PhoneFiles>),
+    /// [`crate::Request::Records`].
+    #[serde(rename = "ngfxe.fw.phone-records/1")]
+    Records(Box<PhoneRecords>),
+    /// [`crate::Request::Structure`].
+    #[serde(rename = "ngfxe.fw.structure/1")]
+    Structure(Structure),
+    /// [`crate::Request::Compare`].
+    #[serde(rename = "ngfxe.fw.phone-compare/1")]
+    Compare(Box<PhoneCompare>),
+    /// [`crate::Request::Export`], [`crate::Request::SaveAll`].
     #[serde(rename = "ngfxe.fw.export/1")]
     Export(ExportBody),
     /// [`crate::Request::Close`].
@@ -260,7 +261,7 @@ mod tests {
     use super::*;
     use crate::node::{
         FacetDto, IntegrityDto, IntegrityStateDto, NodeInfoDto, NodeKindDto, OriginDto, OriginKindDto, OutcomeDto,
-        SeverityDto,
+        PrivacyDto, SeverityDto,
     };
     use crate::request::{Page, ReqId, Request, RequestEnvelope, RootSpec};
 
@@ -296,12 +297,24 @@ mod tests {
             Request::Read {
                 path: "p".to_string(),
                 range: ByteRange::new(0, 16),
-                reveal: false,
+            },
+            Request::Files { path: "p".to_string() },
+            Request::Records { path: "p".to_string() },
+            Request::Compare {
+                a: "p".to_string(),
+                b: "q".to_string(),
+            },
+            Request::Structure {
+                path: "p".to_string(),
+                range: ByteRange::new(0, 512),
+            },
+            Request::SaveAll {
+                path: "p".to_string(),
+                prebuilt: false,
             },
             Request::Export {
                 path: "p".to_string(),
                 range: None,
-                reveal: true,
             },
         ] {
             let _ = round(&RequestEnvelope::new(ReqId(1), r));
@@ -311,11 +324,10 @@ mod tests {
             serde_json::from_str(r#"{"schema":"ngfxe.fw.request/1","id":2,"request":{"method":"capabilities"}}"#)
                 .unwrap();
         assert_eq!(bare.request, Request::Capabilities);
-        let read: Request =
-            serde_json::from_str(r#"{"method":"read","params":{"path":"p","range":{"start":0,"end":4}}}"#).unwrap();
-        assert!(matches!(read, Request::Read { reveal: false, .. }));
-        assert_eq!(read.lane(), crate::request::Lane::Interactive);
-        assert_eq!(read.path(), Some("p"));
+        let whole: Request = serde_json::from_str(r#"{"method":"export","params":{"path":"p"}}"#).unwrap();
+        assert!(matches!(whole, Request::Export { range: None, .. }));
+        assert_eq!(whole.lane(), crate::request::Lane::Job);
+        assert_eq!(whole.path(), Some("p"));
     }
 
     #[test]

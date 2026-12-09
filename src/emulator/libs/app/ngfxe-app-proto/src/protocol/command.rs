@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::choices::{DspMode, StoreChoice};
 use super::event::JsonError;
 use super::files::{ImportFor, PickFor};
+use super::phone_files::FileGroup;
 use super::probe::{ProbeRequest, SpeedSwitch};
 use super::skins::{SkinDraftOp, SkinFileBytes, SkinFileCopy};
 #[cfg(doc)]
@@ -18,8 +19,10 @@ use crate::library::RestartFrom;
 use crate::premade::RegistryChange;
 use ngfxe_app_model::command::{PhoneCmd, hold_ms};
 use ngfxe_app_model::content::QueueCmd;
+use ngfxe_app_model::files::{FileHeld, FolderHeld};
 use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::options::{PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
+use ngfxe_app_model::personal::{PersonalData, PersonalList};
 use ngfxe_app_model::settings::SettingsKind;
 
 /// A command for the running phone (`{ type: "phone", cmd: … }`), applied between slices.
@@ -128,6 +131,16 @@ pub enum PhoneCommand {
     FullSpeed {
         /// As fast as it goes.
         on: bool,
+    },
+    /// The PC tools' links as the person has set them: one that changed is opened where it now says, or closed; one that
+    /// could not open is tried again. Nothing else opens a link of a running phone.
+    Links {
+        /// The cable's `PORT` or `ADDR:PORT`; empty: off.
+        fbus: String,
+        /// Infrared's.
+        ir: String,
+        /// Their frames written to the phone's log.
+        log: bool,
     },
     /// Saves the whole machine into the phone's `snapshots/` and as a download ([`Event::Download`]). With a name, the
     /// name is kept beside it and [`Event::Snapshots`] follows.
@@ -284,6 +297,10 @@ impl PhoneCommand {
             PhoneCommand::Resume => PhoneCmd::Pause(false),
             PhoneCommand::RunFor { ms } => PhoneCmd::RunFor(*ms),
             PhoneCommand::FullSpeed { on } => PhoneCmd::FullSpeed(*on),
+            PhoneCommand::Links { fbus, ir, log } => PhoneCmd::Links {
+                listen: [fbus.clone(), ir.clone()],
+                log: *log,
+            },
             // the host keeps the name beside the file (`Phone::name_next_snapshot`)
             PhoneCommand::SaveSnapshot { .. } => PhoneCmd::SaveSnapshot,
             PhoneCommand::LoadSnapshot { path } => PhoneCmd::LoadSnapshot(path.clone()),
@@ -412,19 +429,27 @@ pub enum Command {
         key: String,
     },
     /// A row's phone folder (an empty key: the running phone's) as a zip ([`Event::Download`]), snapshots and
-    /// screenshots included; the core writes what it holds first.
+    /// screenshots included; the core writes what it holds first. No path of this computer goes with it.
     Export {
         /// The row's key, or empty.
         key: String,
+        /// *Leave out snapshots and replays*: they keep files the person deleted since.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        without_history: bool,
     },
     /// A flash image saved as a file (*Export flash image…*), its bytes as kept, under `name`: in a browser an
     /// [`Event::Download`], on the desktop where its save dialog says ([`Event::Saved`]). The file imports again like
-    /// any image file.
+    /// any image file. With `snapshot`, a phone's flash image as that snapshot of it holds it.
     ExportImage {
-        /// The image's key (as the library lists it).
+        /// The image's key (as the library lists it); with `snapshot`, the phone's (an empty key: the running phone's).
         key: String,
         /// The file's name proposed (`RH-20 V 04.08.nor`).
         name: String,
+        /// The snapshot's file ([`crate::library::SnapshotInfo::file`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        snapshot: Option<String>,
     },
     /// Starts a row's phone with these options (kept as its options and as the last used), from its kept state, its
     /// newest snapshot or a snapshot file. [`Event::Opened`] then [`Event::State`] (running, or refused) answer.
@@ -814,6 +839,11 @@ pub enum Command {
     Install {
         /// The files' names (a JAD and its JAR go together: `Game.jad`, `Game.jar`).
         names: Vec<String>,
+        /// The folder of the phone's they were put into, where the person chose one: a picture or a sound goes there,
+        /// over the cable; anything else where the phone keeps its kind.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        folder: Option<FolderHeld>,
     },
     /// A change to the install queue: another route for an item, an item resent or removed, the finished ones cleared
     /// ([`Event::Content`] answers).
@@ -828,6 +858,10 @@ pub enum Command {
     Pick {
         /// What for.
         what: PickFor,
+        /// With [`PickFor::Content`], the folder of the phone's they go into ([`Command::Install`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        folder: Option<FolderHeld>,
     },
     /// Files and folders dropped onto the host's window, by path ([`Capability::HostDialogs`]: sent by the desktop's
     /// shell, never by a page). Each goes by what it holds, as a page's drop does: a skin (a `.ngfxe-skin`, or a folder
@@ -836,6 +870,14 @@ pub enum Command {
     Drop {
         /// Their paths, as the host's window was given them.
         paths: Vec<String>,
+    },
+    /// The folder of the phone's that content dropped onto the host's window goes into from now on
+    /// ([`Command::Drop`]; none: where the phone keeps its kind), as the page shows one or no longer does.
+    DropInto {
+        /// The folder.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        folder: Option<FolderHeld>,
     },
     /// Opens a row's phone folder (an empty key: the running phone's), or the host's data folder ([`DATA_FOLDER`]), in
     /// the system's file manager ([`Capability::HostFiles`]).
@@ -962,6 +1004,103 @@ pub enum Command {
     CancelBuild {
         /// The factory's build.
         build: String,
+    },
+    /// Opens a phone's files (*Phone content*; [`Capability::PhoneFiles`]): an empty key, the running phone's, which is
+    /// kept at once and then followed, its files sent again whenever a keep changed them; another key, a phone that
+    /// does not run here, as it was last kept. [`Event::Files`] answers, first as being read, until
+    /// [`Command::CloseFiles`]. Asked again, it answers again.
+    OpenFiles {
+        /// The phone's key, or empty.
+        key: String,
+    },
+    /// Reads a phone's files again now (*Refresh*): the running phone is kept first, at most once every few seconds.
+    /// [`Event::Files`] answers.
+    RefreshFiles {
+        /// The phone's key, or empty.
+        key: String,
+    },
+    /// Closes a phone's files: nothing more is read for them.
+    CloseFiles {
+        /// The phone's key, or empty.
+        key: String,
+    },
+    /// A file's bytes, for a thumbnail or a preview ([`Event::FileBytes`], its bytes beside). Its files must be open.
+    FileBytes {
+        /// The phone's key, or empty.
+        key: String,
+        /// The file's id ([`super::FileView::id`]).
+        id: String,
+        /// At most this many of its first bytes; left out: the whole file.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        max: Option<u32>,
+        /// Its picture instead, decoded by the host (an animated GIF's frames, a wireless bitmap): the bytes
+        /// `ngfxe_media_image`'s `Picture::pack` gives; refused with one of its words (`kind`, `too-large`, `damaged`). A
+        /// browser's page has a decoder of its own for them.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        picture: bool,
+    },
+    /// Saves files of a phone ([`Event::FilesSaved`] answers, [`Event::FilesSaving`] on the way). In a browser one file
+    /// is one download, several are one zip. On the desktop the host asks first: where one file goes, or into which
+    /// folder several go, remembered for the phone. Nothing is ever overwritten: a name already there gets a number. A
+    /// file the phone is writing is waited for, and left out with the reason if it never settles.
+    SaveFiles {
+        /// The phone's key, or empty.
+        key: String,
+        /// The files' ids, in the order shown: files, multimedia messages and their parts.
+        ids: Vec<String>,
+        /// A list or some messages of its personal data beside them, as the page was given them
+        /// ([`Event::PersonalFound`]), in the forms address books, calendars and browsers open. Contacts beside messages or
+        /// calls are there for the names alone.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        personal: Option<Box<PersonalData>>,
+    },
+    /// *Export all content…*: a phone's files of the kinds given, by the phone's folders, with a README
+    /// ([`Event::FilesSaved`] answers, [`Event::FilesSaving`] on the way). In a browser one zip; on the desktop a new
+    /// folder in the one the person picks, or a zip there. A phone whose files are not open is read for it.
+    ExportFiles {
+        /// The phone's key, or empty.
+        key: String,
+        /// The kinds.
+        groups: Vec<FileGroup>,
+        /// The files that came with the phone too (*Include pre-built content*).
+        prebuilt: bool,
+        /// A zip where the host would write a folder.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        zip: bool,
+        /// Its contacts, messages, calendar and calls, as the page was given them ([`Event::PersonalFound`]): written
+        /// beside the files in the forms address books, calendars and browsers open. The page leaves out what the person
+        /// did not choose.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        personal: Option<Box<PersonalData>>,
+    },
+    /// Reads lists of the running phone's personal data over its cable, as a PC does, one after another and between the
+    /// install queue's items: [`Event::Personal`] says how far each is and [`Event::PersonalFound`] carries it once it is
+    /// read. Nothing on the phone changes; a text not opened yet stays so. The host keeps none of it.
+    ReadPersonal {
+        /// The lists, in the order they are read.
+        lists: Vec<PersonalList>,
+    },
+    /// Stops the reads of personal data that wait or are under way ([`Event::Personal`] answers).
+    StopPersonal,
+    /// Deletes files of the running phone, asked over its cable as a PC does, between the install queue's items:
+    /// [`Event::FilesDeleted`] answers, [`Event::FilesDeleting`] on the way. Each is compared with what was listed first,
+    /// and another file in its place is left alone. A Java app goes with its folder and all that is in it, and one that was
+    /// begun is finished before a stop. The page has asked the person. One delete at a time.
+    DeleteFiles {
+        /// The files ([`super::PhoneFile::held`]) and the apps ([`super::PhoneApp::held`]).
+        files: Vec<FileHeld>,
+    },
+    /// Stops the delete that waits or is under way ([`Event::FilesDeleted`] says so).
+    StopDelete,
+    /// Stops the save or export of a phone's files under way ([`Event::FilesSaved`] says it was cancelled).
+    CancelFiles {
+        /// The phone's key, or empty.
+        key: String,
     },
     /// Closes the host's window (the desktop's): the page's answer to [`Event::CloseAsked`] once the person has stopped
     /// the phone, or at once when none runs. A phone still running is closed first, as `close` does. A core whose host

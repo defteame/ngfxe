@@ -163,13 +163,14 @@ pub(super) fn build(root: &Path, out: &Path, optimise: bool, themes: Themes, dia
 
 /// What a web build is made from besides the workspace crates its modules link: the UI packages, the core, the UI kit,
 /// the locks and the toolchain, the data it copies and the local environment it renders.
-const STAMP_INPUTS: [&str; 14] = [
+const STAMP_INPUTS: [&str; 15] = [
     "src/emulator/apps/ngfxe-app-ui",
     "src/firmware-tools/apps/ngfxe-fw-studio-ui",
     "src/emulator/libs/app/ngfxe-core",
     "src/shared/libs/host/ngfxe-host-web",
     "src/firmware-tools/libs/facade/ngfxe-fw-studio-client",
     "src/shared/libs/ui/ngfxe-ui-kit",
+    "src/shared/libs/ui/ngfxe-preview",
     "package.json",
     "package-lock.json",
     "Cargo.toml",
@@ -285,6 +286,10 @@ mod tests {
             "the PC module 172308 B brotli: within its own 200000 B budget (loaded when a page first installs content)",
             "the sounds module 103000 B brotli: within its own 114000 B budget (loaded when a phone first needs)",
             "the sounds module's graph (ngfxe-web-sounds): 9 crates, the set and its decoder in it",
+            "the files module 90000 B brotli: within its own 100000 B budget (run in a worker of its own when)",
+            "the files module's graph (ngfxe-web-files): 60 crates, the readers of a phone's files in it",
+            "the preview module 11300 B brotli: within its own 13000 B budget (run in a worker of its own when)",
+            "the preview module's graph (ngfxe-web-preview): 12 crates, the picture decoders in it, base crates alone",
             "the LLE module 1417789 B brotli: within its own 1420000 B budget (loaded instead of)",
             "the factory module 1007059 B brotli: within its own 1066000 B budget (run in)",
             "the factory's LLE module 1263676 B brotli: within its own 1391000 B budget (loaded)",

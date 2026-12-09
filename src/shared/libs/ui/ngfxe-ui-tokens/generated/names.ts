@@ -463,6 +463,7 @@ export const VARIABLES = [
   "--region-ppm",
   "--region-ucp",
   "--region-pmm",
+  "--region-sectors",
   "--region-erased",
   "--region-data",
   "--catalog-picture",

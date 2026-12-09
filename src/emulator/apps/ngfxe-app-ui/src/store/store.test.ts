@@ -15,7 +15,6 @@ import {
   createAppStore,
   ditherGainOf,
   ditherInUse,
-  groupOf,
   isLinkLine,
   LOG_TAIL,
   MEDIA_GROUP,
@@ -23,9 +22,7 @@ import {
   menuShown,
   menuOpenOf,
   menuSections,
-  NO_SECTION,
   NOTICE_MS,
-  sectionOf,
   keptStage,
   offeredStages,
   STAGES,
@@ -524,11 +521,13 @@ describe("the launcher's state", () => {
       asked: 0,
       group: null,
     });
-    // the menu's six, and the developer's — the last — only while the developer options are shown
-    expect(menuSections(false)).toEqual(["actions", "config", "keyboard", "snapshots", "status", "logs"]);
+    // the menu's own, the phone's files among them where they can be read, and the developer's — the last — only while the
+    // developer options are shown
+    expect(menuSections(false)).toEqual(["actions", "files", "config", "keyboard", "snapshots", "status", "logs"]);
+    expect(menuSections(false, false)).toEqual(["actions", "config", "keyboard", "snapshots", "status", "logs"]);
     expect(MENU_SECTIONS).toEqual([...menuSections(false), "developer"]);
-    expect(menuSections(true)).toBe(MENU_SECTIONS);
-    // a section asked for: the menu expanded there, the asking counted (the menu's focus), both kept
+    expect(menuSections(true)).toEqual(MENU_SECTIONS);
+    // a section asked for: the menu expanded there, the asking counted (the menu's focus), the panel kept
     h.store.getState().setMenu(true, "logs");
     expect(h.store.getState().menu).toEqual({
       panelOpen: true,
@@ -538,7 +537,7 @@ describe("the launcher's state", () => {
       asked: 1,
       group: null,
     });
-    expect([h.deps.stored.get("ngfxe.menu"), h.deps.stored.get("ngfxe.menu.section")]).toEqual(["expanded", "logs"]);
+    expect(h.deps.stored.get("ngfxe.menu")).toBe("expanded");
     // collapsed: the section stays, nothing is asked
     h.store.getState().setMenu(false);
     expect(h.store.getState().menu).toEqual({
@@ -560,14 +559,33 @@ describe("the launcher's state", () => {
       asked: 1,
       group: null,
     });
+    // the panel is kept, the section never: a page loaded again is at Actions
+    expect([...h.deps.stored.keys()].filter((k) => k.startsWith("ngfxe.menu"))).toEqual(["ngfxe.menu"]);
     const again = createAppStore(h.core, h.deps);
-    expect(again.getState().menu).toMatchObject({ panelOpen: true, section: "logs", sheetOpen: false });
+    expect(again.getState().menu).toMatchObject({ panelOpen: true, section: "actions", sheetOpen: false });
+  });
+
+  it("starts every phone with the menu at Actions, and a restart with it where it was", async () => {
+    const h = await started();
+    await h.store.getState().powerOn();
+    h.store.getState().setMenu(true, "files");
+    h.store.getState().setMenu(true, "status", MEDIA_GROUP);
+    await h.store.getState().restart("kept");
+    expect(h.store.getState().menu).toMatchObject({ section: "status", group: MEDIA_GROUP });
+    h.store.getState().stop(true);
+    await vi.waitFor(() => {
+      expect(h.store.getState().phone).toBeNull();
+    });
+    // the panel hidden stays hidden: only the section starts over
+    h.store.getState().setPanel(false);
+    await h.store.getState().powerOn();
+    expect(h.store.getState().menu).toMatchObject({ panelOpen: false, section: "actions", group: null });
   });
 
   it("keeps the panel and the sheet apart: the sheet opened where the menu is one, never kept, never the panel's", async () => {
     const h = await started();
     h.store.getState().setPanel(false);
-    // the shell says the menu is a sheet: a command shows it there — the section kept, the panel's choice untouched
+    // the shell says the menu is a sheet: a command shows it there, the panel's choice untouched
     h.store.getState().setMenuAt("sheet");
     h.store.getState().setMenu(true, "keyboard");
     expect(h.store.getState().menu).toEqual({
@@ -578,10 +596,7 @@ describe("the launcher's state", () => {
       asked: 1,
       group: null,
     });
-    expect([h.deps.stored.get("ngfxe.menu"), h.deps.stored.get("ngfxe.menu.section")]).toEqual([
-      "collapsed",
-      "keyboard",
-    ]);
+    expect(h.deps.stored.get("ngfxe.menu")).toBe("collapsed");
     expect(menuShown(h.store.getState().menu)).toBe(true);
     h.store.getState().setSheet(false);
     expect(h.store.getState().menu.sheetOpen).toBe(false);
@@ -596,7 +611,7 @@ describe("the launcher's state", () => {
     expect(createAppStore(h.core, h.deps).getState().menu).toMatchObject({ panelOpen: true, sheetOpen: false });
   });
 
-  it("closes a section by its own header: none open, kept, and an asking opens one again", async () => {
+  it("closes a section by its own header: none open, and an asking opens one again", async () => {
     const h = await started();
     expect(h.store.getState().menu.section).toBe("actions");
     // another's header: that one is the open one
@@ -609,8 +624,7 @@ describe("the launcher's state", () => {
       asked: 0,
       group: null,
     });
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBe("status");
-    // its own header: none is open — kept as that, the menu still expanded
+    // its own header: none is open, the menu still expanded
     h.store.getState().toggleSection("status");
     expect(h.store.getState().menu).toEqual({
       panelOpen: true,
@@ -620,28 +634,13 @@ describe("the launcher's state", () => {
       asked: 0,
       group: null,
     });
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBe(NO_SECTION);
-    expect(createAppStore(h.core, h.deps).getState().menu).toMatchObject({ panelOpen: true, section: null });
     // collapsed and expanded again with nothing named: none still
     h.store.getState().setMenu(false);
     h.store.getState().setMenu(true);
     expect(h.store.getState().menu.section).toBeNull();
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBe(NO_SECTION);
     // a section asked for from elsewhere opens it
     h.store.getState().setMenu(true, "logs");
     expect(h.store.getState().menu).toMatchObject({ panelOpen: true, section: "logs", asked: 1 });
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBe("logs");
-    // a kept word of no section is a fresh profile's: Actions
-    expect(sectionOf(null)).toBe("actions");
-    expect(sectionOf("tabs")).toBe("actions");
-    expect(sectionOf(NO_SECTION)).toBeNull();
-    // the former Media section, kept: Status, at its camera and microphone
-    expect(sectionOf(MEDIA_GROUP)).toBe("status");
-    expect(groupOf(MEDIA_GROUP)).toBe(MEDIA_GROUP);
-    expect(groupOf("status")).toBeNull();
-    const media = fakeDeps();
-    media.stored.set("ngfxe.menu.section", "media");
-    expect(createAppStore(h.core, media).getState().menu).toMatchObject({ section: "status", group: MEDIA_GROUP });
     // asked for at a group: that section, the group named; another asking without one, the section's top
     h.store.getState().setMenu(true, "status", MEDIA_GROUP);
     expect(h.store.getState().menu).toMatchObject({ section: "status", group: MEDIA_GROUP, asked: 2 });
@@ -673,23 +672,14 @@ describe("the launcher's state", () => {
       asked: 0,
       group: null,
     });
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBeUndefined();
-    // shown: the menu is not taken there; it opens as any section does, and is kept
+    // shown: the menu is not taken there; it opens as any section does
     h.store.getState().setDeveloper(true);
     expect(h.store.getState().menu.section).toBe("actions");
     h.store.getState().toggleSection("developer");
     expect(h.store.getState().menu.section).toBe("developer");
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBe("developer");
-    expect(createAppStore(h.core, h.deps).getState().menu.section).toBe("developer");
-    // hidden while it is the open one: it closes — none is open, kept as that
+    // hidden while it is the open one: it closes, and none is open
     h.store.getState().setDeveloper(false);
     expect(h.store.getState().menu).toMatchObject({ panelOpen: true, section: null });
-    expect(h.deps.stored.get("ngfxe.menu.section")).toBe(NO_SECTION);
-    // a profile that kept it open and hides the options: Actions, as any name the menu does not know
-    h.deps.stored.set("ngfxe.menu.section", "developer");
-    expect(createAppStore(h.core, h.deps).getState().menu.section).toBe("actions");
-    h.deps.stored.set("ngfxe.developer", "on");
-    expect(createAppStore(h.core, h.deps).getState().menu.section).toBe("developer");
     // hidden while another is open: that one stays
     h.store.getState().setDeveloper(true);
     h.store.getState().setMenu(true, "logs");
@@ -713,17 +703,6 @@ describe("the launcher's state", () => {
     expect(menuOpenOf(null, "open")).toBe(true);
     expect(menuOpenOf(null, null)).toBe(true);
     expect(menuOpenOf("", null)).toBe(true);
-    // a kept section is one of the menu's — the inspector's tabs had the same names —, else Actions
-    for (const s of menuSections(false)) expect(sectionOf(s)).toBe(s);
-    for (const s of MENU_SECTIONS) expect(sectionOf(s, true)).toBe(s);
-    // the developer's is the menu's only while the developer options are shown: else a name it does not know
-    expect(sectionOf("developer")).toBe("actions");
-    expect(sectionOf("developer", false)).toBe("actions");
-    expect(sectionOf("developer", true)).toBe("developer");
-    expect(sectionOf(null)).toBe("actions");
-    expect(sectionOf("")).toBe("actions");
-    expect(sectionOf("Status")).toBe("actions");
-    expect(sectionOf("connectors")).toBe("actions");
   });
 
   it("opens the Keyboard section for the window's key map command", async () => {
@@ -1408,10 +1387,10 @@ describe("a Save the core has not listed yet", () => {
     const was = before.options.find(([k]) => k === key)?.[1];
     const scale = was?.scale === 3 ? 4 : 3;
     store.getState().saveConfig(key, { ...store.getState().draft, scale }, "hle");
-    emit("notice", { text: "options.toml NOT written: access denied", error: true, options_not_kept: key });
+    emit("notice", { text: "the disk is full", error: true, options_not_kept: key });
     expect(store.getState().savesWaiting).toEqual({});
     expect(store.getState().message).toEqual({
-      text: "Options not kept for Everyday phone: options.toml NOT written: access denied",
+      text: "Options not kept for Everyday phone: the disk is full",
       error: true,
     });
     expect(store.getState().library?.options.find(([k]) => k === key)?.[1].scale).toBe(was?.scale);
@@ -1427,7 +1406,7 @@ describe("a Save the core has not listed yet", () => {
     emit("notice", { text: "This phone was taken over in another tab.", error: true });
     emit("notice", { text: "This phone's state is not being kept: the storage refused it", error: true });
     // another phone's options not kept
-    emit("notice", { text: "options.toml NOT written: full", error: true, options_not_kept: "phone:another" });
+    emit("notice", { text: "the disk is full", error: true, options_not_kept: "phone:another" });
     expect(Object.keys(store.getState().savesWaiting)).toEqual([key]);
     expect(store.getState().library?.options.find(([k]) => k === key)?.[1].scale).toBe(scale);
   });

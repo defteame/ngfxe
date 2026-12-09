@@ -127,6 +127,12 @@ impl Frontend {
         self.drain_with(|_| {});
     }
 
+    /// The main display's picture, hashed.
+    #[must_use]
+    pub fn screen(&self) -> [u8; 32] {
+        self.s.frames().first().map_or([0; 32], |f| ngfxe_digest::sha256(f.rgb))
+    }
+
     /// The board's key called `name` (`ngfxe_emu_script::keys`' names).
     ///
     /// # Panics
@@ -338,14 +344,10 @@ impl<P: Pump> Linked<P> {
         self.run_to(to);
     }
 
-    /// The main display's picture, hashed.
+    /// What the session leaves, ended (`Session::finish`).
     #[must_use]
-    pub fn screen(&self) -> [u8; 32] {
-        self.f
-            .s
-            .frames()
-            .first()
-            .map_or([0; 32], |f| ngfxe_digest::sha256(f.rgb))
+    pub fn finish(self) -> ngfxe_emu_session::Finish {
+        self.f.s.finish()
     }
 
     /// Queues `job` on the virtual PC (opening its link if needed) and runs link pump slices until it ends, within

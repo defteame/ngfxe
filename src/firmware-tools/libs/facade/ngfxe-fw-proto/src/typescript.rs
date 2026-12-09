@@ -165,6 +165,7 @@ pub fn studio_ts() -> String {
         RegionKind::Ppm,
         RegionKind::Ucp,
         RegionKind::Pmm,
+        RegionKind::Sectors,
         RegionKind::Erased,
         RegionKind::Data,
     ]

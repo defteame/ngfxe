@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-08): *PC tools* is a switch and a port for each link, which a running phone takes at once, with a
+# line under it that says what the link is doing. On the hosted site the links work through `ngfxe bridge`.
+#
+# - The apps' sessions open without a link; a link joins by a logged `OpenLink` once it listens. A replay recorded before
+#   has its links in its options and replays as it did.
+# - A port in use, a missing bridge or a browser's refusal no longer stops the phone from starting.
+# - prod's and dev's `_headers` gain the bridge's four loopback origins in `connect-src`, and `env.json`'s `links` is
+#   `"bridge"`.
+# - `ngfxe bridge` takes the first free port of 8432, 8532, 18432 and 28432, serves https://app.ngfxe.com as well as the
+#   local preview, and adds what `--allow-origin` names (before, it replaced the default).
+# - The shot matrix: the configuration's PC tools section, in every state, width and theme it is shot.
+#
+# Held by ngfxe-app-driver's `tool_links`, ngfxe-hostlink's bridge and tcp tests, xtask's `each_environment_renders_its_files`
+# and the app's links.test.ts and PcTools.test.tsx. `ngfxe run` and the machine do not move, and no A/B output does.

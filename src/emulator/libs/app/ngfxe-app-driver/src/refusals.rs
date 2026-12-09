@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What a storage refuses of a running phone's files, as a person is told it: in plain words, once for all of them
+//! (the driver's episode: `crate::driver`'s `keep`), never a file's path or the storage's own error. Both hosts' rule;
+//! portable, so tested natively.
+
+use std::collections::BTreeMap;
+
+/// A browser's refusal of a write in a person's words (`raw`: its own, which go to the console).
+#[cfg(any(target_arch = "wasm32", test))]
+#[must_use]
+pub(crate) fn browser(raw: &str) -> &'static str {
+    let raw = raw.to_lowercase();
+    let says = |words: &[&str]| words.iter().any(|w| raw.contains(w));
+    if says(&["quota", "space", "full", "wrote "]) {
+        "this browser's storage is full"
+    } else if says(&["not found", "not be found", "can be found", "is not open", "is gone"]) {
+        "its file is gone"
+    } else if says(&["access handle", "locked", "modifications are not allowed"]) {
+        "another tab holds its files"
+    } else {
+        "this browser's storage refused it"
+    }
+}
+
+/// What *Export phone instance* says of a running phone whose last changes were refused: the zip holds it as it was kept
+/// `ago` seconds ago.
+#[must_use]
+pub(crate) fn exported_older(ago: i64) -> String {
+    format!(
+        "Export holds this phone as last kept, {} s ago: what it did since could not be kept. Save a snapshot to keep it.",
+        ago.max(0)
+    )
+}
+
+/// The files besides the kept state a storage refuses now.
+#[derive(Debug, Default)]
+pub(crate) struct Refusals {
+    /// One since the last look, of a file that is not tried again.
+    since: Option<String>,
+    /// The logs whose last lines were refused: why, and how many are missing.
+    logs: BTreeMap<String, (String, u64)>,
+}
+
+impl Refusals {
+    /// What goes into the log `path` before its next lines, and how many are missing there: the storage refused them (the
+    /// first newline ends one that was cut short). Where this is not written either, they are missing still
+    /// ([`Refusals::log`]).
+    pub(crate) fn gap(&mut self, path: &str) -> (String, u64) {
+        let n = self.logs.get_mut(path).map_or(0, |(_, n)| std::mem::take(n));
+        if n == 0 {
+            return (String::new(), 0);
+        }
+        let lines = if n == 1 { "line is" } else { "lines are" };
+        let text = format!("\nKEEP      {n} {lines} missing here: the storage refused them\n");
+        (text, n)
+    }
+
+    /// The log `path` was written, or refused and why, `missing` more of its lines with it: whether it was not refused
+    /// before.
+    pub(crate) fn log(&mut self, path: &str, missing: u64, r: Result<(), String>) -> bool {
+        match r {
+            Ok(()) => {
+                self.logs.remove(path);
+                false
+            }
+            Err(why) => {
+                let new = !self.logs.contains_key(path);
+                let (w, n) = self.logs.entry(path.to_owned()).or_default();
+                *w = why;
+                *n += missing;
+                new
+            }
+        }
+    }
+
+    /// The logs that are refused: each is tried again as the state is kept.
+    pub(crate) fn again(&self) -> Vec<String> {
+        self.logs.keys().cloned().collect()
+    }
+
+    /// Another file was refused, and why.
+    pub(crate) fn file(&mut self, why: String) {
+        self.since = Some(why);
+    }
+
+    /// Why a file is refused now, or was since the last look.
+    pub(crate) fn look(&mut self) -> Option<String> {
+        self.since
+            .take()
+            .or_else(|| self.logs.values().next().map(|(why, _)| why.clone()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_browser_s_refusal_is_said_in_plain_words() {
+        for (raw, words) in [
+            (
+                "Failed to execute 'write' on 'FileSystemSyncAccessHandle': No space available for this operation",
+                "this browser's storage is full",
+            ),
+            ("QuotaExceededError", "this browser's storage is full"),
+            (
+                "wrote 4096 of 65536 bytes (the origin's quota?)",
+                "this browser's storage is full",
+            ),
+            (
+                "A requested file or directory could not be found at the time an operation was processed.",
+                "its file is gone",
+            ),
+            (
+                "Access Handles cannot be created if there is another open Access Handle",
+                "another tab holds its files",
+            ),
+            ("UnknownError", "this browser's storage refused it"),
+            ("", "this browser's storage refused it"),
+        ] {
+            assert_eq!(browser(raw), words, "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_log_s_missing_lines_are_marked_once_it_is_written_again() {
+        let mut r = Refusals::default();
+        assert_eq!((r.gap("a"), r.look(), r.again().len()), ((String::new(), 0), None, 0));
+        assert!(r.log("a", 2, Err("full".to_owned())), "new");
+        assert!(!r.log("a", 1, Err("full".to_owned())));
+        let three = "\nKEEP      3 lines are missing here: the storage refused them\n".to_owned();
+        assert_eq!(r.gap("a"), (three.clone(), 3));
+        assert_eq!(r.gap("a"), (String::new(), 0), "told once");
+        // that was refused too
+        r.log("a", 3, Err("full".to_owned()));
+        assert_eq!(r.gap("a"), (three, 3));
+        // it is refused until it is written again, whatever else is written
+        assert_eq!((r.look().as_deref(), r.look().as_deref()), (Some("full"), Some("full")));
+        r.log("b", 0, Ok(()));
+        assert_eq!(r.again(), ["a"]);
+        r.log("a", 0, Ok(()));
+        assert_eq!((r.gap("a").1, r.look()), (0, None));
+        // a file that is not tried again is said once
+        r.file("full".to_owned());
+        assert_eq!((r.look().as_deref(), r.look()), (Some("full"), None));
+    }
+}

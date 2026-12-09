@@ -73,7 +73,8 @@ pub use factory::{FACTORY_REV, FACTORY_STAMP_SCHEMA, OF_FACTORY_REV};
 pub use options::SessionOptions;
 pub use plane::{PcmHeader, PcmSamples, Tag};
 pub use saved::{
-    OPTIONS_FORMAT, REPLAY_FORMAT, REPLAY_MAGIC, Saved, decode_replay, encode_replay_header, encode_replay_record,
+    OPTIONS_FORMAT, REPLAY_FORMAT, REPLAY_MAGIC, SIM_SLOT, Saved, decode_replay, encode_replay_header,
+    encode_replay_record, split_replay,
 };
 
 /// Why a message was refused.

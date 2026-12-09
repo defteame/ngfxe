@@ -23,7 +23,7 @@ describe("which lines are a developer's", () => {
     expect(devFamilyOf(INV)?.id).toBe("invariant");
   });
 
-  it("are the firmware's trace (by its form), the poll detector, the DSP's comparison and translator, the links' frames, the record", () => {
+  it("are the firmware's trace (by its form), the poll detector, the DSP's comparison and translator, the record", () => {
     const dev = [
       'TRC ts=208524 port=0xEF ch=(unbound)(0) text "HW init done, entering main()."',
       "DTR  dsp trace 0x0040 [4] 0C00 4A34 2E36 3020",
@@ -31,16 +31,12 @@ describe("which lines are a developer's", () => {
       "poll: 64 site(s), 5 D1, 0 D2, threshold K=1000",
       "SHADOW mismatch tone 3: level",
       "xlat      the warm start: a profile of 120 entries hot from the start, 80 of them made",
-      "FBUS << @256 type 0x1B from 0x00  6 bytes: 01 02 03 04 05 06",
-      "IR >> 3 bytes: 01 02 03",
       "KEY       step 502038514 (1,1) down",
       "LIGHTS   step 7932108  display 100%  keypad 100%  (DLIGHT 100%, KLIGHT 100%)",
       "WINDOW    step 528039306 running again",
     ];
     for (const l of dev) expect(devFamilyOf(l), l).not.toBeNull();
-    expect(new Set(dev.map((l) => devFamilyOf(l)?.id))).toEqual(
-      new Set(["trace", "poll", "shadow", "xlat", "frames", "record"]),
-    );
+    expect(new Set(dev.map((l) => devFamilyOf(l)?.id))).toEqual(new Set(["trace", "poll", "shadow", "xlat", "record"]));
   });
 
   it("leave the person's lines alone: the phone starting, the network, the links, the person's files, warnings", () => {
@@ -50,6 +46,11 @@ describe("which lines are a developer's", () => {
       "NET  the phone is not registered: call failed",
       "FBUS client 127.0.0.1:5555 connected at step 7",
       "IR client gone at step 9",
+      "FBUS client refused at step 9: not a PC tool (a browser's connection)",
+      // the links' frames, which only *Log their traffic* prints
+      "FBUS >> @123456789 4.748338s 1B from 0C ftg 01 seq 60: 00 01 00 07 01 00",
+      "FBUS << @123460000 4.748461s ack 1B seq 00",
+      "IR   << @234567890 9.021842s SNRM a=FF c=93 len 4: 34 7D C0 56",
       "snapshot  step 120 -> phones/a/snapshots/snap-1.snap (the window)",
       "restored  phones/a/snapshots/snap-1.snap at step 120 (the window)",
       "SOUND     phones/a/sounds/sound-lle-1.wav (7.16 s of machine time, whole)",

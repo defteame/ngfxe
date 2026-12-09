@@ -5,27 +5,31 @@
 // (`tools/browser/cdp.mjs`, `tools/browser/shoot.mjs`), a fresh profile each window, driven as `./studio-drive.mjs`
 // drives it.
 //
-//   node test/studio-shots.mjs --dir DIST|--url URL --out DIR [--die FILE] [--widths W,…] [--modes dark,light]
-//        [--pointers mouse,finger]
+//   node test/studio-shots.mjs --dir DIST|--url URL --out DIR [--die FILE] [--phone FILE] [--widths W,…]
+//        [--modes dark,light] [--pointers mouse,finger]
 //
 // - `--dir`: a web build's folder (the studio in its `studio/`), served here with its headers; `--url`: the studio's
 //   page already served (`…/studio/index.html`).
 // - `--die`: a die `ngfxe-fw-studio`'s `synth_fixture` example synthesises (never a firmware byte): with it, the states
 //   of an open file too.
+// - `--phone`: the phone's flash image the same example writes beside the die (`phone.nor`, made files alone): with it,
+//   the states of its contents.
 // - `--widths`: 1400 (the program's window), 1024 and 600 (the explorer over the views) by default; `--pointers`: a
 //   mouse by default (a finger's run: 600 and 390).
 //
 // The states: `empty` (no file); the menu bar's `menu-file`, `menu-view`, `menu-help`; `settings`; `palette`; `about`;
-// and with a die: `tree`, `details` (a region chosen), `die`, `hex` (masked), `reveal-ask`, `revealed`, `export-ask`,
-// `bottom` (the jobs, log and diagnostics), `bottom-log` and `bottom-diagnostics` (its other tabs), `toast` (a path
-// copied). And the studio's own controls in their states, each a strip (the shot matrix's `stripFor`: at rest, under
-// the pointer, with the keyboard's focus, focused by a press where it is a field, and held), its findings in the JSON
-// beside it: `strip-settings`, `strip-commands` (the palette's hint), `strip-open` (the explorer's Open…), and with a
-// die `strip-tree-row`, `strip-tab` (a view's tab not chosen), `strip-export` and `strip-go-to` (the hex view's
-// field). A state the page cannot reach is said and left out; exit 1 where any was.
+// and with a die: `tree`, `details` (a region chosen), `die`, `hex`, `bottom` (the jobs, log and diagnostics),
+// `bottom-log` and `bottom-diagnostics` (its other tabs), `toast` (a path copied). With a phone: `phone-files`,
+// `phone-tree` (the files in the explorer), `phone-file` (one chosen), `phone-preview`, `phone-save-all`, `phone-deleted`
+// (a deleted file chosen), `phone-records`, `phone-hex` (a record's bytes and what they are) and `phone-die` (its pages);
+// with a die too, `compare` (the phone held against it). And the studio's own controls in their states, each a strip (the
+// shot matrix's `stripFor`: at rest, under the pointer, with the keyboard's focus, focused by a press where it is a field,
+// and held), its findings in the JSON beside it: `strip-settings`, `strip-commands` (the palette's hint), `strip-open`
+// (the explorer's Open…), and with a die `strip-tree-row`, `strip-tab` (a view's tab not chosen), `strip-export` and
+// `strip-go-to` (the hex view's field). A state the page cannot reach is said and left out; exit 1 where any was.
 
 import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
 import { launch, sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { seedOf, serveDir, shotPage, windowArgs, windowsOf } from "../../../../../tools/browser/shoot.mjs";
@@ -41,8 +45,9 @@ const list = (name, dflt) => (opt(name) ?? dflt).split(",").filter((s) => s !== 
 const out = opt("--out");
 const dir = opt("--dir");
 const die = opt("--die") ? resolve(opt("--die")) : null;
+const phone = opt("--phone") ? resolve(opt("--phone")) : null;
 if (!out || (!dir && !opt("--url"))) {
-  console.error("usage: node test/studio-shots.mjs --dir DIST|--url URL --out DIR [--die FILE] [--widths W,…] …");
+  console.error("usage: node test/studio-shots.mjs --dir DIST|--url URL --out DIR [--die FILE] [--phone FILE] …");
   process.exit(2);
 }
 mkdirSync(out, { recursive: true });
@@ -148,29 +153,13 @@ try {
         await state("hex", async () => {
           await s.row("PMM category 0");
           await s.button("Hex");
-          await s.when((st) => st.hex?.marks.includes("m"), "the masked bytes");
+          await s.when((st) => /^d+$/.test(st.hex?.marks ?? ""), "the bytes");
         });
         await strip("strip-go-to", 'input[aria-label="Go to"]');
         await strip("strip-export", "button", "Export…");
         await state(
-          "reveal-ask",
-          () => s.button("Reveal unit data…"),
-          () => p.escape(),
-        );
-        await state("revealed", async () => {
-          await s.button("Reveal unit data…");
-          await s.button("Reveal");
-          await s.when((st) => st.hex && !st.hex.marks.includes("m"), "the revealed bytes");
-        });
-        await state(
-          "export-ask",
-          () => s.button("Export…"),
-          () => p.escape(),
-        );
-        await state(
           "bottom",
           async () => {
-            await s.button("Mask unit data");
             // the bottom panel shown (a check item of the View menu), where it is not yet
             if (!(await p.has('[aria-label="Jobs, log and diagnostics"]'))) {
               await s.menu("View");
@@ -199,6 +188,73 @@ try {
         // last: a tab focused is a tab chosen (the kit's tabs follow the focus), so its strip would leave the views
         // after it on Details, not the hex they show
         await strip("strip-tab", '[role="tab"]', "Details");
+      }
+      if (phone !== null) {
+        const listed = (name) => `[role="grid"][aria-label=${JSON.stringify(name)}] [role="row"]`;
+        await state("phone-files", async () => {
+          await p.setFiles("studio-file", [phone]);
+          await s.when((st) => st.rows.includes("phone.nor"), "the phone's image");
+          await s.row("phone.nor");
+          await s.button("Contents");
+          await until(() => p.has(listed("Files")), TIMEOUT_MS, "the files");
+        });
+        await state("phone-tree", async () => {
+          // the phone's rows are after the die's
+          for (const row of ["Files", "Gallery"]) {
+            const last = `[...document.querySelectorAll('[aria-label="Expand ${row}"]')].at(-1)`;
+            await until(() => p.eval(`(() => { const b = ${last}; b?.click(); return !!b; })()`), 5000, `${row}'s row`);
+            await until(() => p.has(`[aria-label="Collapse ${row}"]`), 5000, `${row} open`);
+          }
+          await sleep(300);
+        });
+        await state("phone-file", async () => {
+          await p.press(listed("Files"), "Sunset.png");
+          await sleep(500);
+        });
+        await state("phone-preview", async () => {
+          await s.button("Preview");
+          await until(() => p.has('[data-slot="preview"] canvas, [data-slot="preview"] img'), 5000, "the picture");
+        });
+        await state(
+          "phone-save-all",
+          async () => {
+            await s.button("Contents");
+            await s.button("Save all…");
+          },
+          () => p.escape(),
+        );
+        await state("phone-deleted", async () => {
+          await p.press('input[aria-label="Filter the files"]');
+          await p.send("Input.insertText", { text: "Holiday" });
+          await sleep(300);
+          await p.press(listed("Files"), "Holiday.png");
+          await sleep(500);
+        });
+        await state("phone-records", async () => {
+          await s.button("Contents");
+          await p.press('[role="radio"]', "Records");
+          await until(() => p.has(listed("Records")), TIMEOUT_MS, "the records");
+        });
+        await state("phone-hex", async () => {
+          await s.button("Hex");
+          await p.press('input[aria-label="Go to"]');
+          await p.send("Input.insertText", { text: "158/900" });
+          await p.key("Enter", "Enter", 13, 0);
+          await until(() => p.eval(`document.body.innerText.includes("Record 158/900")`), 5000, "the record");
+        });
+        await state("phone-die", async () => {
+          await s.button("Die");
+          await until(() => p.has('[aria-label="Pages"] button'), TIMEOUT_MS, "the pages");
+        });
+        if (die !== null)
+          await state("compare", async () => {
+            await s.button("Contents");
+            await s.button("Compare with…");
+            // a narrow window's menu rises from its foot: pressed once it stands
+            await sleep(400);
+            await p.press('[role="menu"] [role="menuitem"], [role="dialog"] button', basename(die));
+            await until(() => p.has('[aria-label="Files that differ"]'), TIMEOUT_MS, "what differs");
+          });
       }
     } catch (e) {
       missed.push(`${ctx.size}__${ctx.pointer}__${ctx.mode}: ${String(e.message ?? e).split("\n")[0]}`);

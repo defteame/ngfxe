@@ -399,6 +399,70 @@ pub fn pm_text(areas: &[PmArea], wrap: Option<usize>) -> Vec<u8> {
     s.into_bytes()
 }
 
+/// Where [`crowd`]'s one page is, and its sector.
+pub const CROWD_PAGE: u32 = 0x0101_0000;
+/// Its records.
+pub const CROWD_RECORDS: usize = 4095;
+
+/// A crafted flash image of 128 KiB: PMM tables whose page table names one page in it 500 times, and pages that lie over
+/// it, and a page full of empty live records no directory has. A reader that reads a page each time it is named holds some
+/// 500 times the flash, and more with what it says of each record.
+#[must_use]
+pub fn crowd() -> Vec<u8> {
+    let mut img = vec![0xFFu8; 0x2_0000];
+    let spec = TablesSpec {
+        devices: vec![DeviceSpec {
+            cat0: 2,
+            cat1: 253,
+            cat2: 255,
+            cat3: None,
+            class: 5,
+        }],
+        ..TablesSpec::one_device(20)
+    };
+    let t = lay_tables(&mut img, 0x1000, &spec);
+    // category 2 starts with the progression a table is known by, its pages outside this image; category 1 with pages of
+    // 8 KiB in the one page, from the last down; every other is the one page
+    let classes = t.desc_at + 12 * (spec.types.len() + 1);
+    for i in 0..t.pages.len() {
+        if (255..265).contains(&i) {
+            continue;
+        }
+        let (addr, class) = match i {
+            2..10 => (CROWD_PAGE + 0xE000 - 0x2000 * (i as u32 - 2), 0u8),
+            _ => (CROWD_PAGE, 3),
+        };
+        put(&mut img, t.table_at + 4 * i, &addr.to_be_bytes());
+        img[classes + i] = class;
+    }
+    let page = (CROWD_PAGE - BASE) as usize;
+    put(&mut img, page, &[0xF0, 0xF0, 0, 2, 0xFF, 0xFF, 0xFF, 0xCF, 0, 0, 0, 1]);
+    for r in 0..CROWD_RECORDS {
+        // live, of an id past the directory's
+        let rec = [
+            0xFF,
+            0x30,
+            0x7F,
+            0xFF,
+            (r >> 8) as u8,
+            r as u8,
+            0xFF,
+            0xFF,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16,
+        ];
+        put(&mut img, page + 12 + 16 * r, &rec);
+    }
+    put(&mut img, page + 0xFFFE, &[0xF0, 0xF0]);
+    img
+}
+
 #[cfg(test)]
 mod tests {
     use super::{PageSpec, RecSpec, TablesSpec, lay_tables, object, pm_text, store};

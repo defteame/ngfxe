@@ -52,8 +52,14 @@ function Item({ item, chosen }: { item: ItemView; chosen: Via | null }) {
             {item.title}
           </span>
           <span className="text-note text-muted-foreground tabular-nums">
-            {item.kind === "" ? "unsupported" : item.kind} ·{" "}
-            <span title={formatBytes(item.bytes)}>{formatSize(item.bytes)}</span>
+            {item.kind === "" ? "unsupported" : item.kind}
+            {/* a card written into Contacts sends no file */}
+            {item.bytes === 0 ? null : (
+              <>
+                {" · "}
+                <span title={formatBytes(item.bytes)}>{formatSize(item.bytes)}</span>
+              </>
+            )}
           </span>
         </div>
       </div>
@@ -82,7 +88,8 @@ function Item({ item, chosen }: { item: ItemView; chosen: Via | null }) {
           {otherWayWords(item, chosen)}
         </span>
       )}
-      {route && route.before.length > 0 && !done ? (
+      {/* the person's step; while the item waits for it, its state says it */}
+      {route && route.before.length > 0 && !done && item.stage.stage !== "waiting_link" ? (
         <span className="text-note text-warning">First, on the phone: {route.before.join("; ")}</span>
       ) : null}
       {item.stage.stage === "sending" && p !== null ? <Progress value={p} aria-label={`${item.title}: sent`} /> : null}

@@ -8,6 +8,7 @@ import { FLAGS_STORED } from "@ngfxe/core";
 import { DENSITY_KEY, HUE_KEY, LEGACY_HUE_KEY, LEGACY_MODE_KEY, MODE_KEY, UI_THEME_KEY } from "@ngfxe/ui-kit/theme";
 
 import { DSP_KEY } from "../core/dsp";
+import { FAMILY_KEY } from "../core/family";
 import { rememberedKey } from "../model/library/tryPhones";
 import { SATURATION_KEY, STRENGTH_KEY } from "../model/lights/stageLight";
 import { HOME_BEFORE, seenKey } from "../model/privacy/seen";
@@ -26,7 +27,6 @@ import {
   IMMERSIVE_KEY,
   INSPECTOR_KEY,
   MENU_KEY,
-  MENU_SECTION_KEY,
   SKIN_PANEL_KEYS,
   SKIN_PANEL_SIZE_KEYS,
 } from "./ui";
@@ -46,6 +46,7 @@ describe("the kept settings' keys", () => {
       DITHER_AMOUNT_KEY,
       DITHER_KIND_KEY,
       DSP_KEY,
+      FAMILY_KEY,
       FLAGS_STORED,
       HAPTICS_KEY,
       HOME_BEFORE,
@@ -55,7 +56,6 @@ describe("the kept settings' keys", () => {
       LEGACY_HUE_KEY,
       LEGACY_MODE_KEY,
       MENU_KEY,
-      MENU_SECTION_KEY,
       MODE_KEY,
       RAN_KEY,
       SATURATION_KEY,
@@ -77,6 +77,7 @@ describe("the kept settings' keys", () => {
       DITHER_AMOUNT_KEY: "ngfxe.dither.amount",
       DITHER_KIND_KEY: "ngfxe.dither.kind",
       DSP_KEY: "ngfxe.dsp",
+      FAMILY_KEY: "ngfxe.family",
       FLAGS_STORED: "ngfxe.flags",
       HAPTICS_KEY: "ngfxe.haptics",
       HOME_BEFORE: "ngfxe.home.models",
@@ -86,7 +87,6 @@ describe("the kept settings' keys", () => {
       LEGACY_HUE_KEY: "ngfxe.accent",
       LEGACY_MODE_KEY: "ngfxe.theme",
       MENU_KEY: "ngfxe.menu",
-      MENU_SECTION_KEY: "ngfxe.menu.section",
       MODE_KEY: "ngfxe.mode",
       RAN_KEY: "ngfxe.install.ran",
       SATURATION_KEY: "ngfxe.stage.saturation",

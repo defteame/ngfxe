@@ -81,3 +81,10 @@ pub fn parse(b: &[u8]) -> Header {
     }
     h
 }
+
+/// Whether `b` carries a little-endian header's two marks, in either state of the image (`ngfxe_fw_core::tiku::marked`):
+/// for a reader that tells these images from DCT-4's through this crate alone.
+#[must_use]
+pub fn marked(b: &[u8]) -> bool {
+    ngfxe_fw_core::tiku::marked(b)
+}

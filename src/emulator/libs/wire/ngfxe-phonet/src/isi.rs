@@ -54,6 +54,15 @@ pub const PC_HEADER: [u8; 3] = [0x00, 0x01, 0x00];
 /// The message id's offset in the body (an FBUS message's payload).
 pub const BODY_MSG_ID: usize = OFF_MSG_ID - HDR_BYTES;
 
+/// A PC's request: [`PC_HEADER`], the message id `msg`, then `body`.
+#[must_use]
+pub fn request(msg: u8, body: &[u8]) -> Vec<u8> {
+    let mut v = Vec::from(PC_HEADER);
+    v.push(msg);
+    v.extend_from_slice(body);
+    v
+}
+
 /// The length field of `msg` (at least [`HDR_BYTES`] long).
 #[inline]
 #[must_use]
@@ -139,6 +148,7 @@ mod tests {
     fn the_body_opens_with_the_pc_s_header() {
         assert_eq!((PC_HEADER, BODY_MSG_ID), ([0x00, 0x01, 0x00], 3));
         assert_eq!(BODY_MSG_ID, PC_HEADER.len());
+        assert_eq!(request(0x12, &[7, 8]), [0x00, 0x01, 0x00, 0x12, 7, 8]);
     }
 
     /// A record is its header, then its payload; a header written in place leaves the bytes past it as they were.

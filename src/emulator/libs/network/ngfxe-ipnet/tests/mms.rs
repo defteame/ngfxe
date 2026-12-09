@@ -6,9 +6,10 @@
 mod handset;
 
 use handset::{HZ, MS, read_answer, segments, split, tcp};
-use ngfxe_ipnet::mms::{self, Mmsc, Part, pdu};
+use ngfxe_ipnet::mms::{self, Mmsc, Part};
 use ngfxe_ipnet::wire::flag;
 use ngfxe_ipnet::{Network, PORT_PROXY, Services};
+use ngfxe_media::mms as pdu;
 
 fn net() -> Network {
     let mut n = Network::new(
@@ -90,7 +91,7 @@ fn a_picture_message_through_the_proxy_is_taken_whole() {
     let a = exchange(&mut n, 1030, &req);
     let (head, b) = split(&a);
     assert!(head.starts_with("HTTP/1.1 200 OK"), "{head}");
-    let c = pdu::read(&b).expect("an m-send-conf");
+    let c = pdu::read(&b, mms::PARTS_MAX).expect("an m-send-conf");
     assert_eq!((c.kind, c.tid.as_str()), (pdu::ty::SEND_CONF, "Tq"));
     let sent = n.mms_take_sent();
     assert_eq!(sent.len(), 1);
@@ -135,7 +136,7 @@ fn a_message_for_the_phone_is_fetched_through_the_proxy_and_saved_beside_the_net
         let a = exchange(x, 1031, get.as_bytes());
         let (head, b) = split(&a);
         assert!(head.contains("Content-Type: application/vnd.wap.mms-message"), "{head}");
-        let r = pdu::read(&b).unwrap();
+        let r = pdu::read(&b, mms::PARTS_MAX).unwrap();
         assert_eq!(
             (r.kind, r.from.as_str(), r.subject.as_str()),
             (pdu::ty::RETRIEVE_CONF, "+15551234", "Hi")

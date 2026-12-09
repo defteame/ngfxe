@@ -25,6 +25,12 @@ workspace = true
 # [C].
 [features]
 dsp-lle = ["ngfxe-emu-session/dsp-lle"]
+# The `tiku` family, in bring-up, in no default bundle: its products in the catalogue, so a TIKU package is identified
+# and its die made by its first boot (the NAND returned beside the NOR), and its node crate in the session that boots
+# the phone. `cargo xtask web` builds the
+# TIKU factory module (`ngfxe_web_factory_tiku`) with it and `dsp-lle`; the factory's worker loads that one for a TIKU
+# build alone.
+tiku = ["ngfxe-emu-session/tiku", "ngfxe-emu-factory/tiku"]
 
 # The factory and the session its stages run; no GUI crate, no PC; LLE mode only with `dsp-lle` (`cargo xtask web`
 # checks both modules' graphs).
@@ -35,6 +41,15 @@ ngfxe-app-factory = { workspace = true }
 # named here for `dsp-lle` alone
 ngfxe-emu-session = { workspace = true }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+# the installer and the factory's cache for tests/bringup.rs, and its loud skip
+ngfxe-testkit = { workspace = true }
+
+# the family being brought up: a person's package identified and built (with the installer, else a loud skip)
+[[test]]
+name = "bringup"
+required-features = ["tiku"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = { workspace = true }

@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
-// Key bindings by host: Ctrl+O, Ctrl+E, Ctrl+W, Ctrl+1/2/3, Ctrl+K and the tree's arrows. A browser keeps Ctrl+W from
-// the page, so *Close* is Alt+Shift+X there. The tree takes keys only while no text field, menu or dialog has the
-// keyboard (the emulator app's model/input/keyRoute.ts rule).
+// Key bindings by host: Ctrl+O, Ctrl+E, Ctrl+W, Ctrl+1 to Ctrl+6 (the views in their strip's order), Ctrl+K and the tree's
+// arrows. A browser keeps Ctrl+W from the page, so *Close* is Alt+Shift+X there. The tree takes keys only while no text
+// field, menu or dialog has the keyboard (the emulator app's model/input/keyRoute.ts rule).
 
 import type { NavKey } from "@ngfxe/fw-studio-client";
+
+import { TABS, type Tab } from "./tabs";
 
 /** What a key asks for. */
 type KeyAction =
   | { kind: "open" }
   | { kind: "export" }
   | { kind: "close" }
-  | { kind: "tab"; tab: "details" | "hex" | "die" }
+  | { kind: "tab"; tab: Tab }
   | { kind: "palette" }
   | { kind: "nav"; key: NavKey };
 
@@ -44,6 +46,8 @@ const NAV: Record<string, NavKey> = {
 export function keyAction(e: KeyLike, desktop: boolean, owned: boolean): KeyAction | null {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && !e.altKey && !e.shiftKey) {
+    const tab = TABS.find((_, i) => e.code === `Digit${i + 1}`);
+    if (tab) return { kind: "tab", tab };
     switch (e.code) {
       case "KeyO":
         return { kind: "open" };
@@ -53,12 +57,6 @@ export function keyAction(e: KeyLike, desktop: boolean, owned: boolean): KeyActi
         return { kind: "palette" };
       case "KeyW":
         return desktop ? { kind: "close" } : null;
-      case "Digit1":
-        return { kind: "tab", tab: "details" };
-      case "Digit2":
-        return { kind: "tab", tab: "hex" };
-      case "Digit3":
-        return { kind: "tab", tab: "die" };
       default:
         return null;
     }
@@ -70,10 +68,7 @@ export function keyAction(e: KeyLike, desktop: boolean, owned: boolean): KeyActi
 }
 
 /** The keys' names as menus show them, by host. */
-export function shortcutText(
-  action: "open" | "export" | "close" | "details" | "hex" | "die" | "palette",
-  desktop: boolean,
-): string {
+export function shortcutText(action: "open" | "export" | "close" | "palette" | Tab, desktop: boolean): string {
   switch (action) {
     case "open":
       return "Ctrl+O";
@@ -81,13 +76,9 @@ export function shortcutText(
       return "Ctrl+E";
     case "close":
       return desktop ? "Ctrl+W" : "Alt+Shift+X";
-    case "details":
-      return "Ctrl+1";
-    case "hex":
-      return "Ctrl+2";
-    case "die":
-      return "Ctrl+3";
     case "palette":
       return "Ctrl+K";
+    default:
+      return `Ctrl+${TABS.indexOf(action) + 1}`;
   }
 }

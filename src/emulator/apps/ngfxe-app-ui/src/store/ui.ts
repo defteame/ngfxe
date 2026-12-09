@@ -8,9 +8,9 @@
 // the stage as the panel, expanded or collapsed to its rail (kept, `panelOpen`), or as a sheet over the page on a
 // narrower window or a phone's (`sheetOpen`, for this page's life only: a phone's window never starts under it, and
 // opening it says nothing about the desktop's panel). `setMenu` shows the menu where it stands; the shell's own parts
-// say which (`setPanel`, `setSheet`). The open section is shared by both, and kept.
+// say which (`setPanel`, `setSheet`). The open section is shared by both; a phone powered on starts at Actions.
 
-import type { Core } from "../core/types";
+import type { Core, CoreInfo, Face } from "../core/types";
 import { lightOf, lightValue, SATURATION_KEY, STRENGTH_KEY, type StageLight } from "../model/lights/stageLight";
 import type { Prefs, SeenAt } from "../model/privacy/seen";
 import {
@@ -21,6 +21,7 @@ import {
   isDefaultDither,
   type Dither,
 } from "../model/screen/ditherSettings";
+import { runningFiles } from "./can";
 
 export type DialogName =
   | "sms"
@@ -44,46 +45,38 @@ export type DialogName =
   | "guide"
   | "notices";
 
-/** The running phone's menu's sections, top to bottom, at most one open (its header closes it): what is set first
- *  (Actions, Configuration, Keyboard, Snapshots), then what is read (Status, with the camera and the microphone; Logs).
- *  The seventh, last, is the developer's, in the menu only while the developer options are shown (`menuSections`). */
-export const MENU_SECTIONS = ["actions", "config", "keyboard", "snapshots", "status", "logs", "developer"] as const;
+/** The running phone's menu's sections, top to bottom, at most one open (its header closes it): what is done and set
+ *  first (Actions, the phone's own files where they can be read, Configuration, Keyboard, Snapshots), then what is read
+ *  (Status, with the camera and the microphone; Logs). The last is the developer's, in the menu only while the developer
+ *  options are shown (`menuSections`). */
+export const MENU_SECTIONS = [
+  "actions",
+  "files",
+  "config",
+  "keyboard",
+  "snapshots",
+  "status",
+  "logs",
+  "developer",
+] as const;
 export type MenuSection = (typeof MENU_SECTIONS)[number];
-/** Status's group of the camera and the microphone, which once was the Media section: a kept section `media` opens
- *  Status there, as does everything that opened Media. */
+/** Status's group of the camera and the microphone, which once was the Media section. */
 export const MEDIA_GROUP = "media";
 /** The developer's section: the menu's last, and only while *Show developer options* is on. */
 export const DEVELOPER_SECTION: MenuSection = "developer";
-const EVERYDAY_SECTIONS: readonly MenuSection[] = MENU_SECTIONS.filter((s) => s !== DEVELOPER_SECTION);
+/** The phone's own files: only for a phone whose files can be read (`./can.ts`'s `runningFiles`). */
+export const FILES_SECTION: MenuSection = "files";
 
 /** The sections the menu has (`../features/phone/menu/MenuPanel.tsx`'s headers, its rail's icons, the palette's
- *  commands): all of them while the developer options are shown, else all but the developer's, which then has no
- *  header, icon or command and cannot be open. */
-export function menuSections(developer: boolean): readonly MenuSection[] {
-  return developer ? MENU_SECTIONS : EVERYDAY_SECTIONS;
+ *  commands): the developer's only while the developer options are shown, the phone's files only where they can be read
+ *  (`files`); one the menu has not has no header, icon or command, and is not shown. */
+export function menuSections(developer: boolean, files = true): readonly MenuSection[] {
+  return MENU_SECTIONS.filter((s) => (developer || s !== DEVELOPER_SECTION) && (files || s !== FILES_SECTION));
 }
 
-/** What is kept where no section is open (all of them may be closed). */
-export const NO_SECTION = "none";
-
-/** A kept section read back: one of the menu's (`developer` only while the developer options are shown; an older
- *  inspector's tabs had the same names); the old Media section's, as Status at its camera and microphone (`groupOf`);
- *  none, where the person closed them all; else Actions, as for a fresh profile. */
-export function sectionOf(v: string | null, developer = false): MenuSection | null {
-  if (v === NO_SECTION) return null;
-  if (v === MEDIA_GROUP) return "status";
-  return (menuSections(developer) as readonly (string | null)[]).includes(v) ? (v as MenuSection) : "actions";
-}
-
-/** The group a kept section opens at: Status's camera and microphone for the old Media section; else its top. */
-export function groupOf(v: string | null): string | null {
-  return v === MEDIA_GROUP ? MEDIA_GROUP : null;
-}
-
-/** The keys the menu is kept under, per browser: its panel (`expanded` or `collapsed`), its section, and an older
- *  inspector's (`closed`: the rail), read where the panel's own is not kept. */
+/** The keys the menu's panel is kept under, per browser: its own (`expanded` or `collapsed`), and an older inspector's
+ *  (`closed`: the rail), read where the panel's own is not kept. */
 export const MENU_KEY = "ngfxe.menu";
-export const MENU_SECTION_KEY = "ngfxe.menu.section";
 export const INSPECTOR_KEY = "ngfxe.inspector";
 
 /** Whether the menu's panel starts expanded: as kept (`MENU_KEY`), else as an older inspector was kept
@@ -104,7 +97,7 @@ export interface MenuState {
   sheetOpen: boolean;
   /** Where the menu stands now (the shell's). */
   at: MenuAt;
-  /** The section open in it (none: all closed), kept. */
+  /** The section open in it (none: all closed): Actions when a phone is powered on, then as chosen, a restart too. */
   section: MenuSection | null;
   /** How many times a section was asked for (the menu moves the keyboard's focus to that section's header). */
   asked: number;
@@ -250,10 +243,11 @@ export interface UiSlice extends UiState {
   setBandingStrip(on: boolean): void;
 }
 
-/** What the UI slice reads of the rest of the state: whether a phone runs (an open dialog or palette takes the keyboard
- *  from it), and the privacy notice's note (Privacy's dialog shows its words). */
+/** What the UI slice reads of the rest of the state: the running phone (an open dialog or palette takes the keyboard
+ *  from it, and its files may be read or not), and the privacy notice's note (Privacy's dialog shows its words). */
 export interface UiNeeds {
-  readonly phone: object | null;
+  readonly info: CoreInfo | null;
+  readonly phone: { face: Pick<Face, "files"> } | null;
   notePrivacy(at: SeenAt): void;
 }
 
@@ -267,9 +261,9 @@ export function uiSlice(
   /** The menu shown or hidden at `where`, at a section the menu has (else as it was). */
   const show = (where: MenuAt, open: boolean, asked?: MenuSection, group?: string) => {
     const m = get().menu;
-    const section = asked !== undefined && menuSections(get().developer).includes(asked) ? asked : undefined;
+    const has = menuSections(get().developer, runningFiles(get()));
+    const section = asked !== undefined && has.includes(asked) ? asked : undefined;
     if (where === "panel") prefs.set(MENU_KEY, open ? "expanded" : "collapsed");
-    if (section !== undefined) prefs.set(MENU_SECTION_KEY, section);
     set({
       menu: {
         ...m,
@@ -286,9 +280,9 @@ export function uiSlice(
       panelOpen: menuOpenOf(prefs.get(MENU_KEY), prefs.get(INSPECTOR_KEY)),
       sheetOpen: false,
       at: "panel",
-      section: sectionOf(prefs.get(MENU_SECTION_KEY), developer),
+      section: "actions",
       asked: 0,
-      group: groupOf(prefs.get(MENU_SECTION_KEY)),
+      group: null,
     },
     palette: false,
     dialog: null,
@@ -330,10 +324,8 @@ export function uiSlice(
     toggleSection(section) {
       const m = get().menu;
       // a section the menu does not have (the developer's, its options hidden) is not opened
-      if (!menuSections(get().developer).includes(section)) return;
-      const next = m.section === section ? null : section;
-      prefs.set(MENU_SECTION_KEY, next ?? NO_SECTION);
-      set({ menu: { ...m, section: next, group: null } });
+      if (!menuSections(get().developer, runningFiles(get())).includes(section)) return;
+      set({ menu: { ...m, section: m.section === section ? null : section, group: null } });
     },
 
     setPalette(open) {
@@ -392,10 +384,8 @@ export function uiSlice(
       // its section goes with it: if open, it closes, leaving none open, and the menu moves nowhere. Switching the
       // options on opens nothing, and what is only for looking goes off with them (shown again, it starts off)
       const looks = on ? {} : { ditherExaggerated: false, bandingStrip: false };
-      if (!on && m.section === DEVELOPER_SECTION) {
-        prefs.set(MENU_SECTION_KEY, NO_SECTION);
-        set({ developer: on, menu: { ...m, section: null }, ...looks });
-      } else set({ developer: on, ...looks });
+      if (!on && m.section === DEVELOPER_SECTION) set({ developer: on, menu: { ...m, section: null }, ...looks });
+      else set({ developer: on, ...looks });
     },
 
     setDither(patch) {

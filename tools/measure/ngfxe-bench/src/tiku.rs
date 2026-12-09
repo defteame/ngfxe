@@ -100,7 +100,13 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     };
     let mut node_opts = TikuOptions::default();
     node_opts.run.quiet = true;
-    let n = TikuBuilder::build(&r, &opts, &node_opts, media, &Accel::default()).map_err(|e| e.to_string())?;
+    // no cell on the air (`--net off`), as before the node had a radio
+    let w = ngfxe_assembly::WorldOptions {
+        cell: None,
+        ..ngfxe_assembly::WorldOptions::default()
+    };
+    let net = ngfxe_assembly::world::tiku_network(&w, &node_opts, TIME_BASE.step_hz()).map_err(|e| e.to_string())?;
+    let n = TikuBuilder::build(&r, &opts, &node_opts, net, media, &Accel::default()).map_err(|e| e.to_string())?;
     let lle = n.dsp_agents().is_some();
     let mut m: Machine<TikuNode> =
         Machine::stepped(n, MachineConfig::stepped(TIME_BASE)).map_err(|e| format!("{e:?}"))?;

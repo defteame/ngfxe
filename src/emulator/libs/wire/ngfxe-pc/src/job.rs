@@ -7,7 +7,8 @@
 //! steps, progress and [`Outcome`] or [`JobError`].
 //!
 //! Each job is a new session, as each run of a tool is: an FBUS job resets the sequence counter; an IrDA job is a new
-//! station that discovers the phone again. The line's input is cleared when a job starts.
+//! station that discovers the phone again. The line's input is cleared when a job starts. However an FBUS job ends, its
+//! last frame leaves the phone ready for another tool ([`closing_frame`]).
 
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
@@ -20,6 +21,9 @@ use core::time::Duration;
 use serde::Serialize;
 
 use crate::fbus::decode::PhonebookEntry;
+use crate::fbus::files::{self, Deleted, FileRead, FileRef};
+use crate::fbus::link::closing_frame;
+use crate::fbus::personal::{self, List, PersonalRead};
 use crate::fbus::seq::{
     self, Conformance, Exchange, GammuIdentity, GnokiiIdentity, Script, ScriptResult, SmsRead, WriteResult,
 };
@@ -120,8 +124,27 @@ pub enum Job {
         /// Its payload.
         payload: Vec<u8>,
     },
+    /// The phone made ready for any tool, whatever the last one left behind.
+    Reset,
     /// Phonet requests on a gnokii session, such as an install plan's file-system put.
     Script(Script),
+    /// One of the phone's lists read whole: its contacts, messages, calendar or calls.
+    ReadPersonal {
+        /// The list.
+        list: List,
+        /// There is a SIM card in the phone: while the phone has not got to it, the job ends at once with
+        /// [`Outcome::CardNotReady`] and the list is asked for again.
+        wait: bool,
+    },
+    /// A file read whole, while it is the one that was chosen.
+    FsRead {
+        /// The file.
+        file: FileRef,
+        /// The most bytes taken.
+        limit: usize,
+    },
+    /// Files deleted, each only while it is the one that was chosen.
+    FsDelete(Vec<FileRef>),
     /// Finds the phone over infrared for up to `timeout`.
     Discover {
         /// How long to look.
@@ -165,7 +188,11 @@ impl Job {
             | Job::ReadSms
             | Job::Conformance
             | Job::Exchange { .. }
-            | Job::Script(_) => Transport::Fbus,
+            | Job::Reset
+            | Job::Script(_)
+            | Job::ReadPersonal { .. }
+            | Job::FsRead { .. }
+            | Job::FsDelete(_) => Transport::Fbus,
             Job::Discover { .. }
             | Job::ObexConnect { .. }
             | Job::ObexPush { .. }
@@ -190,7 +217,11 @@ impl Job {
             Job::ReadSms => String::from("read the Inbox"),
             Job::Conformance => String::from("the FBUS Level 0-1 probes"),
             Job::Exchange { typ, .. } => format!("a request of type {typ:02X}"),
+            Job::Reset => String::from("make the phone's cable ready for another tool"),
             Job::Script(s) => format!("{} request(s)", s.steps.len()),
+            Job::ReadPersonal { list, .. } => format!("read the phone's {}", list.name()),
+            Job::FsRead { file, .. } => format!("read {}", file.at),
+            Job::FsDelete(f) => format!("delete {} file(s)", f.len()),
             Job::Discover { .. } => String::from("find the phone over infrared"),
             Job::ObexConnect { .. } => String::from("open an OBEX session with the phone"),
             Job::ObexPush { name, data, .. } => format!("push '{name}' ({} bytes) over infrared", data.len()),
@@ -221,8 +252,18 @@ pub enum Outcome {
     Conformance(Conformance),
     /// One request's answer.
     Exchange(Exchange),
+    /// The phone is ready for any tool.
+    Reset,
     /// A script's answers.
     Script(ScriptResult),
+    /// One of the phone's lists.
+    Personal(PersonalRead),
+    /// The phone has not got to its SIM card yet, and the list was not read.
+    CardNotReady,
+    /// A file's bytes, or why not.
+    File(FileRead),
+    /// What became of files to be deleted.
+    Deleted(Deleted),
     /// The phone, found.
     Discovered(Discovery),
     /// An OBEX session, opened and closed.
@@ -303,6 +344,15 @@ pub enum Update {
         /// Bytes taken.
         done: u64,
         /// The content's size.
+        total: u64,
+    },
+    /// The entries read, or the files dealt with, so far.
+    Counted {
+        /// The job.
+        id: JobId,
+        /// How many.
+        done: u64,
+        /// Of how many.
         total: u64,
     },
     /// Done: what it found, or why it failed.
@@ -448,6 +498,7 @@ impl Pc {
     /// Stops the running job and the queued ones, each finished with `why` ([`JobError::Stopped`]); pending input and
     /// output are dropped.
     pub fn stop_all(&mut self, why: &str) {
+        let talking = self.running.is_some();
         if let Some((id, _)) = self.running.take() {
             self.updates.push(Update::Finished {
                 id,
@@ -462,10 +513,19 @@ impl Pc {
         }
         let _ = self.io.output();
         self.io.clear_input();
+        self.close_session(talking);
+    }
+
+    /// An FBUS session that has begun (`talking`) ends with its closing frame.
+    fn close_session(&mut self, talking: bool) {
+        if talking && self.transport == Transport::Fbus {
+            self.io.send(&closing_frame());
+        }
     }
 
     /// Stops the running job with `why`; the queued ones stay and the next starts at the next poll.
     pub fn stop_running(&mut self, why: &str) {
+        let talking = self.running.is_some();
         if let Some((id, _)) = self.running.take() {
             self.updates.push(Update::Finished {
                 id,
@@ -474,6 +534,20 @@ impl Pc {
         }
         let _ = self.io.output();
         self.io.clear_input();
+        self.close_session(talking);
+    }
+
+    /// Stops the job `id` with `why`, whether it runs or waits for its turn; one that ended stays as it ended.
+    pub fn stop(&mut self, id: JobId, why: &str) {
+        if self.running() == Some(id) {
+            self.stop_running(why);
+        } else if let Some(k) = self.queue.iter().position(|(i, _)| *i == id) {
+            self.queue.remove(k);
+            self.updates.push(Update::Finished {
+                id,
+                result: Err(JobError::Stopped(String::from(why))),
+            });
+        }
     }
 
     /// Everything that happened since the last call, in order.
@@ -504,9 +578,13 @@ impl Pc {
             if let Some((done, total)) = self.io.take_progress() {
                 self.updates.push(Update::Progress { id, done, total });
             }
+            if let Some((done, total)) = self.io.take_counted() {
+                self.updates.push(Update::Counted { id, done, total });
+            }
             match done {
                 Some(result) => {
                     self.running = None;
+                    self.close_session(true);
                     self.updates.push(Update::Finished { id, result });
                 }
                 None => return,
@@ -568,11 +646,39 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
                 .map(Outcome::Exchange)
                 .map_err(JobError::Fbus)
         }),
+        Job::Reset => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            seq::reset(&mut l)
+                .await
+                .map(|()| Outcome::Reset)
+                .map_err(JobError::Fbus)
+        }),
         Job::Script(s) => Box::pin(async move {
             let mut l = Link::new(io, Dialect::Gnokii);
             seq::script(&mut l, &s)
                 .await
                 .map(Outcome::Script)
+                .map_err(JobError::Fbus)
+        }),
+        Job::ReadPersonal { list, wait } => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            personal::read(&mut l, list, wait)
+                .await
+                .map(|r| r.map_or(Outcome::CardNotReady, Outcome::Personal))
+                .map_err(JobError::Fbus)
+        }),
+        Job::FsRead { file, limit } => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            files::read(&mut l, &file, limit)
+                .await
+                .map(Outcome::File)
+                .map_err(JobError::Fbus)
+        }),
+        Job::FsDelete(list) => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            files::delete(&mut l, &list)
+                .await
+                .map(Outcome::Deleted)
                 .map_err(JobError::Fbus)
         }),
         Job::Discover { timeout } => Box::pin(async move {

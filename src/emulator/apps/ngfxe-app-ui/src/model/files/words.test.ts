@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: MPL-2.0
+import { describe, expect, it } from "vitest";
+
+import type { FilesView, PhoneApp } from "../../core/types";
+import type { Listed } from "./apps";
+import { ALL_FILES } from "./listing";
+import {
+  alarmWords,
+  appFacts,
+  countAt,
+  deletedKept,
+  deletedKinds,
+  deleteWords,
+  eventWhen,
+  lastReadWords,
+  listedWords,
+  listingWords,
+  messagesWords,
+  momentWords,
+  phoneDate,
+  readingWords,
+  repeatWords,
+  saveAllWords,
+  savedGoes,
+  saveSomeWords,
+  saveWords,
+  savingWords,
+  shortOf,
+  exportShort,
+  timeLeft,
+  undeletable,
+  waitingWords,
+} from "./words";
+
+const AT = new Date(2026, 11, 7, 10, 42, 31).getTime();
+const view = (v: Partial<FilesView>): FilesView => ({
+  key: "",
+  state: "ready",
+  source: "kept",
+  prebuilt: true,
+  files: [],
+  at: AT,
+  ...v,
+});
+
+describe("when the files were read", () => {
+  it("is to the second beside a running phone, with its day where not today", () => {
+    expect(momentWords(AT, AT, true)).toBe("10:42:31");
+    expect(momentWords(AT, AT + 60_000, false)).toBe("10:42");
+    expect(momentWords(AT, new Date(2026, 11, 9).getTime(), false)).toBe("7 Dec 10:42");
+    expect(momentWords(AT, new Date(2027, 0, 1).getTime(), false)).toBe("7 Dec 2026 10:42");
+  });
+
+  it("stands under Refresh: a running phone's last reading, a stopped one's last keep", () => {
+    const now = AT + 1000;
+    expect(listedWords(view({}), now, true)).toBe("Last read 10:42:31");
+    expect(listedWords(view({ source: "session" }), now, true)).toBe("Last read 10:42:31");
+    expect(listedWords(view({}), now, false)).toBe("Last kept 10:42");
+    expect([listedWords(null, now, true), listedWords(view({ state: "reading" }), now, true)]).toEqual([null, null]);
+    expect(lastReadWords(AT, now, false)).toBe("Last read 10:42");
+  });
+
+  it("is said where the files are not simply the phone's as they are", () => {
+    expect([listingWords(view({})), listingWords(view({ source: "session" }))]).toEqual([null, null]);
+    expect(listingWords(view({ source: "other_tab" }))).toMatch(/^It runs in another tab/);
+    expect(listingWords(view({ source: "image" }))).toMatch(/^The phone has not run yet/);
+    expect(listingWords(view({ state: "after_snapshot" }))).toBe("The phone went back to a snapshot. Reading again…");
+    expect(listingWords(view({ state: "after_restart" }))).toBe("The phone restarted. Reading again…");
+    expect(listingWords(null)).toBe("Reading…");
+  });
+});
+
+describe("an action's words", () => {
+  it("end in … where the host asks where first", () => {
+    expect([saveWords(false, false), saveWords(true, false), saveWords(false, true)]).toEqual([
+      "Save",
+      "Save again",
+      "Save…",
+    ]);
+    const photos = { at: "group", group: "photos" } as const;
+    const apps = { at: "group", group: "apps" } as const;
+    expect([saveSomeWords(photos, 1, false), saveSomeWords(photos, 3, true)]).toEqual(["Save 1 file", "Save 3 files…"]);
+    expect([saveSomeWords(apps, 1, false), countAt(apps, 3), countAt(ALL_FILES, 3)]).toEqual([
+      "Save 1 app",
+      "3 apps",
+      "3 files",
+    ]);
+    expect([saveAllWords(false), saveAllWords(true)]).toEqual(["Save all", "Save all…"]);
+  });
+
+  it("say how far a save has come, and what it waits for", () => {
+    expect(savingWords({ done: 11, of: 46 })).toBe("Saving 12 of 46 files");
+    expect(savingWords({ done: 46, of: 46 })).toBe("Saving 46 of 46 files");
+    expect(waitingWords([])).toBeNull();
+    expect(waitingWords(["Image012.jpg"])).toBe("Image012.jpg is being written. It is saved at the next keep.");
+  });
+});
+
+it("a delete asks by the names of a few files or by how many of each kind, and says what is left", () => {
+  const f = (name: string | null, group: "photos" | "sounds" | "apps" = "photos", kind: "jpeg" | "3gp" = "jpeg") => ({
+    ...(name === null ? {} : { name }),
+    kind,
+    group,
+  });
+  expect(deleteWords([f("Image001.jpg")])).toBe("Delete Image001.jpg from the phone?");
+  expect(deleteWords([f("a"), f(null)])).toBe("Delete a and a file without a name from the phone?");
+  const three = [f("a"), f("b"), f("c", "sounds")];
+  expect([deleteWords(three), deletedKinds(three)]).toEqual(["Delete a, b and c from the phone?", null]);
+  const photos = [f("a"), f("b"), f("c"), f("d")];
+  expect([deleteWords(photos), deletedKinds(photos)]).toEqual(["Delete 4 photos from the phone?", null]);
+  const mixed = [...photos, f("e", "photos", "3gp"), f("g", "sounds"), f("h", "apps"), f("i", "apps")];
+  expect([deleteWords(mixed), deletedKinds(mixed)]).toEqual([
+    "Delete 8 files from the phone?",
+    "4 photos, 1 video, 1 sound and 2 apps and games.",
+  ]);
+  expect([deletedKept(1), deletedKept(2)]).toEqual([
+    "Snapshots taken before keep it, and it can still be recovered from the phone's memory.",
+    "Snapshots taken before keep them, and they can still be recovered from the phone's memory.",
+  ]);
+  const left: Listed = { ...f("a"), id: "a", kind_by: "magic", size: 1, marks: [], folder: [], crc: 1 };
+  expect([undeletable([]), savedGoes([left])]).toEqual([null, null]);
+  expect(undeletable([left, left])).toMatch(/^2 files can't be deleted/);
+});
+
+it("an app goes with what it saved, and one that can't be deleted says so", () => {
+  const app = (kind?: PhoneApp["kind"]): Listed => ({
+    id: "a",
+    name: "Chess",
+    kind: "jar",
+    kind_by: "magic",
+    group: "apps",
+    folder: [],
+    size: 2048,
+    marks: [],
+    crc: 1,
+    app: {
+      id: "a",
+      name: "Chess",
+      vendor: "Anna",
+      files: ["a"],
+      size: 2048,
+      marks: [],
+      crc: 1,
+      ...(kind === undefined ? {} : { kind }),
+    },
+  });
+  expect([savedGoes([app("game")]), savedGoes([app("app")]), savedGoes([app("app"), app("game")])]).toEqual([
+    "What it saved goes too, scores for example.",
+    "What it saved goes too.",
+    "What they saved goes too, scores for example.",
+  ]);
+  expect([undeletable([app()]), undeletable([app(), app()])]).toEqual([
+    "One app can't be deleted here.",
+    "2 apps can't be deleted here.",
+  ]);
+  const { app: chess } = app();
+  if (chess === undefined) throw new Error("no app");
+  expect(appFacts({ ...chess, version: "2.3" }, (n) => `${String(n)} B`)).toEqual(["Anna", "2.3", "2048 B"]);
+});
+
+describe("a read of personal data", () => {
+  const row = { list: "messages", state: "reading", done: 120, total: 340 } as const;
+
+  it("says how far it is and, once there is a pace to go by, how long it still takes", () => {
+    expect(readingWords({ ...row, total: 0 }, [])).toBe("Reading messages…");
+    // the templates are read with the messages: they are not counted as those
+    expect(readingWords(row, [{ at: 0, done: 120 }])).toBe("120 of 340");
+    expect(readingWords({ ...row, list: "contacts" }, [])).toBe("120 of 340 contacts");
+    expect([messagesWords(1, 20), messagesWords(0, 1), messagesWords(0, 0)]).toEqual([
+      "1 message · 20 templates",
+      "1 template",
+      null,
+    ]);
+    const pace = [
+      { at: 0, done: 110 },
+      { at: 10_000, done: 120 },
+    ];
+    expect(readingWords(row, pace)).toBe("120 of 340 · about 4 min left");
+    expect(timeLeft(pace, 150)).toBe("under a minute left");
+    expect(timeLeft([pace[0] ?? { at: 0, done: 0 }, { at: 2000, done: 119 }], 340)).toBeNull();
+    expect(readingWords({ ...row, state: "waiting", why: "The phone is still starting." }, [])).toBe(
+      "The phone is still starting.",
+    );
+  });
+
+  it("says what it missed", () => {
+    expect(shortOf({ lost: 0 })).toEqual([]);
+    expect(shortOf({ no_sim: "pin", lost: 1 })).toEqual([
+      "The SIM card's PIN has not been given. This is what the phone itself keeps.",
+      "1 entry could not be read.",
+    ]);
+    // one reason, never two
+    expect(shortOf({ no_sim: "out", lost: 0 })[0]).not.toContain("PIN");
+    expect(exportShort({ no_sim: "unread", lost: 2 })).toEqual([
+      "The SIM card could not be read, so what the card keeps is not in the export.",
+      "2 entries could not be read.",
+    ]);
+  });
+});
+
+it("a calendar entry says when, how often and when the phone calls", () => {
+  const day = (start: string, end: string | null, kind: "meeting" | "memo" | "birthday") =>
+    eventWhen({ kind, start, end });
+  expect(day("2004-12-08T10:00:00", "2004-12-08T11:30:00", "meeting")).toBe("8 Dec 2004 10:00 – 11:30");
+  expect(day("2004-12-08T22:00:00", "2004-12-09T01:00:00", "meeting")).toBe("8 Dec 2004 22:00 – 9 Dec 2004 01:00");
+  expect(day("2004-12-11T00:00:00", "2004-12-12T00:00:00", "memo")).toBe("11 Dec 2004 – 12 Dec 2004");
+  expect(day("2004-12-14T00:00:00", "2004-12-14T00:00:00", "birthday")).toBe("14 Dec 2004");
+  expect([phoneDate(null), phoneDate("2004-12-14T08:05:00")]).toEqual(["", "14 Dec 2004 08:05"]);
+  const every = (repeat: { hours: number } | "monthly" | "yearly" | null) => repeatWords({ kind: "memo", repeat });
+  expect([24, 168, 336, 72, 36].map((hours) => every({ hours }))).toEqual([
+    "Every day",
+    "Every week",
+    "Every two weeks",
+    "Every 3 days",
+    "Every 36 hours",
+  ]);
+  expect([every("monthly"), every(null), repeatWords({ kind: "birthday", repeat: "yearly" })]).toEqual([
+    "Every month",
+    null,
+    null,
+  ]);
+  expect([null, 0, 15, 120, 1440].map(alarmWords)).toEqual([
+    null,
+    "Alarm",
+    "Alarm 15 min before",
+    "Alarm 2 h before",
+    "Alarm 1 day before",
+  ]);
+});

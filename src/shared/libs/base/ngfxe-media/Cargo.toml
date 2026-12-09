@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-media"
+description = "What phones' files are and how they are named: kinds from bytes, whether a file is whole, safe names, decoders' limits"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# derives for the protocols that carry a kind (`Kind`, `By`)
+serde = ["dep:serde"]
+# TypeScript declarations of the same types, for the protocols' generators; off in every shipped build
+ts = ["serde", "dep:ts-rs"]
+
+[dependencies]
+# fixed-offset reads of the formats' headers
+ngfxe-bytes = { workspace = true }
+# an exported calendar entry's id, the same at each export
+ngfxe-digest = { workspace = true }
+# an archive's directory: a JAR, a theme or a plain ZIP, and whether it is whole
+ngfxe-zip = { workspace = true }
+serde = { workspace = true, optional = true }
+ts-rs = { workspace = true, optional = true }

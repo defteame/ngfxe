@@ -32,6 +32,8 @@ mod keeper;
 mod keeper_wait;
 pub mod kept;
 pub mod probe;
+#[cfg(any(target_arch = "wasm32", feature = "native", test))]
+mod refusals;
 pub mod switches;
 mod xlat;
 

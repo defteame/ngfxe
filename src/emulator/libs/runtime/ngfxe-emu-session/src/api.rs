@@ -84,6 +84,9 @@ pub struct Finish {
     pub media: Vec<(MediaSlot, MediaHandle)>,
     /// The RTC to keep (`--rtc`).
     pub rtc: Option<RtcState>,
+    /// What is on the SIM card ([`Session::sim_card`](crate::Session::sim_card)), where that is not what a new card
+    /// holds.
+    pub sim: Option<Vec<u8>>,
     /// The report.
     pub report: Report,
     /// The exit.
@@ -99,6 +102,7 @@ impl core::fmt::Debug for Finish {
         f.debug_struct("Finish")
             .field("media", &media)
             .field("rtc", &self.rtc)
+            .field("sim", &self.sim.as_ref().map(Vec::len))
             .field("report", &self.report)
             .field("exit", &self.exit)
             .field("broken", &self.broken)

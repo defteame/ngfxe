@@ -8,7 +8,10 @@ use std::path::Path;
 
 use anyhow::Result;
 
-use super::modules::{FACTORY_LLE_FEATURES, LLE_FEATURES, MODULES, STUDIO_ENGINE_FEATURES, STUDIO_FEATURES};
+use super::modules::{
+    FACTORY_LLE_FEATURES, FACTORY_TIKU_FEATURES, LLE_FEATURES, MODULES, STUDIO_ENGINE_FEATURES, STUDIO_FEATURES,
+    TIKU_FEATURES,
+};
 use crate::util::policy;
 use crate::util::process::cargo_capture;
 
@@ -86,6 +89,20 @@ const NAMES_FEATURE: &str = "schema-names";
 const PC_CRATES: &[&str] = &["ngfxe-pc"];
 /// The feature that hosts the virtual PC (`ngfxe-hostlink`'s far end in process): natively only.
 const PC_FEATURE: &str = "virtual-pc";
+/// The TIKU family's node crate: in the TIKU modules alone, so a UPP visitor downloads none of it.
+const TIKU_CRATES: &[&str] = &["ngfxe-node-tiku"];
+
+/// What is wrong with a module's graph by the TIKU family, `None` when nothing is: its node crate in the TIKU modules
+/// (`tiku`), in no other.
+fn family_wrong(names: &[&str], tiku: bool) -> Option<&'static str> {
+    let has = TIKU_CRATES.iter().all(|c| names.contains(c));
+    let any = TIKU_CRATES.iter().any(|c| names.contains(c));
+    match (tiku, has, any) {
+        (true, false, _) => Some("FAILED: the TIKU module lacks the family's node crate"),
+        (false, _, true) => Some("FAILED: the TIKU family's node crate is the TIKU modules' alone"),
+        _ => None,
+    }
+}
 
 /// The scopes the graph checks hold in code, for `check-scopes`: the crates the checks name and the modules'
 /// packages, then the features.
@@ -94,6 +111,7 @@ pub(crate) fn scopes() -> (Vec<&'static str>, Vec<&'static str>) {
         .iter()
         .chain(LLE_FEATURED)
         .chain(PC_CRATES)
+        .chain(TIKU_CRATES)
         .chain(NOT_IN_PC)
         .copied()
         .chain(MODULES.iter().map(|m| m.module.package))
@@ -149,6 +167,11 @@ fn core_graph_wrong(names: &[&str], left_out: &[String], lle: bool) -> Option<&'
         return Some(
             "FAILED: the built-in sounds' decoder is the sounds module's: the machine modules take their sounds \
              decoded",
+        );
+    }
+    if names.iter().any(|n| reads_files(n)) {
+        return Some(
+            "FAILED: a phone's files are read in the files module's worker: the machine modules hand it the flash",
         );
     }
     if !names.contains(&"ngfxe-emu-session") {
@@ -211,9 +234,20 @@ fn factory_graph_wrong(names: &[&str], left_out: &[String], lle: bool) -> Option
 /// Every module's graph checked.
 pub(super) fn check_graphs(root: &Path) -> Result<bool> {
     let mut cores_ok = true;
-    for (features, lle, what) in [
-        (&[][..], false, "the core's graph (ngfxe-app-driver)"),
-        (LLE_FEATURES, true, "the LLE module's graph (ngfxe-app-driver, dsp-lle)"),
+    for (features, lle, tiku, what) in [
+        (&[][..], false, false, "the core's graph (ngfxe-app-driver)"),
+        (
+            LLE_FEATURES,
+            true,
+            false,
+            "the LLE module's graph (ngfxe-app-driver, dsp-lle)",
+        ),
+        (
+            TIKU_FEATURES,
+            true,
+            true,
+            "the TIKU machine module's graph (ngfxe-app-driver, tiku, dsp-lle)",
+        ),
     ] {
         let graph = wasm_graph(root, "ngfxe-app-driver", features)?;
         let names: Vec<&str> = {
@@ -223,7 +257,7 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
         };
         let egui: Vec<&str> = names.iter().copied().filter(|n| GUI_STACK.contains(n)).collect();
         let left_out = left_out_found(&graph);
-        let wrong = core_graph_wrong(&names, &left_out, lle);
+        let wrong = core_graph_wrong(&names, &left_out, lle).or_else(|| family_wrong(&names, tiku));
         cores_ok &= wrong.is_none();
         let held: Vec<&str> = left_out
             .iter()
@@ -243,10 +277,10 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
                 (true, true) => "LLE mode, no field names nor virtual PC".to_owned(),
                 (_, false) => format!("in it, which the module leaves out: {}", held.join(", ")),
             },
-            wrong.unwrap_or(if lle {
-                "ok: LLE mode in the LLE module alone"
-            } else {
-                "ok: the machine module every visitor loads"
+            wrong.unwrap_or(match (lle, tiku) {
+                (_, true) => "ok: the TIKU family's node crate in the TIKU module alone",
+                (true, false) => "ok: LLE mode in the LLE module alone",
+                (false, false) => "ok: the machine module every visitor loads",
             })
         );
     }
@@ -255,7 +289,11 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
     let pc_graph = wasm_graph(root, "ngfxe-web-pc", &[])?;
     let pc_names: Vec<&str> = pc_graph.iter().map(|(n, _)| n.as_str()).collect();
     let pc_egui: Vec<&str> = pc_names.iter().copied().filter(|n| GUI_STACK.contains(n)).collect();
-    let machine_in: Vec<&str> = pc_names.iter().copied().filter(|n| NOT_IN_PC.contains(n)).collect();
+    let machine_in: Vec<&str> = pc_names
+        .iter()
+        .copied()
+        .filter(|n| NOT_IN_PC.contains(n) || reads_files(n))
+        .collect();
     let pc_ok = pc_egui.is_empty() && machine_in.is_empty() && pc_names.contains(&"ngfxe-pc");
     println!(
         "web: the PC module's graph (ngfxe-web-pc): {} crates, the PC's engines in it, {} ({})",
@@ -279,12 +317,19 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
     // the factory's own module: the factory and the session its stages run — no GUI crate, no PC, no
     // LLE; and its LLE module: the same with LLE mode, the DSP's code interpreted
     let mut factory_ok = true;
-    for (features, lle, what) in [
-        (&[][..], false, "the factory module's graph (ngfxe-web-factory)"),
+    for (features, lle, tiku, what) in [
+        (&[][..], false, false, "the factory module's graph (ngfxe-web-factory)"),
         (
             FACTORY_LLE_FEATURES,
             true,
+            false,
             "the factory's LLE module's graph (ngfxe-web-factory, dsp-lle)",
+        ),
+        (
+            FACTORY_TIKU_FEATURES,
+            true,
+            true,
+            "the TIKU factory module's graph (ngfxe-web-factory, tiku, dsp-lle)",
         ),
     ] {
         let graph = wasm_graph(root, "ngfxe-web-factory", features)?;
@@ -292,7 +337,7 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
         names.dedup();
         let egui: Vec<&str> = names.iter().copied().filter(|n| GUI_STACK.contains(n)).collect();
         let left_out = left_out_found(&graph);
-        let wrong = factory_graph_wrong(&names, &left_out, lle);
+        let wrong = factory_graph_wrong(&names, &left_out, lle).or_else(|| family_wrong(&names, tiku));
         factory_ok &= wrong.is_none();
         let held: Vec<&str> = left_out
             .iter()
@@ -309,17 +354,19 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
                     "LLE mode (the DSP's code interpreted), no GUI crate, field names nor virtual PC".to_owned(),
                 (_, false) => format!("in it, which it leaves out: {}", held.join(", ")),
             },
-            wrong.unwrap_or(if lle {
-                "ok: the DSP's code interpreted"
-            } else {
-                "ok: no LLE mode"
+            wrong.unwrap_or(match (lle, tiku) {
+                (_, true) => "ok: the DSP's code interpreted, the TIKU family's node crate in it alone",
+                (true, false) => "ok: the DSP's code interpreted",
+                (false, false) => "ok: no LLE mode",
             })
         );
     }
     let sounds_ok = check_sounds_graph(root)?;
+    let files_ok = check_files_graph(root)?;
+    let preview_ok = check_preview_graph(root)?;
     let studio_ok = check_studio_graphs(root)?;
     let _ = std::io::stdout().flush();
-    Ok(cores_ok && pc_ok && factory_ok && sounds_ok && studio_ok)
+    Ok(cores_ok && pc_ok && factory_ok && sounds_ok && files_ok && preview_ok && studio_ok)
 }
 
 /// The decoder of the built-in sounds: the sounds module's alone — the machine modules' sounds come from the worker's
@@ -356,7 +403,99 @@ fn check_sounds_graph(root: &Path) -> Result<bool> {
     Ok(ok)
 }
 
-/// The firmware studio's modules: the core links, of the workspace, the protocol alone (it never parses firmware); the
+/// Whether `crate_name` is a reader of a phone's files: the files module's (and the firmware studio's engine's) alone.
+fn reads_files(crate_name: &str) -> bool {
+    matches!(crate_name, "ngfxe-app-files" | "ngfxe-fw-media") || crate_name.starts_with("ngfxe-fmt-")
+}
+
+/// What reads a store's older copies and deleted files: the firmware studio's alone.
+const ANALYSIS_FEATURE: &str = "analysis";
+
+/// The files module: the readers and the apps' policy over them, no session, machine or GUI crate, and nothing that
+/// reads deleted files.
+fn check_files_graph(root: &Path) -> Result<bool> {
+    let graph = wasm_graph(root, "ngfxe-web-files", &[])?;
+    let mut names: Vec<&str> = graph.iter().map(|(n, _)| n.as_str()).collect();
+    names.dedup();
+    let wrong: Vec<&str> = names
+        .iter()
+        .copied()
+        .filter(|n| GUI_STACK.contains(n) || NOT_IN_PC.contains(n))
+        .collect();
+    let deleted = graph
+        .iter()
+        .any(|(n, fs)| n == "ngfxe-fw-media" && fs.iter().any(|f| f == ANALYSIS_FEATURE));
+    let whole = names.contains(&"ngfxe-app-files");
+    let ok = wrong.is_empty() && whole && !deleted;
+    println!(
+        "web: the files module's graph (ngfxe-web-files): {} crates, the readers of a phone's files in it, {} ({})",
+        names.len(),
+        if wrong.is_empty() {
+            "no session, machine nor GUI crate".to_owned()
+        } else {
+            format!("in it, which it leaves out: {}", wrong.join(", "))
+        },
+        if ok {
+            "ok"
+        } else if deleted {
+            "FAILED: deleted files are the firmware studio's alone"
+        } else if !whole {
+            "FAILED: the readers are not in the files module's graph"
+        } else {
+            "FAILED: the files module holds the readers alone: the machine is the core's module's"
+        }
+    );
+    Ok(ok)
+}
+
+/// The preview module: the picture decoders over base crates alone (both products' pages have it), so of the workspace
+/// nothing else is in its graph.
+fn check_preview_graph(root: &Path) -> Result<bool> {
+    const OURS: [&str; 6] = [
+        "ngfxe-web-preview",
+        "ngfxe-media-image",
+        "ngfxe-media",
+        "ngfxe-zip",
+        "ngfxe-digest",
+        "ngfxe-bytes",
+    ];
+    let graph = wasm_graph(root, "ngfxe-web-preview", &[])?;
+    let mut names: Vec<&str> = graph.iter().map(|(n, _)| n.as_str()).collect();
+    names.dedup();
+    let wrong: Vec<&str> = names
+        .iter()
+        .copied()
+        .filter(|n| n.starts_with("ngfxe-") && !OURS.contains(n))
+        .collect();
+    let ok = wrong.is_empty() && names.contains(&"ngfxe-media-image");
+    println!(
+        "web: the preview module's graph (ngfxe-web-preview): {} crates, the picture decoders in it, {} ({})",
+        names.len(),
+        if wrong.is_empty() {
+            "base crates alone".to_owned()
+        } else {
+            format!("in it, which it leaves out: {}", wrong.join(", "))
+        },
+        if ok {
+            "ok"
+        } else {
+            "FAILED: the preview module holds the decoders over base crates, for every product's pages"
+        }
+    );
+    Ok(ok)
+}
+
+/// What the firmware studio's core links of the workspace: the protocol, and the kinds of a phone's files it names with what
+/// that crate rests on.
+const STUDIO_CORE: &[&str] = &[
+    "ngfxe-fw-proto",
+    "ngfxe-media",
+    "ngfxe-bytes",
+    "ngfxe-digest",
+    "ngfxe-zip",
+];
+
+/// The firmware studio's modules: the core links the protocol and no reader ([`STUDIO_CORE`]: it never parses firmware); the
 /// engine links the tools track and the layers the tools-track rule allows; neither links a GUI crate.
 fn check_studio_graphs(root: &Path) -> Result<bool> {
     let pol = policy::load(root)?;
@@ -396,7 +535,7 @@ fn check_studio_graphs(root: &Path) -> Result<bool> {
         let wrong: Vec<&str> = if engine {
             ours.iter().copied().filter(|n| !allowed(n)).collect()
         } else {
-            ours.iter().copied().filter(|n| *n != "ngfxe-fw-proto").collect()
+            ours.iter().copied().filter(|n| !STUDIO_CORE.contains(n)).collect()
         };
         let good = gui.is_empty() && wrong.is_empty() && (engine || ours.contains(&"ngfxe-fw-proto"));
         ok &= good;
@@ -656,6 +795,22 @@ mod tests {
         assert!(
             wrong(&of(&[factory, session, "egui v0.33.0|default"]), true).is_some(),
             "egui"
+        );
+    }
+
+    #[test]
+    fn the_tiku_node_crate_is_the_tiku_modules_alone() {
+        let upp = ["ngfxe-emu-session", "ngfxe-node-upp"];
+        let both = ["ngfxe-emu-session", "ngfxe-node-upp", "ngfxe-node-tiku"];
+        assert_eq!(family_wrong(&upp, false), None, "today's modules as they must be");
+        assert_eq!(family_wrong(&both, true), None, "the TIKU modules as they must be");
+        assert!(
+            family_wrong(&both, false).is_some_and(|w| w.contains("alone")),
+            "in a UPP module"
+        );
+        assert!(
+            family_wrong(&upp, true).is_some_and(|w| w.contains("lacks")),
+            "missing from its module"
         );
     }
 }

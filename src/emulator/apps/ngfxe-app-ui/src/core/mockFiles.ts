@@ -1,0 +1,690 @@
+// SPDX-License-Identifier: MPL-2.0
+// The demo phone's own files: a made-up phone memory listed, read and saved as the core does it, so *Phone content* and
+// *Export all content…* run on the demo core. Its names are the hard ones a list must show: a hundred characters, other
+// scripts. `phonefiles=…` gives a listing in another state, `save=held` a save that stops half way, `host=desktop` a
+// host that asks where a save goes.
+
+import type { FileKind } from "@ngfxe/preview";
+
+import { clipArt, houseBmp, iconPng, photo, ringWbmp, sunGif } from "./mockPictures";
+import { storedZip } from "./mockZip";
+import type {
+  CoreEvents,
+  FilesDeleted,
+  FilesExport,
+  FileFrom,
+  FileGroup,
+  FilesSaved,
+  FilesView,
+  MultimediaMessage,
+  PersonalData,
+  PhoneApp,
+  PhoneFile,
+} from "./types";
+
+/** A mark as the core lists it. */
+type FileMark = PhoneFile["marks"][number];
+
+/** The states a listing may be asked in:
+ *  - `empty`: the phone holds no file; `own`: nothing of its own, only what came with it;
+ *  - `unknown`: what came with it can't be told apart;
+ *  - `reading`: never read; `failed`: it cannot be read;
+ *  - `snapshot`, `restart`: dropped, and being read again;
+ *  - `session`: of a phone that keeps nothing; `tab`: of one another tab runs;
+ *  - `applist`: the phone keeps a list of its apps, so none can be deleted over its cable;
+ *  - `writing`: the phone is writing its newest photo, and goes on; `arrives`: a photo comes a moment after the listing;
+ *  - `off`: no phone's files can be read. */
+export const FILES_STATES = [
+  "empty",
+  "own",
+  "unknown",
+  "reading",
+  "failed",
+  "snapshot",
+  "restart",
+  "session",
+  "tab",
+  "applist",
+  "writing",
+  "arrives",
+  "off",
+] as const;
+export type FilesDemo = (typeof FILES_STATES)[number];
+
+export function isFilesDemo(v: string | null): v is FilesDemo {
+  return (FILES_STATES as readonly (string | null)[]).includes(v);
+}
+
+interface DemoFile {
+  name: string;
+  folder: readonly string[];
+  kind: FileKind;
+  group: FileGroup;
+  size: number;
+  time?: string;
+  from?: FileFrom;
+  marks?: readonly FileMark[];
+  stored?: FileKind;
+  /** Its bytes, where they are more than a length. */
+  make?: () => Promise<Blob> | Blob;
+}
+
+const IMAGES = ["Gallery", "Images"];
+const GRAPHICS = ["Gallery", "Graphics"];
+const TONES = ["Gallery", "Tones"];
+const RECORDINGS = ["Gallery", "Recordings"];
+const RECEIVED = ["Gallery", "Received files"];
+const CLIPS = ["Gallery", "Video clips"];
+const THEMES = ["Gallery", "Themes"];
+const WITH: readonly FileMark[] = ["prebuilt"];
+
+const two = (n: number) => String(n).padStart(2, "0");
+
+const CAMERA: readonly DemoFile[] = Array.from({ length: 12 }, (_, i): DemoFile => {
+  const n = i + 1;
+  const [w, h] = n % 4 === 0 ? [128, 96] : n % 3 === 0 ? [640, 480] : [352, 288];
+  return {
+    name: `Image${String(n).padStart(3, "0")}.jpg`,
+    folder: IMAGES,
+    kind: "jpeg",
+    group: "photos",
+    size: Math.round((w * h) / 7) + n * 137,
+    time: `2004-12-${two(1 + (i >> 1))}T${two(9 + ((i * 5) % 12))}:${two((i * 17) % 60)}:00`,
+    from: "camera",
+    make: () => photo(w, h, n),
+  };
+});
+
+/** Names as hard as a person's: a hundred characters with no place to break, other scripts. */
+const RECEIVED_FILES: readonly DemoFile[] = [
+  {
+    name: "Отпуск в Ялте, вид с балкона утром.jpg",
+    folder: RECEIVED,
+    kind: "jpeg",
+    group: "photos",
+    size: 41_220,
+    time: "2004-08-14T10:22:00",
+    from: "received",
+    make: () => photo(640, 480, 31),
+  },
+  {
+    name: "周末在湖边拍的照片.jpg",
+    folder: RECEIVED,
+    kind: "jpeg",
+    group: "photos",
+    size: 28_904,
+    time: "2004-10-02T16:41:00",
+    from: "received",
+    marks: ["forward-locked"],
+    make: () => photo(352, 288, 32),
+  },
+  {
+    name: `Anna_and_Mikko_at_the_summer_cottage_by_the_lake_with_the_dog_and_the_new_boat_before_the_rain.jpg`,
+    folder: RECEIVED,
+    kind: "jpeg",
+    group: "photos",
+    size: 35_118,
+    time: "2004-07-03T19:05:00",
+    from: "received",
+    make: () => photo(640, 480, 33),
+  },
+  {
+    name: "Meeting notes.txt",
+    folder: RECEIVED,
+    kind: "text",
+    group: "other",
+    size: 1_312,
+    time: "2004-11-18T08:30:00",
+    from: "received",
+    make: () => new Blob(["The boat is in the harbour from May.\r\n".repeat(34)]),
+  },
+  {
+    name: "Mikko.vcf",
+    folder: RECEIVED,
+    kind: "vcard",
+    group: "other",
+    size: 214,
+    time: "2004-11-18T08:31:00",
+    from: "received",
+  },
+];
+
+/** A Java app: its files, and what its JAR says of it. */
+interface DemoApp {
+  folder: readonly string[];
+  files: readonly Pick<DemoFile, "name" | "kind" | "size" | "marks">[];
+  app: Pick<PhoneApp, "name" | "vendor" | "version" | "kind">;
+  time?: string;
+  /** The side of its icon, pixels; none where it has no icon. */
+  icon?: number;
+}
+
+const GAMES = ["java", "games"];
+const APPLICATIONS = ["java", "applications"];
+/** An app's descriptor and its JAR, as the phones name them. */
+const suite = (name: string, jar: number, marks: readonly FileMark[] = [], jad = marks): DemoApp["files"] => [
+  { name: `${name}.jad`, kind: "jad", size: 236, marks: jad },
+  { name: `${name}.jar`, kind: "jar", size: jar, marks },
+];
+
+const APPS: readonly DemoApp[] = [
+  {
+    folder: [...GAMES, "Harb_en_de_fr_es-ES"],
+    files: [
+      ...suite("Harb_en_de_fr_es-ES", 61_204, ["prebuilt", "forward-locked"], WITH),
+      { name: "rms", kind: "java-data", size: 1_024 },
+    ],
+    app: { name: "Harbour Rapids", vendor: "Demo Games", version: "1.24", kind: "game" },
+    time: "2004-10-11T10:06:00",
+    icon: 16,
+  },
+  {
+    folder: [...GAMES, "Chess"],
+    files: suite("Chess", 40_877),
+    app: { name: "Chess Puzzle", vendor: "Anna's Workshop", version: "2.3", kind: "game" },
+    time: "2004-11-20T20:14:00",
+    icon: 41,
+  },
+  {
+    folder: [...APPLICATIONS, "Conv_en_de_fr_es-ES"],
+    files: suite("Conv_en_de_fr_es-ES", 33_434, ["prebuilt", "forward-locked"], WITH),
+    app: { name: "Converter", vendor: "Demo Phones", version: "2.9", kind: "app" },
+    time: "2004-10-11T10:06:00",
+    icon: 18,
+  },
+  // the phone's e-mail program: in none of its lists, and with no icon
+  {
+    folder: ["java", "email", "Mail"],
+    files: suite("Mail", 78_586, WITH),
+    app: { name: "E-mail", vendor: "Demo Phones", version: "5.01" },
+    time: "2004-10-11T10:06:00",
+  },
+  {
+    folder: [...APPLICATIONS, "Расписание"],
+    files: suite("Расписание", 127_857),
+    app: {
+      name: "Расписание пригородных поездов и автобусов с пересадками",
+      vendor: "Мастерская приложений для телефонов",
+      version: "0.7.6",
+      kind: "app",
+    },
+    time: "2004-12-01T08:40:00",
+    icon: 16,
+  },
+  // a JAR alone that does not read: its file's name is all there is
+  {
+    folder: RECEIVED,
+    files: [{ name: "game(2).jar", kind: "jar", size: 12_288, marks: ["cut-short"] }],
+    app: { name: "game(2).jar" },
+  },
+];
+
+const FILES: readonly DemoFile[] = [
+  ...CAMERA,
+  {
+    name: "Video001.3gp",
+    folder: CLIPS,
+    kind: "3gp",
+    group: "photos",
+    size: 94_620,
+    time: "2004-12-05T14:12:00",
+    from: "camera",
+  },
+  ...RECEIVED_FILES,
+  ...(["Balloons", "Cake", "Party"] as const).map((name, i): DemoFile => ({
+    name: `${name}.png`,
+    folder: GRAPHICS,
+    kind: "png",
+    group: "pictures",
+    size: 2_410 + i * 311,
+    marks: WITH,
+    make: () => clipArt(96, 65, 40 + i),
+  })),
+  {
+    name: "Sunrise.gif",
+    folder: GRAPHICS,
+    kind: "gif",
+    group: "pictures",
+    size: 46_300,
+    marks: WITH,
+    make: () => sunGif(128, 96),
+  },
+  {
+    name: "House.bmp",
+    folder: GRAPHICS,
+    kind: "bmp",
+    group: "pictures",
+    size: 16_182,
+    time: "2004-09-21T12:00:00",
+    make: () => houseBmp(84, 64),
+  },
+  {
+    name: "Logo.wbmp",
+    folder: GRAPHICS,
+    kind: "wbmp",
+    group: "pictures",
+    size: 388,
+    time: "2004-09-21T12:01:00",
+    make: () => ringWbmp(72, 42),
+  },
+  ...(["Attraction", "Brook", "City lights", "Fruit market", "Low tide", "Night drive"] as const).map(
+    (name, i): DemoFile => ({
+      name: `${name}.mid`,
+      folder: TONES,
+      kind: "midi",
+      group: "sounds",
+      size: 3_120 + i * 808,
+      marks: WITH,
+    }),
+  ),
+  {
+    name: "Birds.amr",
+    folder: TONES,
+    kind: "amr",
+    group: "sounds",
+    size: 6_918,
+    marks: WITH,
+    stored: "midi",
+  },
+  {
+    name: "Recording001.amr",
+    folder: RECORDINGS,
+    kind: "amr",
+    group: "sounds",
+    size: 12_806,
+    time: "2004-12-06T09:15:00",
+  },
+  ...APPS.flatMap((a) =>
+    a.files.map((f): DemoFile => ({
+      ...f,
+      folder: a.folder,
+      group: "apps",
+      ...(a.time === undefined ? {} : { time: a.time }),
+    })),
+  ),
+  { name: "Harbour.nth", folder: THEMES, kind: "theme", group: "themes", size: 18_320, marks: WITH },
+];
+
+/** A multimedia message: its facts, and its parts with their bytes. */
+interface DemoMessage {
+  message: Omit<MultimediaMessage, "id" | "parts" | "size" | "crc" | "marks" | "cc">;
+  parts: readonly { name: string; kind: FileKind; size: number; text?: string; make?: () => Promise<Blob> | Blob }[];
+}
+
+const MESSAGES: readonly DemoMessage[] = [
+  {
+    message: {
+      folder: "Inbox",
+      from: "+15550101",
+      to: ["+15550100"],
+      subject: "At the lake",
+      at: Date.UTC(2004, 11, 6, 17, 30),
+    },
+    parts: [
+      { name: "Lake.jpg", kind: "jpeg", size: 28_410, make: () => photo(352, 288, 51) },
+      { name: "Text 2", kind: "text", size: 52, text: "The water is warm enough to swim. Come and see!" },
+      { name: "Birds.amr", kind: "amr", size: 6_918 },
+      { name: "layout.smil", kind: "smil", size: 402 },
+    ],
+  },
+  {
+    message: { folder: "Sent items", to: ["+15550110"], at: Date.UTC(2004, 11, 3, 9, 5) },
+    parts: [{ name: "Sunrise.gif", kind: "gif", size: 46_300, make: () => sunGif(128, 96) }],
+  },
+];
+
+const sizeOf = (m: DemoMessage) => m.parts.reduce((n, p) => n + p.size, 0);
+
+const MULTIMEDIA: readonly MultimediaMessage[] = MESSAGES.map((m, i) => ({
+  id: `m${String(i)}`,
+  cc: [],
+  ...m.message,
+  size: sizeOf(m),
+  marks: [],
+  crc: 100 + i,
+  parts: m.parts.map((p, n) => ({
+    id: `m${String(i)}.${String(n)}`,
+    name: p.name,
+    kind: p.kind,
+    kind_by: p.kind === "text" ? "extension" : "magic",
+    size: p.size,
+    marks: [],
+    ...(p.text === undefined ? {} : { text: p.text }),
+  })),
+}));
+
+/** A photo the phone takes while its files are open. */
+const NEW_PHOTO: DemoFile = {
+  name: "Image013.jpg",
+  folder: IMAGES,
+  kind: "jpeg",
+  group: "photos",
+  size: 23_118,
+  time: "2004-12-07T18:03:00",
+  from: "camera",
+  make: () => photo(352, 288, 13),
+};
+
+const listed = (f: DemoFile, i: number, marks: readonly FileMark[] = []): PhoneFile => ({
+  id: `f${String(i)}`,
+  name: f.name,
+  kind: f.kind,
+  kind_by: f.kind === "text" ? "extension" : "magic",
+  size: f.size,
+  marks: [...(f.marks ?? []), ...marks],
+  group: f.group,
+  folder: [...f.folder],
+  crc: (f.size * 7 + i) & 0xffff,
+  ...(f.time === undefined ? {} : { time: f.time }),
+  ...(f.from === undefined ? {} : { from: f.from }),
+  ...(f.stored === undefined ? {} : { stored_as: f.stored }),
+  // the Gallery's, once written whole, can be deleted
+  ...(f.folder[0] === "Gallery" && !marks.includes("being-written")
+    ? { held: { folder: [...f.folder], name: f.name } }
+    : {}),
+});
+
+/** The apps made of the files listed, by name, as the core makes them: what is said of one goes by its JAR. */
+const appsOf = (files: readonly PhoneFile[], held: boolean): PhoneApp[] =>
+  APPS.flatMap(({ folder, files: own, app, icon }, i): PhoneApp[] => {
+    const here = own.flatMap((o) => files.filter((f) => f.name === o.name && f.folder.join("/") === folder.join("/")));
+    const jar = here.find((f) => f.kind === "jar");
+    const jad = here.find((f) => f.kind === "jad");
+    const first = jar ?? jad ?? here[0];
+    if (first === undefined) return [];
+    return [
+      {
+        ...app,
+        id: first.id,
+        files: [jar, jad, ...here.filter((f) => f !== jar && f !== jad)].flatMap((f) =>
+          f === undefined ? [] : [f.id],
+        ),
+        ...(jar === undefined ? {} : { jar: jar.id }),
+        ...(jad === undefined ? {} : { jad: jad.id }),
+        size: here.reduce((n, f) => n + f.size, 0),
+        ...(first.time === undefined ? {} : { time: first.time }),
+        marks: first.marks,
+        crc: first.crc,
+        // among the phone's games and applications
+        ...(!held || app.kind === undefined
+          ? {}
+          : { held: { folder: folder.slice(0, -1), name: app.name, app: { name: app.name, files: [] } } }),
+        ...(icon === undefined || jar === undefined
+          ? {}
+          : {
+              icon: {
+                id: `i${String(i)}`,
+                name: "icon.png",
+                kind: "png",
+                kind_by: "magic",
+                size: 177 + icon,
+                marks: [],
+              } as const,
+            }),
+      },
+    ];
+  }).sort((a, b) => a.name.localeCompare(b.name));
+
+export interface DemoFilesOptions {
+  state?: FilesDemo | undefined;
+  /** A save stops half way. */
+  held?: boolean | undefined;
+  /** The host asks where a save goes and writes it there. */
+  asks?: boolean | undefined;
+  /** Held still: a listing comes at once. */
+  still?: boolean | undefined;
+}
+
+/** What the demo's files need of the demo core. */
+export interface DemoFilesHost {
+  emit<E extends "files" | "filesSaving" | "filesDeleting" | "download">(event: E, payload: CoreEvents[E]): void;
+  /** The phone of a key (`""`: the running one): its name, when it last kept its memory (ms since 1970), and whether it
+   *  ever ran; null where there is none. */
+  phone: (key: string) => { name: string; kept: number; ran: boolean } | null;
+}
+
+export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
+  const open = new Map<string, PhoneFile[]>();
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const cancelled = new Set<string>();
+  const after = (ms: number, f: () => void) => {
+    const t = setTimeout(() => {
+      timers.delete(t);
+      f();
+    }, ms);
+    timers.add(t);
+  };
+  const sourceOf = (id: string): DemoFile => {
+    const n = Number(id.slice(1));
+    return n === FILES.length ? NEW_PHOTO : (FILES[n] ?? NEW_PHOTO);
+  };
+  const deleted = new Set<string>();
+  const filesOf = (): PhoneFile[] => {
+    const all = FILES.map((f, i) => listed(f, i)).filter((f) => !deleted.has(f.id));
+    if (o.state === "empty") return [];
+    if (o.state === "own") return all.filter((f) => f.marks.includes("prebuilt"));
+    if (o.state === "unknown") return all.map((f) => ({ ...f, marks: f.marks.filter((m) => m !== "prebuilt") }));
+    return o.state === "writing" ? [...all, listed(NEW_PHOTO, FILES.length, ["being-written"])] : all;
+  };
+  const send = (key: string, state: FilesView["state"], files: PhoneFile[]) => {
+    const p = host.phone(key);
+    const running = key === "";
+    const source =
+      o.state === "session" && running
+        ? "session"
+        : o.state === "tab"
+          ? "other_tab"
+          : p?.ran === false
+            ? "image"
+            : "kept";
+    host.emit("files", {
+      key,
+      state,
+      source,
+      prebuilt: o.state !== "unknown",
+      files,
+      ...(files.some((f) => f.group === "apps") ? { apps: appsOf(files, o.state !== "applist") } : {}),
+      folders: [
+        ...new Set(FILES.filter((f) => f.folder[0] === "Gallery").map((f) => f.folder.join("/"))),
+        "Gallery/Music",
+      ]
+        .sort()
+        .map((f) => f.split("/"))
+        .map((folder) => ({ folder, held: { path: folder, words: folder.join(" › ") } })),
+      ...(state !== "ready" || o.state === "empty" || o.state === "own" ? {} : { messages: [...MULTIMEDIA] }),
+      ...(p === null || source === "image" ? {} : { at: running ? Date.now() : p.kept }),
+      ...(state === "failed" ? { error: "Its file system could not be found in its memory" } : {}),
+    });
+  };
+  const read = (key: string) => {
+    if (o.state === "reading") return;
+    if (o.state === "failed" || host.phone(key) === null) {
+      send(key, "failed", []);
+      return;
+    }
+    if (o.state === "snapshot" || o.state === "restart") {
+      send(key, o.state === "snapshot" ? "after_snapshot" : "after_restart", []);
+      return;
+    }
+    // a stopped phone's file cut short in the writing stays so
+    const files = filesOf().map((f, i) =>
+      key !== "" && i === CAMERA.length - 1 ? { ...f, marks: [...f.marks, "cut-short" as const] } : f,
+    );
+    open.set(key, files);
+    send(key, "ready", files);
+    if (o.state !== "arrives" || key !== "") return;
+    after(3000, () => {
+      if (!open.has(key)) return;
+      send(key, "ready", [...files, listed(NEW_PHOTO, FILES.length, ["being-written"])]);
+      after(2500, () => {
+        const whole = [...files, { ...listed(NEW_PHOTO, FILES.length), crc: 1 }];
+        if (!open.has(key)) return;
+        open.set(key, whole);
+        send(key, "ready", whole);
+      });
+    });
+  };
+  const partOf = (id: string) => {
+    const [m, n] = id.slice(1).split(".").map(Number);
+    return MESSAGES[m ?? 0]?.parts[n ?? 0];
+  };
+  const bytesOf = async (f: PhoneFile): Promise<Blob> => {
+    const part = f.id.startsWith("m") ? partOf(f.id) : undefined;
+    const made = await (part ?? sourceOf(f.id)).make?.();
+    return made ?? new Blob([part?.text ?? new Uint8Array(f.size)]);
+  };
+  /** The parts of a message as the files a save writes, in a folder of their own. */
+  const filesIn = (id: string): PhoneFile[] =>
+    MULTIMEDIA.filter((m) => m.id === id || m.parts.some((p) => p.id === id)).flatMap((m, i) =>
+      m.parts
+        .filter((p) => m.id === id || p.id === id)
+        .map((p) => ({
+          ...p,
+          group: "messages" as const,
+          folder: [`Message 2004-12-0${String(i + 3)} 1`],
+          crc: m.crc,
+        })),
+    );
+  /** The files personal data is written to. */
+  const written = (p: PersonalData | undefined): PhoneFile[] =>
+    (
+      [
+        [p?.found.messages, "Conversations.html", "html"],
+        [(p?.found.messages ?? p?.found.calls) ? null : p?.found.contacts, "Contacts.vcf", "vcard"],
+        [p?.found.calendar, "Calendar.ics", "vcalendar"],
+        [p?.found.calls, "Calls.csv", "text"],
+      ] as const
+    ).flatMap(([held, name, kind]) =>
+      held === null || held === undefined
+        ? []
+        : [
+            {
+              id: `f${String(FILES.length)}`,
+              name,
+              kind,
+              kind_by: "magic" as const,
+              size: JSON.stringify(held).length,
+              marks: [],
+              group: "other" as const,
+              folder: [],
+              crc: 0,
+            },
+          ],
+    );
+  /** Files written one by one, as the core reports them. */
+  const write = async (key: string, files: PhoneFile[]): Promise<{ name: string; bytes: Uint8Array }[] | null> => {
+    cancelled.delete(key);
+    const out: { name: string; bytes: Uint8Array }[] = [];
+    for (const f of files) {
+      host.emit("filesSaving", {
+        key,
+        done: out.length,
+        of: files.length,
+        ...(f.marks.includes("being-written") ? { waiting: [f.name ?? ""] } : {}),
+      });
+      const hold = (o.held === true && out.length >= files.length / 2) || f.marks.includes("being-written");
+      await new Promise<void>((ok) => {
+        const look = () => {
+          if (cancelled.has(key) || !hold) ok();
+          else after(50, look);
+        };
+        if (hold) look();
+        else if (files.length > 1) after(40, ok);
+        else ok();
+      });
+      if (cancelled.has(key)) return null;
+      out.push({
+        name: [...f.folder.slice(-1), f.name ?? f.id].join("/"),
+        bytes: new Uint8Array(await (await bytesOf(f)).arrayBuffer()),
+      });
+    }
+    return out;
+  };
+  const save = async (key: string, files: PhoneFile[], zip: string, one: boolean): Promise<FilesSaved> => {
+    const made = await write(key, files);
+    if (made === null) return { key, name: "", cancelled: true, files: 0, bytes: 0 };
+    // as listed: the pictures are drawn as they are asked for, to another length
+    const bytes = files.reduce((n, f) => n + f.size, 0);
+    const name = one ? (files[0]?.name ?? "file") : zip;
+    const done = { key, name, files: made.length, bytes };
+    if (o.asks === true)
+      return { ...done, path: `C:\\Users\\Demo\\Pictures\\${one ? name : name.replace(/\.zip$/, "")}` };
+    const blob = one ? new Blob([made[0]?.bytes.slice() ?? new Uint8Array()]) : new Blob([storedZip(made)]);
+    host.emit("download", { name, blob });
+    return done;
+  };
+  const today = () => new Date().toISOString().slice(0, 10);
+  return {
+    open(key: string) {
+      open.set(key, []);
+      send(key, "reading", []);
+      if (o.still === true)
+        queueMicrotask(() => {
+          read(key);
+        });
+      else
+        after(120, () => {
+          if (open.has(key)) read(key);
+        });
+    },
+    refresh(key: string) {
+      if (open.has(key)) read(key);
+    },
+    close(key: string) {
+      open.delete(key);
+    },
+    async bytes(key: string, id: string): Promise<Blob> {
+      const icon = id.startsWith("i") ? APPS[Number(id.slice(1))]?.icon : undefined;
+      if (icon !== undefined) return iconPng(icon, Number(id.slice(1)));
+      const [part] = id.startsWith("m") ? filesIn(id) : [];
+      if (part !== undefined) return bytesOf(part);
+      const f = open.get(key)?.find((x) => x.id === id) ?? listed(sourceOf(id), Number(id.slice(1)));
+      return bytesOf(f);
+    },
+    save(key: string, ids: readonly string[], personal?: PersonalData): Promise<FilesSaved> {
+      const all = [...(open.get(key) ?? []), ...(o.state === "writing" ? filesOf() : [])];
+      const files = [
+        ...written(personal),
+        ...ids.flatMap((id) => (id.startsWith("m") ? filesIn(id) : (all.find((f) => f.id === id) ?? []))),
+      ];
+      return save(key, files, `Demo Phone files ${today()}.zip`, files.length === 1);
+    },
+    exportAll(key: string, what: FilesExport): Promise<FilesSaved> {
+      const files = [
+        ...written(what.personal),
+        ...(open.get(key) ?? filesOf()).filter(
+          (f) => what.groups.includes(f.group) && (what.prebuilt || !f.marks.includes("prebuilt")),
+        ),
+        ...(what.groups.includes("messages") ? MULTIMEDIA.flatMap((m) => filesIn(m.id)) : []),
+      ];
+      return save(key, files, `${host.phone(key)?.name ?? "Phone"} ${today()}.zip`, false);
+    },
+    cancel(key: string) {
+      cancelled.add(key);
+    },
+    /** The running phone deletes files, one by one; held half way where a save is. */
+    async delete(files: readonly (PhoneFile | PhoneApp)[]): Promise<FilesDeleted> {
+      cancelled.delete("");
+      const all = open.get("") ?? [];
+      for (const [done] of files.entries()) {
+        host.emit("filesDeleting", { done, of: files.length });
+        while (o.held === true && done > 0 && !cancelled.has("")) await new Promise<void>((ok) => after(50, ok));
+        if (o.still !== true) await new Promise<void>((ok) => after(150, ok));
+        if (cancelled.has("")) return { files: done, error: "Deleting was stopped." };
+      }
+      for (const f of files) for (const id of "files" in f ? f.files : [f.id]) deleted.add(id);
+      const left = all.filter((f) => !deleted.has(f.id));
+      open.set("", left);
+      // the listing follows once the phone's memory is kept again
+      after(o.still === true ? 0 : 900, () => {
+        if (open.has("")) send("", "ready", left);
+      });
+      return { files: files.length };
+    },
+    dispose() {
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+      open.clear();
+    },
+  };
+}

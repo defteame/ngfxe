@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The Phonet file-system messages (resource `0x6D`) a PC writes content with: request payloads, answer fields, and
-//! result codes as text. They live with the wire codecs because any Phonet device on the phone's router sends the same
+//! The Phonet file-system messages (resource `0x6D`) a PC writes, reads and deletes files with: request payloads, answer
+//! fields, and result codes as text. They live with the wire codecs because any Phonet device on the phone's router sends the same
 //! messages, not only a PC on the cable.
 //!
 //! A message is `[receiver object 0x00, sender object 0x01, transaction 0x00, message id, …]`, the body header
@@ -21,8 +21,9 @@
 use alloc::vec::Vec;
 
 use ngfxe_bytes::endian::be_u32;
+use ngfxe_media::personal::When;
 
-use crate::{isi, text};
+use crate::{isi, pbk, text};
 
 /// The file system's resource (the FBUS frame's type).
 pub const PN_FILE: u8 = 0x6D;
@@ -41,6 +42,19 @@ pub const CREATE_WITH_DATA: u8 = 0x00;
 pub const CREATE: u8 = 0x02;
 /// A folder made (answer `0x05`).
 pub const MAKE_FOLDER: u8 = 0x04;
+/// Bytes of a file from an offset (answer `0x0F`).
+pub const READ: u8 = 0x0E;
+/// A file, or an empty folder, deleted (answer `0x1F`).
+pub const REMOVE: u8 = 0x1E;
+/// [`READ`]'s result past the file's end.
+pub const PAST_END: u8 = 0x16;
+/// [`PATH_READ`]'s result past the file's end (measured on 06.22).
+pub const PATH_PAST_END: u8 = 0x10;
+/// [`DETAILS`]' result for an object there is none of.
+pub const NO_OBJECT: u8 = 0x04;
+/// The most bytes [`read()`] and [`path_read`] ask for: a cable's message carries some 30,000, and the phones move as many
+/// a second whatever the size, so a file comes in pieces that a person's Stop need not wait long for \[C:run\].
+pub const PIECE: u16 = 4_000;
 /// Bytes written into a file at an offset (answer `0x0D`).
 pub const WRITE: u8 = 0x0C;
 /// The free bytes of a drive (answer `0x23`).
@@ -58,10 +72,18 @@ pub const LIST: u8 = 0x68;
 pub const OPEN: u8 = 0x72;
 /// By path: bytes written into the open file at its end (answer `0x59`).
 pub const PATH_WRITE: u8 = 0x58;
+/// By path: bytes of the open file from an offset (answer `0x5F`).
+pub const PATH_READ: u8 = 0x5E;
+/// By path: the open file's CRC (answer `0x67`; [`fs_crc16`]).
+pub const PATH_CRC: u8 = 0x66;
+/// By path: a file deleted (answer `0x63`).
+pub const PATH_REMOVE: u8 = 0x62;
 /// By path: the open file closed (answer `0x75`).
 pub const CLOSE: u8 = 0x74;
 /// [`OPEN`]'s mode that makes the file, replacing one of that name (measured on 06.22).
 pub const OPEN_MAKE: u8 = 0x11;
+/// [`OPEN`]'s mode that reads a file there is (measured on 06.22).
+pub const OPEN_READ: u8 = 0x00;
 /// The drive that names the phone's memory in a path (gnokii's manual: `A:` the phone, `B:` a memory card \[R\]; 06.22,
 /// which has no card, lists `A:` and answers `B:` "no such path" \[C:run\]).
 pub const PATH_DRIVE: &str = "A:";
@@ -160,6 +182,28 @@ pub fn write(id: u32, offset: u32, data: &[u8]) -> Vec<u8> {
     v
 }
 
+/// `0x0E`: `len` bytes of file `id` from `offset` ([`PIECE`] at most asked for here); fewer at its end.
+#[must_use]
+pub fn read(id: u32, offset: u32, len: u16) -> Vec<u8> {
+    let mut v = head(READ);
+    v.extend_from_slice(&[0, 0]);
+    v.extend_from_slice(&id.to_be_bytes());
+    v.extend_from_slice(&offset.to_be_bytes());
+    v.extend_from_slice(&u32::from(len).to_be_bytes());
+    v
+}
+
+/// `0x1E`: the file `id` deleted. The phone asks nobody and refuses none, a file it came with or one its programs need
+/// included \[C:run\], and gives the number to the next file made: the caller checks what `id` is first, in the same
+/// session.
+#[must_use]
+pub fn remove(id: u32) -> Vec<u8> {
+    let mut v = head(REMOVE);
+    v.extend_from_slice(&[0, 0]);
+    v.extend_from_slice(&id.to_be_bytes());
+    v
+}
+
 /// `0x42`: file `id`'s CRC.
 pub fn crc(id: u32) -> Vec<u8> {
     let mut v = head(CRC);
@@ -210,6 +254,37 @@ pub fn list(path: &str) -> Vec<u8> {
 #[must_use]
 pub fn open_new(path: &str) -> Vec<u8> {
     path_request(OPEN, &[OPEN_MAKE, 0, 0], path, 4)
+}
+
+/// `0x72`: the file at `path` opened to be read ([`OPEN_READ`]).
+#[must_use]
+pub fn open_read(path: &str) -> Vec<u8> {
+    path_request(OPEN, &[OPEN_READ, 0, 0], path, 4)
+}
+
+/// `0x5E`: `len` bytes of the open file from `offset`; fewer at its end.
+#[must_use]
+pub fn path_read(handle: [u8; 6], offset: u32, len: u16) -> Vec<u8> {
+    let mut v = head(PATH_READ);
+    v.extend_from_slice(&handle);
+    for n in [offset, u32::from(len), u32::from(len)] {
+        v.extend_from_slice(&n.to_be_bytes());
+    }
+    v
+}
+
+/// `0x66`: the open file's CRC.
+#[must_use]
+pub fn path_crc(handle: [u8; 6]) -> Vec<u8> {
+    let mut v = head(PATH_CRC);
+    v.extend_from_slice(&handle);
+    v
+}
+
+/// `0x62`: the file at `path` deleted; the phone asks nobody and refuses none.
+#[must_use]
+pub fn path_remove(path: &str) -> Vec<u8> {
+    path_request(PATH_REMOVE, &[0], path, 2)
 }
 
 /// `0x58`: `data` written at the open file's end; `handle` as [`Answer::Opened`] gave it.
@@ -267,8 +342,12 @@ pub enum Answer {
         name: alloc::string::String,
         /// The type (2 a folder).
         fs_type: u32,
-        /// The size.
+        /// The size; 0 for a camera's photo, whose data has one all the same.
         size: u32,
+        /// When it was made; none for the phone's own folders.
+        time: Option<When>,
+        /// The folder it is in.
+        parent: u32,
         /// The children's ids (drive 1).
         children: Vec<u32>,
     },
@@ -276,10 +355,25 @@ pub enum Answer {
     Listed {
         /// The result: [`MORE`] while more follow, [`NONE`] for none.
         result: u8,
-        /// The size in bytes (for a folder, the bytes it holds).
+        /// The size in bytes (for a folder, the bytes it holds). Only a query of one entry has it, and its time: in a
+        /// folder's listing the phone leaves both as they are for every entry \[C:run\].
         size: u32,
+        /// When it was made.
+        time: Option<When>,
         /// The name.
         name: alloc::string::String,
+    },
+    /// `0x0F`, `0x5F`: bytes of a file.
+    Read {
+        /// The result: 1 by id and 0 by path; [`PAST_END`] and [`PATH_PAST_END`] past the end.
+        result: u8,
+        /// The bytes.
+        data: Vec<u8>,
+    },
+    /// `0x1F`: a file deleted, or why not.
+    Removed {
+        /// The result.
+        result: u8,
     },
     /// `0x73`: an opened file.
     Opened {
@@ -288,7 +382,7 @@ pub enum Answer {
         /// The handle: the six bytes after the message id as they came, the result first.
         handle: [u8; 6],
     },
-    /// `0x59`, `0x75`: a write's or the close's result, by its message id.
+    /// `0x59`, `0x63`, `0x75`: a write's, a delete's or the close's result, by its message id.
     Path {
         /// The answer's message id.
         msg: u8,
@@ -317,6 +411,20 @@ pub fn answer(p: &[u8]) -> Option<Answer> {
             result,
             crc: u16::from_be_bytes([*p.get(6)?, *p.get(7)?]),
         },
+        // by path the result is 0 for done: as the answer by id has it
+        0x67 => Answer::Crc {
+            result: if result == 0 { 1 } else { result },
+            crc: u16::from_be_bytes([*p.get(6)?, *p.get(7)?]),
+        },
+        0x0F | 0x5F => {
+            let n = be_u32(p, 6).unwrap_or(0) as usize;
+            let data = p.get(10..).unwrap_or_default();
+            Answer::Read {
+                result,
+                data: data.get(..n)?.to_vec(),
+            }
+        }
+        0x1F => Answer::Removed { result },
         0x15 => {
             if result != 1 {
                 return Some(Answer::Details {
@@ -324,11 +432,13 @@ pub fn answer(p: &[u8]) -> Option<Answer> {
                     name: alloc::string::String::new(),
                     fs_type: 0,
                     size: 0,
+                    time: None,
+                    parent: 0,
                     children: Vec::new(),
                 });
             }
             let o = p.get(10..10 + OBJECT)?;
-            let name = to_nul(text::ucs2_be(&o[..0xC8]));
+            let name = text::ucs2_to_nul(&o[..0xC8]);
             let mut children = Vec::new();
             let at = 10 + OBJECT;
             if be_u32(p, at + 4) == Some(3) {
@@ -349,6 +459,8 @@ pub fn answer(p: &[u8]) -> Option<Answer> {
                 name,
                 fs_type: be_u32(o, 0xD8)?,
                 size: be_u32(o, 0xD0)?,
+                time: pbk::time(o.get(0xC8..)?),
+                parent: be_u32(o, 0xDC)?,
                 children,
             }
         }
@@ -357,31 +469,25 @@ pub fn answer(p: &[u8]) -> Option<Answer> {
                 return Some(Answer::Listed {
                     result,
                     size: 0,
+                    time: None,
                     name: alloc::string::String::new(),
                 });
             }
             let n = usize::from(p[31]);
             Answer::Listed {
                 result,
-                size: (u32::from(p[11]) << 16) | (u32::from(p[12]) << 8) | u32::from(p[13]),
-                name: to_nul(text::ucs2_be(p.get(32..32 + 2 * n).unwrap_or(&[]))),
+                size: be_u32(p, 10)?,
+                time: pbk::time(p.get(14..)?),
+                name: text::ucs2_to_nul(p.get(32..32 + 2 * n).unwrap_or(&[])),
             }
         }
         0x73 => Answer::Opened {
             result,
             handle: p.get(4..10)?.try_into().ok()?,
         },
-        0x59 | 0x75 => Answer::Path { msg, result },
+        0x59 | 0x63 | 0x75 => Answer::Path { msg, result },
         m => Answer::Other(m),
     })
-}
-
-/// A name up to its first NUL.
-fn to_nul(mut name: alloc::string::String) -> alloc::string::String {
-    if let Some(k) = name.find('\0') {
-        name.truncate(k);
-    }
-    name
 }
 
 /// The text for a by-path result code (each measured on 06.22 \[C:run\]).
@@ -402,9 +508,12 @@ pub const fn fs_result_words(result: u8) -> &'static str {
         1 => "done",
         2 => "the file does not exist",
         3 => "the place is not a folder, or is the root, where no file may be",
+        4 => "the phone has no such file or folder",
         0x0A => "the name is empty, too long, or already taken in that folder",
+        0x11 => "the folder is not empty, or is one the phone keeps",
         0x14 => "no such drive",
         0x15 => "the phone's memory is full",
+        0x16 => "there is nothing past the file's end",
         0x18 => "the file is larger than the phone's file system takes",
         0x19 => "the name holds a character the phone does not allow",
         _ => "the phone's file system refused it",
@@ -447,7 +556,7 @@ mod tests {
                 let before: alloc::string::String = char::decode_utf16(units.iter().copied().take_while(|&u| u != 0))
                     .map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER))
                     .collect();
-                assert_eq!(to_nul(text::ucs2_be(&bytes)), before, "{units:04X?}");
+                assert_eq!(text::ucs2_to_nul(&bytes), before, "{units:04X?}");
             }
         }
     }
@@ -469,6 +578,44 @@ mod tests {
         );
         assert_eq!(free(), [0, 1, 0, 0x22, 1, 0]);
         assert_eq!(crc(0x0001_0072), [0, 1, 0, 0x42, 0, 0, 0, 1, 0, 0x72]);
+    }
+
+    #[test]
+    fn reads_and_deletes_are_the_measured_bytes() {
+        assert_eq!(
+            read(0x0001_0038, 4_000, PIECE),
+            [0, 1, 0, 0x0E, 0, 0, 0, 1, 0, 0x38, 0, 0, 0x0F, 0xA0, 0, 0, 0x0F, 0xA0]
+        );
+        assert_eq!(remove(0x0001_006C), [0, 1, 0, 0x1E, 0, 0, 0, 1, 0, 0x6C]);
+        let h = [0, 0, 0, 0, 0, 0x23];
+        assert_eq!(
+            path_read(h, 8, 2),
+            [0, 1, 0, 0x5E, 0, 0, 0, 0, 0, 0x23, 0, 0, 0, 8, 0, 0, 0, 2, 0, 0, 0, 2]
+        );
+        assert_eq!(path_crc(h), [0, 1, 0, 0x66, 0, 0, 0, 0, 0, 0x23]);
+        assert_eq!(open_read("A:")[..8], [0, 1, 0, 0x72, 0, 0, 0, 4]);
+        assert_eq!(path_remove("A:"), [0, 1, 0, 0x62, 0, 4, 0, b'A', 0, b':', 0, 0]);
+        // a piece, what is past the end, and a piece shorter than it says
+        assert_eq!(
+            answer(&[1, 0x40, 0, 0x0F, 1, 0, 0, 0, 0, 2, 7, 8, 0]),
+            Some(Answer::Read {
+                result: 1,
+                data: alloc::vec![7, 8]
+            })
+        );
+        assert_eq!(
+            answer(&[1, 0x40, 0, 0x0F, PAST_END, 0]),
+            Some(Answer::Read {
+                result: PAST_END,
+                data: Vec::new()
+            })
+        );
+        assert_eq!(answer(&[1, 0x40, 0, 0x0F, 1, 0, 0, 0, 0, 9, 7, 8]), None);
+        assert_eq!(answer(&[1, 0x40, 0, 0x1F, 1, 4]), Some(Answer::Removed { result: 1 }));
+        assert_eq!(
+            answer(&[1, 0x3F, 0, 0x67, 0, 0, 0x92, 0x19]),
+            Some(Answer::Crc { result: 1, crc: 0x9219 })
+        );
     }
 
     #[test]
@@ -513,8 +660,9 @@ mod tests {
             answer(&[0x01, 0x3F, 0x00, 0x59, 0x00, 0x00]),
             Some(Answer::Path { msg: 0x59, result: 0 })
         );
-        // an entry: the result, its size (bytes 11..14), its name's count at 31 and the name after it
+        // an entry: the result, its size (bytes 10..14), its time, its name's count at 31 and the name after it
         let mut e = alloc::vec![0x01, 0x3F, 0x00, 0x69, 0x00, 0, 0, 0, 0x81, 0x80, 0, 0, 0, 72];
+        e.extend([0x07, 0xD7, 1, 1, 12, 30, 5]);
         e.resize(31, 0);
         e.push(2);
         e.extend_from_slice(&[0, b'N', 0, b'g', 0]);
@@ -523,6 +671,7 @@ mod tests {
             Some(Answer::Listed {
                 result: 0,
                 size: 72,
+                time: When::new(2007, 1, 1, 12, 30, 5),
                 name: alloc::string::String::from("Ng")
             })
         );
@@ -531,6 +680,7 @@ mod tests {
             Some(Answer::Listed {
                 result: NONE,
                 size: 0,
+                time: None,
                 name: alloc::string::String::new()
             })
         );
@@ -568,5 +718,8 @@ mod tests {
             fs_result_words(0x18),
             "the file is larger than the phone's file system takes"
         );
+        for known in [4, 0x11, 0x16] {
+            assert_ne!(fs_result_words(known), fs_result_words(0xFF), "{known:#x}");
+        }
     }
 }

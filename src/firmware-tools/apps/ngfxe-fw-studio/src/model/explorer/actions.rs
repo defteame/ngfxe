@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! What the user does: select, toggle, list more, click or move to a row, reveal (per node, never persisted), export,
-//! cancel a job, clear the jobs.
+//! What the user does: select, toggle, list more, click or move to a row, export, cancel a job, clear the jobs.
 
 use super::*;
 
@@ -12,16 +11,40 @@ impl Explorer {
         self.ensure_info(&path);
         self.ensure_identify(&path);
         self.ensure_die(&path);
+        self.ensure_files(&path);
         self.selection = Some(sel);
         self.retarget_hex();
         self.rows_dirty = true;
+    }
+
+    /// Selects the node at `path`, which a table of the page names: its place in the tree is opened and brought into view,
+    /// listed yet or not.
+    pub fn show(&mut self, path: &str) {
+        let root = self
+            .roots
+            .iter()
+            .filter(|r| path.starts_with(r.as_str()))
+            .max_by_key(|r| r.len())
+            .cloned();
+        let Some(root) = root else { return };
+        for a in ancestors(&root, path) {
+            self.expanded.insert(a.clone());
+            self.nodes
+                .entry(a.clone())
+                .or_insert_with(|| NodeState::placeholder(&a));
+            self.ensure_children(&a);
+        }
+        self.nodes
+            .entry(path.to_owned())
+            .or_insert_with(|| NodeState::placeholder(path));
+        self.select(Sel::Node(path.to_owned()));
+        self.pending_scroll = Some(path.to_owned());
     }
 
     pub(super) fn retarget_hex(&mut self) {
         let t = self.selection.as_ref().and_then(|s| {
             let n = self.nodes.get(s.path())?;
             let size = n.record.size?;
-            let reveal = self.reveal.contains(s.path());
             let die = n.die.done();
             Some(match s {
                 Sel::Node(p) => HexTarget {
@@ -29,7 +52,6 @@ impl Explorer {
                     start: 0,
                     len: size,
                     address: die.map_or(0, |d| u64::from(d.base)),
-                    reveal,
                 },
                 Sel::Region(p, i) => {
                     let r = die?.regions.get(*i)?;
@@ -38,7 +60,6 @@ impl Explorer {
                         start: r.range.start,
                         len: r.range.len(),
                         address: u64::from(r.address),
-                        reveal,
                     }
                 }
             })
@@ -128,46 +149,23 @@ impl Explorer {
         self.scroll_to = Some(at);
     }
 
-    /// Reveals (or masks again) the unit-data bytes of `path` after the user confirmed; never persisted.
-    pub fn set_reveal(&mut self, path: &str, on: bool) {
-        let changed = if on {
-            self.reveal.insert(path.to_owned())
-        } else {
-            self.reveal.remove(path)
-        };
-        if changed {
-            self.say(format!(
-                "{} the unit data of {}",
-                if on { "Revealed" } else { "Masked" },
-                self.nodes.get(path).map_or(path, |n| n.record.name.as_str())
-            ));
-            self.retarget_hex();
-        }
-    }
-
-    /// Exports the selection's bytes (a node whole, a region as its range) to `dest`; unit data revealed only when the
-    /// node is revealed and `with_unit_data` (the user's second confirmation).
-    pub fn export(&mut self, dest: Dest, with_unit_data: bool) -> Option<ReqId> {
+    /// Exports the selection's bytes (a node whole, a region as its range) to `dest`.
+    pub fn export(&mut self, dest: Dest) -> Option<ReqId> {
         let sel = self.selection.clone()?;
         let path = sel.path().to_owned();
         let n = self.nodes.get(&path)?;
         n.record.size?;
+        let called = self.called(&path);
+        let file = (called != path).then_some(called);
         let (range, what) = match &sel {
-            Sel::Node(_) => (None, n.record.name.clone()),
+            Sel::Node(_) => (None, file.clone().unwrap_or_else(|| n.record.name.clone())),
             Sel::Region(_, i) => {
                 let r = n.die.done()?.regions.get(*i)?;
                 (Some(r.range), format!("{} of {}", r.label, n.record.name))
             }
         };
-        let reveal = with_unit_data && self.reveal.contains(&path);
-        let id = self.send(Request::Export { path, range, reveal }, Pending::Export);
-        self.jobs.push(Job {
-            id,
-            label: format!("Export {what}{}", if reveal { " (unit data revealed)" } else { "" }),
-            dest,
-            progress: (0, None),
-            state: JobState::Running,
-        });
+        let id = self.send(Request::Export { path, range }, Pending::Export);
+        self.job(id, format!("Export {what}"), file, dest);
         Some(id)
     }
 

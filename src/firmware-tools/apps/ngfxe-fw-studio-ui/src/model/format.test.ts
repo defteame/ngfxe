@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { DieReport, NodeRecord, OutcomeDto } from "@ngfxe/fw-studio-client";
+import type { DieReport, NodeRecord, OutcomeDto, HexSpan } from "@ngfxe/fw-studio-client";
 
 import {
   dieLine,
@@ -16,6 +16,9 @@ import {
   outcomeText,
   rowAddress,
   sizeText,
+  spanAt,
+  spanWords,
+  textOf,
   verdictText,
 } from "./format";
 import { keyAction, shortcutText } from "./keys";
@@ -79,16 +82,16 @@ describe("the studio's words", () => {
     expect(dieLine(d)).toEqual({ text: "2 regions · 1 pass, 1 fail", ok: false });
   });
 
-  it("draws a hex row's bytes, holes, masked bytes and the bytes not read yet apart", () => {
-    const w = { top: 0, cols: 16, bytes: [0x41, 0x42, 0, 0, 0, 0], marks: "ddhhm-", len: 20 };
+  it("draws a hex row's bytes, holes and the bytes not read yet apart", () => {
+    const w = { top: 0, cols: 16, bytes: [0x41, 0x42, 0, 0, 0, 0], marks: "ddhh--", len: 20 };
     const row = hexRow(w, 0);
-    expect(row.map((c) => c.text).slice(0, 6)).toEqual(["41", "42", "..", "..", "**", "  "]);
+    expect(row.map((c) => c.text).slice(0, 6)).toEqual(["41", "42", "..", "..", "  ", "  "]);
     expect(
       row
         .map((c) => c.char)
         .join("")
         .slice(0, 6),
-    ).toBe("AB  * ");
+    ).toBe("AB    ");
     expect(row[15]?.kind).toBe("missing");
     expect(hexRow(w, 1)[4]?.kind).toBe("none");
     expect(rowAddress(0x1000000, 0x1000000, 1, 16)).toBe("01000010");
@@ -103,7 +106,10 @@ describe("the studio's keys", () => {
     expect(keyAction(key("KeyW", "w", { ctrl: true }), true, false)).toEqual({ kind: "close" });
     expect(keyAction(key("KeyW", "w", { ctrl: true }), false, false)).toBeNull();
     expect(keyAction(key("KeyX", "X", { alt: true, shift: true }), false, false)).toEqual({ kind: "close" });
-    expect(keyAction(key("Digit2", "2", { ctrl: true }), false, false)).toEqual({ kind: "tab", tab: "hex" });
+    expect(keyAction(key("Digit2", "2", { ctrl: true }), false, false)).toEqual({ kind: "tab", tab: "contents" });
+    expect(keyAction(key("Digit5", "5", { ctrl: true }), false, false)).toEqual({ kind: "tab", tab: "die" });
+    expect(keyAction(key("Digit7", "7", { ctrl: true }), false, false)).toBeNull();
+    expect(shortcutText("hex", false)).toBe("Ctrl+4");
     expect(keyAction(key("KeyK", "k", { ctrl: true }), false, true)).toEqual({ kind: "palette" });
     expect(shortcutText("close", false)).toBe("Alt+Shift+X");
     expect(shortcutText("close", true)).toBe("Ctrl+W");
@@ -116,5 +122,35 @@ describe("the studio's keys", () => {
     expect(keyAction(key("PageDown", "PageDown"), true, false)).toEqual({ kind: "nav", key: "page_down" });
     expect(keyAction(key("ArrowDown", "ArrowDown"), false, true)).toBeNull();
     expect(keyAction(key("KeyA", "a"), false, false)).toBeNull();
+  });
+});
+
+describe("what a byte of a phone's image is", () => {
+  const data: HexSpan = {
+    range: { start: 0x10, end: 0x20 },
+    kind: "live",
+    words: ["Page 3", "Record 158/73, live", "Data"],
+    file: { name: "Image001.jpg", at: 0x100 },
+  };
+
+  it("is said from the outermost thing in, with its place in its file", () => {
+    expect(spanAt([data], 0x0f)).toBeNull();
+    expect(spanAt([data], 0x1f)).toBe(data);
+    expect(spanWords(data, 0x12)).toBe("Page 3 › Record 158/73, live › Data › byte 0x2 of 16 › Image001.jpg at 0x102");
+    const { file: _, ...unnamed } = data;
+    expect(spanWords(unnamed, 0x10)).toBe("Page 3 › Record 158/73, live › Data › byte 0x0 of 16");
+  });
+
+  it("reads as text of one byte a character or two, whatever does not print a dot", () => {
+    // "Aé" and a direction mark, the high byte first; then a pair never written
+    const bytes = [0x00, 0x41, 0x00, 0xe9, 0x20, 0x2e, 0, 0];
+    const cells = hexRow({ top: 0, cols: 8, bytes, marks: "ddddddhh", len: 8 }, 0);
+    expect(textOf(cells, "ucs2be")).toBe("Aé. ");
+    // the other order's are other letters
+    expect(textOf(cells, "ucs2le")).toBe("䄀.⸠ ");
+    expect(textOf(cells, "ascii")).toBe(".A.. .  ");
+    // the last row of a view of odd length
+    const short = hexRow({ top: 0, cols: 8, bytes: [0, 0x41, 0], marks: "ddd", len: 3 }, 0);
+    expect(textOf(short, "ucs2be")).toBe("A ");
   });
 });

@@ -7,7 +7,7 @@
 //   keeper   the running phone's Export, a snapshot just saved: the snapshot's file never written (its move held),
 //            the keeper's wait for what it was given before
 //   listing  a row's Export: the phone folder's listing (its `media` folder's: the row's lookup lists the folder too)
-//   read     a row's Export: one of the folder's files read (its session log, which the row's lookup never reads)
+//   read     a row's Export: one of the folder's files read (its clock, which the row's lookup never reads)
 //   handoff  a row's Export: the zip's file refused by the runtime (`Blob`), the hand-off to the page
 //
 // It passes when Export ends with a message naming the stage, shown once as an error notice and the export's promise
@@ -61,8 +61,8 @@ const CASES: Record<string, Case> = {
   },
   read: {
     running: false,
-    hold: (path, what, folder) => what === "file" && path === `${folder}/session.log`,
-    words: /^Export: reading session\.log did not answer in 30 s: nothing exported$/,
+    hold: (path, what, folder) => what === "file" && path === `${folder}/rtc.txt`,
+    words: /^Export: reading rtc\.txt did not answer in 30 s: nothing exported$/,
     bound: 30_000,
     ms: 30_000 + 15_000,
   },

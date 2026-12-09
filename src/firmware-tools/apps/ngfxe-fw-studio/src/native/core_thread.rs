@@ -9,7 +9,7 @@
 //! - exports, written off the core thread (a 300 MB export must not stall the tree) under a temporary name and renamed,
 //!   refused inside a git work tree unless `allow_git_tree`; an existing file is replaced only after the save dialog
 //!   asked the person;
-//! - the recent inputs in `<settings>/studio.json` ([`crate::model::recent`]), never a reveal, a key or a byte;
+//! - the recent inputs in `<settings>/studio.json` ([`crate::model::recent`]), never a key or a byte;
 //! - the die cache's dies, and the window closed for *Quit*.
 
 use std::path::{Path, PathBuf};
@@ -47,6 +47,16 @@ pub trait Window: Send + Sync {
 pub trait Sink: Send {
     /// An event envelope's JSON.
     fn event(&self, json: String);
+    /// An event envelope with bytes beside it, as one message ([`beside`]).
+    fn bytes(&self, message: Vec<u8>);
+}
+
+/// `json` with `bytes` beside it, as the desktop's channel carries them (`@ngfxe/host-web/tauri`'s blob message): `B`,
+/// three zeros, the JSON's length (little-endian), the JSON, the bytes.
+#[must_use]
+pub fn beside(json: &str, bytes: &[u8]) -> Vec<u8> {
+    let len = u32::try_from(json.len()).unwrap_or(u32::MAX);
+    [b"B\0\0\0", &len.to_le_bytes()[..], json.as_bytes(), bytes].concat()
 }
 
 /// What the desktop program's core is told.
@@ -83,17 +93,20 @@ struct Env<'a> {
     event: &'a Event,
 }
 
-/// Events as JSON envelopes to the sink (natively nothing travels beside: exports are written by the host).
+/// Events as JSON envelopes to the sink, a preview's bytes beside its own (an export is written by the host).
 struct SinkOutlet(Box<dyn Sink>);
 
 impl Outlet for SinkOutlet {
-    fn send(&mut self, event: &Event, _bytes: Option<Vec<u8>>) {
+    fn send(&mut self, event: &Event, bytes: Option<Vec<u8>>) {
         let json = serde_json::to_string(&Env {
             protocol: STUDIO_PROTOCOL,
             event,
         })
         .unwrap_or_default();
-        self.0.event(json);
+        match bytes {
+            Some(b) => self.0.bytes(beside(&json, &b)),
+            None => self.0.event(json),
+        }
     }
 }
 
@@ -269,7 +282,7 @@ fn run(rx: &Receiver<Msg>, tx: &Sender<Msg>, sink: Box<dyn Sink>, host: NativeSt
     let wake: Waker = Arc::new(move || {
         let _ = wake_tx.send(Msg::Wake);
     });
-    let backend = match LocalBackend::native(Some(wake)) {
+    let backend = match LocalBackend::native(host.opts.cache.clone(), Some(wake)) {
         Ok(b) => b,
         Err(e) => {
             SinkOutlet(sink).send(

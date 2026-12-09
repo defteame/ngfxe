@@ -11,7 +11,7 @@ use ngfxe_app_proto::protocol::{Command, Event, PhoneCommand, envelope};
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{OffscreenCanvas, OffscreenCanvasRenderingContext2d};
 
-use super::host::{Display, with_phone};
+use super::host::{Display, noted, plain, with_phone};
 use super::live::{camera_frame, camera_source, live_camera, live_mic, take_audio_port, to_phone};
 use super::probe::probe_tick;
 use super::{Extras, Shared, blob_of, notice, post, post_on, post_req};
@@ -95,13 +95,31 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
                     .to_owned(),
             },
         ),
-        // content install is the worker script's too (its content layer and the PC's module): the core's module only
-        // lends the PC the phone's cable, through its handle
-        Command::Install { .. } | Command::Content { .. } => post(
+        // content install and personal data are the worker script's too (its content layer and the PC's module): the
+        // core's module only lends the PC the phone's cable, through its handle
+        Command::Install { .. }
+        | Command::Content { .. }
+        | Command::ReadPersonal { .. }
+        | Command::StopPersonal
+        | Command::DeleteFiles { .. }
+        | Command::StopDelete => post(
             w,
             Event::Error {
-                message: "installing content is served by @ngfxe/core's worker script (its content layer and the PC's \
+                message: "the phone's cable is served by @ngfxe/core's worker script (its content layer and the PC's \
                           own module), not by the core's module"
+                    .to_owned(),
+            },
+        ),
+        // a phone's own files are read, saved and exported by the page's files worker (`@ngfxe/core`), which this core
+        // hands the phone's flash (`super::phone_files`)
+        Command::CloseFiles { key } => super::phone_files::close(w, &key),
+        Command::FileBytes { .. }
+        | Command::SaveFiles { .. }
+        | Command::ExportFiles { .. }
+        | Command::CancelFiles { .. } => post(
+            w,
+            Event::Error {
+                message: "a phone's own files are read by @ngfxe/core's files worker, not by the core's module"
                     .to_owned(),
             },
         ),
@@ -112,7 +130,8 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
         | Command::OpenFolder { .. }
         | Command::Devices
         | Command::CloseWindow
-        | Command::HoldClose { .. } => post(
+        | Command::HoldClose { .. }
+        | Command::DropInto { .. } => post(
             w,
             Event::Error {
                 message: "a host's own dialogs, folders, devices and window are the desktop app's: the browser's \
@@ -404,66 +423,70 @@ pub(super) fn kick_keeper(w: &Shared) {
                 wb.services.jobs.done();
                 break;
             };
-            // the file the job writes (said once while the storage refuses it, then again once it is taken)
-            let written = match &job {
-                Job::Write { path, .. } | Job::Log { path, .. } | Job::ReplayOpen { path, .. } => Some(path.clone()),
-                Job::Replay(_) => w2.borrow().replay_path.clone(),
-                Job::Remove { .. } | Job::Snapshot { .. } => None,
-            };
-            let r = match job {
-                Job::Write { path, bytes } => store.write(&path, &bytes).await.map_err(|e| (path, e)),
+            // what is refused is the phone's to say, once for all its files (`Phone::look_kept`); the person's snapshot
+            // is answered here
+            match job {
+                Job::Write { path, bytes } => {
+                    if let Err(e) = store.write(&path, &bytes).await {
+                        file_refused(&w2, &path, &e);
+                    }
+                }
                 Job::Log { path, lines } => {
-                    let mut text = String::new();
-                    for l in lines {
-                        text.push_str(&l);
+                    let (mut text, missing) = w2.borrow_mut().services.refusals.gap(&path);
+                    for l in &lines {
+                        text.push_str(l);
                         text.push('\n');
                     }
-                    store.append(&path, text.as_bytes()).await.map_err(|e| (path, e))
+                    let r = if text.is_empty() {
+                        Ok(())
+                    } else {
+                        store.append(&path, text.as_bytes()).await
+                    };
+                    let lost = missing + lines.len() as u64;
+                    let raw = r.as_ref().err().cloned();
+                    let r = r.map_err(|e| crate::refusals::browser(&e).to_owned());
+                    let new = w2.borrow_mut().services.refusals.log(&path, lost, r);
+                    if let Some(raw) = raw.filter(|_| new) {
+                        noted(&path, &raw);
+                    }
                 }
-                Job::ReplayOpen { path, header } => {
-                    w2.borrow_mut().replay_path = Some(path.clone());
-                    store.write(&path, &header).await.map_err(|e| (path, e))
-                }
+                Job::ReplayOpen { path, header } => match store.write(&path, &header).await {
+                    Ok(()) => w2.borrow_mut().replay_path = Some(path),
+                    Err(e) => {
+                        w2.borrow_mut().replay_path = None;
+                        file_refused(&w2, &path, &e);
+                    }
+                },
                 Job::Replay(bytes) => {
                     let path = w2.borrow().replay_path.clone();
-                    match path {
-                        Some(p) => store.append(&p, &bytes).await.map_err(|e| (p, e)),
-                        None => Ok(()),
+                    if let Some(p) = path
+                        && let Err(e) = store.append(&p, &bytes).await
+                    {
+                        // it ends here: records after a gap would replay another run
+                        w2.borrow_mut().replay_path = None;
+                        file_refused(&w2, &p, &e);
                     }
                 }
                 // a file let go (an old sound kept whole): one that stays is no loss, and not said
                 Job::Remove { path } => {
                     let _ = store.remove(&path).await;
-                    Ok(())
                 }
-                // the person's snapshot: said here, each time
                 Job::Snapshot { path, bytes, name } => {
                     Box::pin(kept_snapshot(&w2, &store, &path, &bytes, name)).await;
-                    Ok(())
-                }
-            };
-            {
-                let mut wb = w2.borrow_mut();
-                wb.jobs_done += n;
-                wb.services.jobs.done();
-            }
-            // a file the storage refuses is reported once, until a write of it succeeds again (a full storage refuses
-            // every log append: one notice, not one per line)
-            match r {
-                Err((path, e)) => {
-                    if w2.borrow_mut().refused.insert(path.clone()) {
-                        notice(&w2, Notice::error(format!("{path} NOT written: {e}")));
-                    }
-                }
-                Ok(()) => {
-                    if let Some(p) = written {
-                        w2.borrow_mut().refused.remove(&p);
-                    }
                 }
             }
+            let mut wb = w2.borrow_mut();
+            wb.jobs_done += n;
+            wb.services.jobs.done();
         }
         w2.borrow_mut().keeping = false;
     });
+}
+
+/// A file of the running phone's that is not tried again was refused for `raw`.
+fn file_refused(w: &Shared, path: &str, raw: &str) {
+    let why = plain(path, raw);
+    w.borrow_mut().services.refusals.file(why);
 }
 
 /// The person's snapshot written by the keeper: the file, then its name; "Snapshot saved" said only once the file is
@@ -476,7 +499,8 @@ async fn kept_snapshot(w: &Shared, store: &Store, path: &str, bytes: &[u8], name
             if let Some(n) = name {
                 let file = ngfxe_app_model::folder::snapshot_name_file(path);
                 if let Err(e) = store.write(&file, n.as_bytes()).await {
-                    notice(w, Notice::error(format!("{file} NOT written: {e}")));
+                    let why = plain(&file, &e);
+                    notice(w, Notice::error(format!("The snapshot's name was not kept: {why}")));
                 }
             }
             notice(w, Notice::info("Snapshot saved"));
@@ -484,7 +508,8 @@ async fn kept_snapshot(w: &Shared, store: &Store, path: &str, bytes: &[u8], name
         Err(e) => {
             // *Load the last snapshot* does not look for it
             let _ = with_phone(w, |p, _| p.forget_snapshot(path));
-            notice(w, Notice::error(format!("The snapshot was not saved: {e}")));
+            let why = plain(path, &e);
+            notice(w, Notice::error(format!("The snapshot was not saved: {why}")));
         }
     }
     // `phones/<folder>/snapshots/<file>`
@@ -511,6 +536,21 @@ pub(super) fn media_type(name: &str) -> &'static str {
 /// the caller reports it in its own words: a waiting page, *Export phone instance*, *Export flash image…*).
 pub(super) fn try_download(w: &Shared, name: &str, bytes: &[u8], kind: &str) -> bool {
     let Some(b) = blob_of(bytes, kind) else {
+        return false;
+    };
+    let (port, req) = {
+        let wb = w.borrow();
+        (wb.services.port.clone(), wb.serving)
+    };
+    post_req(&port, &Event::Download { name: name.to_owned() }, Some(&b), req);
+    true
+}
+
+/// [`try_download`] of a file whose bytes are `parts`, `Uint8Array`s one after another.
+pub(super) fn try_download_parts(w: &Shared, name: &str, parts: &Array, kind: &str) -> bool {
+    let opts = web_sys::BlobPropertyBag::new();
+    opts.set_type(kind);
+    let Ok(b) = web_sys::Blob::new_with_u8_array_sequence_and_options(parts, &opts) else {
         return false;
     };
     let (port, req) = {

@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: MPL-2.0
+// What the files module exports (src/emulator/apps/ngfxe-web-files: built by `cargo xtask web` into this folder as
+// ngfxe_web_files.js and ngfxe_web_files_bg.wasm, neither committed): declared by hand, so the files worker type-checks
+// before the module is built. A worker loads it for each phone whose files a page opens.
+
+/** What `init` accepts: the module's URL, its bytes, or a compiled module. */
+export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
+
+/** Loads and instantiates the module (fetching `ngfxe_web_files_bg.wasm` beside this file unless told otherwise). */
+export default function init(
+  moduleOrPath?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>,
+): Promise<unknown>;
+
+/** Instantiates the module from its bytes, at once (Node). */
+export function initSync(
+  module: { module: BufferSource | WebAssembly.Module } | BufferSource | WebAssembly.Module,
+): unknown;
+
+/** A file's bytes for a preview, its media type, and its whole length where they are not all. */
+export interface FileBytes {
+  bytes: Uint8Array;
+  type: string;
+  total?: number;
+}
+
+/** A save's next step: bytes of what is written; or only files the phone is still writing are left; with a `name` (null:
+ *  nothing to write) its last step. */
+export interface SaveStep {
+  parts?: Uint8Array[];
+  waiting?: boolean;
+  paused?: boolean;
+  name?: string | null;
+  type?: string;
+}
+
+/** One phone's own files. */
+export class PhoneFiles {
+  free(): void;
+  /** The phone as the page calls it, with its name, model and firmware. */
+  constructor(key: string, name: string, model: string, firmware: string);
+  /** The files that came with the phone, as its folder keeps them. */
+  prebuilt(tsv: string): void;
+  /** The same read from the flash image the phone was made from: the text to keep. Throws when it has no files. */
+  prebuilt_of(image: Uint8Array): string;
+  /** What was read is no longer the phone's: `after_snapshot`, `after_restart`. */
+  dropped(state: string): void;
+  /** The flash could not be had, and why. */
+  failed(why: string): void;
+  /** The phone's flash, or the blocks of it that changed. */
+  flash(
+    source: string,
+    at: number | null | undefined,
+    whole: boolean,
+    running: boolean,
+    paused: boolean,
+    followed: boolean,
+    guest_us: number,
+    blocks: Uint32Array,
+    changed: Float64Array,
+    bytes: Uint8Array,
+  ): void;
+  /** The listing (the protocol's `FilesView`, JSON) when it changed since the last call. */
+  news(): string | undefined;
+  /** A file's bytes. Throws when it is not in the listing. */
+  bytes(id: string, max?: number | null): FileBytes;
+  /** Begins a save of files, and of personal data beside them (the protocol's `PersonalData`, JSON). */
+  save(ids: string[], personal: string | undefined, today: string): void;
+  /** Begins an export of kinds, with the phone's personal data (the protocol's `PersonalData`, JSON). */
+  export(groups: string[], prebuilt: boolean, personal: string | undefined, today: string): void;
+  /** The save's next step. */
+  next(): SaveStep;
+  /** The files still being written are left out. */
+  give_up(): void;
+  /** How far it is (the protocol's `FilesSaving`, JSON). */
+  progress(): string | undefined;
+  /** It is over: what it did (the protocol's `FilesSaved`, JSON). */
+  end(name: string, cancelled: boolean): string | undefined;
+}

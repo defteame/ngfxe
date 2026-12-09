@@ -20,7 +20,8 @@ use ngfxe_emu_proto::common::LinkId;
 
 use crate::endpoint::{Counts, Endpoint, Polled};
 use crate::link::HostLink;
-use crate::links::Links;
+use crate::links::{Links, SliceAsk, SlicePlan};
+use crate::state::LinkState;
 
 /// What the PC's side calls itself, as a tool's client is named by its address.
 pub const NAME: &str = "virtual PC";
@@ -51,6 +52,8 @@ pub struct Far<E: Endpoint, P: PcSide> {
     holder: Holder,
     /// The last note sent about work waiting for the tool to leave.
     said: Option<String>,
+    /// The tool's endpoint was taken away with a tool connected, and no check or poll has reported it yet.
+    cut: bool,
 }
 
 impl<E: Endpoint, P: PcSide> Far<E, P> {
@@ -62,7 +65,18 @@ impl<E: Endpoint, P: PcSide> Far<E, P> {
             pc,
             holder: Holder::Nobody,
             said: None,
+            cut: false,
         }
+    }
+
+    /// Puts `tool` in place of the tool's endpoint (`None`: no tool may connect any more). A tool that was connected is
+    /// gone; the PC's side keeps its cable.
+    pub fn set_tool(&mut self, tool: Option<E>) {
+        if self.holder == Holder::Tool {
+            self.holder = Holder::Nobody;
+            self.cut = true;
+        }
+        self.tool = tool;
     }
 
     /// The tool's endpoint, if the session listens for one.
@@ -115,7 +129,10 @@ impl<E: Endpoint, P: PcSide> Far<E, P> {
 
 impl<E: Endpoint, P: PcSide> Endpoint for Far<E, P> {
     fn poll(&mut self) -> Polled {
-        let mut ev = Polled::default();
+        let mut ev = Polled {
+            gone: core::mem::take(&mut self.cut),
+            new: false,
+        };
         match self.holder {
             Holder::Tool => {
                 let Some(t) = self.tool.as_mut() else {
@@ -172,6 +189,9 @@ impl<E: Endpoint, P: PcSide> Endpoint for Far<E, P> {
     }
 
     fn check(&mut self) -> bool {
+        if core::mem::take(&mut self.cut) {
+            return true;
+        }
         match (self.holder, self.tool.as_mut()) {
             (Holder::Tool, Some(t)) => {
                 let gone = t.check();
@@ -227,6 +247,22 @@ impl<E: Endpoint, P: PcSide> Endpoint for Far<E, P> {
             dropped: a.dropped + b.dropped,
             clients: a.clients + b.clients,
             refused: a.refused + b.refused,
+            not_tools: a.not_tools + b.not_tools,
+            stalled: a.stalled + b.stalled,
+        }
+    }
+
+    fn lost(&self) -> bool {
+        self.tool.as_ref().is_some_and(Endpoint::lost)
+    }
+
+    /// The PC's side first (a tool connecting now waits), then the tool's endpoint. A link opened for the PC alone has
+    /// no tool's endpoint: off, as far as a person's PC tools go.
+    fn state(&self, since: Counts) -> LinkState {
+        match (&self.tool, self.holder) {
+            (None, _) => LinkState::Off,
+            (Some(t), Holder::Pc) if !t.lost() => LinkState::PcUsing,
+            (Some(t), _) => t.state(since),
         }
     }
 
@@ -272,6 +308,25 @@ impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
             .any(|l| l.endpoint().pc().busy())
     }
 
+    /// Whether a port is open for a tool on any link.
+    fn open_to_tools(&self) -> bool {
+        [LinkId::FBUS, LinkId::IR]
+            .into_iter()
+            .filter_map(|id| self.link_ref(id))
+            .any(|l| l.endpoint().tool().is_some())
+    }
+
+    /// The next slice, for every frontend: a link pump's while a tool is connected (at full speed too) or ngfxe's own PC
+    /// has work or a cable; an unpaced frontend's while a port is open. Without a tool the next one may follow at once.
+    #[must_use]
+    pub fn plan(&self, ask: SliceAsk) -> SlicePlan {
+        let tool = self.pacing();
+        SlicePlan {
+            pump: tool || ask.pc_work || self.pc_busy() || self.pc_active() || (ask.unpaced && self.open_to_tools()),
+            run_on: !tool,
+        }
+    }
+
     /// Whether the PC's side has a cable: the slices are then a link pump's (1 ms), unpaced.
     #[must_use]
     pub fn pc_active(&self) -> bool {
@@ -279,6 +334,21 @@ impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
             .into_iter()
             .filter_map(|id| self.link_ref(id))
             .any(|l| l.endpoint().pc_holds())
+    }
+
+    /// The tool's endpoint of `link` from now on: `tool`, or none. When the session has no such link yet its far end is
+    /// made here, its PC's side by `pc`, and the command that opens it is returned for the frontend to give at once.
+    pub fn set_tool(&mut self, link: LinkId, tool: Option<E>, pc: impl FnOnce() -> P) -> Option<Command> {
+        if let Some(l) = self.link(link) {
+            l.endpoint_mut().set_tool(tool);
+            return None;
+        }
+        tool.as_ref()?;
+        let open = self.open_for_pc(link, pc);
+        if let Some(l) = self.link(link) {
+            l.endpoint_mut().set_tool(tool);
+        }
+        open
     }
 
     /// Makes the far end of `link` with `pc` when the session was not opened with the link. Returns the command that
@@ -608,6 +678,89 @@ mod tests {
         assert!(!links.pc_active() && !links.pc_busy());
         let r = links.reports();
         assert!(r[0].contains("the virtual PC: 1 client(s)"), "{r:?}");
+    }
+
+    /// A link turned on and off while the phone runs: the first time it opens the session's, a tool on it is cut off
+    /// when it is turned off, and the PC's side is not.
+    #[test]
+    fn a_tools_endpoint_comes_and_goes_on_a_running_phone() {
+        let mut links: Links<Far<Tool, PcCable>> = Links::with([None, None], false, false, 26_000_000);
+        let tool = || Tool {
+            waiting: true,
+            ..Tool::default()
+        };
+        assert_eq!(links.set_tool(LinkId::FBUS, None, || PcCable::new("FBUS")), None);
+        assert!(!links.any(), "nothing to turn off, nothing opened");
+        assert_eq!(
+            links.set_tool(LinkId::FBUS, Some(tool()), || PcCable::new("FBUS")),
+            Some(Command::OpenLink { link: LinkId::FBUS })
+        );
+        let mut out = Vec::new();
+        let _ = links.after_slice(1, 1, 0, &mut out);
+        assert!(links.pacing(), "{out:?}");
+        out.clear();
+        assert_eq!(links.set_tool(LinkId::FBUS, None, || PcCable::new("FBUS")), None);
+        links.check(2, &mut out);
+        assert_eq!(out, ["FBUS client gone at step 2"]);
+        assert!(!links.pacing() && !links.active());
+        assert_eq!(links.link_ref(LinkId::FBUS).map(HostLink::state), Some(LinkState::Off));
+        // the PC still has its cable, and a tool's endpoint put back does not take it
+        let _ = links.cable_attach(LinkId::FBUS);
+        let _ = links.after_slice(3, 3, 0, &mut out);
+        assert_eq!(
+            links.set_tool(LinkId::FBUS, Some(tool()), || PcCable::new("FBUS")),
+            None
+        );
+        assert!(links.pc_active());
+        assert_eq!(
+            links.link_ref(LinkId::FBUS).map(HostLink::state),
+            Some(LinkState::PcUsing)
+        );
+    }
+
+    /// One rule for every frontend: who is on the cable decides the slice, never the speed the person chose.
+    #[test]
+    fn the_next_slice_follows_who_is_on_the_cable() {
+        let app = SliceAsk::default();
+        let cli = SliceAsk {
+            unpaced: true,
+            ..SliceAsk::default()
+        };
+        let mut links: Links<Far<Tool, PcCable>> = Links::with([None, None], false, true, 26_000_000);
+        for ask in [app, cli] {
+            let want = SlicePlan {
+                pump: false,
+                run_on: true,
+            };
+            assert_eq!(links.plan(ask), want, "no link");
+        }
+        let _ = links.set_tool(LinkId::FBUS, Some(Tool::default()), || PcCable::new("FBUS"));
+        assert!(
+            !links.plan(app).pump && links.plan(cli).pump,
+            "an open port, nobody on it"
+        );
+        // ngfxe's own PC: a pump's slices, one after another
+        let _ = links.cable_attach(LinkId::FBUS);
+        let _ = links.after_slice(1, 1, 0, &mut Vec::new());
+        let want = SlicePlan {
+            pump: true,
+            run_on: true,
+        };
+        assert_eq!(links.plan(app), want);
+        links.cable_detach(LinkId::FBUS);
+        if let Some(t) = links.link(LinkId::FBUS).and_then(|l| l.endpoint_mut().tool_mut()) {
+            t.waiting = true;
+        }
+        // a tool: a pump's slices, each after a turn of the loop its bytes come through
+        for k in 2..4 {
+            let _ = links.after_slice(k, k, 0, &mut Vec::new());
+        }
+        let want = SlicePlan {
+            pump: true,
+            run_on: false,
+        };
+        assert_eq!(links.plan(app), want);
+        assert_eq!(links.plan(cli), want);
     }
 
     #[test]

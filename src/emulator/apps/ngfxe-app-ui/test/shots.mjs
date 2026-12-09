@@ -2720,7 +2720,7 @@ scenes.developer = async (srv, theme) => {
           switch_on: sw ? sw.getAttribute("aria-checked") === "true" : null,
           line: document.querySelector("[data-developer-line]")?.textContent ?? null,
           developer_controls: !!document.querySelector("[data-menu] [data-dither-controls]"),
-          kept: [localStorage.getItem("ngfxe.developer"), localStorage.getItem("ngfxe.menu.section")],
+          kept: localStorage.getItem("ngfxe.developer"),
         };
       })()`);
     const say = async (name) => {

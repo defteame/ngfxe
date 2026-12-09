@@ -145,6 +145,11 @@ impl Host for PersonalHost<'_> {
     fn cancelled(&self) -> bool {
         self.cache.cancelled()
     }
+
+    #[cfg(feature = "tiku")]
+    fn teller(&self) -> Option<crate::watch::Teller> {
+        self.cache.teller()
+    }
 }
 
 #[cfg(test)]
@@ -162,6 +167,35 @@ mod tests {
                 (&r.build, &r.installer, &r.pm, r.die())
             );
         }
+    }
+
+    /// A person's build is told by its host's teller, through the host over their files (the `tiku` family's first
+    /// boot, `crate::watch`).
+    #[cfg(feature = "tiku")]
+    #[test]
+    fn the_host_s_teller_reaches_the_build() {
+        struct Telling;
+        impl Host for Telling {
+            fn firmware(&self, rel: &str) -> Result<Vec<u8>, FileError> {
+                Err(FileError::Absent(rel.to_owned()))
+            }
+            fn corpus(&self, rel: &str) -> Result<Vec<u8>, FileError> {
+                Err(FileError::Absent(rel.to_owned()))
+            }
+            fn read(&self, _: &str) -> Option<Vec<u8>> {
+                None
+            }
+            fn write(&self, _: &str, _: &[u8]) -> Result<(), String> {
+                Ok(())
+            }
+            fn remove(&self, _: &str) {}
+            fn teller(&self) -> Option<crate::watch::Teller> {
+                Some(Box::new(|_, _, _| false))
+            }
+        }
+        let r = &recipes(&NoLibrary)[0];
+        let host = PersonalHost::new(r, Vec::new(), None, &Telling);
+        assert!(host.teller().is_some_and(|mut t| !t("a", 1, 2)));
     }
 
     /// Without a product file a registered build's recipe is its bare one under the person's installer, where the

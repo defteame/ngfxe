@@ -24,6 +24,7 @@ import { dieKind, count, hex8, sizeText, verdictText } from "../../model/format"
 import type { StudioStore } from "../../store/store";
 import { regionColor, verdictClass } from "./tones";
 import { Waiting } from "./Waiting";
+import { PageStrip } from "./PageStrip";
 import { Strip } from "./Strip";
 
 function Pairs({ title, rows }: { title: string; rows: [string, ReactNode][] }) {
@@ -206,6 +207,7 @@ export function Die({ store }: { store: StudioStore }) {
         {`${s.record.name} — a DCT-4 ${dieKind(die)} of ${sizeText(die.size)} at ${hex8(die.base)}`}
       </h2>
       <Strip die={die} selected={s.region} onPick={pick} />
+      {s.image === s.path ? <PageStrip store={store} image={s.path} /> : null}
       <Regions die={die} chosen={s.region} onPick={pick} />
       <Checks die={die} />
       {die.window ? (
@@ -223,7 +225,7 @@ export function Die({ store }: { store: StudioStore }) {
       ) : null}
       {die.pmm ? (
         <Pairs
-          title="PMM (counts only)"
+          title="Permanent memory"
           rows={[
             ["Devices", die.pmm.devices],
             ["Slots", die.pmm.slots],
@@ -237,10 +239,25 @@ export function Die({ store }: { store: StudioStore }) {
       ) : null}
       {die.fm ? (
         <div>
-          <h3 className="font-heading text-section-title font-semibold">FileManager (counts only)</h3>
+          <h3 className="font-heading text-section-title font-semibold">FileManager</h3>
           <p className="text-body">
             {`${die.fm.objects} objects: ${die.fm.folders} folders, ${die.fm.files} files with data (${sizeText(die.fm.bytes)})`}
           </p>
+          {s.image === null ? null : (
+            <p className="text-body">
+              <TextLink asChild>
+                <button
+                  type="button"
+                  onClick={() => {
+                    store.getState().setContents("files");
+                    store.getState().setTab("contents");
+                  }}
+                >
+                  Show the files
+                </button>
+              </TextLink>
+            </p>
+          )}
         </div>
       ) : null}
     </div>

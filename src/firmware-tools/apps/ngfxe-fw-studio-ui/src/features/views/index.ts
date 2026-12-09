@@ -4,3 +4,4 @@
 // Nothing here reads a byte. Other features import the views only through this file.
 
 export { DiagnosticsTable } from "./DiagnosticsTable";
+export { Waiting } from "./Waiting";

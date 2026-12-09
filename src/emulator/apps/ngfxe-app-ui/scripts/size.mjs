@@ -10,9 +10,9 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { join, relative } from "node:path";
 
 /** The app's JavaScript, brotli: 250,000 B at first, raised as features need it, each time to the measured size and a
- *  margin, to the next thousand — last for 0.3.0's skin editor and the UI kit's parts (the editor's structure tree,
- *  the kit's rows, fields, lists and toolbars, the gallery): 511,064 B measured, a release's build, + 5 %. */
-const BUDGET_BR = 537_000;
+ *  margin, to the next thousand — last for a phone's own files (the browser, its previews, its contacts and messages, the
+ *  export and the demo core's own): 576,093 B measured, a release's build, + 5 %. */
+const BUDGET_BR = 605_000;
 const dist = process.argv[2] ?? join(import.meta.dirname, "..", "dist");
 if (!existsSync(join(dist, "index.html"))) {
   console.error("size: no build in dist/ (npm run build)");

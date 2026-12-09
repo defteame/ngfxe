@@ -9,8 +9,8 @@
 // in Export phone's zip; a key map checked (a good text, a bad one) and neither written nor used; every view of every
 // built-in picture look the phone's face lists fetchable as `skinImageUrl` names it (its package's cutout, a lossless
 // WebP, decoded at the manifest's size); and first, at full speed from power-on, the storage under stress: rounds of a
-// snapshot and Export phone while the session's log is written: no file refused or left unwritten, the log and the
-// image in every zip, each snapshot's download within 5 s. The page's own downloads are denied (they would land in the
+// snapshot and Export phone while the session's logs are written: no file refused or left unwritten, the replay log and
+// the image in every zip and never the session's lines, each snapshot's download within 5 s. The page's own downloads are denied (they would land in the
 // person's Downloads folder). Prints one JSON line; exits 0 when it passed.
 //
 //   node demo-test.mjs --url http://127.0.0.1:PORT/ --die FILE [--steps N]
@@ -74,9 +74,9 @@ try {
   const row = s1.rows.find((r) => r.ok);
   await js(`window.__demo.open(${JSON.stringify(row.key)})`);
   await js(`window.__demo.core.command({ cmd: "full_speed", on: true })`);
-  // the storage under stress: at full speed from power-on, while the session's log is written slice after slice, rounds
-  // of a snapshot and Export phone — no file refused or left unwritten, the log in every zip, each snapshot's download
-  // come at once
+  // the storage under stress: at full speed from power-on, while the session's logs are written slice after slice, rounds
+  // of a snapshot and Export phone — no file refused or left unwritten, the replay log in every zip, each snapshot's
+  // download come at once
   result.stress = await js(`(async () => {
     const c = window.__demo.core;
     const out = { rounds: [], errors: [] };
@@ -94,6 +94,7 @@ try {
       out.rounds.push({
         export_ms: Math.round(exported),
         snapshot_ms: snap === null ? null : Math.round(snap),
+        replay: names.includes("/session.ngrl"),
         log: names.includes("/session.log"),
         die: names.includes("/media/upp.nor"),
       });
@@ -244,7 +245,7 @@ try {
     result.skins.length > 0 &&
     result.skins.every((k) => k.width === k.size[0] && k.height === k.size[1]) &&
     result.stress.errors.length === 0 &&
-    result.stress.rounds.every((r) => r.log && r.die && r.snapshot_ms !== null && r.snapshot_ms < 5000) &&
+    result.stress.rounds.every((r) => r.replay && !r.log && r.die && r.snapshot_ms !== null && r.snapshot_ms < 5000) &&
     result.errors.length === 0;
 } catch (e) {
   result.error = String(e?.stack ?? e);

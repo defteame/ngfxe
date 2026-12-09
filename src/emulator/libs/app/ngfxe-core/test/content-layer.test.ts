@@ -2,23 +2,31 @@
 // The content layer in the core's worker, against a fake core (its handle: the running phone, the hook, the wake) and a
 // fake PC module (a queue that answers exchanges): the PC's module loaded once, when a page first installs something;
 // its virtual PC made for the running phone and made again for a new one; the files' bytes handed over; the queue
-// posted as `content`; the hook's exchange within the slice; a trap reported, and nothing more sent; the page's other
-// messages passed to the core untouched.
+// posted as `content`; personal data asked for, posted as it comes, stopped, and refused where nothing can read it; a
+// module that never comes said so, and what waits for it stopped; the
+// hook's exchange within the slice; a trap reported, and nothing more sent; the page's other messages passed to the core
+// untouched.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import type { ContentView, Event } from "../src/generated/protocol.ts";
+import type { ContentView, Event, PersonalFound, PersonalList, PersonalRow } from "../src/generated/protocol.ts";
 import { PROTOCOL } from "../src/generated/protocol.ts";
 import { type CoreHandle, type LoadPc, type PcModule, type VirtualPc, withContent } from "../src/content/layer.ts";
 
 /** A PC the fake module made: what it was given, what it answers. */
 class FakePc implements VirtualPc {
   static made: FakePc[] = [];
-  added: { names: string[]; bytes: number[][] }[] = [];
+  added: { names: string[]; bytes: number[][]; folder?: string }[] = [];
+  removed: string[] = [];
+  busy: string | undefined;
+  ends: string[] = [];
   commands: string[] = [];
   exchanges: unknown[][] = [];
   freed = false;
   trap = false;
+  rows: PersonalRow[] = [];
+  moved = false;
+  found: PersonalFound[] = [];
   private changed = false;
   readonly product: string;
   readonly version: string;
@@ -31,8 +39,8 @@ class FakePc implements VirtualPc {
     FakePc.made.push(this);
   }
 
-  add(names: string[], files: Uint8Array[]): void {
-    this.added.push({ names, bytes: files.map((f) => [...f]) });
+  add(names: string[], files: Uint8Array[], folder?: string): void {
+    this.added.push({ names, bytes: files.map((f) => [...f]), ...(folder === undefined ? {} : { folder }) });
     this.changed = true;
   }
 
@@ -75,6 +83,47 @@ class FakePc implements VirtualPc {
       ),
     };
     return JSON.stringify(v);
+  }
+
+  read_personal(lists: string): void {
+    this.rows = (JSON.parse(lists) as PersonalList[]).map((list) => ({ list, state: "waiting", done: 0, total: 0 }));
+    this.moved = true;
+  }
+
+  stop_personal(): void {
+    this.rows = this.rows.map((r) => ({ ...r, state: "stopped" }));
+    this.moved = true;
+  }
+
+  personal(): string | undefined {
+    if (!this.moved) {
+      return undefined;
+    }
+    this.moved = false;
+    return JSON.stringify({ rows: this.rows });
+  }
+
+  personal_found(): string[] {
+    return this.found.splice(0).map((f) => JSON.stringify(f));
+  }
+
+  delete_files(files: string): void {
+    this.removed.push(files);
+    this.busy = JSON.stringify({ done: 0, of: (JSON.parse(files) as unknown[]).length });
+  }
+
+  stop_delete(): void {
+    this.ends.push(JSON.stringify({ files: 0, error: "Stopped." }));
+  }
+
+  deleting(): string | undefined {
+    const b = this.busy;
+    this.busy = undefined;
+    return b;
+  }
+
+  deleted(): string[] {
+    return this.ends.splice(0);
   }
 
   free(): void {
@@ -120,7 +169,7 @@ function fakeCore() {
 }
 
 /** The layer started on a page's port: what the page sees, and how it speaks. */
-function started(load: LoadPc) {
+function started(load: LoadPc, loadMs?: number) {
   const { state, core } = fakeCore();
   const seen: Event[] = [];
   const page = {
@@ -129,7 +178,7 @@ function started(load: LoadPc) {
       seen.push((m as { event: Event }).event);
     },
   };
-  withContent(core, load).start(page);
+  withContent(core, load, loadMs).start(page);
   const say = (command: object, files?: unknown[]) =>
     page.onmessage?.({ data: { protocol: PROTOCOL, command, ...(files ? { files } : {}) } } as MessageEvent);
   return { state, seen, say };
@@ -271,6 +320,160 @@ describe("the content layer", () => {
     await settle();
     expect(seen.at(-1)).toMatchObject({ type: "notice", error: true });
     expect((seen.at(-1) as { text: string }).text).toContain("reload the page");
+  });
+
+  it("reads personal data, and says each list as it comes", async () => {
+    FakePc.made = [];
+    const { load } = loader();
+    const { state, seen, say } = started(load);
+    say({ type: "read_personal", lists: ["contacts", "calls"] });
+    await settle();
+    await settle();
+    const waiting = (list: PersonalList) => ({ list, state: "waiting", done: 0, total: 0 });
+    expect(seen).toEqual([{ type: "personal", rows: [waiting("contacts"), waiting("calls")] }]);
+    expect(state.wakes).toBe(1);
+    const pc = had(FakePc.made[0], "PC module");
+    const found = { contacts: [], messages: null, calendar: null, calls: null };
+    pc.found = [{ list: "contacts", found, lost: 0 }];
+    pc.rows = [{ ...pc.rows[0], list: "contacts", state: "ready", done: 0, total: 0 }];
+    pc.moved = true;
+    seen.length = 0;
+    const args = [1n, 2n, 0, new Uint8Array(), new Uint8Array(), [], [], 0] as never[];
+    had(state.hook, "hook")(...args);
+    // the list is there by the time its row says so
+    expect(seen.map((e) => e.type)).toEqual(["content", "personal_found", "personal"]);
+    expect(seen[1]).toEqual({ type: "personal_found", list: "contacts", found, lost: 0 });
+    say({ type: "stop_personal" });
+    await settle();
+    expect(seen.at(-1)).toMatchObject({ type: "personal", rows: [{ state: "stopped" }] });
+    // a trap ends those under way
+    say({ type: "read_personal", lists: ["messages"] });
+    await settle();
+    await settle();
+    pc.trap = true;
+    had(state.hook, "hook")(...args);
+    expect(seen.at(-1)).toMatchObject({ type: "personal", rows: [{ list: "messages", state: "failed" }] });
+    say({ type: "read_personal", lists: ["calls"] });
+    await settle();
+    await settle();
+    expect(seen.at(-1)).toMatchObject({ type: "personal", rows: [{ list: "calls", state: "failed" }] });
+  });
+
+  it("says a PC module that never comes, and loads it again at the next read", async () => {
+    FakePc.made = [];
+    let n = 0;
+    const load: LoadPc = () =>
+      ++n === 1 ? new Promise<PcModule>(() => undefined) : Promise.resolve({ VirtualPc: FakePc });
+    const { seen, say } = started(load, 20);
+    say({ type: "read_personal", lists: ["messages", "contacts"] });
+    say({ type: "delete_files", files: [{ id: 7, folder: [], name: "a.jpg" }] });
+    await vi.waitFor(() => {
+      expect(seen).toHaveLength(2);
+    });
+    const why = "The virtual PC did not load: its download stopped";
+    const failed = (list: PersonalList) => ({ list, state: "failed", done: 0, total: 0, why });
+    expect(seen[0]).toEqual({ type: "personal", rows: [failed("messages"), failed("contacts")] });
+    // what waited behind it goes on
+    expect(seen[1]).toMatchObject({ type: "files_deleting", of: 1 });
+    expect(n).toBe(2);
+  });
+
+  it("stops what waits for the PC's module at once", async () => {
+    FakePc.made = [];
+    const there: ((m: PcModule) => void)[] = [];
+    const { seen, say } = started(
+      () =>
+        new Promise((ok) => {
+          there.push(ok);
+        }),
+    );
+    const files = [{ id: 7, folder: [], name: "a.jpg" }];
+    say({ type: "read_personal", lists: ["messages"] });
+    say({ type: "delete_files", files });
+    say({ type: "read_personal", lists: ["calls"] });
+    await settle();
+    expect(seen).toEqual([]);
+    say({ type: "stop_personal" });
+    say({ type: "stop_delete" });
+    const stopped = (list: PersonalList) => ({ list, state: "stopped", done: 0, total: 0 });
+    expect(seen).toEqual([
+      { type: "personal", rows: [stopped("messages"), stopped("calls")] },
+      { type: "files_deleted", files: 0, error: "Stopped. The list shows what is left." },
+    ]);
+    // the module came after all: nothing that was stopped is begun, and what is asked now is
+    had(there[0], "load")({ VirtualPc: FakePc });
+    say({ type: "read_personal", lists: ["contacts"] });
+    await settle();
+    await settle();
+    const pc = had(FakePc.made[0], "PC module");
+    expect([pc.rows.map((r) => r.list), pc.removed]).toEqual([["contacts"], []]);
+  });
+
+  it("says that personal data needs a running phone", async () => {
+    const { load, loads } = loader();
+    const { state, seen, say } = started(load);
+    state.phone = null;
+    say({ type: "read_personal", lists: ["messages"] });
+    await settle();
+    await settle();
+    expect(loads()).toBe(0);
+    expect(seen).toEqual([
+      {
+        type: "personal",
+        rows: [
+          {
+            list: "messages",
+            state: "failed",
+            done: 0,
+            total: 0,
+            why: "Start the phone first: its contacts and messages are read while it runs.",
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("has files deleted, and says what became of them", async () => {
+    FakePc.made = [];
+    const { load } = loader();
+    const { state, seen, say } = started(load);
+    const files = [{ id: 7, folder: ["Gallery"], name: "a.jpg" }];
+    say({ type: "delete_files", files });
+    await settle();
+    await settle();
+    const pc = had(FakePc.made[0], "PC module");
+    expect(pc.removed.map((r) => JSON.parse(r) as unknown)).toEqual([files]);
+    expect(seen).toEqual([{ type: "files_deleting", done: 0, of: 1 }]);
+    say({ type: "stop_delete" });
+    await settle();
+    expect(seen.at(-1)).toEqual({ type: "files_deleted", files: 0, error: "Stopped." });
+    // a trap ends the one under way
+    say({ type: "delete_files", files });
+    await settle();
+    pc.trap = true;
+    const args = [1n, 2n, 0, new Uint8Array(), new Uint8Array(), [], [], 0] as never[];
+    had(state.hook, "hook")(...args);
+    expect(seen.at(-1)).toMatchObject({ type: "files_deleted", files: 0 });
+    state.phone = null;
+    const none = started(load);
+    none.state.phone = null;
+    none.say({ type: "delete_files", files });
+    await settle();
+    await settle();
+    expect(none.seen).toEqual([
+      { type: "files_deleted", files: 0, error: "Start the phone first: its files are changed while it runs." },
+    ]);
+  });
+
+  it("hands an install the folder a person chose", async () => {
+    FakePc.made = [];
+    const { load } = loader();
+    const { say } = started(load);
+    const folder = { id: 9, path: ["Gallery", "Images"], words: "Gallery › Images" };
+    say({ type: "install", names: ["a.gif"], folder }, [new Uint8Array([1])]);
+    await settle();
+    await settle();
+    expect(JSON.parse(had(FakePc.made[0], "PC module").added[0]?.folder ?? "null")).toEqual(folder);
   });
 
   it("passes the page's other messages to the core, and the core's to the page", async () => {

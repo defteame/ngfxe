@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 
 import { openPage, sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { click, phoneMenu, powerOn, showPhone, state, stop, zipNames, pressTaken, startTaken } from "./drive.mjs";
+import { click, exportCard, powerOn, pressTaken, showPhone, startTaken, state, stop, zipNames } from "./drive.mjs";
 import { committedIn, zipEntry } from "./kept.mjs";
 
 /** Every notice the core gives the page, kept as it comes (a preloaded script: each `notice` event of the core's
@@ -150,12 +150,17 @@ const WORDS = [
   /^This phone is open in another tab: take it over from Home, or close it there\.$/,
   /^The phone's state could not be kept \(.+\)\. Save a snapshot to keep this moment\.$/,
   /^The phone's state is kept again\.$/,
+  /^The phone's last changes could not be kept \(.+\)\. It starts again as it was kept before them\.$/,
   /^This phone's state can't be kept here \(.+\): it runs, but nothing it does will be kept\. Save a snapshot to keep a moment: it comes as a download\.$/,
   /^This phone's state is kept from now on\.$/,
 ];
 
 /** Whether every notice of `texts` about a phone's tab or its kept state is one of [`WORDS`]. */
-const plain = (texts) => texts.filter((t) => /kept|another tab/.test(t)).every((t) => WORDS.some((w) => w.test(t)));
+const plain = (texts) =>
+  texts.filter((t) => /kept|another tab/.test(t)).every((t) => WORDS.some((w) => w.test(t))) && !texts.some(raw);
+
+/** Whether a notice shows a file's path or a browser's own error. */
+const raw = (t) => /NOT written|Failed to execute|AccessHandle|phones\/|\.(txt|log|sim|nor|toml)\b/.test(t);
 
 /** The take-over dialog's words: its title and its line, word for word. */
 const DIALOG = [
@@ -191,7 +196,7 @@ function files(p, folder) {
 async function keptFiles(p, folder, idb) {
   if (!idb) return files(p, folder);
   const out = {};
-  for (const path of ["media/upp.nor", "rtc.txt"]) {
+  for (const path of ["media/upp.nor", "media/upp.sim", "rtc.txt"]) {
     out[path] = await p.eval(`window.__ngfxe.hash(${JSON.stringify(`${folder}/${path}`)})`).catch(() => null);
   }
   return out;
@@ -368,7 +373,7 @@ export function ownerScenes(h) {
       // waits on them); its card's menu and the item are pressed where each stands still, checked to have taken
       await b.cdp.send("Target.activateTarget", { targetId: a.targetId });
       await until(() => a.eval(`document.visibilityState === "visible" || null`), 10000, "A's tab in front");
-      await phoneMenu(a, name, "Export phone instance");
+      await exportCard(a, name);
       const zip = readFileSync(await zipWait(a, dl, errors));
       const zipDie = zipEntry(zip, "media/upp.nor");
       const now = idb
@@ -496,10 +501,12 @@ export function ownerScenes(h) {
       // for yet (a write within a file's room is never refused, whatever the quota)
       const idb = String(run.storage ?? "").includes("IndexedDB");
       // the state the folder holds: OPFS's die with its journal's newest record over it, IndexedDB's die record
-      const held = async () =>
-        idb
-          ? { committed: (await keptFiles(p, folder, true))["media/upp.nor"]?.sha256 ?? null, newest: null }
-          : committedIn(p, folder);
+      const held = async () => {
+        if (!idb) return committedIn(p, folder);
+        const { "media/upp.nor": d, ...beside } = await keptFiles(p, folder, true);
+        const sums = Object.fromEntries(Object.entries(beside).map(([f, x]) => [f, x?.sha256 ?? null]));
+        return { committed: d?.sha256 ?? null, newest: null, beside: sums };
+      };
       const before = await held();
       await quota(p, origin, (await usage(p, origin)) + 16 * 1024);
       // a refusal reported, then quiet for at least two more periodic attempts (10 s, then 20 s)
@@ -509,6 +516,8 @@ export function ownerScenes(h) {
       );
       await sleep(32000);
       const during = await toasts(p);
+      // what the folder holds while it refuses: one moment's die, card and clock
+      const refusedState = await held();
       await quota(p, origin, null);
       await until(async () => (count(await toasts(p), "is kept again") >= 1 ? true : null), 200000, "kept again");
       const again = await held();
@@ -527,11 +536,14 @@ export function ownerScenes(h) {
         "Home after the reload",
       );
       const name = (await state(p)).phones.find((x) => x.key === made.key)?.name;
-      await phoneMenu(p, name, "Export phone instance");
+      await exportCard(p, name);
       const zip = readFileSync(await zipWait(p, dl, errors));
       const zipDie = zipEntry(zip, "media/upp.nor");
       const checks = {
         refused_said_once: count(during, "could not be kept") === 1 && count(during, "Save a snapshot") >= 1,
+        // and nothing else is said of it: no file, no error of the browser's
+        nothing_raw: !during.some(raw),
+        still_whole: refusedState.committed !== null,
         not_kept_again_while_refused: count(during, "is kept again") === 0,
         kept_again_said_once: count(said, "is kept again") === 1,
         // the commit after the quota went holds what the refused ones carried: the state moved on (OPFS: a newer
@@ -540,11 +552,15 @@ export function ownerScenes(h) {
           ? again.committed !== null && again.committed !== before.committed
           : again.newest !== null && (before.newest === null || again.newest > before.newest),
         export_committed: zipDie !== null && sha256(zipDie) === kept.committed,
+        export_of_one_moment: Object.entries(kept.beside).every(([f, sum]) => {
+          const there = zipEntry(zip, f);
+          return (there === null ? null : sha256(there)) === sum;
+        }),
         export_has_no_journal: !(zipNames(zip) ?? []).some((e) => /die\.j[01]$/.test(e.name)),
         plain_words: plain(said),
         no_errors: errors.length === 0,
       };
-      return { ok: Object.values(checks).every(Boolean), checks, said, before, again, kept, errors };
+      return { ok: Object.values(checks).every(Boolean), checks, said, before, refusedState, again, kept, errors };
     } finally {
       await quota(p, origin, null).catch(() => {});
       dl.remove();
@@ -588,6 +604,8 @@ export function ownerScenes(h) {
         said_once: count(said, "can't be kept here") === 1,
         snapshot_downloaded: snapBytes > 0,
         kept_from_now_on_once: count(after, "kept from now on") === 1,
+        // and that is the end of it
+        nothing_more: count(after, "could not be kept") === 0 && count(after, "kept again") === 0,
         mark_gone: gone === true,
         kept_after: kept.core.stats.persists >= 1,
         plain_words: plain(after),

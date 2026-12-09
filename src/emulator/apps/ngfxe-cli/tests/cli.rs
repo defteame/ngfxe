@@ -158,6 +158,37 @@ fn the_stand_in_by_name_is_refused_on_a_program_it_has_not_admitted() {
     assert_eq!(code, exit::OK, "{}", err.text());
 }
 
+/// `--ir-tcp` on a board with no infrared, the cable asked for beside it: refused in words that say what works, before
+/// any link is said to listen.
+#[test]
+fn a_phone_without_infrared_refuses_its_port_before_any_link_listens() {
+    let scratch = TempDir::new("cli-no-infrared").expect("a scratch directory");
+    let d = scratch.path();
+    let mut img = vec![0xFFu8; 744];
+    img[0x100..0x104].copy_from_slice(&0xEA00_003Eu32.to_be_bytes());
+    std::fs::write(d.join("syn.bin"), img).expect("an image");
+    let (code, out, err) = ngfxe(&[
+        "run",
+        &p(d, "syn.bin"),
+        "--board",
+        "rh37-6253",
+        "--fbus-tcp",
+        "127.0.0.1:0",
+        "--ir-tcp",
+        "127.0.0.1:0",
+        "--steps",
+        "1K",
+    ]);
+    assert_eq!(code, exit::USAGE, "{}", err.text());
+    assert_eq!(
+        err.text().trim_end().lines().last(),
+        Some(
+            "ngfxe run: --ir-tcp: this phone has no infrared (board rh37-6253). Leave out --ir-tcp; its cable works (--fbus-tcp)"
+        )
+    );
+    assert!(!out.text().contains("listening"), "{}", out.text());
+}
+
 /// `ngfxe factory` and a build without a product file, without firmware: the image is named `<build>-bare` wherever a
 /// build is taken, `--no-product-file` asks for it and needs only the installer, a file that is no installer is refused
 /// as such, and the images published are the reference ones.

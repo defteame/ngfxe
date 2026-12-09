@@ -19,11 +19,12 @@ use ngfxe_app_proto::protocol::Event;
 use ngfxe_app_proto::protocol::envelope::event_json;
 use ngfxe_hostlink::TcpEndpoint;
 
-use super::core_thread::HostDevices;
+use super::core_thread::{HostDevices, files_asked_of};
+use super::files_helper::Way;
 use super::keeper::{Keeper, Work};
 use super::{Outlet, frame_message};
 use crate::display::Screen;
-use crate::driver::{FrameHeader, Host, Job, Launch, PageEvent, PcOut, Persist, Phone};
+use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, Launch, PageEvent, PcOut, Persist, Phone};
 
 /// The display as the page's canvas shows it: the LCD's picture at 1 ×, dimmed as its light leaves it (the page's
 /// transport draws it at `scale`), and the canvas size last reported.
@@ -101,6 +102,8 @@ pub(super) struct Services {
     /// phone's camera asks for the next (`need_frame`, which the host answers, not the page), and the microphone the
     /// phone hears, each while live.
     pub(super) live: HostDevices,
+    /// The files helpers the running phone's flash goes to, each by the key its files were opened with.
+    pub(super) files: Vec<(String, Way)>,
     /// The virtual PC's own module of the running phone, once something was installed on it.
     pub(super) pc: Option<PcModule>,
     /// The way the running phone's install queue sends new items (its kept *Send by*, or the page's change of it),
@@ -128,6 +131,7 @@ impl Services {
             audio: None,
             keeper,
             live: HostDevices::default(),
+            files: Vec::new(),
             pc: None,
             send_by: None,
             opening: false,
@@ -142,14 +146,9 @@ impl Services {
     ///
     /// # Errors
     /// Why the session would not open (the driver's lines).
-    pub(super) fn open(
-        &mut self,
-        launch: Launch,
-        endpoints: [Option<TcpEndpoint>; 2],
-        listening: ngfxe_hostlink::links::Listening,
-    ) -> Result<Phone<TcpEndpoint>, Vec<String>> {
+    pub(super) fn open(&mut self, launch: Launch) -> Result<Phone<TcpEndpoint>, Vec<String>> {
         self.opening = true;
-        let opened = Phone::open(launch, endpoints, listening, self);
+        let opened = Phone::open(launch, self);
         self.opening = false;
         opened
     }
@@ -247,13 +246,35 @@ impl Host for Services {
         }
     }
 
-    fn persist(&mut self, p: &Persist<'_>) -> Result<(), String> {
-        // the whole die through a rename, when a block of it changed; the clock always
+    fn persist(&mut self, p: &Persist<'_>) -> Result<Given, String> {
+        // the die whole, when a block of it changed; the card and the clock always; all of them together
+        let die = (p.whole || !p.blocks.is_empty()).then(|| (p.within(p.die_path).to_owned(), p.die.to_vec()));
+        let rest = p.with.iter().chain(p.media);
         self.keeper.send(Work::Persist {
-            die: (!p.blocks.is_empty()).then(|| (PathBuf::from(p.die_path), p.die.to_vec())),
-            rtc: (PathBuf::from(p.rtc_path), p.rtc.clone()),
+            dir: PathBuf::from(p.dir),
+            files: die
+                .into_iter()
+                .chain(rest.map(|(path, b)| (p.within(path).to_owned(), b.clone())))
+                .collect(),
+            all: p.whole,
+            unix: p.unix,
         });
-        Ok(())
+        Ok(Given::Later)
+    }
+
+    fn kept_late(&mut self) -> Option<Result<i64, String>> {
+        self.keeper.kept_late()
+    }
+
+    fn refusal(&mut self) -> Option<String> {
+        self.keeper.refusal()
+    }
+
+    fn files(&mut self, f: &FilesFeed<'_>) {
+        let now = u64::try_from(self.unix()).unwrap_or(0).saturating_mul(1_000);
+        for (_, to) in &self.files {
+            let _ = to.send(files_asked_of(f, now));
+        }
     }
 
     fn job(&mut self, job: Job) {
@@ -287,9 +308,19 @@ impl Host for Services {
             return None;
         }
         let pc = self.pc.as_mut()?;
-        let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links);
+        let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links, x.card);
         if let Some(v) = pc.view_changed() {
             self.outlet.event(event_json(&Event::Content(Box::new(v)), None));
+        }
+        // a list before the row that says it is ready
+        for f in pc.personal_found() {
+            self.outlet.event(event_json(&Event::PersonalFound(Box::new(f)), None));
+        }
+        if let Some(v) = pc.personal_changed() {
+            self.outlet.event(event_json(&Event::Personal(Box::new(v)), None));
+        }
+        for e in deletes(pc) {
+            self.outlet.event(event_json(&e, None));
         }
         Some(PcOut {
             exchanged,
@@ -341,4 +372,12 @@ impl Host for Services {
             out.extend(r.take());
         }
     }
+}
+
+/// What `pc` has to say of the deletes since it was last asked.
+pub(super) fn deletes(pc: &mut PcModule) -> Vec<Event> {
+    let mut out: Vec<Event> = Vec::new();
+    out.extend(pc.files_deleting().map(|d| Event::FilesDeleting(Box::new(d))));
+    out.extend(pc.files_deleted().into_iter().map(|d| Event::FilesDeleted(Box::new(d))));
+    out
 }

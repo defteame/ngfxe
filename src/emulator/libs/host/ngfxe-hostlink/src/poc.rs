@@ -12,7 +12,7 @@
 //! - The hello: on a connection each side sends its own (`H`, version [`VERSION`], no user: the users come with their
 //!   groups) and passes the far side's into its machine, where the service sends its groups again. So after a link is
 //!   lost and made again, both services know the other's groups.
-//! - Time: while connected, guest time follows the wall ([`PaceRule::LINK`]) in the pump's 1 ms slices, so a burst
+//! - Time: while connected, guest time follows the wall ([`PaceRule::PEER`]) in the pump's 1 ms slices, so a burst
 //!   crosses at the pace it was spoken.
 //! - Lockstep: while connected, each side also sends its guest time every [`TIME_STEP_US`] of it (`T`, a host-only
 //!   message: eight octets big-endian, microseconds, never passed to the machine), and runs no more than
@@ -147,7 +147,7 @@ impl PocLink {
             peer: String::new(),
             inb: Vec::new(),
             out: Vec::new(),
-            pacer: Pacer::new(PaceRule::LINK, hz),
+            pacer: Pacer::new(PaceRule::PEER, hz),
             next_try_us: 0,
             n: PocCounts::default(),
             far_us: None,

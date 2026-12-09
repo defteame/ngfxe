@@ -14,6 +14,9 @@ pub struct TikuOptions {
     pub run: RunKnobs,
     /// The SIM card in the holder (`--sim`): the UPP boards' built-in test card, with a PIN, or none.
     pub sim: ngfxe_part_sim::Holder,
+    /// The burst front end's settings from the network options (`--net ber=`, `seed=`, `speech=`, `codec=`, `cs=`),
+    /// for the cell's air (`crate::radio`).
+    pub air: ngfxe_bts::AirConfig,
 }
 
 impl Default for TikuOptions {
@@ -26,6 +29,7 @@ impl Default for TikuOptions {
                 ..RunKnobs::default()
             },
             sim: ngfxe_part_sim::Holder::default(),
+            air: ngfxe_bts::AirConfig::default(),
         }
     }
 }

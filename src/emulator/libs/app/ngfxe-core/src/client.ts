@@ -45,11 +45,14 @@ import type {
   VibraAhead,
   VibraHeard,
 } from "./api.ts";
-import { failure, imageEnd } from "./answers.ts";
+import { abortError, failure, imageEnd, noPersonal } from "./answers.ts";
 import { streamCamera } from "./camera.ts";
 import { Emitter } from "./events.ts";
 import { type Builds, CoreBuilds, PageBuilds } from "./factory/builds.ts";
+import { withFamilies } from "./families.ts";
 import type { Factory } from "./factory/host.ts";
+import { CoreFiles, type FilesExport, type PhoneFilesHost } from "./phone-files/files.ts";
+import { type FilesWorker, PageFiles } from "./phone-files/page.ts";
 import { importFiles } from "./files.ts";
 import { CameraLink, MicLink, endsWith, isStream } from "./live.ts";
 import { LAYER_REQS, PROTOCOL, WEB_DEFAULT_KEYS } from "./generated/protocol.ts";
@@ -60,13 +63,20 @@ import type {
   ContentView,
   Event,
   Face,
+  FilesDeleted,
+  FilesSaved,
   FirmwareFile,
   ImportFor,
   ImportReport,
   KeyBindings,
   KeyVerdict,
   Model,
+  PersonalData,
+  PersonalList,
   PhoneCommand,
+  PhoneApp,
+  PhoneFile,
+  PhoneFolder,
   PhoneOptions,
   PhoneState,
   PhoneStatus,
@@ -121,9 +131,9 @@ function defaultImages(): string | null {
  *  file, with the words shown to the person. */
 type Refused = { why: string } & ({ download: string } | { skin: string; file: string });
 
-/** `ngfxe bridge` on this computer, at its own port (`ngfxe_site_policy::BRIDGE_PORT`; `links` in
- *  `deploy/env/local.json`): where the host links' WebSockets go by default, since no page server serves them. */
-export const BRIDGE_LINKS = "ws://127.0.0.1:8432";
+/** `ngfxe bridge` on this computer, at its own ports (`ngfxe_site_policy::BRIDGE_PORTS`, which the core knows): where the
+ *  PC tools' links go by default, and what `env.json` calls it. */
+export const BRIDGE_LINKS = "bridge";
 
 /** How long an export whose file is a download waits for the core, ms: a backstop for a core that died or went silent.
  *  The core bounds each stage itself (its keeper wait 30 s, then a stage over its 30 s: 60 s; *Export flash image*'s
@@ -131,6 +141,9 @@ export const BRIDGE_LINKS = "ws://127.0.0.1:8432";
  *  the page still gives up 30 s before a scene's 120 s wait for the zip ends. A given-up export stays given up
  *  (`abandoned`). */
 const EXPORT_SILENT_MS = 90_000;
+
+/** How long after a phone is made its pre-built files are listed and kept, ms: its first start goes first. */
+const PREPARE_MS = 15_000;
 
 /** Takes each answer to a request (an envelope with its `req`): the event and the bytes with it (a download's file);
  *  returns whether the request is done (its id then free). */
@@ -201,12 +214,42 @@ export class Client implements NgfxeCore {
    *  its own worker when a factory is given (the browser's; none where the host builds itself, the desktop, or builds
    *  nothing, Node). */
   private readonly builds: Builds;
+  /** Where a phone's own files are read (./phone-files/files.ts): by the core's host, or by this page's files workers
+   *  where one is given (the browser's). */
+  private readonly phoneFiles: PhoneFilesHost;
+  /** The key of the phone started last: what the empty key names. */
+  private started = "";
   /** The page's network listeners, removed when the core is ended (`watchNetwork`). */
   private unwatch: () => void = () => undefined;
+  /** The families the page offers (`CoreOptions.families`). */
+  private readonly families: readonly string[];
 
-  constructor(options: CoreOptions, port: Endpoint, worker: Worker | null, factory: Factory | null = null) {
+  constructor(
+    options: CoreOptions,
+    port: Endpoint,
+    worker: Worker | null,
+    factory: Factory | null = null,
+    files: (() => FilesWorker) | null = null,
+  ) {
     this.port = port;
     this.worker = worker;
+    this.phoneFiles =
+      files === null
+        ? new CoreFiles({
+            send: (command) => {
+              this.send(command);
+            },
+            ask: (command, take) => this.ask(command, take),
+          })
+        : new PageFiles(files, {
+            send: (command, port) => {
+              this.send(command, port === undefined ? {} : { port }, port === undefined ? [] : [port]);
+            },
+            emit: (type, e) => {
+              this.events.emit(type, e);
+            },
+            about: (key) => this.aboutPhone(key),
+          });
     const core = new CoreBuilds({
       send: (command, beside) => {
         this.send(command, beside);
@@ -228,7 +271,9 @@ export class Client implements NgfxeCore {
               },
             },
             core,
+            options.families ?? [],
           );
+    this.families = options.families ?? [];
     this.images = options.images ?? null;
     this.imagesCredentials = options.imagesCredentials ?? null;
     this.dsp = options.dsp ?? "hle";
@@ -344,6 +389,7 @@ export class Client implements NgfxeCore {
     for (const p of waiting) {
       p.take({ type: "failed", message }, null);
     }
+    this.phoneFiles.end(message);
     this.camera?.finish(`the core ended: ${message}`, false);
     this.mic?.finish(`the core ended: ${message}`, false);
     this.camera = null;
@@ -379,8 +425,9 @@ export class Client implements NgfxeCore {
         return;
       case "ready":
         // the page builds flash images itself where the core's host does not (./factory/builds.ts)
-        if (this.builds.adds !== null && !e.capabilities.includes(this.builds.adds)) {
-          e.capabilities = [...e.capabilities, this.builds.adds];
+        // and reads a phone's own files (./phone-files/files.ts)
+        for (const adds of [this.builds.adds, this.phoneFiles.adds]) {
+          if (adds !== null && !e.capabilities.includes(adds)) e.capabilities = [...e.capabilities, adds];
         }
         this.capabilities = e.capabilities;
         // a host that keeps the DSP choice (`host_dsp`): the page's phones use it when the page asked to
@@ -460,6 +507,10 @@ export class Client implements NgfxeCore {
         this.events.emit("skin_file", d);
         return;
       }
+      case "file_bytes":
+        // a phone's file travels with the message (`blob`): its request's alone
+        this.answer(req, e, env.blob instanceof Blob ? env.blob : null);
+        return;
       case "need_frame":
         this.camera?.ask(e.width, e.height);
         break;
@@ -586,12 +637,13 @@ export class Client implements NgfxeCore {
     this.send({ type: "reset", key });
   }
 
-  exportPhone(key: string): Promise<DownloadEvent | SavedEvent> {
+  exportPhone(key: string, options: { history?: boolean } = {}): Promise<DownloadEvent | SavedEvent> {
     return new Promise<DownloadEvent | SavedEvent>((ok, fail) => {
       let silent: ReturnType<typeof setTimeout> | undefined;
       // its answer: the zip (a download, or written where a host's own save dialog said: `host_dialogs`), or the
       // core's failure
-      const req = this.ask({ type: "export", key }, (e, blob) => {
+      const without = options.history === false ? { without_history: true } : {};
+      const req = this.ask({ type: "export", key, ...without }, (e, blob) => {
         if (e.type === "download" && blob !== null) ok({ ...e, blob });
         else if (e.type === "saved") ok(e);
         else if (e.type === "failed") fail(new Error(e.message));
@@ -611,11 +663,12 @@ export class Client implements NgfxeCore {
     });
   }
 
-  exportImage(key: string, name: string): Promise<DownloadEvent | SavedEvent> {
+  exportImage(key: string, name: string, snapshot?: string): Promise<DownloadEvent | SavedEvent> {
     return new Promise<DownloadEvent | SavedEvent>((ok, fail) => {
       let silent: ReturnType<typeof setTimeout> | undefined;
       // its answer: the file (a download, or written where a host's own save dialog said), or its failure
-      const req = this.ask({ type: "export_image", key, name }, (e, blob) => {
+      const of = snapshot === undefined ? {} : { snapshot };
+      const req = this.ask({ type: "export_image", key, name, ...of }, (e, blob) => {
         if (e.type === "download" && blob !== null) ok({ ...e, blob });
         else if (e.type === "saved") ok(e);
         else if (e.type === "failed") fail(new Error(e.message));
@@ -635,8 +688,12 @@ export class Client implements NgfxeCore {
     });
   }
 
-  pick(what: PickFor): void {
-    this.send({ type: "pick", what });
+  pick(what: PickFor, folder?: PhoneFolder): void {
+    this.send({ type: "pick", what, ...(folder === undefined ? {} : { folder: folder.held }) });
+  }
+
+  dropInto(folder: PhoneFolder | null): void {
+    this.send({ type: "drop_into", ...(folder === null ? {} : { folder: folder.held }) });
   }
 
   openFolder(key: string): void {
@@ -681,8 +738,54 @@ export class Client implements NgfxeCore {
     });
   }
 
-  makePhone(image: string, name: string, options: PhoneOptions, dsp: DspMode): Promise<string> {
-    return this.made({ type: "make_phone", image, name, options, dsp });
+  async makePhone(image: string, name: string, options: PhoneOptions, dsp: DspMode): Promise<string> {
+    const key = await this.made({ type: "make_phone", image, name, options, dsp });
+    // which of its files came with it, kept now, while its flash image is here; not while it starts
+    if (this.phoneFiles.adds !== null && this.model?.phones.find((p) => p.key === key)?.files === true) {
+      setTimeout(() => {
+        this.phoneFiles.prepare(key);
+      }, PREPARE_MS);
+    }
+    return key;
+  }
+
+  openFiles(key: string): void {
+    this.phoneFiles.open(key);
+  }
+
+  refreshFiles(key: string): void {
+    this.phoneFiles.refresh(key);
+  }
+
+  closeFiles(key: string): void {
+    this.phoneFiles.close(key);
+  }
+
+  cancelFiles(key: string): void {
+    this.phoneFiles.cancel(key);
+  }
+
+  fileBytes(key: string, id: string, max?: number): Promise<Blob> {
+    return this.phoneFiles.bytes(key, id, max);
+  }
+
+  filePicture(key: string, id: string): Promise<Blob> {
+    return this.phoneFiles.picture?.(key, id) ?? Promise.reject(new Error("kind"));
+  }
+
+  saveFiles(key: string, ids: readonly string[], personal?: PersonalData): Promise<FilesSaved> {
+    return this.phoneFiles.save(key, ids, personal);
+  }
+
+  exportFiles(key: string, what: FilesExport): Promise<FilesSaved> {
+    return this.phoneFiles.export(key, what);
+  }
+
+  /** The phone `key` names (empty: the one started last), as an export's README says it. */
+  private aboutPhone(key: string): { key: string; name: string; model: string; firmware: string } {
+    const named = key === "" ? this.started : key;
+    const card = this.model?.phones.find((p) => p.key === named);
+    return { key, name: card?.name ?? "", model: card?.model ?? "", firmware: card?.firmware ?? "" };
   }
 
   editPhone(key: string, change: { name?: string; dsp?: DspMode }): void {
@@ -714,7 +817,7 @@ export class Client implements NgfxeCore {
 
   firmware(): Promise<Support> {
     const p = this.next("firmware").then((e) => {
-      const t: Support = { models: e.models, forms: e.forms };
+      const t: Support = withFamilies({ models: e.models, forms: e.forms }, this.families);
       this.builds.table(t);
       return t;
     });
@@ -722,8 +825,8 @@ export class Client implements NgfxeCore {
     return p;
   }
 
-  firmwareFiles(files: Iterable<File | ImportFile> | readonly string[]): Promise<FirmwareFile[]> {
-    return this.builds.files([...files]);
+  firmwareFiles(files: Iterable<File | ImportFile> | readonly string[], product?: string): Promise<FirmwareFile[]> {
+    return this.builds.files([...files], product);
   }
 
   firmwareVariants(build: string, paths: readonly string[]): Promise<FirmwareVariantsEvent> {
@@ -798,6 +901,7 @@ export class Client implements NgfxeCore {
   open(key: string, options: PhoneOptions, from: RestartFrom = "kept"): Promise<Face> {
     // a core that is gone answers nothing: rejected at once (`race`)
     let face: Face | null = null;
+    this.started = key;
     return this.race<Face>((ok, fail) => {
       // its answer: the phone opened (its face), or its refusal: a phone runs already (stop it first), or a refusal
       // before it opened (its image or options: the state's words)
@@ -1346,7 +1450,7 @@ export class Client implements NgfxeCore {
     this.send({ type: "cancel_image", id });
   }
 
-  install(files: FileList | Iterable<InstallFile>): void {
+  install(files: FileList | Iterable<InstallFile>, folder?: PhoneFolder): void {
     const names: string[] = [];
     const beside: (Blob | ArrayBuffer)[] = [];
     for (const f of Array.from(files as Iterable<InstallFile>)) {
@@ -1354,12 +1458,67 @@ export class Client implements NgfxeCore {
       beside.push(f instanceof Blob ? f : fileOf(f.bytes));
     }
     if (names.length > 0) {
-      this.send({ type: "install", names }, { files: beside });
+      const into = folder === undefined ? {} : { folder: folder.held };
+      this.send({ type: "install", names, ...into }, { files: beside });
     }
   }
 
   queue(cmd: QueueCmd): void {
     this.send({ type: "content", cmd });
+  }
+
+  readPersonal(lists: readonly PersonalList[]): Promise<PersonalData> {
+    const left = new Set(lists);
+    const data = noPersonal();
+    if (left.size === 0) {
+      return Promise.resolve(data);
+    }
+    const read = this.race<PersonalData>((ok, fail) => [
+      this.events.on("personal_found", (e) => {
+        if (!left.delete(e.list)) return;
+        data.found = { ...data.found, [e.list]: e.found[e.list] };
+        if (e.no_sim !== undefined) data.no_sim = e.no_sim;
+        data.lost += e.lost;
+        if (left.size === 0) ok(data);
+      }),
+      this.events.on("personal", (e) => {
+        for (const r of e.rows) {
+          if (!left.has(r.list)) continue;
+          if (r.state === "failed") fail(new Error(r.why ?? "It could not be read."));
+          else if (r.state === "stopped") fail(abortError("stopped"));
+        }
+      }),
+      this.events.on("state", (e) => {
+        if (e.state !== "running") fail(new Error("The phone was stopped."));
+      }),
+    ]);
+    this.send({ type: "read_personal", lists: [...lists] });
+    return read;
+  }
+
+  stopPersonal(): void {
+    this.send({ type: "stop_personal" });
+  }
+
+  deleteFiles(files: readonly (PhoneFile | PhoneApp)[]): Promise<FilesDeleted> {
+    const held = files.flatMap((f) => (f.held === undefined ? [] : [f.held]));
+    if (held.length === 0) {
+      return Promise.resolve({ files: 0 });
+    }
+    const done = this.race<FilesDeleted>((ok) => [
+      this.events.on("files_deleted", ({ type: _, ...d }) => {
+        ok(d);
+      }),
+      this.events.on("state", (e) => {
+        if (e.state !== "running") ok({ files: 0, error: "The phone was stopped." });
+      }),
+    ]);
+    this.send({ type: "delete_files", files: held });
+    return done;
+  }
+
+  stopDelete(): void {
+    this.send({ type: "stop_delete" });
   }
 
   persist(): Promise<boolean | null> {

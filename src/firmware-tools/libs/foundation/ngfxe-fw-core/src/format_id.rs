@@ -4,9 +4,20 @@
 
 use core::fmt;
 
-/// The FormatId family prefixes, each a format crate's (`ngfxe-fmt-<family>`) but `raw.`: the family of images that
-/// are recognised by a header line and never opened, whose one format (`raw.tdma-crypted`) fmt-phoenix registers.
-pub const FAMILIES: [&str; 8] = ["installer", "archive", "dp", "phoenix", "ppm", "pm", "symbian", "raw"];
+/// The FormatId family prefixes, each a format crate's (`ngfxe-fmt-<family>`) but `phone.`, a phone's whole flash images
+/// and the volumes in them, composed by the facade from several format crates; and `raw.`: the family of images that are
+/// recognised by a header line and never opened, whose one format (`raw.tdma-crypted`) fmt-phoenix registers.
+pub const FAMILIES: [&str; 9] = [
+    "installer",
+    "archive",
+    "dp",
+    "phoenix",
+    "ppm",
+    "pm",
+    "symbian",
+    "phone",
+    "raw",
+];
 
 /// A format's stable id, e.g. `installer.pftw4`, `phoenix.a2`, `dp.dpc`. Construct with [`FormatId::new`], which
 /// checks the grammar at compile time when used in a `const`.

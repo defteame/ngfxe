@@ -3,16 +3,19 @@
 //! `ngfxe run` on an image of a family being brought up: which of the run's options the family's node takes, and the
 //! refusals of the rest before anything runs.
 //!
-//! The family's node runs the firmware to its idle screen: its panel, its keys and the SIM card, its DSPs on their own
-//! code, its sound to the host; no radio, no cable, no card, no microphone, nothing a person adds. An option it cannot
-//! honour is refused here by name with the reason, so none is dropped silently. The family's boot test walks every
-//! option [`run_command`] has and holds each to one side, so a new option fails until it is sorted.
+//! The family's node runs the firmware to its idle screen and on the network: its panel, its keys and the SIM card, its
+//! DSPs on their own code, its sound to the host, its radio on the virtual cell (calls and short messages), the FBUS
+//! cable; no packet data, no infrared, no card, no microphone, nothing a person adds. An option it cannot honour is
+//! refused here by name with the reason, so none is dropped silently. The family's boot test walks every option
+//! [`run_command`] has and holds each to one side, so a new option fails until it is sorted.
 //!
 //! It takes: the image, the board, `--nor-out`, `--expect-flash-sha256`, `--power-hold`, `--sim`, `--keys`, the
-//! screenshots (`--screenshot`, `--shot-every`, `--shot-scale`), the sound (`--audio-out`), the run's length and
-//! pacing, the snapshots, the replay log, the instruments (`--trace`, `--fold-at`, `--watch`, `--watch-pc`,
-//! `--pc-hist`, `--mmio-*`, `--coverage`, `--uem-log`, `--swi-log`, `--poll-k`, `--report-top`), the watchdog's mode,
-//! `--quiet`, `--mute`, `--json`, `--no-landmarks` and `--placement`.
+//! network (`--net`, `--sms-in`, `--call-in`, `--hangup`, `--settings-in`), the screenshots (`--screenshot`,
+//! `--shot-every`, `--shot-scale`), the sound (`--audio-out`), the run's length and pacing, the snapshots, the replay
+//! log, the FBUS cable (`--fbus-send`, `--fbus-until`, `--fbus-log`, `--fbus-walk`, `--fbus-tcp`, `--link-log`), the
+//! instruments (`--trace`, `--fold-at`, `--watch`, `--watch-pc`, `--pc-hist`, `--mmio-*`, `--coverage`, `--uem-log`,
+//! `--swi-log`, `--poll-k`, `--report-top`), the watchdog's mode, `--quiet`, `--mute`, `--json`, `--no-landmarks` and
+//! `--placement`.
 
 use std::ffi::OsString;
 
@@ -26,10 +29,10 @@ use super::front::Front;
 
 /// No camera or microphone at this rung, nor a scripted user: they come with calls and the camera.
 const NO_UI: &str = "this family's node has no camera or microphone yet, and no scripted user";
-/// The DSPs are held: no radio, no network.
-const NO_NET: &str = "this family's node holds both DSP cores, so there is no radio and no network yet";
-/// Nothing is connected at the node's ports.
-const NO_LINK: &str = "nothing is connected at this family's node's ports yet: no cable, infrared or accessory";
+/// Calls and short messages only: no packet data yet.
+const NO_NET: &str = "this family's node has calls and short messages on the network, and no packet data yet";
+/// Nothing but the FBUS cable is connected at the node's ports.
+const NO_LINK: &str = "only the FBUS cable connects at this family's node's ports yet: no infrared or accessory";
 /// Content a person adds.
 const NO_CONTENT: &str = "this family's node takes no content yet: it has no link to install over";
 /// The DSP mailbox's dialogue: the cores are held.
@@ -141,12 +144,6 @@ fn refused(o: &SessionOptions, front: &Front, dsp: &DspRequest) -> Vec<String> {
     no(o.scripts.scenario.is_some(), "--scenario", NO_UI);
     no(o.scripts.scenario_shots.is_some(), "--scenario-shots", NO_UI);
     no(
-        !o.net.host.is_empty(),
-        "--sms-in, --call-in, --hangup, --settings-in",
-        NO_NET,
-    );
-    no(o.net.cell != d.net.cell, "--net", NO_NET);
-    no(
         o.battery.cell.is_some(),
         "--battery",
         "this family's node's power chip reads its board's levels at this rung",
@@ -164,15 +161,8 @@ fn refused(o: &SessionOptions, front: &Front, dsp: &DspRequest) -> Vec<String> {
         "this family's node keeps no RTC backup cell between runs yet",
     );
     no(o.keep.is_some(), "a phone's folder", NO_CONTENT);
-    // cable and air
-    no(
-        o.links.fbus_script.is_some(),
-        "--fbus-send, --fbus-until, --fbus-log, --fbus-walk",
-        NO_LINK,
-    );
-    no(o.links.fbus_tcp.is_some(), "--fbus-tcp", NO_LINK);
+    // the air (the FBUS cable is taken)
     no(o.links.ir_tcp.is_some(), "--ir-tcp", NO_LINK);
-    no(o.links.link_log, "--link-log", NO_LINK);
     // state
     no(
         o.snapshots.rewind.is_some(),

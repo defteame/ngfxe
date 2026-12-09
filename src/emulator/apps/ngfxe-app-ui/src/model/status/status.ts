@@ -263,18 +263,22 @@ export function emptyStatus(): PhoneStatus {
     mic_level: 0,
     internet: null,
     not_kept: "",
+    links: {
+      fbus: { state: { is: "off" }, web_requests: 0, tool_stopped: false },
+      ir: { state: { is: "off" }, web_requests: 0, tool_stopped: false },
+    },
     compass: "none",
   };
 }
 
 /** A failure the window shows with the log's tail and the recovery it offers. */
 export function failed(state: PhoneState): boolean {
-  return typeof state === "object";
+  return typeof state === "object" && !("reset" in state);
 }
 
 /** A failure's title and words (the phone window's failure view). */
 export function failureText(state: PhoneState): { title: string; why: string } | undefined {
-  if (typeof state !== "object") return undefined;
+  if (typeof state !== "object" || "reset" in state) return undefined;
   if ("refused" in state) return { title: "The phone did not start", why: state.refused.join("\n") };
   if ("ended" in state) return { title: "Run ended", why: state.ended };
   if ("broken" in state) return { title: "The phone stopped working", why: state.broken };

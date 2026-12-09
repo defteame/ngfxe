@@ -11,6 +11,7 @@
 // - *Tap anywhere for sound* (*Click for sound* away from a touch screen) once the browser holds the phone's sound
 //   back, where no bar says the hint: once a hold, gone at the next tap, when the sound comes through, or after four
 //   seconds (`../model/status/heldWords.ts`);
+// - a phone's files saved where the host's own dialog said, and any file that could not be;
 // - a skin draft kept on the editor's way back (the Skins page shows the draft, not that nothing was lost). The lines
 //   stay the app's record (the tests read them); a toast repeats one. Shown through the kit's `notify`: in the
 //   immersive view a notice that is no error waits for the menu's badge instead.
@@ -123,6 +124,10 @@ export function Toasts() {
       // an import that left a file out is a warning: the person picked that file
       if (s.report !== before.report && s.report !== null) {
         (s.report.left_out.length > 0 ? toast.warning : toast.success)(importWords(s.report));
+      }
+      // a phone's files saved where the host's dialog said (a browser's are a download, said above), or left out
+      if (s.filesSaid !== before.filesSaid && s.filesSaid !== null) {
+        (s.filesSaid.left ? toast.warning : toast.success)(s.filesSaid.text, { description: s.filesSaid.more });
       }
       if (s.removedImage !== before.removedImage && s.removedImage !== null) toast.success(s.removedImage.text);
       if (s.skinKept !== before.skinKept && s.skinKept !== null) {

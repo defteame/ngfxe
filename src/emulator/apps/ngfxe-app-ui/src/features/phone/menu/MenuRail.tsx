@@ -19,12 +19,12 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import { HeldBadge } from "../shell/HeldBadge";
-import { useSections } from "./useSections";
+import { useSections, useSectionShown } from "./useSections";
 
 /** The rail; `shown`: the panel stands beside it (docked, or in its sheet). */
 export const MenuRail = memo(function MenuRail({ shown }: { shown: boolean }) {
   const store = useAppStore();
-  const section = useApp((s) => s.menu.section) ?? "actions";
+  const section = useSectionShown();
   const running = useApp((s) => s.phone !== null);
   const sections = useSections();
   const { unseen } = useHeldNotices();

@@ -165,10 +165,11 @@ which boots and factory commands the phone is run through, each stage an emulato
 | `dct4` | boots the phone once to unpack its content, lays the language pack, sets the factory state and switches off |
 | `dct4-image` | packages whose image puts its content at an address of its own: lays everything where the image's layout says, then sets the factory state the same way |
 | `dct4-areas` | `dct4` for packages whose containers place the flash areas elsewhere |
-| `dct4-tiku` | a TIKU build's bring-up die: the decrypted image at the flash's start and the language pack where its container lays it, nothing booted; `ngfxe factory publish` refuses it, and `ngfxe factory build <build>` makes it with the feature `tiku` |
+| `dct4-tiku` | a TIKU build (the 6230's): the package's own first boot, both DSPs on their own code. The phone formats its erased NAND, unpacks the content pack from the flash window over the FBUS cable's request, gets the language pack over the window and a full factory set; `ngfxe factory build <build>` makes it with the feature `tiku` |
 
 The die goes into `NGFXE_CACHE/dies/<die id>/r<N>/` as `final.nor`, beside `stamp.json`: the recipe, the inputs'
-SHA-256s, the procedure's revision and the behaviour number, which key the cache. The factory runs natively and in the
+SHA-256s, the procedure's revision and the behaviour number, which key the cache. A board's other media lie beside it,
+named by their slots (the 6230's NAND as `final.nand`). The factory runs natively and in the
 browser (`ngfxe-web-factory`); `ngfxe factory verify` checks each cached die against its reference die.
 
 ### The library index

@@ -16,11 +16,6 @@ use ngfxe_ip_wd2::{brain, ccp, dif, gpio, icv, mmc, rtc, sdma, timer};
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
     Fidelity {
-        device: "coder",
-        rung: Rung::L0,
-        target: Rung::L1,
-    },
-    Fidelity {
         device: "rxm",
         rung: Rung::L0,
         target: Rung::L1,
@@ -91,6 +86,8 @@ pub enum Answer {
     Mfi,
     /// SCU, the C-DSP's RF-bus master (`crate::devs::Devs::scu`).
     Scu,
+    /// CODER, the C-DSP's coder (`crate::devs::Devs::coder`).
+    Coder,
     /// A latch block: no model on this rung's path; writes are kept and read back.
     Latches(u8),
     /// No driver of the image reaches it; an access stops the run with this description of the block.
@@ -128,7 +125,7 @@ const H: u8 = widths::W16;
 const W: u8 = widths::ALL;
 
 /// The number of latch blocks; [`Answer::Latches`] indexes them in their section's order.
-pub const LATCHES: usize = 5;
+pub const LATCHES: usize = 4;
 
 /// The blocks by base: the image table's rows with a driver or a place, plus the C-DSP's window onto the 2G body, which
 /// the table leaves out and the reset stub's first store goes through. Both DSPs' RHEA windows show the same body and
@@ -159,14 +156,14 @@ pub const BLOCKS: &[Block] = &[
     row(0x0C34_5500, 0x08, "DSPMIF.ADSP", H, Answer::DspMif(1)),
     row(0x0C34_8000, ngfxe_ip_upp::ctsi::tiku::SIZE, "CTSI", H, Answer::Ctsi),
     row(0x0C34_8200, 0x50, "PUP", H, Answer::Pup),
-    row(0x0C34_8300, 0x0C, "CODER", H, Answer::Latches(1)),
+    row(0x0C34_8300, 0x0C, "CODER", H, Answer::Coder),
     row(0x0C34_8400, 0x5A, "UIF", H, Answer::Uif),
     row(0x0C34_8500, 0x8E, "ACCIF", H, Answer::Accif),
-    row(0x0C34_8600, 0x16, "RXM", H, Answer::Latches(2)),
+    row(0x0C34_8600, 0x16, "RXM", H, Answer::Latches(1)),
     row(0x0C34_8700, 0x16, "SCU", H, Answer::Scu),
     row(0x0C34_8800, 0x16, "SIMIF", H, Answer::Simif),
     row(0x0C34_8900, 0x5C, "MFI", H, Answer::Mfi),
-    row(0x0C34_8A00, 0x02, "BIF", H, Answer::Latches(3)),
+    row(0x0C34_8A00, 0x02, "BIF", H, Answer::Latches(2)),
     row(unnamed_c349::BASE, unnamed_c349::SIZE, "C349", H, Answer::C349),
     // each DSP's API control words [C:fw: Nokia's register tool, device "TikuEdge v1.1"; the 6230's block table]
     row(0x0C38_0000, api::SIZE, "API.CDSP", H, Answer::Api(0)),
@@ -190,7 +187,7 @@ pub const BLOCKS: &[Block] = &[
     row(0x0C3C_9000, 0x3C, "IR4M", W, Answer::Refused("the fast infrared block")),
     row(ccp::BASE, ccp::SPAN, "CCP", W, Answer::Ccp),
     row(dif::BASE, dif::SPAN, "DIF", W, Answer::Dif),
-    row(0x0C3C_C000, 0x100, "USB", W, Answer::Latches(4)),
+    row(0x0C3C_C000, 0x100, "USB", W, Answer::Latches(3)),
     row(gprscip::BASE, gprscip::SIZE, "GPRSCIP", W, Answer::Gprscip),
     // the cipher group's KASUMI block, WCDMA's [C:fw]
     row(

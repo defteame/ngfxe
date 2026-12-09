@@ -5,11 +5,12 @@
 //! replay folders kept; `ngfxe_hostlink::frontend::inputs`: what a file's bytes are to the session); here this
 //! storage's files are read and written, the links' WebSockets made, and the session opened.
 
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::folder::{REPLAY_LOG, START_DIE};
-use ngfxe_app_model::options::{KEEP_SOUNDS_WEB, PhoneOptions};
+use ngfxe_app_model::options::{KEEP_SOUNDS_WEB, PhoneOptions, SimChoice};
 use ngfxe_app_proto::library::RestartFrom;
 use ngfxe_app_proto::protocol::{DspMode, Event};
 use ngfxe_emu_proto::api::BlobKind;
@@ -19,19 +20,18 @@ use ngfxe_emu_session::SessionInputs;
 use ngfxe_emu_session::inputs::InputError;
 use ngfxe_emu_session::snapshot;
 use ngfxe_hostlink::frontend::inputs as host_inputs;
-use ngfxe_hostlink::web::{WsEndpoint, url};
 
 use super::config::{save_recent, use_keymap};
-use super::scan::{refresh, row, settle};
+use super::scan::{put_with, refresh, row, settle};
 use super::{keeper_caught_up, now_unix, sleep_ms, store_of};
 use crate::driver::{KeptSuite, Launch, Live, Phone};
 use crate::dsp;
-use crate::web::host::Kept;
+use crate::web::host::{Kept, plain};
 use crate::web::owner;
 use crate::web::{Shared, answer, display_blank, failed, kick_keeper, notice, schedule};
 use ngfxe_app_model::store::layout::PhoneDir;
 use ngfxe_app_shell::cards::RowKey;
-use ngfxe_app_shell::journal::Journal;
+use ngfxe_app_shell::journal::{Journal, Recovered};
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::launch as plan;
 use ngfxe_app_shell::library;
@@ -50,7 +50,12 @@ async fn replay_numbers(store: &Store, replays: &str) -> Vec<u64> {
 /// The die a snapshot restores onto (`ngfxe_app_shell::startdie`): among the folder's replays' start dies, newest
 /// first, then the image, the one whose hash the snapshot names, with its path and bytes; `None` when none matches (or
 /// the snapshot does not read).
-async fn snapshot_start(store: &Store, dir: &PhoneDir, snap: &str, image: &str) -> Option<(String, Vec<u8>)> {
+pub(super) async fn snapshot_start(
+    store: &Store,
+    dir: &PhoneDir,
+    snap: &str,
+    image: &str,
+) -> Option<(String, Vec<u8>)> {
     let head = store.read(snap).await.ok().flatten()?;
     let die = snapshot::die_of(head.get(..snapshot::HEAD)?)?;
     let replays = dir.replays();
@@ -131,7 +136,7 @@ const HELD: &str = "This phone is open in another tab: take it over from Home, o
 /// What a power-on says of a phone another tab took over while it was opening.
 const TAKEN: &str = "This phone was taken over in another tab.";
 
-/// What a phone whose state cannot be kept reports, once, as it runs (`why`: the storage's words). The bar's mark shows
+/// What a phone whose state cannot be kept reports, once, as it runs (`why`: in a person's words). The bar's mark shows
 /// it meanwhile (`CoreStats::not_kept`).
 fn not_kept(why: &str) -> String {
     let why = if why.trim().is_empty() {
@@ -210,21 +215,46 @@ pub(in crate::web) async fn power_on(
     }
     // the folder's kept state as last committed: a journal's newest record written into its die (a write cut short by a
     // closed page or browser) before anything reads the die, so no die is started from part-way
-    if let Err(why) = settle(&store, &dir, owner::WAIT_MS).await {
-        refuse(
-            w,
-            vec![format!(
-                "This phone's kept state cannot be read now ({why}): try again in a moment"
-            )],
-        );
-        return;
-    }
+    let journal = match settle(&store, &dir, owner::WAIT_MS).await {
+        Ok(j) => j,
+        Err(e) => {
+            let why = plain("the journal", &e);
+            refuse(
+                w,
+                vec![format!(
+                    "This phone's kept state cannot be read now ({why}): try again in a moment"
+                )],
+            );
+            return;
+        }
+    };
+    // the card and the clock a full storage left in the journal: newer than the folder's
+    let newer: Vec<(String, Vec<u8>)> = journal
+        .iter()
+        .flat_map(|j| &j.with)
+        .map(|(rel, b)| (format!("{}/{rel}", dir.path), b.clone()))
+        .collect();
     let is_phone = RowKey::parse(key).is_phone();
     let mut o = options.clone();
     // a phone whose die is the only copy of its firmware keeps it (a phone made from an image keeps its memory as its
     // options say)
     if is_phone && img.path.display().to_string() == dir.die() {
         o.keep_state = true;
+    }
+    // the card's file is written as the phone closes: one that holds no card is moved aside first, and one that is there
+    // and does not read is no new card (a phone with no card in it never writes the file)
+    let newer_card = journal
+        .as_ref()
+        .is_some_and(|j| j.with.iter().any(|(rel, _)| rel != "rtc.txt"));
+    if o.keep_state && o.sim != SimChoice::None && !newer_card {
+        match super::media::card_ready(&store, &dir.die()).await {
+            Ok(None) => {}
+            Ok(Some(n)) => notice(w, n),
+            Err(why) => {
+                refuse(w, vec![why]);
+                return;
+            }
+        }
     }
     // the plan (the options' check, then the image's; the session's options as the image's board can honour them,
     // anything it cannot left out and reported, never refused, the phone's kept options `o` untouched), over what this
@@ -234,6 +264,11 @@ pub(in crate::web) async fn power_on(
     let img_path = img.path.display().to_string();
     let (die, rtc) = (dir.die(), dir.rtc());
     let kept = kept_die(&store, &die).await;
+    // no memory of its own only by the storage's word: else the phone would start from its image, over it
+    if o.keep_state && kept == KeptDie::None && !store.missing(&die).await.is_ok_and(|m| m) {
+        refuse(w, vec![crate::kept::MEMORY_UNREAD.to_owned()]);
+        return;
+    }
     let place = plan::Place {
         image: &img_path,
         slug: dir.slug(),
@@ -346,10 +381,9 @@ pub(in crate::web) async fn power_on(
             _ => Err(InputError::cannot_open(BlobKind::Restore, s)),
         });
     }
-    // LLE mode's DSP translator: on unless the page turned it off (`?xlat=off`: the interpreter alone, diagnostic); the
-    // profiles kept for the phone are its warm start (its folder's, its DSP program's from any earlier phone of that
-    // program, the one its factory left beside its image), and it is kept again in the first two
-    // (`ngfxe_app_shell::dsp`)
+    super::media::read_beside(&store, &so, &start_from, &newer, &mut inputs).await;
+    // LLE mode's DSP translator, on unless the page turned it off (`?xlat=off`); its warm start is the profiles kept
+    // for the phone (its folder's, its program's, its factory's), and it is kept again in the first two (`dsp`)
     let xlat = w.borrow().xlat;
     // ... and the node's speed switches as the page set them (`?mcuxlat=on|off`): the host switches, the only way a
     // feature flag reaches a phone (`crate::switches`)
@@ -378,7 +412,11 @@ pub(in crate::web) async fn power_on(
     }
     if o.keep_state {
         let now = now_unix();
-        inputs.rtc = Some(match store.read(&dir.rtc()).await {
+        let clock = match newer.iter().find(|(p, _)| *p == dir.rtc()).map(|(_, b)| b.clone()) {
+            Some(b) => Ok(Some(b)),
+            None => store.read(&dir.rtc()).await,
+        };
+        inputs.rtc = Some(match clock {
             // an empty file holds no clock (from a save cut short): the clock starts fresh, as with none
             Ok(Some(b)) if b.is_empty() => Ok(None),
             Ok(Some(b)) => ngfxe_host::rtc::parse(&b)
@@ -399,12 +437,12 @@ pub(in crate::web) async fn power_on(
         let wav = store.read(&p).await.ok().flatten();
         inputs.mic = Some(host_inputs::pcm(&p, wav.as_deref()));
     }
-    // the folder: its options, its record of the image, the launcher's memory. Options the storage refuses are reported
-    // as the keeper's notices are (the file named before the storage's words, which name none when the temporary's
-    // write was refused), as the desktop's core reports them at start: a plain error, since a start names no Save's
-    // options not kept (a Save's own `remember` does that)
+    // the folder: its options, its record of the image, the launcher's memory. Options refused here are refused with the
+    // phone's state: said once, by the phone (`Phone::look_kept`)
+    w.borrow_mut().services.refusals = crate::refusals::Refusals::default();
     if let Err(e) = store.write(&dir.options_path(), o.to_toml().as_bytes()).await {
-        notice(w, Notice::error(format!("{} NOT written: {e}", dir.options_path())));
+        let why = plain(&dir.options_path(), &e);
+        w.borrow_mut().services.refusals.file(why);
     }
     if !is_phone && o.keep_state {
         let _ = store.write(&dir.stamp_path(), img.stamp().to_toml().as_bytes()).await;
@@ -417,39 +455,9 @@ pub(in crate::web) async fn power_on(
         }
     }
     save_recent(w).await;
-    // the host links: a WebSocket each to `ngfxe bridge`, listening where the options say
-    let base = w.borrow().links.clone();
-    let mut endpoints: [Option<WsEndpoint>; 2] = [None, None];
-    let mut listening: ngfxe_hostlink::links::Listening = [None, None];
-    for (i, (name, spec)) in [("fbus", &so.links.fbus_tcp), ("ir", &so.links.ir_tcp)]
-        .into_iter()
-        .enumerate()
-    {
-        let Some(spec) = spec else { continue };
-        if base.is_empty() {
-            // the hosted site's links are off (its `env.json`'s `links: null`)
-            listening[i] = Some(Err(ngfxe_app_model::env::LINKS_OFF.to_owned()));
-            continue;
-        }
-        match WsEndpoint::open(&url(&base, name, spec)) {
-            Ok(mut ep) => {
-                let mut answer = None;
-                for _ in 0..250 {
-                    if let Some(a) = ep.answer() {
-                        answer = Some(a);
-                        break;
-                    }
-                    sleep_ms(20).await;
-                }
-                let a = answer.unwrap_or_else(|| Err("the link's server did not answer in 5 s".to_owned()));
-                if a.is_ok() {
-                    endpoints[i] = Some(ep);
-                }
-                listening[i] = Some(a);
-            }
-            Err(e) => listening[i] = Some(Err(e)),
-        }
-    }
+    // the PC tools' links open once the phone runs, through `ngfxe bridge` where the page may reach it
+    let bridge = ngfxe_app_model::env::link_origins(&w.borrow().links);
+    let ports = crate::driver::Ports::take(&mut so, bridge);
     let snapshots: Vec<String> = {
         let mut v: Vec<String> = store
             .list(&dir.snapshots())
@@ -477,6 +485,8 @@ pub(in crate::web) async fn power_on(
         map,
         dir: dir.path.clone(),
         keep: o.keep_state.then(|| (dir.die(), dir.rtc())),
+        // `open_kept` writes another die whole, with its files, before the phone runs
+        as_kept: true,
         replay: Some(format!("{replay}/{REPLAY_LOG}")),
         snapshots,
         sound: o.sound,
@@ -487,6 +497,7 @@ pub(in crate::web) async fn power_on(
         takes,
         sounds_kept: o.sounds_kept_at(KEEP_SOUNDS_WEB),
         ota: kept_suites(&store, &dir).await,
+        ports,
     };
     answer(
         w,
@@ -500,7 +511,7 @@ pub(in crate::web) async fn power_on(
         let mut wb = w.borrow_mut();
         // a new phone, a new relay socket
         wb.services.relay.close();
-        Phone::open(launch, endpoints, listening, &mut wb.services)
+        Phone::open(launch, &mut wb.services)
     };
     match opened {
         Ok(mut p) => {
@@ -512,12 +523,15 @@ pub(in crate::web) async fn power_on(
             if o.keep_state {
                 // a session started from the kept die, restoring nothing, holds what the file holds
                 let as_kept = from_kept_die && snap.is_none();
-                match Box::pin(open_kept(&store, &dir, &p.kept_medium(), as_kept)).await {
+                let with = p.kept_with(now_unix());
+                let opened = Box::pin(open_kept(&store, &dir, &p.kept_medium(), &with, as_kept, journal)).await;
+                match opened {
                     Ok(Some(k)) => w.borrow_mut().services.keep = Some(k),
                     // a phone with no medium the session can read keeps none
                     Ok(None) => {}
                     // said once, and marked while it lasts; tried again now and then (`keep_later`)
-                    Err(why) => {
+                    Err(e) => {
+                        let why = plain("the kept state", &e);
                         notice(w, Notice::error(not_kept(&why)));
                         p.keep_off(&why);
                         keep_later = true;
@@ -581,6 +595,7 @@ pub(in crate::web) async fn power_on(
             for c in pending {
                 crate::web::phone_command(w, c);
             }
+            crate::web::phone_files::reopened(w);
             kick_keeper(w);
             schedule(w);
             if keep_later {
@@ -603,18 +618,27 @@ pub(in crate::web) async fn power_on(
 }
 
 /// The running phone's kept files (`dir`'s die, and in OPFS its journal), open for the die's changing blocks
-/// (`crate::web::host`'s `persist`: committed through the journal first, then written in place, so the folder holds the
-/// last state kept or the new one, never a mix: `ngfxe_app_shell::journal`). The die is first written whole and at once
-/// (`Store::write`: a temporary moved over it) as the phone's medium is now (`medium`), unless the file already holds
-/// it (`as_kept`: the session started from it and restored nothing), so the folder never holds a truncated die or one
-/// of another moment (a restored snapshot). Invariant: a kept die is never left empty to be filled at the first save; a
-/// page closed in its first seconds would leave a phone that cannot start again. The journal's files are emptied (the
-/// opening's [`settle`] wrote what they held). A file another context holds (a tab that ran the phone, ending) is
-/// waited for a moment ([`owner::WAIT_MS`]). `Ok(None)`: a phone with no medium keeps none.
+/// (`crate::web::host`'s `persist`: committed through the journal first, with the SIM card and the clock, then written in
+/// place, so the folder holds the last state kept or the new one, never a mix: `ngfxe_app_shell::journal`). The die is
+/// first written whole and at once (`Store::write`: a temporary moved over it) as the phone's medium is now (`medium`),
+/// with the files of that moment (`with`), unless the folder already holds them (`as_kept`: the session started from it
+/// and restored nothing), so the folder never holds a truncated die or a mix of two moments (a restored snapshot).
+/// Invariant: a kept die is never left empty to be filled at the first save; a page closed in its first seconds would leave
+/// a phone that cannot start again. `held`: what the folder's journal still holds ([`settle`]); it goes on from there. A
+/// file another context holds (a tab that ran the phone, ending) is waited for a moment ([`owner::WAIT_MS`]). `Ok(None)`: a
+/// phone with no medium keeps none.
 ///
 /// # Errors
-/// Why they cannot be written or opened (the storage refusing them): the phone runs, its state not kept.
-async fn open_kept(store: &Store, dir: &PhoneDir, medium: &[u8], as_kept: bool) -> Result<Option<Kept>, String> {
+/// Why they cannot be written or opened (the storage refusing them): the phone runs, its state not kept, and the folder
+/// holds the state before, whole.
+async fn open_kept(
+    store: &Store,
+    dir: &PhoneDir,
+    medium: &[u8],
+    with: &[(String, Vec<u8>)],
+    as_kept: bool,
+    held: Option<Recovered>,
+) -> Result<Option<Kept>, String> {
     // a phone with no medium the session can read keeps none (never an empty file)
     if medium.is_empty() {
         return Ok(None);
@@ -628,46 +652,69 @@ async fn open_kept(store: &Store, dir: &PhoneDir, medium: &[u8], as_kept: bool) 
     {
         f.close();
     }
-    let why = if as_kept {
-        None
-    } else {
-        store.write(die, medium).await.err()
-    };
-    let f = match why {
-        None => store.open_existing_waiting(die, owner::WAIT_MS).await,
-        Some(_) => None,
-    };
-    let why = match f {
-        Some(f) if f.size().is_ok_and(|n| n == medium.len() as u64) => {
-            // IndexedDB puts the die whole, with its clock: no journal
-            if f.is_idb() {
-                return Ok(Some(Kept {
-                    die: f,
-                    journal: None,
-                    state: Journal::new(),
-                }));
-            }
-            match open_journal(store, dir).await {
-                Ok(journal) => {
-                    return Ok(Some(Kept {
-                        die: f,
-                        journal: Some(journal),
-                        state: Journal::new(),
-                    }));
-                }
-                Err(e) => {
-                    f.close();
-                    Some(e)
-                }
-            }
+    // IndexedDB puts die and files in one transaction: no journal
+    if store.is_idb() {
+        if !as_kept {
+            let mut all: Vec<(&str, &[u8])> = vec![(die, medium)];
+            all.extend(with.iter().map(|(p, b)| (p.as_str(), b.as_slice())));
+            store.put_together(&all).await?;
         }
-        Some(f) => {
-            f.close();
-            why
+        let f = open_die(store, die, medium.len()).await?;
+        return Ok(Some(Kept {
+            die: f,
+            journal: None,
+            state: Journal::new(),
+            given: VecDeque::new(),
+        }));
+    }
+    let journal = open_journal(store, dir, held.is_none()).await?;
+    let close = |f: &[SyncFile; 2]| f.iter().for_each(SyncFile::close);
+    let mut state = held.map_or_else(Journal::new, Journal::resumed);
+    if !as_kept {
+        // the files first, in a record for this die alone: they are the folder's from the moment the die is
+        let rel = |p: &str| {
+            p.strip_prefix(&dir.path)
+                .unwrap_or(p)
+                .trim_start_matches('/')
+                .to_owned()
+        };
+        let with = with.iter().map(|(p, b)| (rel(p), b.clone())).collect();
+        let begun = state.begin([&journal[0], &journal[1]], medium, with);
+        let written = match begun {
+            Ok(()) => store.write(die, medium).await,
+            Err(e) => Err(e),
+        };
+        if let Err(e) = written {
+            close(&journal);
+            return Err(e);
         }
-        None => why,
-    };
-    Err(why.unwrap_or_else(|| "it does not open, or is not the size of the phone's memory".to_owned()))
+    }
+    match open_die(store, die, medium.len()).await {
+        Ok(f) => Ok(Some(Kept {
+            die: f,
+            journal: Some(journal),
+            state,
+            given: VecDeque::new(),
+        })),
+        Err(e) => {
+            close(&journal);
+            Err(e)
+        }
+    }
+}
+
+/// The kept die at `die`, open, of `len` bytes.
+async fn open_die(store: &Store, die: &str, len: usize) -> Result<SyncFile, String> {
+    let f = store.open_existing_waiting(die, owner::WAIT_MS).await;
+    match f {
+        Some(f) if f.size().is_ok_and(|n| n == len as u64) => Ok(f),
+        f => {
+            if let Some(f) = f {
+                f.close();
+            }
+            Err("the kept die does not open, or is not the size of the phone's memory".to_owned())
+        }
+    }
 }
 
 /// A phone whose keep did not open at start, its keep retried now and then while it runs: once it opens (the storage
@@ -677,14 +724,20 @@ async fn keep_later_on(w: &Shared, dir: PhoneDir) {
     let Some(store) = store_of(w) else { return };
     loop {
         sleep_ms(KEEP_AGAIN_MS).await;
-        let medium = {
+        // what the folder's journal may still hold goes first
+        let Ok(held) = settle(&store, &dir, 0.0).await else {
+            continue;
+        };
+        let (medium, with) = {
             let wb = w.borrow();
             match wb.phone.as_ref() {
-                Some(p) if p.dir() == dir.path && p.keep_wanted() => p.kept_medium().into_owned(),
+                Some(p) if p.dir() == dir.path && p.keep_wanted() => {
+                    (p.kept_medium().into_owned(), p.kept_with(now_unix()))
+                }
                 _ => return,
             }
         };
-        let Ok(Some(k)) = Box::pin(open_kept(&store, &dir, &medium, false)).await else {
+        let Ok(Some(k)) = Box::pin(open_kept(&store, &dir, &medium, &with, false, held)).await else {
             continue;
         };
         // still the same phone, still unkept: kept from now on; else let go
@@ -711,8 +764,8 @@ async fn keep_later_on(w: &Shared, dir: PhoneDir) {
 /// How often a phone whose keep did not open asks for it again, ms.
 const KEEP_AGAIN_MS: i32 = 15_000;
 
-/// The journal's two files of `dir`, open and empty (made when missing).
-async fn open_journal(store: &Store, dir: &PhoneDir) -> Result<[SyncFile; 2], String> {
+/// The journal's two files of `dir`, open (made when missing), and `empty` unless they still hold a record.
+async fn open_journal(store: &Store, dir: &PhoneDir, empty: bool) -> Result<[SyncFile; 2], String> {
     let [p0, p1] = dir.journal();
     let j0 = store.open_waiting(&p0, owner::WAIT_MS).await?;
     let j1 = match store.open_waiting(&p1, owner::WAIT_MS).await {
@@ -724,6 +777,7 @@ async fn open_journal(store: &Store, dir: &PhoneDir) -> Result<[SyncFile; 2], St
     };
     let emptied = [&j0, &j1]
         .into_iter()
+        .filter(|_| empty)
         .try_for_each(|f| f.truncate(0).and_then(|()| f.flush()));
     match emptied {
         Ok(()) => Ok([j0, j1]),
@@ -762,55 +816,79 @@ fn closed_as(w: &Shared, taken: bool) {
     if taken {
         w.borrow_mut().services.jobs.clear();
     }
-    let (keep, had, dir) = {
+    let (mut keep, had, dir, told) = {
         let mut wb = w.borrow_mut();
         let dir = wb.phone.as_ref().map(|p| PhoneDir {
             path: p.dir().to_owned(),
         });
+        let told = wb.phone.as_ref().is_some_and(|p| p.unkept_since().is_some());
         let had = wb.phone.take().is_some();
         wb.running_board = None;
         // its own connections end with it
         wb.services.relay.close();
-        (wb.services.keep.take(), had, dir)
+        (wb.services.keep.take(), had, dir, told)
     };
-    if let Some(k) = keep {
+    if let Some(k) = &keep {
         k.die.close();
-        if let Some(journal) = k.journal {
-            for f in &journal {
-                f.close();
-            }
-            // a die that took every record holds the state, so the journal is released; one behind keeps it for the
-            // next opening to write
-            if !taken
-                && !k.state.behind()
-                && let Some(dir) = dir
-                && let Some(store) = store_of(w)
-            {
-                wasm_bindgen_futures::spawn_local(async move {
-                    for p in dir.journal() {
-                        let _ = store.remove(&p).await;
-                    }
-                });
-            }
+        for f in k.journal.iter().flatten() {
+            f.close();
         }
     }
-    // the phone's lock let go, its files closed first
-    let owned = w.borrow_mut().owned.take();
-    if let Some(o) = owned {
-        o.release();
+    // taken over: nothing more is written into the folder, its journal the new owner's
+    if taken {
+        keep = None;
     }
+    let owned = w.borrow_mut().owned.take();
     w.borrow_mut().appends_forced = true;
     kick_keeper(w);
     display_blank(w, None);
-    if had {
-        // the library once the phone's files are written (a snapshot or screenshot just taken, the session's last
-        // lines): the page then reports the phone closed, since a page reloaded earlier would lose what the keeper had
-        // not written
-        let w2 = Rc::clone(w);
-        wasm_bindgen_futures::spawn_local(async move {
+    let w2 = Rc::clone(w);
+    wasm_bindgen_futures::spawn_local(async move {
+        if let (Some(k), Some(dir), Some(store)) = (keep, dir, store_of(&w2)) {
+            let_go(&w2, k, &dir, &store, told).await;
+        }
+        // the phone's lock let go, its files closed and whole first
+        if let Some(o) = owned {
+            o.release();
+        }
+        if had {
+            // the library once the phone's files are written (a snapshot or screenshot just taken, the session's last
+            // lines): the page then reports the phone closed, since a page reloaded earlier would lose what the keeper
+            // had not written
             keeper_caught_up(&w2).await;
             refresh(&w2).await;
-        });
+        }
+    });
+}
+
+/// How long a closed phone's last state waits for IndexedDB's answer, in looks of 50 ms.
+const ANSWER_LOOKS: u32 = 200;
+
+/// A closed phone's kept files let go: in IndexedDB once the browser has answered for its last state (a refusal said
+/// unless the person was `told` already), in OPFS once its card and its clock are in their own files. A die that took every
+/// record then holds the state, so the journal is released; one behind, or a storage with no room for those files, leaves
+/// it for the next opening.
+async fn let_go(w: &Shared, mut k: Kept, dir: &PhoneDir, store: &Store, told: bool) {
+    if k.journal.is_some() {
+        if !k.state.behind() && put_with(store, dir, k.state.with()).await.is_ok() {
+            for p in dir.journal() {
+                let _ = store.remove(&p).await;
+            }
+        }
+        return;
+    }
+    let mut refused = None;
+    for _ in 0..ANSWER_LOOKS {
+        while let Some(r) = k.answered() {
+            refused = r.err();
+        }
+        if k.given.is_empty() {
+            break;
+        }
+        sleep_ms(50).await;
+    }
+    if let Some(why) = refused.filter(|_| !told) {
+        notice(w, crate::driver::last_changes_not_kept(&why));
     }
 }
 

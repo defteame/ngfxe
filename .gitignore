@@ -59,11 +59,12 @@ ngfxe-spill-*
 /tools/fuzz/ngfxe-fuzz-targets/artifacts/
 /tools/fuzz/ngfxe-fuzz-targets/coverage/
 **/dist/
-# npm packages, and the wasm glue `cargo xtask web` writes for @ngfxe/core and @ngfxe/fw-studio-client (their
+# npm packages, and the wasm glue `cargo xtask web` writes for @ngfxe/core, @ngfxe/fw-studio-client and @ngfxe/preview (their
 # hand-written `*.d.ts` stay tracked)
 node_modules/
 /src/emulator/libs/app/ngfxe-core/wasm/*.js
 /src/firmware-tools/libs/facade/ngfxe-fw-studio-client/wasm/*.js
+/src/shared/libs/ui/ngfxe-preview/wasm/*.js
 # Tauri's schemas, written by tauri-build
 /src/emulator/apps/ngfxe-desktop/gen/
 /src/firmware-tools/apps/ngfxe-fw-studio/gen/

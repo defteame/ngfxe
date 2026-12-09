@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The speed classes and the held states they start from (`tools/measure/ngfxe-bench/classes.toml`, whose header is the format's
-//! description). A held state is the trials' library's `Held`, whose maker makes it (`crate::prep`).
+//! description). A held state is the trials' library's `Held`, whose maker makes it (`crate::prep`); a state reached
+//! with no scenario, by presses to a step, is a [`Fixed`] one (`classes-tiku.toml`: a family whose run takes no
+//! scripted user yet).
 
 use std::collections::BTreeMap;
 
@@ -19,6 +21,24 @@ pub(crate) struct Repeat {
     pub(crate) every: u64,
     /// How many.
     pub(crate) times: u64,
+}
+
+/// A held state reached with no scenario: from power-on by its presses to its step, in one `ngfxe run` (`crate::prep`'s
+/// `fixed_snapshot`), for a family whose run takes no scripted user yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Fixed {
+    /// Its name.
+    pub(crate) name: String,
+    /// The die: a build's name in the dies' cache.
+    pub(crate) build: String,
+    /// Machine options every run from it takes.
+    pub(crate) args: Vec<String>,
+    /// Options only the runs that reach it take (`--call-in`: the call is in the snapshot after).
+    pub(crate) prep: Vec<String>,
+    /// The step it is held at.
+    pub(crate) step: u64,
+    /// The presses on the way, as `--keys` spells them (`STEP:KEY[:HOLD]`, steps from power-on), or empty.
+    pub(crate) keys: String,
 }
 
 /// A speed class.
@@ -83,6 +103,8 @@ impl Class {
 pub(crate) struct Classes {
     /// The held states.
     pub(crate) held: BTreeMap<String, Held>,
+    /// The held states reached with no scenario.
+    pub(crate) fixed: BTreeMap<String, Fixed>,
     /// The classes, in the file's order.
     pub(crate) classes: Vec<Class>,
 }
@@ -132,6 +154,39 @@ impl Classes {
             for (name, v) in h {
                 let what = format!("held.{name}");
                 let t = v.as_table().ok_or_else(|| format!("{what}: a table"))?;
+                // a state with a step and no script: reached by its presses alone
+                if !t.contains_key("script")
+                    && let Some(step) = t.get("steps")
+                {
+                    // each press as `--keys` spells it, its counts in digits
+                    let keys = strings(t, "keys", &what)?
+                        .iter()
+                        .map(|k| {
+                            let mut f = k.split(':');
+                            let bad = || format!("{what}.keys: `{k}` is not STEP:KEY[:HOLD]");
+                            let (Some(at), Some(key), hold, None) = (f.next(), f.next(), f.next(), f.next()) else {
+                                return Err(bad());
+                            };
+                            let at = parse_count_all(at).ok_or_else(bad)?;
+                            match hold {
+                                None => Ok(format!("{at}:{key}")),
+                                Some(h) => Ok(format!("{at}:{key}:{}", parse_count_all(h).ok_or_else(bad)?)),
+                            }
+                        })
+                        .collect::<Result<Vec<_>, String>>()?;
+                    out.fixed.insert(
+                        name.clone(),
+                        Fixed {
+                            name: name.clone(),
+                            build: string(t, "build", &what)?,
+                            args: strings(t, "args", &what)?,
+                            prep: strings(t, "prep", &what)?,
+                            step: count(step, &what)?,
+                            keys: keys.join(","),
+                        },
+                    );
+                    continue;
+                }
                 let script = string(t, "script", &what)?;
                 if !script.contains("mark hold") {
                     return Err(format!("{what}: the script has no `mark hold`"));
@@ -163,6 +218,7 @@ impl Classes {
             let held = t.get("held").and_then(toml::Value::as_str).map(str::to_owned);
             if let Some(h) = &held
                 && !out.held.contains_key(h)
+                && !out.fixed.contains_key(h)
             {
                 return Err(format!("{what}: no [held.{h}]"));
             }
@@ -193,7 +249,12 @@ impl Classes {
                 }
             };
             let args = strings(t, "args", &what)?;
-            let lle = lle_mode(&args) || held.as_ref().is_some_and(|h| lle_mode(&out.held[h].args));
+            let lle = lle_mode(&args)
+                || held.as_ref().is_some_and(|h| {
+                    out.held
+                        .get(h)
+                        .map_or_else(|| lle_mode(&out.fixed[h].args), |s| lle_mode(&s.args))
+                });
             out.classes.push(Class {
                 title: string(t, "title", &what)?,
                 build: string(t, "build", &what)?,
@@ -272,6 +333,53 @@ mod tests {
             c.classes.iter().all(|c| c.lle == c.name.starts_with("lle-")),
             "LLE mode's classes are the lle- ones"
         );
+    }
+
+    #[test]
+    fn the_tiku_family_s_classes_parse() {
+        let c = Classes::parse(include_str!("../classes-tiku.toml")).unwrap();
+        let names: Vec<&str> = c.classes.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["tiku-boot", "tiku-idle", "tiku-menu", "tiku-call"]);
+        // its held states are reached by steps and presses, no scenario, on the one build every class runs: the idle
+        // screen by a step alone, the call by the network's call and Send
+        assert!(c.held.is_empty());
+        let f = &c.fixed["tiku-idle"];
+        assert_eq!((f.step, f.keys.as_str(), f.prep.len()), (300_000_000, "", 0));
+        let call = &c.fixed["tiku-call"];
+        assert_eq!((call.step, call.keys.as_str()), (420_000_000, "380000000:send"));
+        assert_eq!(call.prep, ["--call-in", "300M:+15551234"]);
+        assert!(c.classes.iter().all(|k| k.build == f.build), "{c:?}");
+        // every class LLE mode's and busy, the menu's walk the main menu's round
+        assert!(c.classes.iter().all(|c| c.lle && !c.sleeping), "{c:?}");
+        let menu = &c.classes[2];
+        let spec = menu.keys_spec(300_000_000);
+        assert!(
+            spec.starts_with("310000000:select,330000000:down,350000000:down"),
+            "{spec}"
+        );
+        assert!(spec.ends_with("530000000:down"), "{spec}");
+        assert_eq!(spec.split(',').count(), 12);
+    }
+
+    /// A state reached by presses to a step: its keys as `--keys` spells them, in digits; a malformed one refused.
+    #[test]
+    fn a_fixed_held_state_parses_its_step_and_presses() {
+        let c = Classes::parse(
+            "[held.s]\nbuild = \"b\"\nsteps = \"300M\"\nkeys = [\"280M:select\", \"290M:down:1M\"]\n\
+             prep = [\"--call-in\", \"250M:+1\"]\n[class.x]\ntitle = \"x\"\nbuild = \"b\"\nheld = \"s\"\nsteps = 10\n",
+        )
+        .unwrap();
+        let f = &c.fixed["s"];
+        assert_eq!(
+            (f.step, f.keys.as_str()),
+            (300_000_000, "280000000:select,290000000:down:1000000")
+        );
+        assert_eq!(f.prep, ["--call-in", "250M:+1"]);
+        assert_eq!(c.classes[0].held.as_deref(), Some("s"));
+        for bad in ["280M", "x:select", "1M:down:x", "1M:a:2M:3M"] {
+            let t = format!("[held.s]\nbuild = \"b\"\nsteps = 9\nkeys = [\"{bad}\"]\n");
+            assert!(Classes::parse(&t).is_err(), "{bad}");
+        }
     }
 
     /// A key held longer than the default (a pinball's plunger) is `--keys`' `STEP:KEY:HOLD`; a

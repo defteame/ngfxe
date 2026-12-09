@@ -69,8 +69,18 @@ pub fn d4sn() -> Vec<Vec<u8>> {
         7u8, 0, 0, 0, 0xFF, 0xFF, 2, 0, 3, 0, b'a', b'b', b'c', b'd', b'e', b'f', b'g', b'h',
     ];
     let cpu = 99u64.to_le_bytes();
+    // a die of 8 KiB laid erased, its second chunk written; a medium of 3 bytes behind an adapter
+    let mut nor = vec![0u8; 335];
+    nor[176..184].copy_from_slice(&8192u64.to_le_bytes());
+    nor.extend(0u64.to_le_bytes());
+    nor.extend(ngfxe_digest::fnv::fnv1a64_of(&[]).to_le_bytes());
+    nor.extend(1u32.to_le_bytes());
+    nor.extend(4096u32.to_le_bytes());
+    nor.extend([0x5A; 4096]);
+    let nand = [3u8, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3];
     vec![
         snapshot(&[("dev", 1, &dev), ("cpu", 4, &cpu)]),
+        snapshot(&[("tiku.nor", 1, &nor), ("tiku.medium.nand", 1, &nand)]),
         snapshot(&[("ctx", 2, &[1, 2, 3]), ("runner", 1, &[]), ("upp.ctsi", 1, &[0x55; 40])]),
         registry(&[("space", 3, &[0xAA; 64])]),
     ]
@@ -656,7 +666,7 @@ pub fn pm() -> Vec<Vec<u8>> {
         vec![pmm::RecSpec::live(3, 0, &pmm::object("a.txt", 1, 0, 4, 1, &[]))],
     )];
     let (flash, _) = pmm::store(0x01FF_C000, 0x4000, &pages);
-    vec![with(0, &text), with(1, &flash)]
+    vec![with(0, &text), with(1, &flash), one_page_named_often()]
 }
 
 /// Symbian images: EKA1 and EKA2 ROMs and a ROFS.
@@ -681,6 +691,74 @@ pub fn fbus() -> Vec<Vec<u8>> {
         stream.extend_from_slice(&f[..n]);
     }
     vec![with(4, &stream), with(5, &stream)]
+}
+
+/// A phone's answers, one after another as [`crate::personal::personal`] takes them: a contact, a call, a text message and
+/// a template, a meeting, a to-do and a note, the folders and a status.
+pub fn personal() -> Vec<Vec<u8>> {
+    let words = |t: &str| -> Vec<u8> { t.encode_utf16().flat_map(u16::to_be_bytes).collect() };
+    let block = |kind: u8, data: &[u8]| {
+        let mut b = vec![kind, 0, 0, 0, 1];
+        b.extend_from_slice(data);
+        b.resize(b.len().next_multiple_of(4), 0);
+        b[3] = b.len() as u8;
+        b
+    };
+    let text = |kind: u8, t: &str| block(kind, &[&[t.len() as u8 * 2][..], &words(t)].concat());
+    let number = |n: &str| block(0x0B, &[&[3, 0, 0, 0, n.len() as u8 * 2][..], &words(n)].concat());
+    let entry = |blocks: &[Vec<u8>]| {
+        let mut p = vec![1, 0x57, 0, 8, 0, 1, 1];
+        p.resize(21, 0);
+        p.push(blocks.len() as u8);
+        p.extend(blocks.iter().flatten());
+        p
+    };
+    let contact = entry(&[
+        text(0x07, "Ada"),
+        number("+15550123"),
+        text(0x0A, "=1"),
+        block(0x1E, &[1]),
+    ]);
+    let call = entry(&[number("5550199"), block(0x13, &[0, 7, 0xEA, 12, 7, 10, 32, 43])]);
+    let mut message = vec![1, 0x63, 0, 3, 0, 3, 1, 2, 0, 1, 0, 0, 0, 1, 0, 0x40, 4, 0, 0];
+    message.extend([0x62, 0x21, 0x70, 0x01, 0x23, 0, 0, 0, 0, 2]);
+    message.extend([0x82, 0x0C, 1, 6, 8, 0x91, 0x51, 0x55, 0x10, 0, 0, 0]);
+    message.extend([0x80, 0x0C, 5, 5, 0xC8, 0x32, 0x9B, 0xFD, 0x06, 0, 0, 0]);
+    let dated = |kind: u8, t: &str| {
+        let mut p = vec![0u8; 54];
+        p[5] = kind;
+        p[13] = kind + 1;
+        p[14..18].copy_from_slice(&[0, 0, 0, 15]);
+        p[27] = 1;
+        p[28..34].copy_from_slice(&[7, 0xEA, 12, 8, 10, 0]);
+        p[34..40].copy_from_slice(&[7, 0xEA, 12, 8, 11, 0]);
+        p[51] = t.len() as u8;
+        p.extend(words(t));
+        p
+    };
+    let mut folders = vec![1, 0x63, 0, 0x13, 0, 1, 1, 14, 2, 5];
+    folders.extend(words("Inbox"));
+    let answers = [
+        (0u8, contact),
+        (1, call),
+        (6, folders),
+        (2, message),
+        (4, dated(0, "Meeting")),
+        (4, dated(1, "Stamps")),
+        (4, dated(2, "A note")),
+        (
+            7,
+            vec![
+                1, 0x5C, 0, 4, 0, 5, 0, 0, 0, 2, 0, 0, 0, 1, 0x10, 0, 0, 0x0C, 1, 0xF4, 0, 2,
+            ],
+        ),
+    ];
+    let one = |(what, a): &(u8, Vec<u8>)| [&[*what, a.len() as u8][..], a].concat();
+    vec![
+        answers.iter().flat_map(one).collect(),
+        one(&answers[0]),
+        one(&answers[3]),
+    ]
 }
 
 /// GSM encodings, one per selector of [`crate::net::gsm`].
@@ -717,6 +795,291 @@ pub fn gsm() -> Vec<Vec<u8>> {
     out.push(with(7, &f));
     out.push(with(8, &[0b1010_1010, 0b0101_0101, 0xFF, 0x00, 0x2B]));
     out
+}
+
+/// A Java app's JAR with an icon.
+fn app() -> Vec<u8> {
+    let png = b"\x89PNG\r\n\x1A\n\0\0\0\x0DIHDR\0\0\0\x10\0\0\0\x10\x08\x02\0\0\0";
+    ngfxe_zip::write(
+        &[
+            (
+                "META-INF/MANIFEST.MF",
+                b"MIDlet-Name: G\nMIDlet-Version: 1.0\nMIDlet-1: G, /i.png, B\n",
+            ),
+            ("i.png", png),
+        ],
+        ngfxe_zip::Options {
+            method: ngfxe_zip::Method::Stored,
+            utf8: false,
+        },
+        ngfxe_zip::DosTime::EARLIEST,
+    )
+    .expect("a seed's JAR is far below the format's limits")
+}
+
+/// The phones' files (`ngfxe_media`): one of each kind with a structure [`crate::media::media`] walks, a Java app's JAR after
+/// its descriptor, and names a stranger might send.
+pub fn media() -> Vec<Vec<u8>> {
+    let zip = ngfxe_zip::write(
+        &[("theme_descriptor.xml", b"<theme/>"), ("a.gif", b"GIF89a")],
+        ngfxe_zip::Options {
+            method: ngfxe_zip::Method::Stored,
+            utf8: false,
+        },
+        ngfxe_zip::DosTime::EARLIEST,
+    )
+    .expect("a seed's theme is far below the format's limits");
+    let files: [(&str, &[u8]); 9] = [
+        ("a.jpg", b"\xFF\xD8\xFF\xE0\0\x04JF\xFF\xDA\0\x02\x01\xFF\0\xFF\xD9"),
+        (
+            "a.gif",
+            b"GIF89a\x01\0\x01\0\0\0\0\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0\x3B",
+        ),
+        ("a.png", b"\x89PNG\r\n\x1A\n\0\0\0\x02IHDR\0\0crc4\0\0\0\0IENDcrc4"),
+        ("a.3gp", b"\0\0\0\x0Cftyp3gp5\0\0\0\x08moov"),
+        ("a.amr", b"#!AMR\n\x3C\0\0\0"),
+        ("a.nth", &zip),
+        ("a.mid", crate::content::MIDI),
+        ("a.html", b"<?xml version=\"1.0\"?><!DOCTYPE html><html>"),
+        ("a.txt", b"\xFE\xFF\0H\0i"),
+    ];
+    let mut out: Vec<Vec<u8>> = files
+        .iter()
+        .map(|(name, bytes)| [&[0][..], name.as_bytes(), &[0], bytes].concat())
+        .collect();
+    out.push(
+        [
+            b"\0MIDlet-Vendor: V\nMIDlet-Icon: i.png\nMIDlet-Jar-URL: g.jar\n\0".as_slice(),
+            &app(),
+        ]
+        .concat(),
+    );
+    for (sel, name) in [
+        (1u8, "Image001.jpg"),
+        (1, "COM\u{B9}.jpg"),
+        (1, "con .jpg"),
+        (1, "a\u{202E}gpj.exe"),
+        (3, "Gallery/../C:/e\u{301}.GIF"),
+        (29, "game.jar"),
+        (57, "setup.exe"),
+    ] {
+        out.push([&[sel][..], name.as_bytes()].concat());
+    }
+    out
+}
+
+/// Multimedia messages: one as a phone sends it, one as the network does, and one whose body holds another body.
+pub fn mms() -> Vec<Vec<u8>> {
+    use ngfxe_media::mms::{Envelope, Part, retrieve_conf, send_req};
+    let part = |media: &str, name: &str, data: &[u8]| Part {
+        content_type: String::from(media),
+        name: String::from(name),
+        content_id: String::from("p1"),
+        data: data.to_vec(),
+    };
+    let to = [String::from("+15550100")];
+    let parts = [
+        part("application/smil; charset=utf-8", "mms.smil", b"<smil/>"),
+        part("image/gif", "a.gif", b"GIF89a"),
+        part("text/plain; charset=utf-8", "a.txt", "h\u{E9}llo".as_bytes()),
+    ];
+    let envelope = Envelope {
+        tid: "t1",
+        message_id: "1@mms.operator",
+        date: 1_790_000_000,
+        from: "+15550101",
+        to: &to,
+        subject: "Gr\u{FC}\u{DF}e",
+    };
+    let sent = send_req("T1", &to, "Hi", &parts);
+    // a multipart of one part: its count, its headers' and its data's lengths, text/plain, "abc"
+    let nested = [part(
+        "application/vnd.wap.multipart.mixed",
+        "m",
+        &[1, 1, 3, 0x83, b'a', b'b', b'c'],
+    )];
+    vec![
+        retrieve_conf(&envelope, &parts),
+        retrieve_conf(&envelope, &nested),
+        sent,
+    ]
+}
+
+/// A small FAT volume of 16-bit tables' shape: 90 sectors of a volume of 5,248, which end in its first files.
+fn small_volume() -> Vec<u8> {
+    use ngfxe_testkit::synth::fat::{FatFile, FatSpec, volume};
+    let mut v = volume(&FatSpec::phone(vec![
+        FatFile::new("predefgallery/predefphotos/Image001.jpg", &[0x5A; 700]),
+        FatFile::new("A long name of two parts.txt", b"hello"),
+        FatFile {
+            deleted: true,
+            ..FatFile::new("gone", b"gone")
+        },
+    ]));
+    v.truncate(90 * 512);
+    v
+}
+
+/// A FAT volume of each width.
+pub fn fat() -> Vec<Vec<u8>> {
+    use ngfxe_testkit::synth::fat::{FatFile, FatSpec, volume};
+    let narrow = volume(&FatSpec {
+        sectors: 120,
+        per_cluster: 1,
+        files: vec![
+            FatFile::new("a/b/c.txt", &[1; 600]),
+            FatFile::new("long name here.bin", &[2; 1500]),
+        ],
+        scattered: true,
+    });
+    vec![small_volume(), narrow, folders_of_one_chain()]
+}
+
+/// A crafted volume cut short after its first clusters: 8,000 folders that all name one chain of 17,000 clusters, under
+/// 300 KB.
+pub fn folders_of_one_chain() -> Vec<u8> {
+    let mut v = ngfxe_testkit::synth::fat::crowd(8000, 17_000, true, false, false);
+    v.truncate(v.len() - 16_990 * ngfxe_testkit::synth::fat::SECTOR);
+    v
+}
+
+/// A crafted flash image whose page table names one page 500 times, behind the selector that reads it as one.
+pub fn one_page_named_often() -> Vec<u8> {
+    with(2, &pmm::crowd())
+}
+
+/// A sector store with live, dead and double copies.
+pub fn cnt() -> Vec<Vec<u8>> {
+    use ngfxe_testkit::synth::cnt::{DEAD, SlotSpec, block};
+    let mut slots: Vec<SlotSpec> = (0..8).map(|n| SlotSpec::live(n % 6, &[n as u8; 512])).collect();
+    slots[3].status = DEAD;
+    let mut b = block(0xFFC0, 1, &slots);
+    b.truncate(8 + 8 * 520);
+    vec![b]
+}
+
+/// The pictures [`crate::media::frames`] decodes: the gateway's own GIF and WBMP, and the GIF grown to an animation that
+/// runs three times, each frame with another disposal.
+pub fn frames() -> Vec<Vec<u8>> {
+    use ngfxe_transcode::image::{gif, quantize, wbmp};
+    let img = gateway_picture();
+    let (idx, palette, transparent) = quantize(&img, 16);
+    let (w, h) = (img.w as u16, img.h as u16);
+    let still = gif::encode(w, h, &idx, &palette, transparent);
+    // the blocks after the screen's head and its table of 16 colours
+    let (head, blocks) = still.split_at(13 + 48);
+    let one = &blocks[..blocks.len() - 1];
+    let mut moving = [head, b"\x21\xFF\x0BNETSCAPE2.0\x03\x01\x02\x00\x00"].concat();
+    for disposal in [1u8, 2, 3, 0] {
+        moving.extend_from_slice(&[0x21, 0xF9, 4, disposal << 2, 8, 0, 0, 0]);
+        moving.extend_from_slice(one);
+    }
+    moving.push(0x3B);
+    vec![
+        [&[0][..], &still].concat(),
+        [&[0][..], &moving].concat(),
+        [&[1][..], &wbmp::encode(&img)].concat(),
+    ]
+}
+
+/// A phone's permanent memory for [`crate::media::phone_media`]: two pages with a picture, a file in pieces, a message, a
+/// dead copy and a half-written record; folders that are each other's parents; and a set's text.
+pub fn phone_media() -> Vec<Vec<u8>> {
+    use ngfxe_testkit::synth::phone::{FileSpec, PAGE, PhoneSpec, phone};
+    use ngfxe_testkit::synth::pmm::{RecSpec, object};
+    let pages = |spec: &PhoneSpec, n: usize| {
+        let die = phone(spec).die;
+        die[crate::media::PAGES..crate::media::PAGES + n].to_vec()
+    };
+    let gif = b"GIF89a\x01\0\x01\0\0\0\0\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0\x3B";
+    let files = PhoneSpec {
+        files: vec![
+            FileSpec::new("Gallery/Graphics/a.gif", 0x2_0005, gif),
+            FileSpec {
+                piece: Some(64),
+                ..FileSpec::new("java/games/x/x.jar", 0x10_0001, &[0x50; 200])
+            },
+            FileSpec {
+                record: 19,
+                ..FileSpec::new("Messages/INBOX/m", 0x1_0001, b"\x8C\x84\x98a\0\x8D\x90")
+            },
+        ],
+        records: vec![
+            RecSpec {
+                status: 0xCC30,
+                ..RecSpec::live(158, 1, b"older")
+            },
+            RecSpec {
+                status: 0xFFCC,
+                ..RecSpec::live(158, 9, b"half")
+            },
+        ],
+        ..PhoneSpec::default()
+    };
+    let folder =
+        |id: u16, parent: u16| RecSpec::live(157, id, &object("d", 2, 0x1_0000 | u32::from(parent), 0, 0, &[]));
+    let cyclic = PhoneSpec {
+        records: vec![
+            folder(20, 21),
+            folder(21, 20),
+            RecSpec::live(157, 22, &object("f", 0x2_0001, 0x1_0014, 0, 1, &[])),
+        ],
+        ..PhoneSpec::default()
+    };
+    let sectors = ngfxe_testkit::synth::cnt::store(&ngfxe_testkit::synth::cnt::slots_of(&small_volume()));
+    let of = |sel: u8, b: &[u8]| [&[sel], b].concat();
+    vec![
+        of(0, &pages(&files, 0x1000)),
+        of(0, &pages(&files, PAGE as usize - 1)),
+        of(0, &pages(&cyclic, 0x800)),
+        of(0, b"path\tsize\tcrc16\n/a\t1\t00ff\n"),
+        of(1, &sectors[..0x6000]),
+    ]
+}
+
+/// A phone's permanent memory twice for [`crate::media::files_followed`], as it was and as it became: a file written, its
+/// name one a computer keeps for itself; the same of a phone that stands still, and with a set's text.
+pub fn files_followed() -> Vec<Vec<u8>> {
+    use ngfxe_testkit::synth::phone::{FileSpec, PhoneSpec, phone};
+    let gif = b"GIF89a\x01\0\x01\0\0\0\0\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0\x3B";
+    let pages = |files: Vec<FileSpec>| {
+        let spec = PhoneSpec {
+            files,
+            ..PhoneSpec::default()
+        };
+        phone(&spec).die[crate::media::PAGES..crate::media::PAGES + 0x800].to_vec()
+    };
+    let sky = || FileSpec::new("Gallery/Graphics/Sky.gif", 0x2_0005, gif);
+    let before = pages(vec![sky()]);
+    let after = pages(vec![
+        sky(),
+        FileSpec::new("Gallery/Graphics/..", 0x2_0005, gif),
+        FileSpec::new("Gallery/Graphics/CON", 0x2_0005, gif),
+        FileSpec::new("Gallery/Recordings/Record001.amr", 0x4_0005, b"#!AMR\n"),
+        FileSpec::new("Messages/INBOX/m", 0x1_0001, b"\x8C\x84\x98a\0\x8D\x90"),
+    ]);
+    // a game, then the same with its descriptor written again
+    let game = |jad: &[u8]| {
+        pages(vec![
+            FileSpec::new("java/games/g/g.jar", 0x10_0001, &app()),
+            FileSpec::new("java/games/g/g.jad", 0x1_0005, jad),
+        ])
+    };
+    let (new, played) = (
+        game(b"MIDlet-Name: G\nMIDlet-Jar-URL: g.jar\n"),
+        game(b"MIDlet-Name: G\nMIDlet-Jar-URL: g.jar\na: 1\n"),
+    );
+    let of = |sel: u8, a: &[u8], b: &[u8]| [&[sel], a, b].concat();
+    let mut set = b"path\tsize\tcrc16\n/Gallery/Graphics/Sky.gif\t33\t00ff\n".to_vec();
+    set.resize(before.len(), b'\n');
+    vec![
+        of(0, &before, &after),
+        of(0x43, &before, &after),
+        of(0x0B, &after, &after),
+        of(0x41, &before, &after),
+        of(6, &after, &set),
+        of(0x43, &new, &played),
+    ]
 }
 
 /// Content (`ngfxe_content`), one per selector of [`crate::content::content`]: a JAR built by the one ZIP
@@ -1335,6 +1698,25 @@ pub fn registry_index() -> Vec<Vec<u8>> {
     both.push(0);
     both.extend_from_slice(PART.as_bytes());
     vec![both, index.into_bytes()]
+}
+
+/// How a connection to a PC tool's port starts, by [`crate::net::link_guard`]'s selector: a browser's request, TLS hello and
+/// three kinds of WebRTC, and the tools' frame, preamble, AT line and infrared frame.
+pub fn link_guard() -> Vec<Vec<u8>> {
+    let frame = [
+        0x1E, 0x00, 0x0C, 0x1B, 0x00, 0x08, 0x00, 0x01, 0x00, 0x07, 0x01, 0x00, 0x01, 0x60, 0x13, 0x75,
+    ];
+    vec![
+        with(0, b"POST /x HTTP/1.1"),
+        with(1, &[0x16, 0x03, 0x01, 0x02, 0x00, 0x01]),
+        with(2, &[0x00, 0x03, 0x00, 0x08, 0x21, 0x12, 0xA4, 0x42, 0x2F, 0x67]),
+        with(3, &[0x00, 0x64, 0x00, 0x01, 0x00, 0x50, 0x21, 0x12, 0xA4, 0x42, 0x4D]),
+        with(4, &[0x80, 0x46, 0x01, 0x03, 0x01, 0x00, 0x2D]),
+        with(5, &frame),
+        with(6, &[&[0x55; 55][..], &frame].concat()),
+        with(7, &[&b"AT*NOKIAFBUS"[..], &[0x0D]].concat()),
+        with(8, &[0xFF, 0xFF, 0xC0, 0xFF, 0x3F, 0x01]),
+    ]
 }
 
 /// A WebSocket client's frames, by [`crate::net::ws`]'s selector: a text message in two fragments with a ping between

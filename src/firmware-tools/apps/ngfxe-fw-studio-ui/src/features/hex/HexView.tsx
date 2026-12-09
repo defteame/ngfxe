@@ -2,53 +2,108 @@
 // The Hex view: the selection's bytes (a node whole, a die region as its range) through the core's windows. The page
 // owns the position (top row and cursor) and draws its own scroll bar, since a browser cannot scroll millions of rows;
 // the wheel carries fractions of a row, and PageUp/PageDown/Home/End work while the view is hovered or focused. It
-// asks for the rows in view (`hex_view`) a frame at a time and draws the window the core answers: holes `..`, withheld
-// bytes `**`, bytes not read yet blank. A go-to (`hex_goto`) is answered by a window that moves the position (`jumped`).
+// asks for the rows in view (`hex_view`) a frame at a time and draws the window the core answers: holes `..`, bytes
+// not read yet blank. A go-to (`hex_goto`) is answered by a window that moves the position (`jumped`).
+//
+// In a phone's flash image, and in one of its records, the bytes are tinted by what they are, and a line says what the
+// byte under the cursor is. The text column reads ASCII or the two-byte text these phones write.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useStore } from "zustand";
 
-import type { HexWindow } from "@ngfxe/fw-studio-client";
+import type { HexSpan, HexWindow, SpanKind } from "@ngfxe/fw-studio-client";
 
 import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { Input } from "@ngfxe/ui-kit/components/form";
+import { NativeSelect } from "@ngfxe/ui-kit/components/native-select";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { hex, hexRow, human, lastSegment, rowAddress } from "../../model/format";
+import {
+  hex,
+  hexRow,
+  human,
+  lastSegment,
+  rowAddress,
+  spanAt,
+  spanWords,
+  textOf,
+  type TextMode,
+} from "../../model/format";
 import type { StudioStore } from "../../store/store";
 
 /** A row's height, CSS pixels. */
 const HEX_ROW = 18;
+/** A view narrower than this shows 8 bytes a row: a phone's width holds no more. */
+const NARROW = 480;
+
+/** The bytes' tints by what they are, and what the legend calls them. */
+const TINTS: Record<SpanKind, { tint: string; words: string | null }> = {
+  page: { tint: "bg-secondary", words: "Page" },
+  header: { tint: "bg-primary-tint", words: "Header" },
+  live: { tint: "bg-success-tint", words: "Data" },
+  field: { tint: "bg-success-tint", words: null },
+  dead: { tint: "bg-warning-tint", words: "No longer live" },
+  pad: { tint: "bg-secondary", words: null },
+  free: { tint: "", words: null },
+  software: { tint: "", words: null },
+};
+
+const TEXTS: { mode: TextMode; title: string }[] = [
+  { mode: "ascii", title: "ASCII" },
+  { mode: "ucs2be", title: "UCS-2" },
+  { mode: "ucs2le", title: "UCS-2 LE" },
+];
 
 /** The target a window shows (a new one resets the position). */
 function targetOf(w: HexWindow | null): string {
   return w ? `${w.path}\u0000${w.start}\u0000${w.len}` : "";
 }
 
+/** What the tints mean, for the kinds in view. */
+function Legend({ spans }: { spans: readonly HexSpan[] }) {
+  const kinds = (Object.keys(TINTS) as SpanKind[]).filter(
+    (k) => TINTS[k].words !== null && spans.some((s) => s.kind === k),
+  );
+  return (
+    <ul aria-label="Colours" className="flex flex-wrap gap-x-3 gap-y-1 text-note text-muted-foreground @max-lg:hidden">
+      {kinds.map((k) => (
+        <li key={k} className="flex items-center gap-1.5">
+          <span aria-hidden="true" className={cn("size-2.5 rounded-sm ring-1 ring-border", TINTS[k].tint)} />
+          {TINTS[k].words}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function HexView({ store }: { store: StudioStore }) {
   const w = useStore(store, (s) => s.hex);
-  const cols = useStore(store, (s) => s.hexCols);
+  const jump = useStore(store, (s) => s.jump);
+  const chosen = useStore(store, (s) => s.hexCols);
+  const mode = useStore(store, (s) => s.hexText);
   const [top, setTop] = useState(0);
   const [cursor, setCursor] = useState<number | null>(null);
-  const [rows, setRows] = useState(20);
+  const [view, setView] = useState({ rows: 20, narrow: false });
   const [goto, setGoto] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const carry = useRef(0);
+  const { rows } = view;
+  const cols = view.narrow ? 8 : chosen;
   const target = targetOf(w);
   const len = w?.len ?? 0;
   const rowsTotal = Math.max(1, Math.ceil(len / cols));
   const maxTop = Math.max(0, rowsTotal - rows);
 
   // a new target starts at its top; a jump goes where the core put it (state adjusted as the window arrives)
-  const [seen, setSeen] = useState<{ target: string; window: HexWindow | null }>({ target: "", window: null });
-  if (w !== seen.window) {
-    setSeen({ target, window: w });
-    if (w && target !== seen.target) {
+  const [seen, setSeen] = useState<{ target: string; jump: HexWindow | null }>({ target: "", jump: null });
+  if (target !== seen.target || jump !== seen.jump) {
+    setSeen({ target, jump });
+    if (jump !== null && targetOf(jump) === target && jump !== seen.jump) {
+      // its rows are as wide as the core was last told
+      setTop(Math.floor((jump.top * jump.cols) / cols));
+      setCursor(jump.cursor);
+    } else if (target !== seen.target) {
       setTop(0);
       setCursor(null);
-    }
-    if (w?.jumped) {
-      setTop(w.top);
-      setCursor(w.cursor);
     }
   }
 
@@ -56,7 +111,10 @@ export function HexView({ store }: { store: StudioStore }) {
     const el = box.current;
     if (!el) return;
     const measure = () => {
-      setRows(Math.max(1, Math.floor((el.clientHeight - 4) / HEX_ROW)));
+      setView({
+        rows: Math.max(1, Math.floor((el.clientHeight - 4) / HEX_ROW)),
+        narrow: el.clientWidth > 0 && el.clientWidth < NARROW,
+      });
     };
     measure();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
@@ -77,10 +135,11 @@ export function HexView({ store }: { store: StudioStore }) {
     };
   }, [store, clamped, rows, cols, target, shown]);
 
-  // tell the core no rows are shown when the view goes away
+  // tell the core no rows are shown when the view goes away, and take no old jump when it comes back
   useEffect(
     () => () => {
       store.getState().send({ type: "hex_view", top: 0, rows: 0, cols });
+      store.setState({ jump: null });
     },
     [store, cols],
   );
@@ -116,35 +175,45 @@ export function HexView({ store }: { store: StudioStore }) {
         : { top: -1e15, cols, bytes: [], marks: "", len },
       row,
     );
+    const tints = cells.map((c) => {
+      const s = c.kind === "none" ? null : spanAt(w.spans, c.offset);
+      return s === null ? "" : TINTS[s.kind].tint;
+    });
     lines.push(
       <div key={row} className="flex h-4.5 items-center whitespace-pre" data-hex-row={row}>
         <span className="text-muted-foreground">{`${rowAddress(w.address, len, row, cols)}  `}</span>
-        {cells.map((c, i) => (
-          <span key={i} className="contents">
-            {i > 0 ? (i % 8 === 0 ? "  " : " ") : ""}
-            <span
-              data-offset={c.offset}
-              className={cn(
-                c.kind === "hole" && "text-muted-foreground",
-                c.kind === "masked" && "text-warning",
-                c.offset === cursor && "rounded-sm bg-primary/25 outline outline-1 outline-primary",
-              )}
-              onClick={() => {
-                if (c.kind !== "none") setCursor(c.offset);
-              }}
-            >
-              {c.text}
+        {cells.map((c, i) => {
+          const gap = i === 0 ? "" : i % 8 === 0 ? "  " : " ";
+          return (
+            <span key={i} className="contents">
+              {/* the space between two bytes of one thing is tinted with them */}
+              {gap === "" ? null : <span className={tints[i] === tints[i - 1] ? tints[i] : undefined}>{gap}</span>}
+              <span
+                data-offset={c.offset}
+                data-tint={tints[i] === "" ? undefined : spanAt(w.spans, c.offset)?.kind}
+                className={cn(
+                  tints[i],
+                  c.kind === "hole" && "text-muted-foreground",
+                  c.offset === cursor && "rounded-sm bg-primary/25 outline outline-1 outline-primary",
+                )}
+                onClick={() => {
+                  if (c.kind !== "none") setCursor(c.offset);
+                }}
+              >
+                {c.text}
+              </span>
             </span>
-          </span>
-        ))}
+          );
+        })}
         <span className="text-muted-foreground">{"  |"}</span>
-        <span>{cells.map((c) => (c.kind === "none" ? "" : c.char)).join("")}</span>
+        <span>{textOf(cells, mode)}</span>
         <span className="text-muted-foreground">|</span>
       </div>,
     );
   }
+  const at = cursor === null ? null : spanAt(w.spans, cursor);
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="flex flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3 text-body">
         <span className="font-mono text-note">
           {`${lastSegment(w.path)}  ·  ${hex(w.address)} .. ${hex(w.address + len)}  ·  ${human(len)}`}
@@ -169,18 +238,34 @@ export function HexView({ store }: { store: StudioStore }) {
             }}
           />
         </label>
+        <label className="flex items-center gap-2">
+          Text
+          <NativeSelect
+            size="sm"
+            aria-label="Text"
+            value={mode}
+            onChange={(e) => {
+              store.getState().setHexText(TEXTS.find((t) => t.mode === e.target.value)?.mode ?? "ascii");
+            }}
+          >
+            {TEXTS.map((t) => (
+              <option key={t.mode} value={t.mode}>
+                {t.title}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+        <Legend spans={w.spans} />
       </div>
-      {w.any_masked ? (
-        <p className="text-body text-warning">
-          {w.reveal
-            ? "** = credentials (secret): never shown."
-            : "** = masked (unit data until revealed, secrets always)"}
-        </p>
-      ) : null}
       {w.failure ? (
         <p className="text-body text-destructive">{`The bytes could not be read: ${w.failure.message}`}</p>
       ) : null}
-      <div className="flex min-h-40 flex-1 gap-1 rounded-lg border bg-tint">
+      {w.spans.length > 0 ? (
+        <p role="status" aria-label="At the cursor" className="text-body text-muted-foreground tabular-nums">
+          {at === null || cursor === null ? "Click a byte to see what it is." : spanWords(at, cursor)}
+        </p>
+      ) : null}
+      <div className="flex min-h-40 flex-1 gap-1 rounded-lg border bg-tint contain-size">
         <div
           ref={box}
           role="grid"

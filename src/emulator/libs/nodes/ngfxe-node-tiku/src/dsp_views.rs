@@ -25,10 +25,10 @@
 //!   `0x5F0` and `0xFF0`–`0xFFE`, A-DSP bytes `0x3E8`, `0x7D0`–`0x7DC`, `0x800` and `0x814`; the DSPs' code reaches
 //!   words `0x162F8`, `0x167F8`–`0x167FF` and `0x163E8`–`0x163EB`; the RAM test covers `0x16000`–`0x167FF`\]. The MCU
 //!   sees the DSP's words byte-swapped \[D\].
-//! - The shared RAM \[D\]: out of the MCU's reach. The A-DSP keeps a second mailbox there (from word `0x200080`,
-//!   cursors at `0x200468`–`0x20046B`); the C-DSP's loader fills words from `0x20046E` and its code reaches `0x2041CC`.
-//!   Its size is the smallest bank that holds that \[S\]; an access past it prints a line
-//!   ([`PastReach`](crate::dsp_bus::PastReach)).
+//! - The shared RAM \[D\]: out of the MCU's reach. The A-DSP keeps a second mailbox there, the C-DSP's (from word
+//!   `0x200080`, cursors at `0x200468`–`0x20046B`, `crate::mail::DSPS`); the C-DSP's loader fills words from
+//!   `0x20046E` and its code reaches `0x2041CC`. Its size is the smallest bank that holds that \[S\]; an access past
+//!   it prints a line ([`PastReach`](crate::dsp_bus::PastReach)).
 //! - The flash window follows the DSP's nibble of `SCR` ([`flash_offset`]), which the MCU sets to 4 at each cold start
 //!   \[C:run\].
 //!

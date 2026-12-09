@@ -4,11 +4,11 @@
 //! attributes and content, inline strings. No entities or extensions; a string table only in tests (the
 //! specifications' examples use one). A document is written in order and the caller closes what it opens
 //! ([`Writer::end`]). Multi-byte integers (`mb_u_int32`, WAP-192 §5.1) are WSP's uintvar (WAP-230 §8.1.2,
-//! `ngfxe_ipnet::wsph::put_uintvar`).
+//! `ngfxe_media::wsp::put_uintvar`).
 
 use alloc::vec::Vec;
 
-use ngfxe_ipnet::wsph::put_uintvar;
+use ngfxe_media::wsp::put_uintvar;
 
 /// Global token: change the tag or attribute code page (WAP-192 §5.8.4.7.2, Table 3).
 pub const SWITCH_PAGE: u8 = 0x00;

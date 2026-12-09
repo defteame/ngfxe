@@ -1,0 +1,539 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A phone's own files through the desktop app's native core, read by its files helper in a process of its own (this
+//! crate's binary, started as one): the running phone's listed from its flash, a file's bytes, one saved and all of them
+//! exported where the host's dialog says, a picture installed over the cable while the listing is open and saved whole;
+//! a snapshot's flash image exported; the stopped phone's, whole though it was stopped as it wrote one; a flash that is
+//! none, and a helper that dies, while a phone runs. The trials skip loudly without a die (RH-20 04.08's newest in
+//! `ngfxe factory`'s cache) and fail instead under `NGFXE_REQUIRE_CORPUS`. A helper that never says a word needs none: its
+//! phone's memory is made here.
+
+#![cfg(all(feature = "native", not(target_arch = "wasm32")))]
+#![allow(
+    clippy::print_stderr,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "a trial: its files, its clock, its words"
+)]
+
+mod support;
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use ngfxe_app_driver::native::files_helper::Program;
+use ngfxe_app_driver::native::{Ask, Dialogs, NativeCore, Options, Outlet, Pick, Roots, blob_parts};
+use ngfxe_app_files::{Head, Reader};
+use ngfxe_app_proto::protocol::PROTOCOL;
+use ngfxe_testkit::scratch::TempDir;
+use ngfxe_testkit::synth::mcu;
+use serde_json::{Value, json};
+
+/// What the core says: each envelope, and the bytes beside it.
+struct Tap(Mutex<Sender<(Value, Vec<u8>)>>);
+
+impl Outlet for Tap {
+    fn event(&self, envelope: String) {
+        let v: Value = serde_json::from_str(&envelope).expect("an envelope is JSON");
+        let _ = self.0.lock().unwrap().send((v, Vec::new()));
+    }
+    fn frame(&self, message: Vec<u8>) {
+        if let Some((envelope, bytes)) = blob_parts(&message) {
+            let v: Value = serde_json::from_str(envelope).expect("an envelope is JSON");
+            let _ = self.0.lock().unwrap().send((v, bytes.to_vec()));
+        }
+    }
+}
+
+/// The host's dialogs: every one answered with this folder, or a file in it under the name proposed.
+struct Answers(PathBuf, Mutex<Vec<Ask>>);
+
+impl Dialogs for Answers {
+    fn ask(&self, ask: &Ask) -> Vec<PathBuf> {
+        self.1.lock().unwrap().push(ask.clone());
+        match &ask.pick {
+            Pick::Save(name) => vec![self.0.join(name)],
+            _ => vec![self.0.clone()],
+        }
+    }
+    fn open_folder(&self, _: &Path) {}
+}
+
+struct App {
+    core: Option<NativeCore>,
+    rx: Receiver<(Value, Vec<u8>)>,
+    dialogs: Arc<Answers>,
+    out: PathBuf,
+    data: PathBuf,
+    req: std::cell::Cell<u32>,
+    _scratch: TempDir,
+}
+
+const LONG: Duration = Duration::from_secs(600);
+
+impl App {
+    fn start(name: &str, image: &Path) -> App {
+        App::with_helper(name, image, "--files-helper")
+    }
+
+    /// The app whose helpers are started with the argument `helper`.
+    fn with_helper(name: &str, image: &Path, helper: &str) -> App {
+        let program = Program::new(PathBuf::from(env!("CARGO_BIN_EXE_ngfxe-web-core")), helper);
+        App::with(name, Some(image), program, |_| {})
+    }
+
+    /// The app over `image`, its helpers started by `program`; `lay` puts what it finds into its phones' folder.
+    fn with(name: &str, image: Option<&Path>, program: Program, lay: impl FnOnce(&Path)) -> App {
+        let scratch = TempDir::new(name).expect("a scratch directory");
+        let roots = Roots::under(&scratch.path().join("app"));
+        std::fs::create_dir_all(&roots.config).unwrap();
+        std::fs::create_dir_all(&roots.caches[0]).unwrap();
+        let data = roots.phones();
+        lay(&data);
+        let out = scratch.path().join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        let dialogs = Arc::new(Answers(out.clone(), Mutex::default()));
+        let (tx, rx) = channel();
+        let mut options = Options::new(roots, false);
+        options.image = image.map(Path::to_owned);
+        options.dialogs = Arc::<Answers>::clone(&dialogs);
+        options.files = Some(program);
+        let core = NativeCore::start(options, Arc::new(Tap(Mutex::new(tx)))).unwrap();
+        let app = App {
+            core: Some(core),
+            rx,
+            dialogs,
+            out,
+            data,
+            req: std::cell::Cell::new(0),
+            _scratch: scratch,
+        };
+        app.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+        app
+    }
+
+    fn send(&self, c: Value) {
+        let core = self.core.as_ref().expect("the core");
+        core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());
+    }
+
+    /// `c` sent as the request `req`.
+    fn post(&self, c: &Value, req: u32) {
+        let core = self.core.as_ref().expect("the core");
+        core.post(json!({ "protocol": PROTOCOL, "command": c, "req": req }).to_string());
+    }
+
+    /// The first event `pick` takes, and its bytes.
+    fn next(&self, what: &str, pick: impl Fn(&Value) -> bool) -> (Value, Vec<u8>) {
+        let t = Instant::now();
+        loop {
+            match self.rx.recv_timeout(LONG.saturating_sub(t.elapsed())) {
+                Ok((v, b)) => {
+                    let e = &v["event"];
+                    assert!(
+                        !(e["type"] == "state" && e["state"].get("refused").is_some()),
+                        "{what}: {e}"
+                    );
+                    if pick(e) {
+                        return (e.clone(), b);
+                    }
+                }
+                Err(_) => panic!("{what}: nothing within {} s", LONG.as_secs()),
+            }
+        }
+    }
+
+    /// The answer to `c`, sent as a request, and its bytes.
+    fn ask(&self, c: Value) -> (Value, Vec<u8>) {
+        let req = self.req.get() + 1;
+        self.req.set(req);
+        self.post(&c, req);
+        loop {
+            let (v, b) = self.rx.recv_timeout(LONG).expect("an answer");
+            // its answer, not the library that follows a change
+            let kind = v["event"]["type"].as_str().unwrap_or_default();
+            if v["req"] == req && ["made", "failed", "file_bytes", "files_saved", "saved"].contains(&kind) {
+                return (v["event"].clone(), b);
+            }
+        }
+    }
+
+    fn files(&self, what: &str, pick: impl Fn(&Value) -> bool) -> Value {
+        self.next(what, |e| e["type"] == "files" && pick(e)).0
+    }
+
+    /// The phone `name` made of the image `key` and started, at full speed.
+    fn started(&self, key: &str, name: &str) -> String {
+        let (lib, _) = self.next("the library", |e| e["type"] == "library" && e["busy"] == false);
+        let options = lib["defaults"].clone();
+        let (made, _) =
+            self.ask(json!({ "type": "make_phone", "image": key, "name": name, "options": options, "dsp": "hle" }));
+        let phone = made["key"].as_str().unwrap_or_else(|| panic!("{made}")).to_owned();
+        self.send(json!({ "type": "open", "key": phone, "options": options, "from": "kept", "dsp": "hle" }));
+        self.next("running", |e| e["type"] == "state" && e["state"] == "running");
+        self.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+        phone
+    }
+
+    fn steps(&self, n: u64) {
+        self.next("the phone's steps", |e| {
+            e["type"] == "status" && e["steps"].as_u64().is_some_and(|s| s >= n)
+        });
+    }
+
+    fn stop(mut self) {
+        if let Some(c) = self.core.take() {
+            c.stop();
+        }
+    }
+}
+
+/// The ids of a listing's files that `pick` takes.
+fn ids(v: &Value, pick: impl Fn(&Value) -> bool) -> Vec<Value> {
+    let files = v["files"].as_array().expect("files");
+    files.iter().filter(|f| pick(f)).map(|f| f["id"].clone()).collect()
+}
+
+fn marked(f: &Value, mark: &str) -> bool {
+    f["marks"].as_array().is_some_and(|m| m.iter().any(|m| m == mark))
+}
+
+/// A picture of 24-bit noise as a BMP of `side` by `side`.
+fn bmp(side: u32) -> Vec<u8> {
+    let row = (side * 3).div_ceil(4) * 4;
+    let mut b = b"BM".to_vec();
+    b.extend((54 + row * side).to_le_bytes());
+    b.extend([0; 4]);
+    b.extend(54_u32.to_le_bytes());
+    b.extend(40_u32.to_le_bytes());
+    b.extend(side.to_le_bytes());
+    b.extend(side.to_le_bytes());
+    b.extend(1_u16.to_le_bytes());
+    b.extend(24_u16.to_le_bytes());
+    b.extend([0; 24]);
+    let mut x = 1_u32;
+    while b.len() < (54 + row * side) as usize {
+        x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        b.push((x >> 16) as u8);
+    }
+    b
+}
+
+#[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
+fn a_running_phones_files_are_listed_previewed_saved_and_exported() {
+    let Some(die) = support::die_or_skip("a_running_phones_files_are_listed_previewed_saved_and_exported") else {
+        return;
+    };
+    let app = App::start("native-files", &die);
+    let key = die.display().to_string();
+    let phone = app.started(&key, "Files");
+    app.steps(300_000_000);
+
+    // the running phone's, from its flash as kept
+    let t = Instant::now();
+    app.send(json!({ "type": "open_files", "key": "" }));
+    let first = app.files("being read", |_| true);
+    assert_eq!((&first["key"], &first["state"]), (&json!(""), &json!("reading")));
+    let v = app.files("the listing", |e| e["state"] == "ready");
+    eprintln!("native_files: the listing in {} ms", t.elapsed().as_millis());
+    assert_eq!(v["source"], "kept");
+    assert_eq!(v["prebuilt"], true, "{}", v["error"]);
+    let n = v["files"].as_array().expect("files").len();
+    assert!(n > 50, "{n} files");
+    assert!(
+        ids(&v, |f| !marked(f, "prebuilt")).is_empty(),
+        "a new phone's files all came with it"
+    );
+
+    // a file's bytes, as it is saved
+    let pictures = ids(&v, |f| f["group"] == "photos");
+    let (b, bytes) = app.ask(json!({ "type": "file_bytes", "key": "", "id": pictures[0] }));
+    assert_eq!(
+        (&b["type"], &b["mime"]),
+        (&json!("file_bytes"), &json!("image/jpeg")),
+        "{b}"
+    );
+    assert!(bytes.starts_with(&[0xFF, 0xD8]));
+    // a GIF's picture, decoded for the page, its size and at least one frame before its pixels; a photo is the page's own
+    let gifs = ids(&v, |f| f["kind"] == "gif");
+    let (b, picture) = app.ask(json!({ "type": "file_bytes", "key": "", "id": gifs[0], "picture": true }));
+    let word = |i: usize| u32::from_le_bytes([picture[i], picture[i + 1], picture[i + 2], picture[i + 3]]) as usize;
+    assert_eq!(b["error"], json!(null), "{b}");
+    assert_eq!(picture.len(), 20 + word(16) * (4 + word(0) * word(4) * 4));
+    let (b, _) = app.ask(json!({ "type": "file_bytes", "key": "", "id": pictures[0], "picture": true }));
+    assert_eq!(b["error"], "kind", "{b}");
+    // the Java apps the phone came with, all but its e-mail with an icon, which comes as a picture does
+    let apps = v["apps"].as_array().expect("apps");
+    let icons: Vec<&Value> = apps.iter().filter_map(|a| a.get("icon")).collect();
+    assert_eq!((apps.len(), icons.len()), (6, 5), "{apps:?}");
+    assert!(
+        apps.iter()
+            .all(|a| marked(a, "prebuilt") && a["files"].as_array().is_some_and(|f| f.len() == 2))
+    );
+    let (b, png) = app.ask(json!({ "type": "file_bytes", "key": "", "id": icons[0]["id"] }));
+    assert_eq!((&b["mime"], b.get("error")), (&json!("image/png"), None), "{b}");
+    assert!(png.starts_with(&[0x89, b'P', b'N', b'G']) && json!(png.len()) == icons[0]["size"]);
+    let (s, _) = app.ask(json!({ "type": "save_files", "key": "", "ids": [pictures[0]] }));
+    assert_eq!((&s["type"], &s["files"]), (&json!("files_saved"), &json!(1)), "{s}");
+    let path = PathBuf::from(s["path"].as_str().expect("where"));
+    assert_eq!(std::fs::read(&path).expect("the file"), bytes);
+    // again: another file, never over the first
+    let (again, _) = app.ask(json!({ "type": "save_files", "key": "", "ids": [pictures[0]] }));
+    assert_ne!(again["path"], s["path"]);
+    assert_eq!(std::fs::read(&path).expect("the file"), bytes);
+
+    // a picture dropped onto the window while the page shows a folder goes there over the cable, not where the phone keeps
+    // pictures; it shows by itself, and is saved whole
+    let photo = bmp(96);
+    let from = app.out.join("Sunset.bmp");
+    std::fs::write(&from, &photo).unwrap();
+    let images = json!(["Gallery", "Images"]);
+    let folders = v["folders"].as_array().expect("folders");
+    let shown = folders
+        .iter()
+        .find(|f| f["folder"] == images)
+        .expect("the images' folder");
+    app.send(json!({ "type": "drop_into", "folder": shown["held"] }));
+    app.send(json!({ "type": "drop", "paths": [from.display().to_string()] }));
+    app.next("the install's end", |e| {
+        e["type"] == "content" && e["items"][0]["stage"]["stage"] == "installed"
+    });
+    let v = app.files("the new picture", |e| {
+        !ids(e, |f| f["name"].as_str().is_some_and(|n| n.starts_with("Sunset"))).is_empty()
+    });
+    let new = ids(&v, |f| {
+        f["name"].as_str().is_some_and(|n| n.starts_with("Sunset")) && f["folder"] == images
+    });
+    assert_eq!(new.len(), 1, "in the folder shown");
+    let t = Instant::now();
+    let (s, _) = app.ask(json!({ "type": "save_files", "key": "", "ids": new }));
+    eprintln!(
+        "native_files: the installed picture saved {} ms after it showed",
+        t.elapsed().as_millis()
+    );
+    assert_eq!((&s["files"], s.get("left_out")), (&json!(1), None), "{s}");
+    let saved = std::fs::read(s["path"].as_str().expect("where")).expect("the file");
+    assert_eq!(
+        saved, photo,
+        "whole, though the phone answers the cable before its flash holds it"
+    );
+
+    // everything, into a new folder of its own
+    let all = json!([
+        "photos", "pictures", "sounds", "music", "apps", "themes", "messages", "other"
+    ]);
+    let (x, _) = app.ask(json!({ "type": "export_files", "key": "", "groups": all, "prebuilt": true }));
+    assert_eq!((&x["files"], x.get("left_out")), (&json!(n + 1), None), "{x}");
+    let folder = PathBuf::from(x["path"].as_str().expect("where"));
+    assert!(folder.join("Gallery").is_dir() && folder.join("README.txt").is_file());
+    let readme = std::fs::read_to_string(folder.join("README.txt")).expect("the README");
+    assert!(readme.contains("Nokia 6220"), "{readme}");
+    assert!(
+        !readme.contains(&*app.data.display().to_string()),
+        "no path of this computer: {readme}"
+    );
+    // without what came with the phone: the installed picture alone
+    let (x, _) = app.ask(json!({ "type": "export_files", "key": "", "groups": all, "prebuilt": false, "zip": true }));
+    assert_eq!(x["files"], json!(1), "{x}");
+    assert!(x["path"].as_str().is_some_and(|p| p.ends_with(".zip")), "{x}");
+    // the dialogs start where the last save went
+    let asked = app.dialogs.1.lock().unwrap().clone();
+    assert_eq!(asked.last().and_then(|a| a.dir.clone()), Some(app.out.clone()));
+
+    // a snapshot's flash image: the phone's memory as it was then, the installed picture in it
+    app.send(json!({ "type": "phone", "cmd": "save_snapshot" }));
+    let (snaps, _) = app.next("the snapshot", |e| e["type"] == "snapshots");
+    let snap = &snaps["list"][0]["file"];
+    let image = |key: &str, file: &Value| {
+        app.ask(json!({ "type": "export_image", "key": key, "name": "Files.nor", "snapshot": file }))
+            .0
+    };
+    let s = image("", snap);
+    let flash = std::fs::read(s["path"].as_str().unwrap_or_else(|| panic!("{s}"))).expect("the image");
+    assert_eq!(flash.len(), std::fs::read(&die).expect("the die").len());
+    let mut r = Reader::new("");
+    r.flash(
+        Head {
+            whole: true,
+            followed: true,
+            ..Head::default()
+        },
+        flash,
+    );
+    assert_eq!((r.error(), r.rows().len()), (None, n + 1));
+    assert!(r.rows().iter().any(|f| f.shown().starts_with("Sunset")));
+    let s = image(&phone, &json!(app.data.join("elsewhere.snap").display().to_string()));
+    assert_eq!(s["type"], "failed", "{s}");
+
+    // closed, then the stopped phone's: the same files
+    app.send(json!({ "type": "close_files", "key": "" }));
+    app.send(json!({ "type": "phone", "cmd": "close" }));
+    app.next("closed", |e| e["type"] == "state" && e["state"] == "closed");
+    app.send(json!({ "type": "open_files", "key": phone }));
+    let v = app.files("the stopped phone's", |e| e["state"] == "ready");
+    assert_eq!((&v["source"], &v["key"]), (&json!("kept"), &json!(phone)));
+    assert_eq!(v["files"].as_array().expect("files").len(), n + 1);
+    assert_eq!(ids(&v, |f| !marked(f, "prebuilt")).len(), 1);
+    assert!(v["at"].as_u64().is_some_and(|t| t > 1_700_000_000_000), "{}", v["at"]);
+    let slug = phone.strip_prefix("phone:").expect("a phone's key");
+    let tsv = std::fs::read_to_string(app.data.join(slug).join("prebuilt.tsv")).expect("kept in its folder");
+    assert!(tsv.lines().count() > 50);
+    app.stop();
+}
+
+#[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
+fn a_snapshot_loaded_drops_the_listing_and_it_is_read_again() {
+    let Some(die) = support::die_or_skip("a_snapshot_loaded_drops_the_listing_and_it_is_read_again") else {
+        return;
+    };
+    let app = App::start("native-files-snap", &die);
+    app.started(&die.display().to_string(), "Files");
+    app.steps(100_000_000);
+    app.send(json!({ "type": "open_files", "key": "" }));
+    app.files("the listing", |e| e["state"] == "ready");
+    app.send(json!({ "type": "phone", "cmd": "save_snapshot" }));
+    app.next("the snapshot", |e| e["type"] == "snapshots");
+    app.send(json!({ "type": "phone", "cmd": "load_snapshot", "path": null }));
+    let dropped = app.files("dropped", |e| e["state"] != "ready");
+    assert_eq!(dropped["state"], "after_snapshot");
+    assert_eq!(dropped["files"], json!([]));
+    let v = app.files("read again", |e| e["state"] == "ready");
+    assert!(v["files"].as_array().is_some_and(|f| f.len() > 50));
+    app.stop();
+}
+
+#[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
+fn a_flash_that_is_none_is_said_so_while_another_phone_runs() {
+    let Some(die) = support::die_or_skip("a_flash_that_is_none_is_said_so_while_another_phone_runs") else {
+        return;
+    };
+    let app = App::start("native-files-bad", &die);
+    let image = die.display().to_string();
+    let running = app.started(&image, "Runs");
+    // another phone whose memory is no phone's
+    let options = json!({});
+    let (made, _) =
+        app.ask(json!({ "type": "make_phone", "image": image, "name": "Bad", "options": options, "dsp": "hle" }));
+    let bad = made["key"].as_str().unwrap_or_else(|| panic!("{made}")).to_owned();
+    let slug = bad.strip_prefix("phone:").expect("a phone's key");
+    let media = app.data.join(slug).join("media");
+    std::fs::create_dir_all(&media).unwrap();
+    std::fs::write(media.join("upp.nor"), vec![0xA5; 16 << 20]).unwrap();
+    app.send(json!({ "type": "open_files", "key": bad }));
+    // its list of pre-built files may still be in the making, from its image
+    app.send(json!({ "type": "refresh_files", "key": bad }));
+    let v = app.files("refused", |e| e["state"] == "failed");
+    assert!(v["error"].as_str().is_some_and(|w| !w.is_empty()), "{v}");
+    let (x, _) = app.ask(json!({ "type": "export_files", "key": bad, "groups": ["photos"], "prebuilt": true }));
+    assert_eq!((&x["type"], x["message"].is_string()), (&json!("failed"), true), "{x}");
+    // the phone runs on, and its own files are read
+    app.send(json!({ "type": "open_files", "key": running }));
+    app.files("the running phone's", |e| {
+        e["key"] == json!(running) && e["state"] == "ready"
+    });
+    app.stop();
+}
+
+#[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
+fn a_helper_that_dies_is_said_so_and_the_phone_runs_on() {
+    let Some(die) = support::die_or_skip("a_helper_that_dies_is_said_so_and_the_phone_runs_on") else {
+        return;
+    };
+    // a program that ends at once: what a helper that died looks like
+    let app = App::with_helper("native-files-dead", &die, "--no-such-mode");
+    app.started(&die.display().to_string(), "Files");
+    app.send(json!({ "type": "open_files", "key": "" }));
+    let v = app.files("could not be read", |e| e["state"] == "failed");
+    assert_eq!(v["error"], "This phone's files could not be read");
+    let (x, _) = app.ask(json!({ "type": "export_files", "key": "", "groups": ["photos"], "prebuilt": true }));
+    assert_eq!(x["type"], "failed", "{x}");
+    let (b, _) = app.ask(json!({ "type": "file_bytes", "key": "", "id": "1" }));
+    assert!(b["error"].is_string(), "{b}");
+    app.steps(50_000_000);
+    app.stop();
+}
+
+/// A helper that starts and never says a word: ended after its time, and the listing says so. Until then a refresh starts
+/// another, and an export that waits for the listing can be stopped, after which another is taken.
+#[test]
+fn a_helper_that_says_nothing_is_not_waited_for_without_end() {
+    let path = PathBuf::from(env!("CARGO_BIN_EXE_ngfxe-web-core"));
+    let mute = |begins| Program {
+        begins,
+        ..Program::new(path.clone(), "--mute-helper")
+    };
+    let desk = |phones: &Path| {
+        let media = phones.join("desk").join("media");
+        std::fs::create_dir_all(&media).unwrap();
+        let mut die = mcu::spin(0x4000);
+        mcu::stamp(&mut die, &["V t0.09\n25-09-26\nRH-20\n(test)"]);
+        std::fs::write(media.join("upp.nor"), &die).unwrap();
+    };
+    let key = "phone:desk";
+    let export = json!({ "type": "export_files", "key": key, "groups": ["photos"], "prebuilt": true });
+    let library = |app: &App| app.next("the library", |e| e["type"] == "library" && e["busy"] == false);
+
+    let app = App::with("native-files-mute", None, mute(LONG), desk);
+    library(&app);
+    app.send(json!({ "type": "open_files", "key": key }));
+    app.files("being read", |e| e["state"] == "reading");
+    app.send(json!({ "type": "refresh_files", "key": key }));
+    app.files("read by another", |e| e["state"] == "reading");
+    for _ in 0..2 {
+        // sent before its answer can be waited for: the stop ends it, or nothing does
+        app.post(&export, 7);
+        app.send(json!({ "type": "cancel_files", "key": key }));
+        let (x, _) = app.next("the export's end", |e| e["type"] == "files_saved");
+        assert_eq!(
+            (&x["key"], &x["cancelled"], &x["files"]),
+            (&json!(key), &json!(true), &json!(0))
+        );
+    }
+    app.stop();
+
+    let app = App::with("native-files-mute-late", None, mute(Duration::from_millis(300)), desk);
+    library(&app);
+    app.send(json!({ "type": "open_files", "key": key }));
+    let v = app.files("could not be read", |e| e["state"] == "failed");
+    assert_eq!(v["error"], "This phone's files could not be read");
+    let (x, _) = app.ask(export);
+    assert_eq!(x["type"], "failed", "{x}");
+    app.stop();
+}
+
+#[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
+fn a_phone_stopped_while_it_writes_a_file_leaves_it_whole() {
+    let Some(die) = support::die_or_skip("a_phone_stopped_while_it_writes_a_file_leaves_it_whole") else {
+        return;
+    };
+    let app = App::start("native-files-stop", &die);
+    let phone = app.started(&die.display().to_string(), "Files");
+    app.steps(300_000_000);
+    let photo = bmp(128);
+    let from = app.out.join("Last.bmp");
+    std::fs::write(&from, &photo).unwrap();
+    app.send(json!({ "type": "drop", "paths": [from.display().to_string()] }));
+    app.next("the install's end", |e| {
+        e["type"] == "content" && e["items"][0]["stage"]["stage"] == "installed"
+    });
+    // the phone has answered, its flash does not hold the file yet
+    let t = Instant::now();
+    app.send(json!({ "type": "phone", "cmd": "close" }));
+    app.next("closed", |e| e["type"] == "state" && e["state"] == "closed");
+    eprintln!("native_files: closed in {} ms", t.elapsed().as_millis());
+    app.send(json!({ "type": "open_files", "key": phone }));
+    let v = app.files("the stopped phone's", |e| e["state"] == "ready");
+    let file = |f: &Value| f["name"].as_str().is_some_and(|n| n.starts_with("Last"));
+    assert!(ids(&v, |f| file(f) && marked(f, "cut-short")).is_empty(), "cut short");
+    let id = ids(&v, file).pop().expect("the file");
+    let (b, bytes) = app.ask(json!({ "type": "file_bytes", "key": phone, "id": id }));
+    assert_eq!(bytes, photo, "{b}");
+    app.stop();
+}

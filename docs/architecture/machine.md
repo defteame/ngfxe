@@ -82,7 +82,8 @@ is delivered after the next step's instruction. The cadences (`Cadence`), in ord
 
 ### The fast variants
 
-- The plain batch runs many MCU steps in one node call.
+- The plain batch runs many MCU steps in one node call. The TIKU node's runs only while both DSPs are gated, each
+  step the general step's own node calls, none of the machine's work between them (`ngfxe-node-tiku`'s `plain`).
 - The sleep skip jumps over steps while the MCU's clock is stopped, nothing was touched and every agent is gated.
 - The switched-off jump passes the steps until a wake.
 
@@ -161,7 +162,7 @@ carries none of it: a node only declares the radio the network binds (`SurfacePa
 - The node holds one port of it for the machine's life: the radio layer's `ngfxe_bts::Network`. The node calls it
   at its own positions in the step (HLE mode's DSP through `AirL2` inside the MCU's mailbox writes, LLE mode's burst
   front end through `Engine` in the device phase) and names no network crate (the `nodes` layer never reaches `world`).
-  A node whose radio binds no network (the TIKU node) takes none.
+  The TIKU node's C-DSP reaches it as the UPP's does in LLE mode.
 - Its state is saved where the node registers it: the sections `net` and, with their options, `net.ota`, `net.ip`,
   `net.inet`, `net.poc`, `net.mms` and `net.relay`.
 - The host reaches it through the assembly (`ngfxe-assembly`'s `World`): the host's script and the network's pump
@@ -225,7 +226,7 @@ in the bytes a file holds.
 
 ### Options and replay logs
 
-The replay log (magic `NGRL`, format 17, `REPLAY_FORMAT`; formats 10 to 17 are read) opens with a header in
+The replay log (magic `NGRL`, format 18, `REPLAY_FORMAT`; formats 10 to 18 are read) opens with a header in
 [postcard](https://github.com/jamesmunns/postcard) (a compact binary encoding of Rust data). The header pins the
 options (`SessionOptions`), the SHA-256 of each start medium and host blob, the real-time clock's state and the
 behaviour number. Then comes one record per command, keyed `(epoch, step)`; a snapshot load adds one to the epoch. The
@@ -240,6 +241,15 @@ A machine's media are a list, each node's own (`PhoneIo::media`, read off its pa
 the file beside it named by its slot (`final.nor`, `final.nand`). A medium with no file beside the image is laid
 erased, and the run says so. The replay log pins each medium by its SHA-256, so a replay with another file, or none,
 is refused by the medium's name.
+
+The SIM card's contents lie beside the die the same way (`final.sim`, a kept phone's `upp.sim`): the contacts, messages
+and settings a person or the phone put on the built-in card, read through `PhoneIo::sim_card` and laid back before the
+phone first reads the card. What the network told the card is left out, since the network starts anew with the phone.
+With no file there, the card is a new one, and only then: a run whose card's file is there and cannot be read is refused,
+since the card it wrote afterwards would replace it. A file that reads and holds no card this ngfxe knows (a damaged one,
+or a later version's) is moved aside as `upp.sim.bad`, or `upp.sim.bad2` where that name is taken, and the phone starts
+with a new card and says so. `ngfxe run --nor-out` writes the card beside the die where something was put on it, and
+removes one that an earlier run left there where nothing was.
 
 ### Versions and the behaviour number
 
@@ -311,6 +321,9 @@ up. No golden runs on a TIKU build, so a bump has a moves file only where it sha
 | 4 | the A-DSP's mail interrupts the MCU, the DSPs see the MCU's SDRAM, the A-DSP's sound reaches the host: the start-up tune, no reset after the idle screen |
 | 5 | the direct keys on the keypad's port lines: the menus opened and moved through |
 | 6 | the boot ROM's discovery mode leaves the saved state, with the UPP node's 22 ([`2026-11-13-bootrom-discovery`](../../tests/golden/moves/2026-11-13-bootrom-discovery.moves)) |
+| 7 | the radio: the RF die, MFI's paths, CODER, the C-DSP's routes and the DSPs' mailbox, on the network the node is handed: the phone camps, calls with the far end heard, and sends and receives short messages |
+| 8 | a loaded machine runs on as the one that saved it: the DSP PLL's lock rate is in the saved state, and the MCU's read count leaves out the MMU's table walks, which follow its TLB (not state) |
+| 9 | the idle gate: the MCU's clock stops at the idle routine's store to `CCR.CLEAR` bit 23 until an interrupt, and the sleep skip jumps the steps it sleeps through; from the first sleep (step 163.8 M of the boot) the firmware's steps move |
 
 ## Determinism
 

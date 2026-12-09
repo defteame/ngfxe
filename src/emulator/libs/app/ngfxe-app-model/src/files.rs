@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A phone's own files as a change names them: a file to delete by where it is and what it was when it was listed
+//! ([`FileHeld`]), or a Java app's folder with all that is in it ([`AppHeld`]), a folder to put files into ([`FolderHeld`]), and what a delete did ([`FilesDeleted`]). The running
+//! phone makes the change itself, asked over its cable; nothing writes its flash.
+
+use ngfxe_media::personal::When;
+use serde::{Deserialize, Serialize};
+
+/// A file that was left out of something, and why.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct LeftOut {
+    /// The file: its name, or its path in what was picked or dropped.
+    pub name: String,
+    /// Why.
+    pub why: String,
+}
+
+impl LeftOut {
+    /// The file `name`, left out for `why`.
+    #[must_use]
+    pub fn new(name: impl Into<String>, why: impl Into<String>) -> LeftOut {
+        LeftOut {
+            name: name.into(),
+            why: why.into(),
+        }
+    }
+}
+
+/// A file of the phone's as it was listed. The phone gives a deleted file's number to the next one it makes, so a delete
+/// compares all of this first and leaves another file alone. What is left out was not known and is not compared.
+#[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FileHeld {
+    /// Its number in the phone's file system; none where files are named by path alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub id: Option<u32>,
+    /// The names of the folders it is in, from the top, as the phone has them.
+    pub folder: Vec<String>,
+    /// Its name, as the phone has it.
+    pub name: String,
+    /// The type the phone's store gives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub store_type: Option<u32>,
+    /// The size the phone recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub size: Option<u32>,
+    /// The time the phone gave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub time: Option<When>,
+    /// Its bytes' checksum, as the phone computes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub crc: Option<u16>,
+    /// Where it is a Java app's folder: the app, which goes whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub app: Option<AppHeld>,
+}
+
+/// A Java app of the phone's as it was listed: what is in its folder. All of it is compared before any is deleted, and an
+/// app that was used since, or has one file more, is left alone.
+#[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AppHeld {
+    /// Its name, as it may be shown.
+    pub name: String,
+    /// Every file in its folder, in the order they go.
+    pub files: Vec<FileHeld>,
+}
+
+impl core::fmt::Debug for AppHeld {
+    /// How many files it has, never its name.
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("AppHeld")
+            .field("files", &self.files.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl core::fmt::Debug for FileHeld {
+    /// Where it is, never its name: that is the person's.
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("FileHeld").field("id", &self.id).finish_non_exhaustive()
+    }
+}
+
+/// A folder of the phone's that files can be put into.
+#[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FolderHeld {
+    /// Its number in the phone's file system; none where folders are named by path alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub id: Option<u32>,
+    /// Its path: the names from the top, its own the last, as the phone has them.
+    pub path: Vec<String>,
+    /// The same for a person (`Gallery › Graphics`).
+    pub words: String,
+}
+
+impl core::fmt::Debug for FolderHeld {
+    /// Where it is, never its name: that may be the person's.
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("FolderHeld")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A delete that waits or is under way. A Java app counts as one file.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FilesDeleting {
+    /// The files done with so far.
+    pub done: u32,
+    /// The files to delete.
+    pub of: u32,
+    /// What it waits for, for people.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub why: Option<String>,
+}
+
+/// What a delete did.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FilesDeleted {
+    /// The files deleted, a Java app one of them.
+    pub files: u32,
+    /// The files left as they are, each with why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<LeftOut>>", optional))]
+    pub left_out: Vec<LeftOut>,
+    /// Why it ended before its end: files before it may be deleted, which the listing shows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub error: Option<String>,
+}
+
+impl FilesDeleted {
+    /// How many files it dealt with, deleted or not.
+    #[must_use]
+    pub fn dealt_with(&self) -> u32 {
+        let left = u32::try_from(self.left_out.len()).unwrap_or(u32::MAX);
+        self.files.saturating_add(left)
+    }
+
+    /// A delete that ended for `why`.
+    #[must_use]
+    pub fn ended(why: &str) -> FilesDeleted {
+        FilesDeleted {
+            error: Some(why.to_owned()),
+            ..FilesDeleted::default()
+        }
+    }
+}
+
+/// What a person is told of a file that was not deleted, and of a delete that ended early.
+pub mod words {
+    /// It is gone.
+    pub const GONE: &str = "It is no longer on the phone.";
+    /// Another file has its place.
+    pub const CHANGED: &str = "It changed since it was listed, so it was left as it is.";
+    /// The phone refused.
+    pub const REFUSED: &str = "The phone did not delete it.";
+    /// The phone refused once some of an app was gone.
+    pub const PART: &str = "The phone deleted only a part of it. The list shows what is left.";
+    /// No phone runs.
+    pub const NO_PHONE: &str = "Start the phone first: its files are changed while it runs.";
+    /// This phone's cable does not do it.
+    pub const NO_CABLE: &str = "This phone's files can't be changed.";
+    /// One is under way.
+    pub const BUSY: &str = "Other files are being deleted. Try again when that is done.";
+    /// The person stopped it.
+    pub const STOPPED: &str = "Stopped. The list shows what is left.";
+    /// The phone stopped answering.
+    pub const SILENT: &str = "The phone didn't answer. The list shows what is left.";
+}

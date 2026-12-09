@@ -53,6 +53,7 @@ export const REGION_NAMES: Readonly<Record<RegionKind, string>> = {
   "ppm": "PPM window",
   "ucp": "UCP window",
   "pmm": "PMM",
+  "sectors": "sector store",
   "erased": "erased",
   "data": "data",
 };
@@ -73,6 +74,11 @@ tone: Tone,
  * What it means.
  */
 tip: string, };
+
+/**
+ * What a kind was decided by.
+ */
+export type By = "magic" | "store-type" | "extension";
 
 /**
  * A half-open range of a node's bytes, relative to the node (public).
@@ -129,6 +135,11 @@ max_read: number, };
  * What the core's host can do.
  */
 export type Capability = "host_dialogs" | "host_paths" | "page_files" | "saves" | "downloads" | "recent" | "die_cache" | "quit" | "probe";
+
+/**
+ * What became of a thing from one image to the other.
+ */
+export type Change = "added" | "removed" | "changed";
 
 /**
  * One integrity check.
@@ -229,25 +240,33 @@ top: number,
  */
 rows: number,
 /**
- * Bytes a row: 16 or 32.
+ * Bytes a row: 8, 16 or 32.
  */
 cols: number, } | { "type": "hex_goto",
 /**
  * What the person typed.
  */
-text: string, } | { "type": "reveal",
+text: string, } | { "type": "export" } | { "type": "records" } | { "type": "file_bytes",
 /**
  * The node (private).
  */
-path: string,
+path: string, } | { "type": "save_file",
 /**
- * Reveal (`true`) or mask again.
+ * The file's node (private).
  */
-on: boolean, } | { "type": "export",
+path: string, } | { "type": "save_all",
 /**
- * The second confirmation.
+ * With the files that came with the phone.
  */
-with_unit_data: boolean, } | { "type": "cancel_job",
+prebuilt: boolean, } | { "type": "compare",
+/**
+ * The first image (private).
+ */
+a: string,
+/**
+ * The second.
+ */
+b: string, } | { "type": "cancel_job",
 /**
  * The job.
  */
@@ -265,6 +284,76 @@ protocol: number,
  * The command.
  */
 command: Command, };
+
+/**
+ * A file two images differ in.
+ */
+export type ComparedFile = {
+/**
+ * What became of it.
+ */
+change: Change,
+/**
+ * What keeps it.
+ */
+store: PhoneStore,
+/**
+ * Its folders and its name (unit data).
+ */
+name: string,
+/**
+ * Its size in the first image.
+ */
+size_a: number | null,
+/**
+ * And in the second.
+ */
+size_b: number | null,
+/**
+ * Its node in the first image (private).
+ */
+a: string | null,
+/**
+ * And in the second.
+ */
+b: string | null, };
+
+/**
+ * A record two images differ in: its headers (public).
+ */
+export type ComparedRecord = {
+/**
+ * Its reference (`158/73`).
+ */
+name: string,
+/**
+ * Its id.
+ */
+record: number,
+/**
+ * What became of it.
+ */
+change: Change,
+/**
+ * Its data's length in the first image.
+ */
+len_a: number | null,
+/**
+ * And in the second.
+ */
+len_b: number | null,
+/**
+ * Its node in the first image (private).
+ */
+a: string | null,
+/**
+ * And in the second.
+ */
+b: string | null,
+/**
+ * The phone writes it again at every start, whatever is done on it.
+ */
+start_up: boolean, };
 
 /**
  * A diagnostic (public only).
@@ -467,7 +556,31 @@ scroll_to: number | null, } | { "type": "selection",
 /**
  * The selection (none: nothing selected).
  */
-selection: SelectionView | null, } | { "type": "hex",
+selection: SelectionView | null, } | { "type": "files",
+/**
+ * The files.
+ */
+files: Fetched<PhoneFiles>, } | { "type": "records",
+/**
+ * The records.
+ */
+records: Fetched<PhoneRecords>, } | { "type": "images",
+/**
+ * The images.
+ */
+images: Array<ImageRef>, } | { "type": "compare",
+/**
+ * What differs.
+ */
+compare: Fetched<PhoneCompare>, } | { "type": "file_bytes",
+/**
+ * The file's node (private).
+ */
+path: string,
+/**
+ * Why there are none.
+ */
+problem: string | null, } | { "type": "hex",
 /**
  * The window (none: the selection has no bytes).
  */
@@ -511,11 +624,7 @@ name: string,
 /**
  * The bytes' SHA-256, hex.
  */
-sha256: string,
-/**
- * Ranges of unit data masked in them.
- */
-masked: number, } | { "type": "probe",
+sha256: string, } | { "type": "probe",
 /**
  * The JSON.
  */
@@ -660,6 +769,27 @@ export type GapDto = {
 what: string, };
 
 /**
+ * A run of bytes and what it is.
+ */
+export type HexSpan = {
+/**
+ * The bytes: the whole of the thing, which a window may show a part of.
+ */
+range: ByteRange,
+/**
+ * What they are.
+ */
+kind: SpanKind,
+/**
+ * The same in words, from the outermost thing in (`Page 3`, `Record 158/73`, `Data`; public).
+ */
+words: Array<string>,
+/**
+ * The file they are of.
+ */
+file?: SpanFile, };
+
+/**
  * The rows of the hex view the page asked for, and what each byte is.
  */
 export type HexWindow = {
@@ -679,10 +809,6 @@ len: number,
  * The address the address column gives the view's first byte (a die's flash address; else 0).
  */
 address: number,
-/**
- * The node's unit data are revealed.
- */
-reveal: boolean,
 /**
  * The first row of the window.
  */
@@ -704,18 +830,18 @@ cursor: number | null,
  */
 jumped: boolean,
 /**
- * The window's bytes, `rows × cols` from `top × cols` (fewer at the end); a masked, hole or missing byte is 0.
+ * The window's bytes, `rows × cols` from `top × cols` (fewer at the end); a hole or a missing byte is 0.
  */
 bytes: Array<number>,
 /**
- * One character a byte: `d` a byte, `h` never written (a hole), `m` masked (unit data, or secret), `-` not read
- * yet.
+ * One character a byte: `d` a byte, `h` never written (a hole), `-` not read yet.
  */
 marks: string,
 /**
- * A masked byte is among the pages read.
+ * What the window's bytes are made of, in a phone's flash image or one of its records (view offsets); none yet, or
+ * nothing known.
  */
-any_masked: boolean,
+spans: Array<HexSpan>,
 /**
  * The first page read that failed.
  */
@@ -792,6 +918,19 @@ product: string, } | {
 error: string, };
 
 /**
+ * A phone's flash image that is open.
+ */
+export type ImageRef = {
+/**
+ * Its node (private).
+ */
+path: string,
+/**
+ * Its name.
+ */
+name: string, };
+
+/**
  * An input to open.
  */
 export type Input = {
@@ -863,6 +1002,12 @@ total: number | null,
  * Where it stands.
  */
 state: JobState, };
+
+/**
+ * What a file is. Its name in the protocols is [`Kind::name`]; its extension on a person's computer
+ * [`Kind::extension`].
+ */
+export type Kind = "jpeg" | "gif" | "png" | "bmp" | "wbmp" | "midi" | "nokia-tone" | "amr" | "amr-wb" | "mp3" | "aac" | "wav" | "3gp" | "mp4" | "jar" | "jad" | "java-data" | "theme" | "zip" | "mms" | "settings" | "vcard" | "vcalendar" | "html" | "wml" | "smil" | "xml" | "text" | "unknown";
 
 /**
  * One language of a pack (public): the pack's own name for it and Nokia's number, with the names the tools' table
@@ -1121,6 +1266,292 @@ cpu_len: number | null,
 erase_areas: Array<[string, string]>, };
 
 /**
+ * Two flash images held against each other (`ngfxe.fw.phone-compare/1`).
+ */
+export type PhoneCompare = {
+/**
+ * The first image's node (private).
+ */
+a: string,
+/**
+ * The second's.
+ */
+b: string,
+/**
+ * Both hold the same firmware.
+ */
+same_firmware: boolean,
+/**
+ * The erase blocks of 64 KiB whose bytes differ, by number.
+ */
+blocks: Array<number>,
+/**
+ * The blocks in all.
+ */
+of_blocks: number,
+/**
+ * The permanent memory's pages started afresh since.
+ */
+pages_afresh: number,
+/**
+ * The records added, removed and changed, by reference.
+ */
+records: Array<ComparedRecord>,
+/**
+ * The records written again elsewhere with the same data.
+ */
+moved: number,
+/**
+ * The files added, removed and changed, by store and path.
+ */
+files: Array<ComparedFile>,
+/**
+ * What the records' ids are for, as far as known.
+ */
+uses: Array<RecordUse>, };
+
+/**
+ * A file of a phone's flash image (unit data).
+ */
+export type PhoneFile = {
+/**
+ * Its id, the phone's own for a file of the FileManager (`0x1006C`).
+ */
+id: string,
+/**
+ * Its name as it may be shown (no control or direction characters).
+ */
+name: string,
+/**
+ * The names of the folders it is in, from the top, as they may be shown.
+ */
+folder: Array<string>,
+/**
+ * What it is.
+ */
+kind: Kind,
+/**
+ * What told its kind.
+ */
+kind_by: By,
+/**
+ * Its data's length, bytes.
+ */
+size: number,
+/**
+ * The time the phone gave it, in the phone's own clock, which has no zone (`2004-12-07T18:03:00`).
+ */
+time?: string,
+/**
+ * The type the phone's store gives it, a number of the phone's own.
+ */
+store_type?: number,
+/**
+ * The kind that type names, where it names another than the bytes do.
+ */
+stored_as?: Kind,
+/**
+ * Its marks.
+ */
+marks: Array<PhoneMark>,
+/**
+ * Its node.
+ */
+path: string,
+/**
+ * The name it is saved under: safe on every computer.
+ */
+save_as: string,
+/**
+ * What a line of the log calls it: its id, the phone's own folder and its kind, never its name (public).
+ */
+label: string,
+/**
+ * What keeps it.
+ */
+store: PhoneStore,
+/**
+ * The size the phone recorded (a camera's photo has none).
+ */
+recorded_size?: number,
+/**
+ * Its attributes, the store's bytes in hex.
+ */
+attributes: string,
+/**
+ * The record its data are in (`158/73`), for a file of the FileManager.
+ */
+record?: string, };
+
+/**
+ * The files of a phone's flash image (`ngfxe.fw.phone-files/1`).
+ */
+export type PhoneFiles = {
+/**
+ * The image's node (private).
+ */
+path: string,
+/**
+ * Something tells the files that came with the phone, so the others are the person's.
+ */
+prebuilt_known: boolean,
+/**
+ * The phone was not writing when the image was taken.
+ */
+at_rest: boolean,
+/**
+ * The same in words ("At rest").
+ */
+verdict: string,
+/**
+ * Its stores.
+ */
+stores: Array<PhoneStoreFacts>,
+/**
+ * The files deleted on the phone whose records the flash still holds.
+ */
+deleted: number,
+/**
+ * The older copies of files it wrote again.
+ */
+older: number,
+/**
+ * Its files, by path, then those deleted and the older copies, marked so.
+ */
+files: Array<PhoneFile>, };
+
+/**
+ * A fact about a file, shown as a badge or a line: nothing is refused for one.
+ */
+export type PhoneMark = "prebuilt" | "forward-locked" | "cut-short" | "two-copies" | "no-data" | "deleted" | "older-copy";
+
+/**
+ * A page of the permanent memory (public).
+ */
+export type PhonePage = {
+/**
+ * Its flash address.
+ */
+address: number,
+/**
+ * Its length.
+ */
+size: number,
+/**
+ * The category of the records it takes.
+ */
+category: number | null,
+/**
+ * Its state in words (`active`, `formatted`, …).
+ */
+state: string,
+/**
+ * How many times it was started afresh.
+ */
+generation: number,
+/**
+ * Its live records.
+ */
+records: number,
+/**
+ * The bytes live records take.
+ */
+live: number,
+/**
+ * The bytes records no longer live take.
+ */
+dead: number,
+/**
+ * The bytes free.
+ */
+free: number, };
+
+/**
+ * A record of the permanent memory: its header (public; its bytes are its node's).
+ */
+export type PhoneRecord = {
+/**
+ * Its reference: `158/73`, a piece's `158/73.2`, a second live copy's `158/73;2`. A live record's node is this under
+ * [`PhoneRecords::view`], any other's its address under [`PhoneRecords::history`].
+ */
+name: string,
+/**
+ * Its id.
+ */
+record: number,
+/**
+ * The flash address of its header.
+ */
+address: number,
+/**
+ * Its data's length.
+ */
+len: number,
+/**
+ * Its page, an index into [`PhoneRecords::pages`].
+ */
+page: number,
+/**
+ * What it is.
+ */
+state: RecordState, };
+
+/**
+ * The permanent memory of a phone's flash image (`ngfxe.fw.phone-records/1`).
+ */
+export type PhoneRecords = {
+/**
+ * The image's node (private).
+ */
+path: string,
+/**
+ * The live records' view.
+ */
+view: string,
+/**
+ * The other records' view.
+ */
+history: string,
+/**
+ * What the records' ids are for, by id, as far as known.
+ */
+uses: Array<RecordUse>,
+/**
+ * Its pages, by address.
+ */
+pages: Array<PhonePage>,
+/**
+ * Its records, by address.
+ */
+records: Array<PhoneRecord>, };
+
+/**
+ * What keeps a file.
+ */
+export type PhoneStore = "file-manager" | "fat";
+
+/**
+ * A store of a phone's flash image, counted (public).
+ */
+export type PhoneStoreFacts = {
+/**
+ * What it is.
+ */
+store: PhoneStore,
+/**
+ * Its folders.
+ */
+folders: number,
+/**
+ * Its files.
+ */
+files: number,
+/**
+ * Their bytes.
+ */
+bytes: number, };
+
+/**
  * The PMM (public: shapes and counts, never a payload).
  */
 export type PmmSummary = {
@@ -1137,7 +1568,7 @@ slots: number,
  */
 used_pages: number,
 /**
- * Records (live and superseded).
+ * Its live records.
  */
 records: number,
 /**
@@ -1163,9 +1594,31 @@ types: number, };
 export type PrivacyDto = "public" | "private" | "unit-data" | "secret";
 
 /**
+ * What a record of the permanent memory is.
+ */
+export type RecordState = "live" | "older-copy" | "deleted" | "unfinished";
+
+/**
+ * What a record id is for.
+ */
+export type RecordUse = {
+/**
+ * The id.
+ */
+record: number,
+/**
+ * Its use in a few words.
+ */
+words: string,
+/**
+ * It was measured on this build; on another the same id is taken for the same use.
+ */
+measured: boolean, };
+
+/**
  * What a region is.
  */
-export type RegionKind = "mcu" | "hole" | "ppm" | "ucp" | "pmm" | "erased" | "data";
+export type RegionKind = "mcu" | "hole" | "ppm" | "ucp" | "pmm" | "sectors" | "erased" | "data";
 
 /**
  * A tree row as the page draws it (the model's row, rendered in the core: the core holds the nodes).
@@ -1259,9 +1712,9 @@ die: Fetched<DieReport>,
  */
 diagnostics: Array<DiagnosticDto>,
 /**
- * Its unit data are revealed.
+ * The phone's flash image it is, or is in (private): whose files [`Event::Files`] lists.
  */
-revealed: boolean, };
+image: string | null, };
 
 /**
  * How bad a diagnostic is.
@@ -1280,6 +1733,24 @@ path: string,
  * The range of its bytes.
  */
 range: ByteRange, };
+
+/**
+ * The file a run of bytes is of (unit data).
+ */
+export type SpanFile = {
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * The file's offset the run starts at.
+ */
+at: number, };
+
+/**
+ * What a run of a flash image's bytes is.
+ */
+export type SpanKind = "page" | "header" | "live" | "dead" | "field" | "pad" | "free" | "software";
 
 /**
  * Why a request failed (the status codes of `ngfxe-fw-core`'s `Error::status`).
@@ -1306,10 +1777,6 @@ in_flight: number,
  * Jobs running.
  */
 running: number,
-/**
- * Nodes whose unit data are revealed.
- */
-revealed: number,
 /**
  * The last root's open → tree time, milliseconds.
  */

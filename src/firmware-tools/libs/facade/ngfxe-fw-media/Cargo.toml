@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-media"
+description = "The files of a phone's flash image: its stores found and composed once, for the apps, the studio and the command lines"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# the deleted files and older copies still in the flash (`history`): the firmware studio's alone, never an app's
+analysis = []
+# an entry as the command lines print it (`json`)
+serde = ["dep:serde", "ngfxe-media/serde"]
+
+[dependencies]
+# a file's checksum as the phone keeps it
+ngfxe-digest = { workspace = true }
+# the sector store and the FAT volume in it
+ngfxe-fmt-cnt = { workspace = true }
+ngfxe-fmt-fat = { workspace = true }
+# the permanent memory and the FileManager
+ngfxe-fmt-pm = { workspace = true }
+# the language or content window, a content pack's list
+ngfxe-fmt-ppm = { workspace = true }
+# the MCU's span and header, where the stores' places are
+ngfxe-fw-mcu = { workspace = true }
+# what a file is, and whether it is whole
+ngfxe-media = { workspace = true }
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+# the printed entry held to its schema, and the history
+ngfxe-fw-media = { workspace = true, features = ["analysis", "serde"] }
+serde_json = { workspace = true }
+ngfxe-testkit = { workspace = true }

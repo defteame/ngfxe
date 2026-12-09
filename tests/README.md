@@ -86,6 +86,7 @@ Each trial's module docs say what it holds; `cargo xtask validate --tier <tier> 
 | `section_shapes.rs` | every section a registered board saves, against `golden/schema/shapes.tsv` | every |
 | `hostlink_tools.rs` | gnokii and Gammu on the FBUS cable, in their Docker kit | long |
 | `virtual_pc.rs` | the virtual PC: its links, gnokii's identify, infrared and OBEX, the replay log | default |
+| `cable_serial.rs` | the cable as a serial port: Nokia PC Suite's opening, the modem's answers and the way back to FBUS | default |
 | `internet_row.rs` | every build's internet on each DSP it offers: a canned page in both content settings, and a Java app over the air from the operator and from a site in both settings, and a Java app's own connections (http://, socket://, datagram://) to the canned echo with the relay on, each within its measured end and 2 guest seconds | default |
 
 ## The DSP's checks

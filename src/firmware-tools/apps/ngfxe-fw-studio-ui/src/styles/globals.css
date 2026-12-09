@@ -4,5 +4,6 @@
    (`@ngfxe/theme-default`: a privacy class above private, the die map's regions, in each mode). */
 @import "@ngfxe/ui-kit/styles.css";
 @import "@ngfxe/brand/styles.css";
+@import "@ngfxe/preview/styles.css";
 @import "@ngfxe/ui-tokens/contract.studio.css";
 @import "@ngfxe/theme-default/theme.css";

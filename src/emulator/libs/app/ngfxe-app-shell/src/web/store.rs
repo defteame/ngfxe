@@ -28,6 +28,7 @@
 //! cannot move, or one open here (the running phone's kept die), is written in place.
 
 use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 use js_sys::{Array, Function, Promise, Reflect, Uint8Array};
@@ -766,6 +767,38 @@ impl Store {
         }
     }
 
+    /// Whether it is IndexedDB, whose files change together in one transaction ([`Store::put_together`]).
+    #[must_use]
+    pub const fn is_idb(&self) -> bool {
+        matches!(self, Store::Idb(_))
+    }
+
+    /// Writes `files` (each a path and its bytes whole): in IndexedDB all of them or none. Elsewhere one after another.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub async fn put_together(&self, files: &[(&str, &[u8])]) -> Result<(), String> {
+        let Store::Idb(db) = self else {
+            for (path, bytes) in files {
+                self.write(path, bytes).await?;
+            }
+            return Ok(());
+        };
+        let Some(((path, bytes), rest)) = files.split_first() else {
+            return Ok(());
+        };
+        let f = SyncFile::Idb(Rc::new(IdbFile {
+            db: db.clone(),
+            path: (*path).to_owned(),
+            data: RefCell::new(bytes.to_vec()),
+            answers: Rc::default(),
+        }));
+        let (mut kept, mut refused) = (None, None);
+        let answered = Promise::new(&mut |ok, fail| (kept, refused) = (Some(ok), Some(fail)));
+        f.put_heard(rest, kept, refused)?;
+        JsFuture::from(answered).await.map(|_| ()).map_err(|e| js_err(&e))
+    }
+
     /// Begins a whole file at `path`: written into [`Whole::file`], made the file at `path` all at once by
     /// [`Whole::commit`], or dropped by [`Whole::abandon`], leaving the file as it was. In OPFS a temporary under
     /// [`WRITING`]; where a file cannot be moved here, or `path` is open in this core, the file itself, emptied.
@@ -825,7 +858,7 @@ impl Store {
                     db: db.clone(),
                     path: path.to_owned(),
                     data: RefCell::new(data),
-                    failed: Rc::default(),
+                    answers: Rc::default(),
                 })))
             }
             Store::Memory(m) => {
@@ -918,7 +951,7 @@ impl Store {
                     db: db.clone(),
                     path: path.to_owned(),
                     data: RefCell::new(data),
-                    failed: Rc::default(),
+                    answers: Rc::default(),
                 })))
             }
             Store::Memory(m) => m.get(path).map(|_| SyncFile::Memory {
@@ -999,6 +1032,41 @@ impl Store {
             }
             Store::Idb(_) => self.read(path).await.ok().flatten().is_some(),
             Store::Memory(m) => m.get(path).is_some(),
+        }
+    }
+
+    /// Whether there is no file at `path`, by the storage's own word: a lookup that failed for another reason says nothing
+    /// of it ([`Store::exists`] and [`Store::read`] take it for a file that is not there).
+    ///
+    /// # Errors
+    /// The storage's, where it cannot say.
+    pub async fn missing(&self, path: &str) -> Result<bool, String> {
+        let Store::Opfs(o) = self else {
+            return self.read(path).await.map(|b| b.is_none());
+        };
+        if o.owners.borrow().users(path) > 0 {
+            return Ok(false);
+        }
+        let none = |e: &JsValue| {
+            let name = Reflect::get(e, &JsValue::from_str("name"));
+            name.ok()
+                .and_then(|n| n.as_string())
+                .is_some_and(|n| n == "NotFoundError")
+        };
+        let ps = parts(path);
+        let (name, dirs) = ps.split_last().ok_or("an empty path")?;
+        let mut d = o.root.clone();
+        for p in dirs {
+            match JsFuture::from(d.get_directory_handle(p)).await {
+                Ok(h) => d = h.dyn_into().map_err(|_| "not a directory handle".to_owned())?,
+                Err(e) if none(&e) => return Ok(true),
+                Err(e) => return Err(js_err(&e)),
+            }
+        }
+        match JsFuture::from(d.get_file_handle(name)).await {
+            Ok(_) => Ok(false),
+            Err(e) if none(&e) => Ok(true),
+            Err(e) => Err(js_err(&e)),
         }
     }
 
@@ -1201,8 +1269,8 @@ pub struct IdbFile {
     db: IdbDatabase,
     path: String,
     data: RefCell<Vec<u8>>,
-    /// Why the last put of it the browser answered failed, until said ([`SyncFile::put_with`]).
-    failed: Rc<RefCell<Option<String>>>,
+    /// What became of the puts the browser has answered, in order, until asked ([`SyncFile::answered`]).
+    answers: Rc<RefCell<VecDeque<Result<(), String>>>>,
 }
 
 /// An open file. A clone is the same open file: closing either closes it.
@@ -1342,16 +1410,25 @@ impl SyncFile {
     }
 
     /// IndexedDB: puts the file whole with `also` (each a path and its bytes) in one transaction, all or none (the
-    /// running phone's die and its clock). The put is answered later: a failure is reported by the next call (which
-    /// still puts what it was given). Elsewhere the caller writes each of `also`, and the file is flushed alone.
+    /// running phone's die, its SIM card and its clock). The put is answered later ([`SyncFile::answered`]). Elsewhere the
+    /// caller writes each of `also`, and the file is flushed alone.
     ///
     /// # Errors
-    /// The storage's, now or the last put's.
+    /// The storage's, for one it does not begin.
     pub fn put_with(&self, also: &[(&str, &[u8])]) -> Result<(), String> {
+        self.put_heard(also, None, None)
+    }
+
+    /// [`SyncFile::put_with`], and `kept` or `refused` (with why) called with its answer too.
+    fn put_heard(
+        &self,
+        also: &[(&str, &[u8])],
+        on_kept: Option<Function>,
+        on_refused: Option<Function>,
+    ) -> Result<(), String> {
         let SyncFile::Idb(f) = self else {
             return self.flush();
         };
-        let before = f.failed.borrow_mut().take();
         let t =
             f.db.transaction_with_str_and_mode(IDB_STORE, IdbTransactionMode::Readwrite)
                 .map_err(|e| js_err(&e))?;
@@ -1363,8 +1440,16 @@ impl SyncFile {
             st.put_with_key(&Uint8Array::from(*bytes), &JsValue::from_str(path))
                 .map_err(|e| js_err(&e))?;
         }
-        // a transaction that fails is aborted (its error first): either says why, for the next call
-        let cell = Rc::clone(&f.failed);
+        let kept = Rc::clone(&f.answers);
+        let on_complete = wasm_bindgen::closure::Closure::once_into_js(move || {
+            kept.borrow_mut().push_back(Ok(()));
+            if let Some(f) = on_kept {
+                let _ = f.call0(&JsValue::NULL);
+            }
+        });
+        t.set_oncomplete(Some(on_complete.unchecked_ref()));
+        // a transaction that fails is aborted (its error first)
+        let refused = Rc::clone(&f.answers);
         let t2 = t.clone();
         let on_abort = wasm_bindgen::closure::Closure::once_into_js(move || {
             // the error's words, else its name (a quota's `QuotaExceededError` may come with none)
@@ -1384,12 +1469,21 @@ impl SyncFile {
                 })
                 .filter(|w| !w.trim().is_empty())
                 .unwrap_or_else(|| "the browser's storage refused the write".to_owned());
-            *cell.borrow_mut() = Some(why);
+            if let Some(f) = on_refused {
+                let _ = f.call1(&JsValue::NULL, &JsValue::from_str(&why));
+            }
+            refused.borrow_mut().push_back(Err(why));
         });
         t.set_onabort(Some(on_abort.unchecked_ref()));
-        match before {
-            Some(e) => Err(e),
-            None => Ok(()),
+        Ok(())
+    }
+
+    /// What became of the oldest put ([`SyncFile::put_with`]) the browser has answered since this was last asked.
+    #[must_use]
+    pub fn answered(&self) -> Option<Result<(), String>> {
+        match self {
+            SyncFile::Idb(f) => f.answers.borrow_mut().pop_front(),
+            SyncFile::Opfs(_) | SyncFile::Memory { .. } => None,
         }
     }
 

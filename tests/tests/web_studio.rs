@@ -14,15 +14,17 @@ use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
 
 use ngfxe_testkit::corpus::repo_root;
+use ngfxe_testkit::synth::album;
 use ngfxe_tests::synth_die;
 use ngfxe_tests::web::chrome_or_skip;
 use ngfxe_tests::web::dist_or_skip;
 use ngfxe_tests::web::node_or_skip;
 
 /// The studio page explores a die and an installer: the die opens to its regions (MCU, hole, PPM window, PMM category
-/// 0); the Die view's checks pass; at a phone's width (390 px) nothing scrolls across; the arrows walk the tree; the Hex view masks PMM pages until confirmed; the die
-/// exports masked (its length, not its bytes) and with its unit data; a running export cancels (the worker restarted);
-/// the installer opens down to `mcu.bin`'s map.
+/// 0); the Die view's checks pass; at a phone's width (390 px) nothing scrolls across; the arrows walk the tree; the Hex
+/// view shows the PMM's own bytes; the die exports byte for byte; a running export cancels (the worker restarted); a
+/// phone's flash image shows its files, a picture drawn and saved, all of them in a zip; the installer opens down to
+/// `mcu.bin`'s map.
 #[test]
 #[ignore = "gate: the web build (cargo xtask validate --tier default)"]
 fn the_studio_page_explores_a_die_and_an_installer() {
@@ -39,6 +41,8 @@ fn the_studio_page_explores_a_die_and_an_installer() {
     let installer = tmp
         .write("synthetic.exe", &ngfxe_testkit::synth::die::installer())
         .expect("the installer written");
+    let phone = tmp.write("phone.nor", &album::album()).expect("the phone written");
+    let picture = tmp.write("sunset.png", &album::sunset()).expect("its picture written");
     let url = format!("{}/studio/index.html", ngfxe_tests::web::preview(&dist, None, None));
     let out = Command::new(&node)
         .arg(repo_root().join("src/firmware-tools/apps/ngfxe-fw-studio-ui/test/studio-e2e.mjs"))
@@ -47,6 +51,10 @@ fn the_studio_page_explores_a_die_and_an_installer() {
         .arg(&die)
         .arg("--installer")
         .arg(&installer)
+        .arg("--phone")
+        .arg(&phone)
+        .arg("--picture")
+        .arg(&picture)
         .env("NGFXE_TEST_TMP", tmp.path())
         .output()
         .expect("node runs");
@@ -79,6 +87,7 @@ fn the_studio_page_explores_a_die_and_an_installer() {
             "hex",
             "export",
             "cancel",
+            "phone",
             "installer"
         ],
         "{test}: every step ran"

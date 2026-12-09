@@ -17,8 +17,8 @@
 //! The hosts differ only by the [`Capability`]s the core announces in [`Event::Ready`]; the page offers a feature
 //! because its host has it, never by asking which host it is.
 //!
-//! Privacy follows the engine's forms ([`crate`]); a hex window carries unit-data bytes only for a node the person
-//! revealed (masked bytes are marked `m` and zero).
+//! What a person opens is shown whole. The log, the notices and the jobs name no file of a person's phone: people paste
+//! those into reports.
 
 #![cfg_attr(
     feature = "ts",
@@ -39,6 +39,7 @@ use crate::die::DieReport;
 use crate::frame::{Capabilities, ErrorDoc};
 use crate::identify::IdentifyRecord;
 use crate::node::{DiagnosticDto, NodeRecord};
+use crate::phone::{HexSpan, PhoneCompare, PhoneFiles, PhoneRecords};
 
 /// The studio protocol's version: the page's client and the core must agree on it.
 pub const STUDIO_PROTOCOL: u32 = 1;
@@ -171,27 +172,42 @@ pub enum Command {
         top: u64,
         /// How many.
         rows: u32,
-        /// Bytes a row: 16 or 32.
+        /// Bytes a row: 8, 16 or 32.
         cols: u8,
     },
-    /// Go to an offset or an address: `0x…` hex, else decimal, `_` allowed; at or above the view's base an address.
+    /// Go to an offset or an address (`0x…` hex, else decimal, `_` allowed; at or above the view's base an address), or in a
+    /// phone's flash image to a record by its reference (`158/73`).
     HexGoto {
         /// What the person typed.
         text: String,
     },
-    /// Reveals (or masks again) a node's unit data; sent only after the page's confirmation, never kept.
-    Reveal {
+    /// Exports the selection (a node whole, a region as its range) where the host's save dialog says (`saves`), or as a
+    /// download (`downloads`).
+    Export,
+    /// The records of the phone's flash image the selection is in: answered by [`Event::Records`].
+    Records,
+    /// The bytes of a file or a record of a phone's flash image, for its preview or a comparison: answered by
+    /// [`Event::FileBytes`].
+    FileBytes {
         /// The node (private).
         path: String,
-        /// Reveal (`true`) or mask again.
-        on: bool,
     },
-    /// Exports the selection (a node whole, a region as its range) where the host's save dialog says (`saves`), or as a
-    /// download (`downloads`). Unit data are exported unmasked only when the node is revealed and `with_unit_data` (the
-    /// person's second confirmation).
-    Export {
-        /// The second confirmation.
-        with_unit_data: bool,
+    /// Saves one file of a phone's flash image under its safe name, where the host's save dialog says or as a download.
+    SaveFile {
+        /// The file's node (private).
+        path: String,
+    },
+    /// Saves every file of the phone's flash image the selection is in as one archive.
+    SaveAll {
+        /// With the files that came with the phone.
+        prebuilt: bool,
+    },
+    /// Holds the phone's flash image `b` against `a`: answered by [`Event::Compare`].
+    Compare {
+        /// The first image (private).
+        a: String,
+        /// The second.
+        b: String,
     },
     /// Cancels a job.
     CancelJob {
@@ -246,7 +262,7 @@ pub enum Tone {
     Err,
     /// Neutral.
     Dim,
-    /// A privacy class above private.
+    /// A phone's own data.
     Privacy,
 }
 
@@ -367,8 +383,8 @@ pub struct SelectionView {
     pub die: Fetched<DieReport>,
     /// The diagnostics its requests' work emitted about it.
     pub diagnostics: Vec<DiagnosticDto>,
-    /// Its unit data are revealed.
-    pub revealed: bool,
+    /// The phone's flash image it is, or is in (private): whose files [`Event::Files`] lists.
+    pub image: Option<String>,
 }
 
 /// The rows of the hex view the page asked for, and what each byte is.
@@ -383,8 +399,6 @@ pub struct HexWindow {
     pub len: u64,
     /// The address the address column gives the view's first byte (a die's flash address; else 0).
     pub address: u64,
-    /// The node's unit data are revealed.
-    pub reveal: bool,
     /// The first row of the window.
     pub top: u64,
     /// Bytes a row.
@@ -395,15 +409,25 @@ pub struct HexWindow {
     pub cursor: Option<u64>,
     /// The page must take `top` and `cursor` as its own: the answer of a go-to, or a new target.
     pub jumped: bool,
-    /// The window's bytes, `rows × cols` from `top × cols` (fewer at the end); a masked, hole or missing byte is 0.
+    /// The window's bytes, `rows × cols` from `top × cols` (fewer at the end); a hole or a missing byte is 0.
     pub bytes: Vec<u8>,
-    /// One character a byte: `d` a byte, `h` never written (a hole), `m` masked (unit data, or secret), `-` not read
-    /// yet.
+    /// One character a byte: `d` a byte, `h` never written (a hole), `-` not read yet.
     pub marks: String,
-    /// A masked byte is among the pages read.
-    pub any_masked: bool,
+    /// What the window's bytes are made of, in a phone's flash image or one of its records (view offsets); none yet, or
+    /// nothing known.
+    pub spans: Vec<HexSpan>,
     /// The first page read that failed.
     pub failure: Option<ErrorDoc>,
+}
+
+/// A phone's flash image that is open.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ImageRef {
+    /// Its node (private).
+    pub path: String,
+    /// Its name.
+    pub name: String,
 }
 
 /// Where a job stands.
@@ -459,8 +483,6 @@ pub struct StatusView {
     pub in_flight: u32,
     /// Jobs running.
     pub running: u32,
-    /// Nodes whose unit data are revealed.
-    pub revealed: u32,
     /// The last root's open → tree time, milliseconds.
     pub last_open_ms: Option<f64>,
     /// The last thing that happened, in a line.
@@ -518,6 +540,33 @@ pub enum Event {
         /// The selection (none: nothing selected).
         selection: Option<Box<SelectionView>>,
     },
+    /// The files of the phone's flash image the selection is in, whenever they change; `not_asked` outside one.
+    Files {
+        /// The files.
+        files: Fetched<PhoneFiles>,
+    },
+    /// The records of that image, once asked for ([`Command::Records`]).
+    Records {
+        /// The records.
+        records: Fetched<PhoneRecords>,
+    },
+    /// The phones' flash images open, whenever they change: what [`Command::Compare`] takes.
+    Images {
+        /// The images.
+        images: Vec<ImageRef>,
+    },
+    /// Two images held against each other ([`Command::Compare`]); `not_asked` once one is closed.
+    Compare {
+        /// What differs.
+        compare: Fetched<PhoneCompare>,
+    },
+    /// A file's or a record's bytes beside ([`Command::FileBytes`]).
+    FileBytes {
+        /// The file's node (private).
+        path: String,
+        /// Why there are none.
+        problem: Option<String>,
+    },
     /// The hex window asked for ([`Command::HexView`]), again as its pages arrive or its target changes.
     Hex {
         /// The window (none: the selection has no bytes).
@@ -563,8 +612,6 @@ pub enum Event {
         name: String,
         /// The bytes' SHA-256, hex.
         sha256: String,
-        /// Ranges of unit data masked in them.
-        masked: u32,
     },
     /// The explorer's state as JSON ([`Command::Probe`]; private).
     Probe {

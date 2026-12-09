@@ -2,8 +2,8 @@
 
 //! PPM-area windows: a language pack or a content package (UCP) as the image `ngfxe run --ppm` lays (its Phoenix
 //! container's CPU space flattened, or the bytes themselves when they start `PPM\0` or `PPMV`), a TIKU language pack's
-//! little-endian window as the factory's bring-up lay places it ([`tiku_window`]), and what a window says of itself
-//! as a pack ([`pack_facts`]).
+//! and content pack's little-endian windows as the factory lays them ([`placed`], [`tiku_window`]), and what a window
+//! says of itself as a pack ([`pack_facts`]).
 
 use ngfxe_fmt_phoenix::FlashContent;
 use ngfxe_fmt_ppm::fman;
@@ -67,38 +67,68 @@ pub fn window(bytes: Vec<u8>, limits: &Limits) -> Result<Window, Error> {
     })
 }
 
-/// A TIKU language pack's window (`bytes`, its flash file): its Phoenix container's CPU space flattened, with the base
-/// the container lays it at and its erase areas: a little-endian window (`\0MPP`) whose header names a banner or a
-/// letter (`ngfxe_fmt_phoenix::FlashContent::PpmLe`) \[C:fw: the 6230's packages lay it at `0x940000` on 05.50, at
-/// `0x900000` on the 3.x builds\]. Never a bare window: its container says where it is laid. Parsed under `limits`.
+/// A TIKU language pack's window (`bytes`, its flash file): [`placed`]'s [`Pack::Language`].
 ///
 /// # Errors
-/// What parsing the container fails with; [`Error::Mismatch`] for a TIKU content pack (`UcpLe`: a pack the phone
-/// unpacks into its file stores) and for any other container.
+/// As [`placed`].
 pub fn tiku_window(bytes: Vec<u8>, limits: &Limits) -> Result<Window, Error> {
+    placed(bytes, limits, Pack::Language)
+}
+
+/// Which pack [`placed`] reads.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Pack {
+    /// A language pack: its header names a banner or a letter (`ngfxe_fmt_phoenix::FlashContent::PpmLe`).
+    Language,
+    /// A content pack: neither (`FlashContent::UcpLe`), which the phone unpacks into its file stores at its first
+    /// boot.
+    Content,
+}
+
+impl Pack {
+    const fn role(self) -> FlashContent {
+        match self {
+            Pack::Language => FlashContent::PpmLe,
+            Pack::Content => FlashContent::UcpLe,
+        }
+    }
+
+    const fn words(self) -> &'static str {
+        match self {
+            Pack::Language => "language pack",
+            Pack::Content => "content pack",
+        }
+    }
+}
+
+/// A little-endian pack's window (`bytes`, its flash file): its Phoenix container's CPU space flattened, with the base
+/// the container lays it at and its erase areas: a window starting `\0MPP` \[C:fw: the 6230's packages lay both packs
+/// at `0x940000` on 05.x, at `0x900000` on the 3.x builds\]. Never a bare window: its container says where it is laid.
+/// Parsed under `limits`.
+///
+/// # Errors
+/// What parsing the container fails with; [`Error::Mismatch`] for the other pack and for any other container.
+pub fn placed(bytes: Vec<u8>, limits: &Limits, pack: Pack) -> Result<Window, Error> {
     let c = FlashFile::parse(bytes, limits)?;
     let mismatch = |what: String| Error::Mismatch {
         node: None,
         what: what.into(),
     };
+    let what = pack.words();
     match c.model.role {
-        FlashContent::PpmLe => {}
+        r if r == pack.role() => {}
+        FlashContent::PpmLe => return Err(mismatch(format!("a TIKU language pack, not a {what}"))),
         FlashContent::UcpLe => {
-            return Err(mismatch(String::from(
-                "a TIKU content pack (no banner and no letter in its header), not a language pack",
-            )));
-        }
-        other => {
             return Err(mismatch(format!(
-                "a {} container, not a TIKU language pack",
-                other.name()
+                "a TIKU content pack (no banner and no letter in its header), not a {what}"
             )));
         }
+        r => return Err(mismatch(format!("a {} container, not a TIKU {what}", r.name()))),
     }
     let (base, flat) = c.flash_cpu_bytes()?;
     if !flat.starts_with(&MAGIC_LE) {
         return Err(mismatch(format!(
-            "flattens to 0x{base:08X} but does not start \"\\0MPP\" -- not a TIKU language pack"
+            "flattens to 0x{base:08X} but does not start \"\\0MPP\" -- not a TIKU {what}"
         )));
     }
     Ok(Window {
@@ -156,4 +186,48 @@ pub fn languages(p: &Ppm) -> Vec<LanguageFacts> {
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use ngfxe_testkit::synth::phoenix::{Token, container, records_from_image};
+
+    use super::*;
+
+    /// A TIKU flash file of `body` laid at `0x940000`, erasing its 2 MiB.
+    fn fls(body: &[u8]) -> Vec<u8> {
+        let mut b = body.to_vec();
+        b.resize(0x800, 0x5A);
+        container(
+            0xA2,
+            &[
+                Token::asciiz(0xC2, "TIKU BT2"),
+                Token::erase_areas(&[(0x0094_0000, 0x00B3_FFFF)]),
+            ],
+            &records_from_image(0x0094_0000, &b, 0x400, &[]),
+        )
+    }
+
+    /// Each pack is read by its own kind, where its container lays it; the other kind is refused in words.
+    #[test]
+    fn each_pack_is_read_by_its_kind_where_its_container_lays_it() {
+        let limits = Limits::default();
+        // a language pack names a banner or a letter; a content pack's header is zero
+        let language = fls(b"\0MPPV 05.50");
+        let mut head = vec![0u8; 0x2C];
+        head[1..4].copy_from_slice(b"MPP");
+        let content = fls(&head);
+        let w = placed(content.clone(), &limits, Pack::Content).unwrap();
+        assert_eq!(
+            (w.base, w.erase_areas.as_slice(), &w.bytes[..4]),
+            (Some(0x0094_0000), &[(0x0094_0000, 0x00B3_FFFF)][..], &b"\0MPP"[..])
+        );
+        let w = placed(language.clone(), &limits, Pack::Language).unwrap();
+        assert_eq!((w.base, w.bytes.len()), (Some(0x0094_0000), 0x800));
+        assert_eq!(tiku_window(language.clone(), &limits), Ok(w));
+        let why = |b: Vec<u8>, p: Pack| placed(b, &limits, p).unwrap_err().to_string();
+        assert!(why(language, Pack::Content).contains("a TIKU language pack, not a content pack"));
+        assert!(why(content, Pack::Language).contains("a TIKU content pack"));
+        assert!(why(fls(b"PPM\0V 1.00"), Pack::Language).contains("container, not a TIKU language pack"));
+    }
 }

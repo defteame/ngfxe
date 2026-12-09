@@ -1,0 +1,144 @@
+{
+  "models": [
+    {
+      "product": "RH-12",
+      "model": "Nokia 6230",
+      "skin": "rh-12/graphite",
+      "revisions": [
+        {
+          "board": "rh12-0660",
+          "name": "HWID 0660",
+          "title": "Nokia 6230 (RH-12), HWID 0660",
+          "runs": true,
+          "why": null
+        },
+        {
+          "board": "rh12-0700",
+          "name": "HWID 0700",
+          "title": "Nokia 6230 (RH-12), HWID 0700",
+          "runs": true,
+          "why": null
+        },
+        {
+          "board": "rh12-0720",
+          "name": "HWID 0720",
+          "title": "Nokia 6230 (RH-12), HWID 0720",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "rh12-v0550",
+          "firmware": "V 05.50",
+          "boards": [
+            "rh12-0660",
+            "rh12-0700",
+            "rh12-0720"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "RH-12_dp_v_174.0_mcusw05.50.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set, its payload in a solid .dpc"
+            }
+          ],
+          "die": "7ec19da0ae1b6933bdfa552b1630bc83ad5131546bc10a13968fa2d9bd0d2c84",
+          "dies": [
+            {
+              "id": "rh12-v0550",
+              "sha256": "7ec19da0ae1b6933bdfa552b1630bc83ad5131546bc10a13968fa2d9bd0d2c84",
+              "product_file": false,
+              "runs_fully_with": null
+            }
+          ],
+          "dsp": [
+            "lle"
+          ]
+        }
+      ]
+    }
+  ],
+  "forms": [
+    {
+      "id": "installer",
+      "taken": true,
+      "words": "The data package installer (.exe), usually tens of MB. ngfxe never runs or installs it: it extracts the file and takes only what it needs.",
+      "names": [
+        ".exe"
+      ],
+      "holds": null,
+      "instead": null,
+      "examples": [
+        "RH-20_DP_ver_14_0_mcusw_06_34.exe",
+        "NPL-5_v_4_0_LTA_mcusw_3_17.exe",
+        "RH-37dp_v_10.00_mcu06.22.exe"
+      ]
+    },
+    {
+      "id": "zip",
+      "taken": true,
+      "words": "An archive",
+      "names": [
+        ".zip"
+      ],
+      "holds": "of either",
+      "instead": null,
+      "examples": []
+    },
+    {
+      "id": "7z",
+      "taken": true,
+      "words": "An archive",
+      "names": [
+        ".7z"
+      ],
+      "holds": "of either",
+      "instead": null,
+      "examples": []
+    },
+    {
+      "id": "rar",
+      "taken": true,
+      "words": "An archive",
+      "names": [
+        ".rar"
+      ],
+      "holds": "of either",
+      "instead": null,
+      "examples": []
+    },
+    {
+      "id": "folder-or-flash-files",
+      "taken": true,
+      "words": "The unpacked files, or a folder of them.",
+      "names": [],
+      "holds": null,
+      "instead": null,
+      "examples": [
+        "rh2040pra04.080",
+        "rh2040_04.08a",
+        "rh2040_04.08.ucp_a"
+      ]
+    },
+    {
+      "id": "update-package",
+      "taken": false,
+      "words": "An update package",
+      "names": [],
+      "holds": null,
+      "instead": "add the full package",
+      "examples": []
+    },
+    {
+      "id": "flash-image",
+      "taken": false,
+      "words": "A flash image",
+      "names": [],
+      "holds": null,
+      "instead": "use",
+      "examples": []
+    }
+  ]
+}

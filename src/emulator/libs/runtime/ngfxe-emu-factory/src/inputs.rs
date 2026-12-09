@@ -7,16 +7,17 @@
 //! |---|---|---|
 //! | the package | one file ([`Package::One`]): the installer, the installer inside a `.zip`, or the unpacked flash files as one `.zip` or `.7z` (the three forms `tests/tests/factory.rs` tests), opened in a facade session; or a set of files ([`Package::Set`]: loose flash files, an unpacked or installed folder's) | members by name: [`ngfxe_fw_facade::package::find`], or the set's identification ([`crate::set`]) |
 //! | the MCU image | the corpus's copy when the recipe names one, else the package's MCU container decrypted (kept only when the stored checksum closes) | [`ngfxe_fw_facade::decrypt::decrypt_file`] |
-//! | the windows | the UCP and PPM containers flattened, with the language pack's base and erase areas; for `dct4-tiku`, the little-endian language pack alone (no content is laid) | [`ngfxe_fw_facade::window::window`], [`ngfxe_fw_facade::window::tiku_window`] |
+//! | the windows | the UCP and PPM containers flattened, with the language pack's base and erase areas; for `dct4-tiku`, the little-endian content and language packs, each with its base and erase areas | [`ngfxe_fw_facade::window::window`], [`ngfxe_fw_facade::window::placed`] |
 //! | the content image | for `dct4-image`: its container flattened at its CPU base, with its erase areas, and the MCU container's areas | [`ngfxe_fw_facade::phoenix::FlashFile`] |
 //! | the PMM | the `.pm` imported over the MCU image as a flat PMM (SW type `auto`); without a product file, the records the factory makes for the product (`PackageRule::made`, as [`crate::recipe::made_text`]) with what its SW-type rule derives from the image, at the writer's base; with neither, no store | [`ngfxe_fw_facade::pm::import`] |
-//! | the delay | the first `*.ini` stating `BeforeExtractDelay` at the package's top level (with no installation set, beside its MCU image; for a set, among its files), else 5000 ms | [`crate::procedure::dct4::before_extract_delay`] |
+//! | the delay | the first `*.ini` stating `BeforeExtractDelay` at the package's top level (with no installation set, beside its MCU image; for a set, among its files; for `dct4-tiku`, also beside its `.dpc`, the product's folder), else 5000 ms | [`crate::procedure::dct4::before_extract_delay`] |
 
 use ngfxe_bytes::Memory;
 use ngfxe_desc::SwTypeRule;
 use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_core::{Limits, NodeId};
 use ngfxe_fw_facade::die::{ContainerAreas, DieLayout, Nor, Placed};
+use ngfxe_fw_facade::window::Pack;
 use ngfxe_fw_facade::{Config, HostServices, Session};
 
 use crate::error::{FactoryError, Stage};
@@ -135,7 +136,8 @@ pub struct Inputs {
     pub mcu_how: McuHow,
     /// The MCU container's erase areas, read for `dct4-image`, `dct4-areas` and `dct4-tiku` (empty for `dct4`).
     pub mcu_areas: Vec<(u32, u32)>,
-    /// The content: the UCP window, or the content image flattened (`dct4-image`); empty for `dct4-tiku`.
+    /// The content: the UCP window, the content image flattened (`dct4-image`), or the TIKU content pack's window
+    /// (`dct4-tiku`).
     pub ucp: Vec<u8>,
     /// Where the content image is laid and the areas it erases (`dct4-image`; `None` for a UCP window).
     pub content_image: Option<At>,
@@ -146,6 +148,8 @@ pub struct Inputs {
     pub pack_files: (Fingerprint, Fingerprint),
     /// Where the language pack's container lays it and the areas it erases (`None` for a bare window).
     pub ppm_at: Option<At>,
+    /// Where a TIKU content pack's container lays it and the areas it erases (`dct4-tiku`; `None` otherwise).
+    pub ucp_at: Option<At>,
     /// The store laid before the first start: a product file's records, or without one the records the factory makes
     /// and what the recipe's SW-type rule derives from the image. `None`: nothing is laid, the area stays erased and
     /// the phone writes its own content.
@@ -228,7 +232,9 @@ pub(crate) fn open_package(name: &str, bytes: &[u8]) -> Result<(Session, NodeId)
 }
 
 impl<'p> Members<'p> {
-    fn open(r: &BuildRecipe, package: &'p Package) -> Result<Members<'p>, FactoryError> {
+    /// The members of `r`'s package; `product_folder`: the `.ini` files beside its `.dpc` (the product's folder) are
+    /// read too.
+    fn open(r: &BuildRecipe, package: &'p Package, product_folder: bool) -> Result<Members<'p>, FactoryError> {
         let name = r.installer.rsplit('/').next().unwrap_or(&r.installer).to_owned();
         let bytes = match package {
             Package::One(b) => b,
@@ -256,6 +262,13 @@ impl<'p> Members<'p> {
         if top.is_empty() {
             top = ngfxe_fw_facade::package::beside(&s, root, &r.mcu, &ctx)
                 .map_err(|e| fw_err(Stage::Inputs, "the package", &e))?;
+        }
+        // a package that states its flashing in the product's folder, beside its `.dpc` (the 6230's `RH_12.ini`)
+        if product_folder && let Some(dpc) = r.dpc.as_deref() {
+            top.extend(
+                ngfxe_fw_facade::package::beside(&s, root, dpc, &ctx)
+                    .map_err(|e| fw_err(Stage::Inputs, "the package", &e))?,
+            );
         }
         let mut inis: Vec<(String, Vec<u8>)> = Vec::new();
         for (n, node) in &top {
@@ -327,21 +340,31 @@ fn store(r: &BuildRecipe, mcu: &[u8], pm: Option<&[u8]>) -> Result<Option<Pmm>, 
 /// [`FactoryError::Failed`] naming the input: a member not in the package, a container that does not flatten to a
 /// window, an MCU whose decryption does not verify or whose checksum does not close, a `.pm` the image's PMM refuses.
 pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
-    let members = Members::open(r, &files.package)?;
+    // `dct4-tiku`: both packs little-endian windows, each laid where its container lays it; the package's flashing
+    // stated in the product's folder; the image linked at flash address 0
+    let le_packs = r.procedure == crate::procedure::dct4_tiku::PROCEDURE;
+    let members = Members::open(r, &files.package, le_packs)?;
     let (before_extract_ms, before_extract_from) =
         dct4::before_extract_delay(members.inis.iter().map(|(n, b)| (n.as_str(), b.as_slice())))
             .unwrap_or((BEFORE_EXTRACT_MS, String::from("default")));
     let member = |m: &str| members.member(m);
     // the limits the containers are parsed under: the factory's sessions' (`Config::default()`'s)
     let limits = Limits::default();
-    // the content: a UCP window, or (dct4-image) a content image at its container's base, or (dct4-tiku) none
+    // the content: a UCP window, or (dct4-image) a content image at its container's base, or (dct4-tiku) a
+    // little-endian content pack at its container's base
     let image = r.procedure == crate::procedure::dct4_image::PROCEDURE;
-    let bringup = r.procedure == crate::procedure::dct4_tiku::PROCEDURE;
-    let ucp_file = if bringup { Vec::new() } else { member(&r.ucp)? };
+    let ucp_file = member(&r.ucp)?;
     let ppm_file = member(&r.ppm)?;
     let pack_files = (fingerprint(&ppm_file), fingerprint(&ucp_file));
-    let (ucp, content_image) = if bringup {
-        (Vec::new(), None)
+    let mut ucp_at = None;
+    let (ucp, content_image) = if le_packs {
+        let w = ngfxe_fw_facade::window::placed(ucp_file, &limits, Pack::Content)
+            .map_err(|e| fw_err(Stage::Inputs, &r.ucp, &e))?;
+        ucp_at = w.base.map(|base| At {
+            base,
+            areas: w.erase_areas.clone(),
+        });
+        (w.bytes, None)
     } else if image {
         let c = ngfxe_fw_facade::phoenix::FlashFile::parse(ucp_file, &limits)
             .map_err(|e| fw_err(Stage::Inputs, &r.ucp, &e))?;
@@ -357,8 +380,8 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
         let w = ngfxe_fw_facade::window::window(ucp_file, &limits).map_err(|e| fw_err(Stage::Inputs, &r.ucp, &e))?;
         (w.bytes, None)
     };
-    let ppm = if bringup {
-        ngfxe_fw_facade::window::tiku_window(ppm_file, &limits)
+    let ppm = if le_packs {
+        ngfxe_fw_facade::window::placed(ppm_file, &limits, Pack::Language)
     } else {
         ngfxe_fw_facade::window::window(ppm_file, &limits)
     }
@@ -368,7 +391,7 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
         areas: ppm.erase_areas.clone(),
     });
     // the MCU container's erase areas: the permanent memory's area among them (dct4-image's and dct4-areas' layout)
-    let mcu_areas = if image || bringup || r.procedure == crate::procedure::dct4_areas::PROCEDURE {
+    let mcu_areas = if image || le_packs || r.procedure == crate::procedure::dct4_areas::PROCEDURE {
         ngfxe_fw_facade::phoenix::FlashFile::parse(member(&r.mcu)?, &limits)
             .map_err(|e| fw_err(Stage::Inputs, &r.mcu, &e))?
             .erase_areas()
@@ -389,7 +412,7 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
                 ));
             }
             // a TIKU image is linked at flash address 0, where the bring-up lay puts it
-            if bringup && dec.base != 0 {
+            if le_packs && dec.base != 0 {
                 return Err(FactoryError::failed(
                     Stage::Inputs,
                     format!("{}: its CPU space starts at 0x{:08X}, not at 0", r.mcu, dec.base),
@@ -412,6 +435,7 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
         ppm: ppm.bytes,
         pack_files,
         ppm_at,
+        ucp_at,
         pmm,
         before_extract_ms,
         before_extract_from,

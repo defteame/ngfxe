@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: MPL-2.0
+// Phone content's words: where a listing came from and when, what an action is called on this host (a host with its own
+// dialogs asks where first, so its words end in "…"), and how far a save has come.
+
+import type {
+  CalendarEvent,
+  FileFrom,
+  FileGroup,
+  FilesSaving,
+  FilesView,
+  NoSim,
+  PersonalFound,
+  PersonalRow,
+  PhoneApp,
+  PhoneFile,
+} from "../../core/types";
+import type { Listed } from "./apps";
+import { appsAt, countIn, listName, type Place } from "./listing";
+
+export const FILES_TITLE = "Phone content";
+export const EXPORT_ALL = "Export all content…";
+export const ADD_FILES = "Add files…";
+/** Where a phone that does not run takes none. */
+export const ADD_RUNNING = "Files can be added while the phone runs.";
+export const EXPORT_INSTANCE = "Export phone instance";
+/** The one tick of an exported instance: what the phone did, beside what it is. */
+export const LEAVE_HISTORY = "Leave out snapshots, replays, screenshots, captured sounds and sent multimedia messages";
+/** What an exported instance holds that its person may have deleted: with its history, and always. */
+export const HOLDS_HISTORY = "Snapshots and replays keep files deleted since.";
+export const RECOVERABLE = "Files deleted on the phone can still be recovered from its memory.";
+/** What a search leaves empty. */
+export const NOTHING_FOUND = "Nothing found.";
+/** The filter of what is shown, and what a list says that it leaves empty. */
+export const SHOW_PREBUILT = "Show pre-built content";
+export const ONLY_PREBUILT = "Only pre-built content is here.";
+/** What an export takes: no matter what is shown. */
+export const PREBUILT_SWITCH = "Include pre-built content";
+export const PREBUILT_UNKNOWN = "Pre-built files can't be told apart on this phone.";
+/** What no export holds. */
+export const NOT_INCLUDED =
+  "Settings and profiles, voice tags, the wallet, bookmarks and composed tunes are not included.";
+export const OTHERS = "This holds other people's names and numbers.";
+/** Where a phone that does not run has no way to its personal data. */
+export const START_FOR_LISTS = "Start the phone to include contacts, text messages, calendar and calls.";
+export const START_TO_INCLUDE = "Start the phone to include them.";
+export const SLOWER = "The phone runs slower while it is read.";
+export const PAUSED = "The phone is paused: it is read once it goes on.";
+
+export const FROM_WORDS: Record<FileFrom, string> = { camera: "From the camera", received: "Received" };
+
+const two = (n: number) => String(n).padStart(2, "0");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** A moment in this computer's time: `18:03` today, `7 Dec 18:03` on another day, `7 Dec 2025 18:03` in another year;
+ *  to the second beside a running phone. */
+export function momentWords(at: number, now: number, seconds: boolean): string {
+  const [d, n] = [new Date(at), new Date(now)];
+  const time = `${two(d.getHours())}:${two(d.getMinutes())}${seconds ? `:${two(d.getSeconds())}` : ""}`;
+  const year = d.getFullYear() === n.getFullYear();
+  if (year && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return time;
+  return `${d.getDate()} ${MONTHS[d.getMonth()] ?? ""} ${year ? "" : `${d.getFullYear()} `}${time}`;
+}
+
+/** Where a listing stands, where a person needs to know it; null where it is the phone's files as they are. */
+export function listingWords(view: FilesView | null): string | null {
+  if (view === null || view.state === "reading") return "Reading…";
+  if (view.state === "after_snapshot") return "The phone went back to a snapshot. Reading again…";
+  if (view.state === "after_restart") return "The phone restarted. Reading again…";
+  if (view.state === "failed") return "The files could not be read.";
+  if (view.source === "image") return "The phone has not run yet: these are its flash image's files.";
+  return view.source === "other_tab" ? "It runs in another tab: these are its files as they were last kept." : null;
+}
+
+/** When a running phone's files or a list were last read, under *Refresh*. */
+export const lastReadWords = (at: number, now: number, seconds: boolean): string =>
+  `Last read ${momentWords(at, now, seconds)}`;
+
+/** When a listing is from, under *Refresh*: read, or of a phone that does not run here, kept; null where nothing says. */
+export function listedWords(view: FilesView | null, now: number, running: boolean): string | null {
+  if (view?.state !== "ready" || view.at === undefined) return null;
+  return running ? lastReadWords(view.at, now, true) : `Last kept ${momentWords(view.at, now, false)}`;
+}
+
+/** How many rows a place has: `4 files`, in *Apps and games* `4 apps`. */
+export function countAt(place: Place, n: number): string {
+  const one = appsAt(place) ? "app" : "file";
+  return `${n} ${n === 1 ? one : `${one}s`}`;
+}
+
+/** An action's name on this host: `asks` where a dialog of the host's follows. */
+const action = (words: string, asks: boolean) => (asks ? `${words}…` : words);
+
+export function saveWords(saved: boolean, asks: boolean): string {
+  return action(saved ? "Save again" : "Save", asks);
+}
+
+export function saveSomeWords(place: Place, n: number, asks: boolean): string {
+  return action(`Save ${countAt(place, n)}`, asks);
+}
+
+export function saveAllWords(asks: boolean): string {
+  return action("Save all", asks);
+}
+
+/** How far a save, an export or a delete has come. */
+export function savingWords(p: Pick<FilesSaving, "done" | "of">, doing = "Saving"): string {
+  return p.of === 1 ? `${doing} 1 file` : `${doing} ${Math.min(p.done + 1, p.of)} of ${p.of} files`;
+}
+
+/** `a`, `a and b`, `a, b and c`. */
+const andList = (all: readonly string[]): string =>
+  all.length < 2 ? (all[0] ?? "") : `${all.slice(0, -1).join(", ")} and ${all.at(-1) ?? ""}`;
+
+/** One and several files of a kind, in a sentence. */
+const NOUNS: Record<FileGroup, readonly [one: string, many: string]> = {
+  photos: ["photo", "photos"],
+  pictures: ["picture", "pictures"],
+  sounds: ["sound", "sounds"],
+  music: ["music file", "music files"],
+  apps: ["app or game", "apps and games"],
+  themes: ["theme", "themes"],
+  messages: ["multimedia message", "multimedia messages"],
+  other: ["other file", "other files"],
+};
+const VIDEOS = ["video", "videos"] as const;
+
+type Asked = Pick<PhoneFile, "name" | "kind" | "group">;
+
+/** How many files there are of each kind: `3 photos`, `1 sound`. */
+function ofEachKind(all: readonly Asked[]): string[] {
+  const counts = new Map<readonly [string, string], number>();
+  for (const f of all) {
+    const noun = f.group === "photos" && (f.kind === "3gp" || f.kind === "mp4") ? VIDEOS : NOUNS[f.group];
+    counts.set(noun, (counts.get(noun) ?? 0) + 1);
+  }
+  return [...counts].map(([[one, many], n]) => `${n} ${n === 1 ? one : many}`);
+}
+
+/** How many files *Delete…* names; of more it says how many there are. */
+const NAMED = 3;
+
+/** What *Delete…* asks: a few files by their names, more by how many they are, and what where they are of one kind. */
+export function deleteWords(all: readonly Asked[]): string {
+  if (all.length <= NAMED) {
+    const names = all.map((f) => f.name ?? "a file without a name");
+    return `Delete ${andList(names)} from the phone?`;
+  }
+  const kinds = ofEachKind(all);
+  return `Delete ${kinds.length === 1 ? (kinds[0] ?? "") : `${all.length} files`} from the phone?`;
+}
+
+/** What they are, where *Delete…* names none and they are of several kinds. */
+export function deletedKinds(all: readonly Asked[]): string | null {
+  const kinds = all.length <= NAMED ? [] : ofEachKind(all);
+  return kinds.length < 2 ? null : `${andList(kinds)}.`;
+}
+
+/** What keeps them after. */
+export const deletedKept = (n: number): string =>
+  `Snapshots taken before keep ${n === 1 ? "it, and it" : "them, and they"} can still be recovered from the phone's memory.`;
+
+/** That what the apps among them saved goes too; null without an app. */
+export function savedGoes(all: readonly Listed[]): string | null {
+  const apps = all.flatMap((x) => x.app ?? []);
+  if (apps.length === 0) return null;
+  const they = apps.length === 1 ? "it" : "they";
+  return `What ${they} saved goes too${apps.some((a) => a.kind === "game") ? ", scores for example" : ""}.`;
+}
+
+/** What of a choice can't be deleted; null where all of it can. */
+export function undeletable(left: readonly Listed[]): string | null {
+  const n = left.length;
+  if (n === 0) return null;
+  if (left.every((x) => x.app !== undefined)) return `${n === 1 ? "One app" : `${n} apps`} can't be deleted here.`;
+  return n === 1
+    ? "One file can't be deleted: it is the phone's own, or still being written."
+    : `${n} files can't be deleted: they are the phone's own, or still being written.`;
+}
+
+/** What a save waits for, where the phone is still writing. */
+export function waitingWords(names: readonly string[]): string | null {
+  const [first] = names;
+  if (first === undefined) return null;
+  return names.length === 1
+    ? `${first} is being written. It is saved at the next keep.`
+    : `${names.length} files are being written. They are saved at the next keep.`;
+}
+
+/** How long a read still takes by its pace: `about 3 min left`; null until there is one to go by. */
+export function timeLeft(pace: readonly { at: number; done: number }[], total: number): string | null {
+  const [first, last] = [pace[0], pace.at(-1)];
+  if (first === undefined || last === undefined) return null;
+  const [ms, read] = [last.at - first.at, last.done - first.done];
+  if (ms < 3000 || read <= 0) return null;
+  const left = ((total - last.done) * ms) / read;
+  return left < 60_000 ? "under a minute left" : `about ${Math.round(left / 60_000)} min left`;
+}
+
+/** How far a list's read has come, or what it waits for. */
+export function readingWords(row: PersonalRow, pace: readonly { at: number; done: number }[]): string {
+  if (row.state === "waiting") return row.why ?? "Waiting…";
+  if (row.total === 0) return `Reading ${listName(row.list).toLowerCase()}…`;
+  const left = timeLeft(pace, row.total);
+  // the templates are read with the messages, and are none
+  const of = row.list === "messages" ? String(row.total) : countIn(row.list, row.total);
+  return `${row.done} of ${of}${left === null ? "" : ` · ${left}`}`;
+}
+
+/** An app's line in its list: its maker, its version and its size. */
+export const appFacts = ({ vendor, version, size }: PhoneApp, formatSize: (bytes: number) => string): string[] => [
+  ...(vendor === undefined ? [] : [vendor]),
+  ...(version === undefined ? [] : [version]),
+  formatSize(size),
+];
+/** Of a phone that deletes its apps itself alone. */
+export const IN_ITS_MENU = "Delete it in the phone's own menu.";
+
+const NO_SIM: Record<NoSim, string> = {
+  out: "There is no SIM card in the phone",
+  pin: "The SIM card's PIN has not been given",
+  unread: "The SIM card could not be read",
+};
+
+const lostWords = (n: number) => `${n} ${n === 1 ? "entry" : "entries"} could not be read.`;
+
+type Short = Pick<PersonalFound, "no_sim" | "lost">;
+
+/** What is to be said beside a list that was read, where it is not all. */
+export function shortOf({ no_sim: why, lost }: Short): string[] {
+  return [
+    ...(why === undefined ? [] : [`${NO_SIM[why]}. This is what the phone itself keeps.`]),
+    ...(lost > 0 ? [lostWords(lost)] : []),
+  ];
+}
+
+/** The same of an export of such lists, at its end. */
+export function exportShort({ no_sim: why, lost }: Short): string[] {
+  return [
+    ...(why === undefined ? [] : [`${NO_SIM[why]}, so what the card keeps is not in the export.`]),
+    ...(lost > 0 ? [lostWords(lost)] : []),
+  ];
+}
+
+/** How many messages and templates there are: `3 messages · 20 templates`; null where there is neither. */
+export function messagesWords(messages: number, templates: number): string | null {
+  const said = [
+    ...(messages === 0 ? [] : [countIn("messages", messages)]),
+    ...(templates === 0 ? [] : [`${templates} ${templates === 1 ? "template" : "templates"}`]),
+  ];
+  return said.length === 0 ? null : said.join(" · ");
+}
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;
+
+/** A time of the phone's own clock: `7 Dec 2026 18:03`, its day alone where the hours mean nothing. */
+export function phoneDate(time: string | null, day = false): string {
+  const m = DATE.exec(time ?? "");
+  if (m === null) return "";
+  const date = `${Number(m[3])} ${MONTHS[Number(m[2]) - 1] ?? ""} ${m[1] ?? ""}`;
+  return day ? date : `${date} ${m[4] ?? ""}:${m[5] ?? ""}`;
+}
+
+/** When a calendar entry is: its beginning and its end, its day alone where it is for whole days. */
+export function eventWhen(e: Pick<CalendarEvent, "kind" | "start" | "end">): string {
+  const days = e.kind === "birthday" || e.kind === "memo";
+  const start = phoneDate(e.start, days);
+  const end = phoneDate(e.end, days);
+  if (end === "" || end === start || e.kind === "birthday") return start;
+  // the same day is said once
+  const same = e.start?.slice(0, 10) === e.end?.slice(0, 10);
+  return `${start} – ${same && e.end !== null ? e.end.slice(11, 16) : end}`;
+}
+
+/** How often an entry comes again; null for once. */
+export function repeatWords(e: Pick<CalendarEvent, "kind" | "repeat">): string | null {
+  const { repeat } = e;
+  if (repeat === null || e.kind === "birthday") return null;
+  if (repeat === "monthly") return "Every month";
+  if (repeat === "yearly") return "Every year";
+  const h = repeat.hours;
+  if (h === 24) return "Every day";
+  if (h === 168) return "Every week";
+  if (h === 336) return "Every two weeks";
+  return h % 24 === 0 ? `Every ${h / 24} days` : `Every ${h} hours`;
+}
+
+/** An alarm's words; null without one. */
+export function alarmWords(minutes: number | null): string | null {
+  if (minutes === null) return null;
+  if (minutes === 0) return "Alarm";
+  if (minutes % 1440 === 0) return `Alarm ${minutes / 1440} ${minutes === 1440 ? "day" : "days"} before`;
+  return minutes % 60 === 0 ? `Alarm ${minutes / 60} h before` : `Alarm ${minutes} min before`;
+}

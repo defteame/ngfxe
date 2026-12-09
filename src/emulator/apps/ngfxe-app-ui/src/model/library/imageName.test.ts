@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEMO_SUPPORT } from "../../core/mock";
 import type { ImageCard } from "../../core/types";
-import { imageName } from "./imageName";
+import { imageName, snapshotImageName } from "./imageName";
 import { firmwareOf } from "./models";
 
 const CARD: ImageCard = {
@@ -29,6 +29,14 @@ describe("a flash image's name", () => {
     expect(imageName(CARD, true)).toBe("V 04.08 · HWID 0901");
     expect(imageName(CARD)).toBe("Demo phone (AB-12) · V 04.08 · HWID 0901");
     expect(imageName({ ...CARD, revision: "" }, true)).toBe("V 04.08");
+  });
+
+  it("is the phone's and the snapshot's names for a snapshot's, without what no file name takes", () => {
+    expect(snapshotImageName("My 6220", "Snapshot of 2026-09-30 14:13 UTC")).toBe(
+      "My 6220 Snapshot of 2026-09-30 14-13 UTC.nor",
+    );
+    expect(snapshotImageName("Мій / 6220", "..|a?")).toBe("Мій - 6220 ..-a-.nor");
+    expect(snapshotImageName("", "")).toBe("image.nor");
   });
 
   it("names a variant other than the reference one, and a file no model identifies by its file", () => {

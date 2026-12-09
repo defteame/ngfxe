@@ -11,6 +11,7 @@ use ngfxe_emu_proto::options::SessionOptions;
 use crate::launch::{Place, replay_numbers, replays};
 use crate::native::folders::PhoneDir;
 use crate::native::images::PhoneImage;
+use crate::startdie;
 use ngfxe_app_model::folder;
 use ngfxe_app_model::options::PhoneOptions;
 
@@ -86,6 +87,15 @@ pub fn replay_numbers_in(root: &Path) -> Vec<u64> {
             .flatten()
             .map(|e| e.file_name().to_string_lossy().into_owned()),
     )
+}
+
+/// The start die whose hash is `die`, as a snapshot's head names it ([`startdie`]), and its bytes: among the replay
+/// folders in `replays`, newest first, then `image`.
+#[must_use]
+pub fn start_die(replays: &Path, image: &Path, die: u64) -> Option<(PathBuf, Vec<u8>)> {
+    let start = |n: u64| replays.join(n.to_string()).join(folder::START_DIE);
+    let all = startdie::candidates(replay_numbers_in(replays), start, image.to_path_buf());
+    startdie::find(all, die, |c| std::fs::read(c).ok())
 }
 
 /// The next free replay folder, pruning the oldest beyond [`ngfxe_app_model::folder::REPLAYS_KEPT`] (counting the new

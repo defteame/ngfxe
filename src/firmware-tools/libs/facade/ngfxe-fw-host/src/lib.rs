@@ -12,6 +12,7 @@
 //! - [`open_path`]: a host file as a session root;
 //! - [`write_file`]: the command line's and the studio's export write (the git-tree and replace refusals, the atomic
 //!   write);
+//! - [`set_time`]: a saved file dated as the phone dated it;
 //! - [`library_root`]: the data root a firmware library is read from, by its generation.
 //!
 //! Built on `ngfxe-host` (the git-tree test, the atomic write, the roots, the exit codes); [`roots`], [`exit`] and
@@ -42,7 +43,7 @@ pub use ngfxe_host::portable;
 pub use ngfxe_host::roots;
 pub use sink::{FsSink, FsSinkOptions};
 pub use spill::TempFileSpill;
-pub use write::{in_git_tree, write_file};
+pub use write::{in_git_tree, set_time, write_file};
 
 use ngfxe_fw_core::Generation;
 

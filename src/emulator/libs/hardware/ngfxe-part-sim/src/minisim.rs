@@ -7,8 +7,11 @@
 //!
 //! The identity is a test identity, not subscriber data: IMSI 001-01-0123456789 on the ITU test network 001/01, ICCID
 //! 98 10 10 …, service provider name "ngfxe". CHV1 (the PIN) is disabled unless one is given, as in Nokia's reference
-//! SIM image. RUN GSM ALGORITHM answers a fixed SRES/Kc (twelve `5A`). Updates live in RAM (the pool is state).
+//! SIM image. RUN GSM ALGORITHM answers a fixed SRES/Kc (twelve `5A`). Updates live in the pool, which is state; a kept
+//! phone also keeps what a person put on the card between its sessions ([`MiniSim::kept`], [`MiniSim::lay`]).
 //! Anything not class A0 answers `6E 00`, so the phone sees a plain GSM SIM (it probes `00 70` after init).
+
+use alloc::vec::Vec;
 
 use ngfxe_emu_core::{Fidelity, ResultCode, Rung};
 use ngfxe_emu_state::{Visit, Visitor};
@@ -21,6 +24,55 @@ pub const MINISIM_FILES: usize = 32;
 pub const MINISIM_POOL: usize = 3200;
 /// The `sim.minisim` section's version.
 pub const STATE_VERSION: u32 = 1;
+/// The first bytes of a kept card ([`MiniSim::kept`]): its mark and its format.
+const KEPT_HEAD: [u8; 5] = *b"NGSC\x01";
+
+/// A file of a kept card: its parent and its id, its record length, its bytes.
+type KeptFile<'k> = ((u16, u16), u8, &'k [u8]);
+
+/// The files of a kept card ([`MiniSim::kept`]), in order; one more item where it ends before its last file does.
+fn kept_files(kept: &[u8]) -> Result<impl Iterator<Item = Result<KeptFile<'_>, &'static str>>, &'static str> {
+    const CUT: &str = "a kept SIM card cut short";
+    let mut rest = kept.strip_prefix(&KEPT_HEAD).ok_or("not a kept SIM card")?;
+    Ok(core::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let whole = rest.split_first_chunk::<7>().and_then(|(head, tail)| {
+            let [p0, p1, f0, f1, n0, n1, reclen] = *head;
+            let (bytes, tail) = tail.split_at_checked(usize::from(u16::from_be_bytes([n0, n1])))?;
+            rest = tail;
+            let id = (u16::from_be_bytes([p0, p1]), u16::from_be_bytes([f0, f1]));
+            Some((id, reclen, bytes))
+        });
+        if whole.is_none() {
+            rest = &[];
+        }
+        Some(whole.ok_or(CUT))
+    }))
+}
+
+/// Whether `kept` reads as a kept card ([`MiniSim::kept`]'s), whatever of it a card takes.
+///
+/// # Errors
+///
+/// What it is not: another file, one of a later ngfxe's, or one cut short.
+pub fn kept_reads(kept: &[u8]) -> Result<(), &'static str> {
+    kept_files(kept)?.try_for_each(|f| f.map(|_| ()))
+}
+/// The files a kept card holds, as (parent, id): what a person or the phone's own settings put on it. The network's
+/// files (the location, the keys, the forbidden networks) are left out: the virtual network starts anew with the
+/// phone, and so does what it told the card. The card's facts (its identity, its services) are the build's.
+const KEPT_FILES: [(u16, u16); 8] = [
+    (0x7F10, 0x6F3A), // the phone book
+    (0x7F10, 0x6F40), // the own numbers
+    (0x7F10, 0x6F3C), // the messages
+    (0x7F10, 0x6F42), // the message settings
+    (0x7F10, 0x6F43), // the message status
+    (0x7F20, 0x6F05), // the language
+    (0x7F20, 0x6F30), // the preferred networks
+    (0x7F20, 0x6F45), // the cell broadcast topics
+];
 /// The built-in card's section leaf (`sim.minisim` on the UPP node, a flat name its format keeps).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("sim.minisim", STATE_VERSION);
 
@@ -312,6 +364,51 @@ impl MiniSim {
     pub const fn pool(&self) -> &[u8; MINISIM_POOL] {
         &self.pool
     }
+
+    /// What a kept phone keeps of its card between sessions (`KEPT_FILES`): a head, then each file as its parent, its
+    /// id and its length (big-endian `u16`s), its record length (`u8`, 0 for a transparent one) and its bytes.
+    /// [`MiniSim::lay`] puts it back.
+    #[must_use]
+    pub fn kept(&self) -> Vec<u8> {
+        let mut out = Vec::from(KEPT_HEAD);
+        for (parent, fid) in KEPT_FILES {
+            let i = self.find(fid, parent);
+            if i < 0 {
+                continue;
+            }
+            let f = self.f[i as usize];
+            for n in [f.parent, f.fid, f.size] {
+                out.extend_from_slice(&n.to_be_bytes());
+            }
+            out.push(f.reclen);
+            let at = self.data_start(i);
+            out.extend_from_slice(&self.pool[at..at + usize::from(f.size)]);
+        }
+        out
+    }
+
+    /// Lays what [`MiniSim::kept`] gave back onto a card just made. A file this card does not keep, or one whose records
+    /// have another length here, stays as made; of a file of another size, as much as fits is laid.
+    ///
+    /// # Errors
+    ///
+    /// Bytes that are not a kept card, or one cut short; the card is then as it was.
+    pub fn lay(&mut self, kept: &[u8]) -> Result<(), &'static str> {
+        let mut pool = self.pool;
+        for f in kept_files(kept)? {
+            let (id, reclen, bytes) = f?;
+            let i = self.find(id.1, id.0);
+            if !KEPT_FILES.contains(&id) || i < 0 || self.f[i as usize].reclen != reclen {
+                continue;
+            }
+            let at = self.data_start(i);
+            let size = usize::from(self.f[i as usize].size);
+            let n = bytes.len().min(size);
+            pool[at..at + n].copy_from_slice(&bytes[..n]);
+        }
+        self.pool = pool;
+        Ok(())
+    }
 }
 
 impl ApduBackend for MiniSim {
@@ -558,5 +655,102 @@ impl Visit for MiniSim {
         v.bytes(&mut self.pin1);
         v.field("m->n_unsupported");
         v.u64(&mut self.n_unsupported);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Writes `data` over record `rec` of the file `fid` of DF_TELECOM, as the phone does.
+    fn update(m: &mut MiniSim, fid: u16, rec: u8, data: &[u8]) {
+        let mut rsp = [0u8; DATA_MAX];
+        for (ins, p1, p2, d) in [
+            (0xA4, 0, 0, &[0x7F, 0x10][..]),
+            (0xA4, 0, 0, &fid.to_be_bytes()[..]),
+            (0xDC, rec, 4, data),
+        ] {
+            let mut cmd = [0u8; CMD_MAX];
+            cmd[..5].copy_from_slice(&[0xA0, ins, p1, p2, d.len() as u8]);
+            cmd[5..5 + d.len()].copy_from_slice(d);
+            let (sw, _) = m.apdu(&cmd, 5 + d.len(), &mut rsp);
+            assert!(sw == 0x9000 || sw >> 8 == 0x9F, "{sw:04X}");
+        }
+    }
+
+    /// What is on the card comes back on a new one, the PIN being the new card's; the network's files do not.
+    #[test]
+    fn a_kept_card_is_laid_back() {
+        let mut a = MiniSim::new(None).unwrap();
+        let fresh = a.kept();
+        update(&mut a, 0x6F3A, 2, &[0x41; 28]);
+        update(&mut a, 0x6F3C, 10, &[0x03; 176]);
+        // the location, as the network gave it
+        let loci = a.files().iter().find(|f| f.fid == 0x6F7E).copied().unwrap();
+        a.pool[usize::from(loci.pool_off)] = 0x12;
+        let kept = a.kept();
+        assert_ne!(kept, fresh);
+        let mut b = MiniSim::new(Some(b"1234")).unwrap();
+        b.lay(&kept).unwrap();
+        assert_eq!(b.kept(), kept);
+        assert!(b.chv1_enabled());
+        assert_eq!(
+            b.pool()[usize::from(loci.pool_off)],
+            0xFF,
+            "the network's file is as made"
+        );
+        // a card nothing was put on is as made
+        let mut c = MiniSim::new(None).unwrap();
+        c.lay(&fresh).unwrap();
+        assert_eq!(c, MiniSim::new(None).unwrap());
+    }
+
+    /// Bytes cut anywhere, or of another file, leave the card as made; a file or a record length this card does not have
+    /// is left out, and a longer file is cut to the card's.
+    #[test]
+    fn a_damaged_kept_card_is_refused_whole() {
+        let fresh = MiniSim::new(None).unwrap();
+        let mut a = fresh.clone();
+        update(&mut a, 0x6F3A, 1, &[0x42; 28]);
+        let kept = a.kept();
+        let mut whole = 0;
+        for n in 0..kept.len() {
+            let mut m = fresh.clone();
+            let laid = m.lay(&kept[..n]);
+            assert_eq!(laid, kept_reads(&kept[..n]), "told with no card at hand");
+            match laid {
+                Ok(()) => whole += 1,
+                Err(_) => assert_eq!(m, fresh, "{n}"),
+            }
+        }
+        assert_eq!(whole, KEPT_FILES.len(), "only a cut between two files reads");
+        assert_eq!(fresh.clone().lay(b"PK\x03\x04"), Err("not a kept SIM card"));
+        let mut later = kept.clone();
+        later[4] = 2;
+        for other in [&b""[..], b"PK\x03\x04", &later] {
+            assert_eq!(kept_reads(other), Err("not a kept SIM card"));
+        }
+        let file = |parent: u16, fid: u16, reclen: u8, bytes: &[u8]| {
+            let mut v = Vec::from(KEPT_HEAD);
+            for n in [parent, fid, bytes.len() as u16] {
+                v.extend_from_slice(&n.to_be_bytes());
+            }
+            v.push(reclen);
+            v.extend_from_slice(bytes);
+            v
+        };
+        for (f, why) in [
+            (file(0x7F20, 0x6F07, 0, &[0; 9]), "the card's identity"),
+            (file(0x7F10, 0x1234, 0, &[0; 9]), "no such file"),
+            (file(0x7F10, 0x6F3A, 30, &[0; 60]), "other records"),
+        ] {
+            let mut m = fresh.clone();
+            m.lay(&f).unwrap();
+            assert_eq!(m, fresh, "{why}");
+        }
+        let mut m = fresh.clone();
+        m.lay(&file(0x7F10, 0x6F3A, 28, &[0x43; 28 * 12])).unwrap();
+        assert!(m.kept()[KEPT_HEAD.len() + 7..][..280].iter().all(|b| *b == 0x43));
+        assert_eq!(m.kept().len(), fresh.kept().len());
     }
 }

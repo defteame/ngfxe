@@ -26,10 +26,10 @@ import {
   listedOnce,
   newPhoneDialog,
   openSite,
-  phoneMenu,
   powerOn,
   saveConfig,
   screen,
+  sessionLog,
   setOption,
   state,
   stateWhen,
@@ -59,7 +59,6 @@ export function netScenes({
   url,
   withQuery,
   xlatLines,
-  zipMember,
 }) {
   /** `internet`: the internet through the page's relay, on RM-37 04.40. With `--content served`, *Convert pages* is set
    *  to *Off (bypass)* first and the status must say so; with `--through WORDS` the status must name where the pages
@@ -648,7 +647,6 @@ export function netScenes({
     // `--dsp lle`: the journey with DSP › LLE (the phone's own DSP code, translated in the browser by default)
     const lle = opt("--dsp") === "lle";
     const { b, p, errors } = await page(lle ? { at: withQuery(url, "dsp", "lle") } : {});
-    const dl = lle ? await downloads(b) : null;
     try {
       // the log from the page's next load: everything it and its workers ask of anyone
       const log = await requestLog(b, p);
@@ -800,16 +798,13 @@ export function netScenes({
       );
       const offMs = Date.now() - offAt;
       // DSP › LLE: the phone ran its own DSP code with its translator, each session's translator report in the phone's
-      // log (Export's zip: a download, nothing asked of the server)
+      // log (read from the browser's storage, nothing asked of the server)
       let emulated = null;
-      if (lle && dl) {
-        await phoneMenu(p, made.name, "Export");
-        const zip = readFileSync(await dl.wait(".zip"));
-        const log = zipMember(zip, /\/session\.log$/)?.toString() ?? "";
+      if (lle) {
         emulated = {
           dsp: home.dsp,
           card: off.phones.find((ph) => ph.key === made.key)?.lle ?? null,
-          ...xlatLines(log),
+          ...xlatLines(await sessionLog(p, made.key)),
         };
       }
       // what the page and its workers asked for
@@ -874,7 +869,6 @@ export function netScenes({
       };
     } finally {
       await b.close();
-      dl?.remove();
     }
   }
 

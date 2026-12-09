@@ -76,8 +76,7 @@ pub fn gsm_number(b: &[u8]) -> String {
     s
 }
 
-/// GSM 03.38's default alphabet, the 128 septets in order.
-pub const GSM7: &str = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\x1bÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
+pub use ngfxe_phonet::text::GSM7;
 
 /// `septets` characters of packed GSM 7-bit text, fewer when the bytes end first. The network's copy is
 /// `ngfxe_gsm::ie::gsm7_unpack` (ASCII, `'?'` where there is none); `tests/tests/gsm_text.rs` checks the two agree.

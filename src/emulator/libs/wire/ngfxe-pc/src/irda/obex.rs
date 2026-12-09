@@ -36,6 +36,8 @@ pub const SUCCESS: u8 = 0xA0;
 pub const CREATED: u8 = 0xA1;
 /// Continue.
 pub const CONTINUE: u8 = 0x90;
+/// The phone's answer to a request it does not accept as it stands: Bad Request.
+pub const BAD_REQUEST: u8 = 0xC0;
 /// Not implemented.
 pub const NOT_IMPLEMENTED: u8 = 0xD1;
 /// Header: Name (Unicode).

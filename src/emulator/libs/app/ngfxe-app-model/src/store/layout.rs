@@ -6,7 +6,7 @@
 //! | Path | What |
 //! |---|---|
 //! | `images/<name>` | imported images: the recent list |
-//! | `dies/<build>/r<N>/final.nor`, `stamp.json` | die caches dropped as folders: each build's current die |
+//! | `dies/<build>/r<N>/final.nor`, `stamp.json` | die caches dropped as folders: each build's current die (a 6230's NAND beside it, `final.nand`) |
 //! | `phones/<product>-<version>-<hash>/` | kept phones, in `crate::folder`'s layout; in the browser also `die.j0`, `die.j1` (the kept die's journal: [`JOURNAL`]) |
 //! | `media/<name>` | pictures for the camera, sounds for the microphone |
 //! | `dsp-xlat/<program>.xlp` | the DSP translator's profiles by DSP program (`ngfxe-app-shell`'s `dsp`) |
@@ -214,6 +214,9 @@ pub fn classify(paths: &[String]) -> Vec<Place> {
             // the die, its factory stamp, where the app got it (`origin`), and the translator profile its factory left
             let is_die_file =
                 factory::is_die(name) || name == factory::STAMP || name == ORIGIN_FILE || name == factory::PROFILE;
+            // and a medium beside the die (the 6230's NAND)
+            #[cfg(feature = "tiku")]
+            let is_die_file = is_die_file || medium_beside_die(name);
             if let Some((build, rev)) = builds.iter().find(|(b, r)| is_die_file && rev_dir(b, r) == dir) {
                 let b = name_of(build);
                 let b = if b.is_empty() { "die" } else { b };
@@ -249,6 +252,15 @@ pub fn free_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
         .unwrap_or_else(|| name.to_owned())
 }
 
+/// Whether `name`, a file of a die cache's revision folder, is a medium beside its die: one that shares the die's stem
+/// (`final.nand` beside `final.nor`, the 6230's NAND), by the session's rule for a die's other media
+/// (`ngfxe_emu_session::open::media::beside`). The die itself is not.
+#[must_use]
+pub fn medium_beside_die(name: &str) -> bool {
+    let stem = |n: &str| n.rsplit_once('.').map(|(s, _)| s.to_ascii_lowercase());
+    !factory::is_die(name) && stem(name).is_some() && stem(name) == stem(factory::DIE)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,6 +290,24 @@ mod tests {
         assert_eq!(got[6], Place::Die("dies/cd34/final.nor".into()));
         // the translator's profile its factory left
         assert_eq!(got[7], Place::Die("dies/ab12-0100/r3/dsp-xlat.xlp".into()));
+    }
+
+    /// A die's other medium shares its stem (the 6230's NAND); with the family, a dropped die cache takes it beside its
+    /// die, and a file of that name in a folder with no die stays the factory's.
+    #[test]
+    fn a_die_s_nand_goes_with_it() {
+        assert!(medium_beside_die("final.nand") && medium_beside_die("FINAL.NAND"));
+        for n in ["final.nor", "stamp.json", "factory.log", "final", "start.nand"] {
+            assert!(!medium_beside_die(n), "{n}");
+        }
+        let got = classify(&p(&[
+            "d/ab12-0100/r3/final.nor",
+            "d/ab12-0100/r3/final.nand",
+            "d/ab12-0100/final.nand",
+        ]));
+        let taken = Place::Die("dies/ab12-0100/r3/final.nand".into());
+        assert_eq!(got[1] == taken, cfg!(feature = "tiku"), "{:?}", got[1]);
+        assert!(matches!(got[2], Place::Skip(_)), "{:?}", got[2]);
     }
 
     #[test]

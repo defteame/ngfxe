@@ -15,7 +15,7 @@ use js_sys::Uint8Array;
 use ngfxe_bytes::{Cost, IoError, ReadAt, Source};
 use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_core::{Error, Limits};
-use ngfxe_fw_facade::rpc::{Opener, Server};
+use ngfxe_fw_facade::rpc::{Opened, Opener, Server};
 use ngfxe_fw_facade::{Config, HostServices, Session};
 use ngfxe_fw_proto::{RequestEnvelope, RootSpec};
 use wasm_bindgen::closure::Closure;
@@ -121,7 +121,7 @@ struct FileOpener {
 }
 
 impl Opener for FileOpener {
-    fn open(&self, root: &RootSpec) -> Result<(Source, String), Error> {
+    fn open(&self, root: &RootSpec) -> Result<Opened, Error> {
         match root {
             RootSpec::File { name, handle } => {
                 let f = self.files.borrow().get(handle).cloned().ok_or(Error::NotFound)?;
@@ -134,7 +134,10 @@ impl Opener for FileOpener {
                 // one thread: the engine shares its sources by `Arc`, and a browser `File` is not `Send`
                 #[allow(clippy::arc_with_non_send_sync)]
                 let s: Source = Arc::new(src);
-                Ok((s, name.clone()))
+                Ok(Opened {
+                    source: s,
+                    name: name.clone(),
+                })
             }
             RootSpec::HostPath { .. } => Err(Error::InvalidArg {
                 what: "a host path in the browser",

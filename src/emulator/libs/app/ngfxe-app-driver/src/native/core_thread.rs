@@ -10,6 +10,7 @@ mod capture;
 mod files;
 mod images;
 mod open;
+mod phone_files;
 mod phones;
 mod storage;
 
@@ -20,6 +21,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::time::{Duration, Instant};
 
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
+use ngfxe_app_model::files::FolderHeld;
 use ngfxe_app_model::keymap;
 use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_model::recent::{Recent, path_same};
@@ -38,6 +40,8 @@ use ngfxe_hostlink::TcpEndpoint;
 pub(super) use self::capture::HostDevices;
 use self::files::Asked;
 use self::images::Images;
+pub(super) use self::phone_files::asked_of as files_asked_of;
+use super::files_helper::What;
 use super::host::Services;
 use super::keeper::Keeper;
 use super::{Options, Outlet};
@@ -80,6 +84,11 @@ pub(super) enum In {
     Build(String, ngfxe_app_proto::support::BuildProgress),
     /// A build's end: the die and where it is, or why not (empty: cancelled).
     Built(String, Result<(ngfxe_emu_factory::personal::Built, PathBuf), String>),
+    /// A files helper's answer: the key its phone's files were opened with, its number, the answer and its bytes (none:
+    /// its process ended).
+    PhoneFiles(String, u32, Option<Box<(super::files_helper::Answer, Vec<u8>)>>),
+    /// The keeper has something to answer: a file was refused ([`Phone::look_kept`]).
+    Refused,
     /// The core ends.
     Stop,
 }
@@ -103,6 +112,8 @@ const WAIT: Duration = Duration::from_millis(50);
 const MAINTAIN: Duration = Duration::from_millis(250);
 /// How long a load waits for the keeper to write a snapshot just taken, and a close for the phone's files.
 const KEEPER_WAIT: Duration = Duration::from_secs(30);
+/// How long a phone that is stopped may finish what it writes, microseconds of the wall ([`Phone::settle`]).
+const SETTLE_US: u64 = 3_000_000;
 
 /// What the loop does next.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -151,6 +162,10 @@ struct Core {
     images: Images,
     /// The builds from a person's firmware package under way.
     builds: build::Builds,
+    /// The phones whose own files are open.
+    files: phone_files::PhoneFiles,
+    /// The folder of the phone's that dropped content goes into, while the page shows one (`Command::DropInto`).
+    drop_into: Option<FolderHeld>,
     // the launcher
     recent: Recent,
     found: Found,
@@ -195,7 +210,10 @@ pub(super) fn run(
     running: &Arc<std::sync::atomic::AtomicBool>,
     held: &Arc<std::sync::atomic::AtomicBool>,
 ) {
-    let keeper = match Keeper::start(Arc::clone(&outlet)) {
+    let to = me.clone();
+    let keeper = match Keeper::start(Arc::clone(&outlet), move || {
+        let _ = to.send(In::Refused);
+    }) {
         Ok(k) => k,
         Err(message) => {
             outlet.event(event_json(&Event::Panic { message }, None));
@@ -234,6 +252,8 @@ pub(super) fn run(
         running_board: None,
         images: Images::new(premade),
         builds: build::Builds::default(),
+        files: phone_files::PhoneFiles::new(options.files.clone()),
+        drop_into: None,
         keymap_path,
         image: options.image.clone(),
         services: Services::new(outlet, keeper),
@@ -276,6 +296,7 @@ pub(super) fn run(
             break;
         }
         c.maintain();
+        c.files_tick();
         match c.pace {
             Pace::Wait => match rx.recv_timeout(WAIT) {
                 Ok(m) => c.take(m),
@@ -489,8 +510,9 @@ impl Core {
                 if !self.scanning {
                     for (key, req) in std::mem::take(&mut self.made) {
                         self.serving = req;
-                        self.post(&Event::Made { key });
+                        self.post(&Event::Made { key: key.clone() });
                         self.serving = None;
+                        self.files_prepare(&key);
                     }
                 }
                 while let Some((open, req)) = self.open_after_scan.pop_front() {
@@ -535,6 +557,8 @@ impl Core {
             In::Variants(build, entries, why) => self.post(&Event::FirmwareVariants { build, entries, why }),
             In::Build(build, progress) => self.build_progress(build, progress),
             In::Built(build, r) => self.built(build, r),
+            In::PhoneFiles(key, number, a) => self.files_answer(&key, number, a),
+            In::Refused => self.look_kept(),
             In::Stop => self.stop = true,
         }
     }
@@ -591,8 +615,8 @@ impl Core {
                 }
             },
             Command::Reset { key } => self.reset(&key),
-            Command::Export { key } => self.export(&key),
-            Command::ExportImage { key, name } => self.export_image(&key, &name),
+            Command::Export { key, without_history } => self.export(&key, !without_history),
+            Command::ExportImage { key, name, snapshot } => self.export_image(&key, &name, snapshot.as_deref()),
             // a phone opened before the core knows its phones (a new core: the first scan under way) waits for it
             open @ Command::Open { .. } if !self.scanned && self.scanning => {
                 self.open_after_scan.push_back((open, self.serving));
@@ -725,13 +749,18 @@ impl Core {
             Command::FetchImage { id, replace } => self.fetch_image(&id, replace),
             Command::CancelImage { id } => self.images.premade.cancel(&id),
             // content comes by its paths here (a dialog, a drop): no bytes travel beside a command
-            Command::Install { names } => self.notice(Notice::error(format!(
+            Command::Install { names, .. } => self.notice(Notice::error(format!(
                 "{}: use Phone › Install content… or drop the files on the window",
                 names.join(", ")
             ))),
             Command::Content { cmd } => self.content_command(cmd),
-            Command::Pick { what } => self.pick(what),
+            Command::ReadPersonal { lists } => self.read_personal(&lists),
+            Command::StopPersonal => self.stop_personal(),
+            Command::DeleteFiles { files } => self.delete_files(files),
+            Command::StopDelete => self.stop_delete(),
+            Command::Pick { what, folder } => self.pick(what, folder),
             Command::Drop { paths } => self.drop_paths(paths.into_iter().map(PathBuf::from).collect()),
+            Command::DropInto { folder } => self.drop_into = folder,
             Command::OpenFolder { key } => self.open_folder(&key),
             Command::Devices => self.devices(),
             Command::Storage => self.storage(),
@@ -765,6 +794,20 @@ impl Core {
             Command::BuildImage { build, paths, variant } => self.build_image(&build, &paths, variant.as_deref()),
             Command::FirmwareVariants { build, paths } => self.firmware_variants(&build, &paths),
             Command::CancelBuild { build } => self.cancel_build(&build),
+            // a phone's own files (`phone_files`)
+            Command::OpenFiles { key } => self.open_files(&key),
+            Command::RefreshFiles { key } => self.refresh_files(&key),
+            Command::CloseFiles { key } => self.close_files(&key),
+            Command::FileBytes { key, id, max, picture } => self.file_bytes(&key, id, max, picture),
+            Command::SaveFiles { key, ids, personal } => self.save_files(&key, What::Files(ids, personal)),
+            Command::ExportFiles {
+                key,
+                groups,
+                prebuilt,
+                zip,
+                personal,
+            } => self.export_files(&key, What::Everything(groups, prebuilt, personal), zip),
+            Command::CancelFiles { key } => self.cancel_files(&key),
             // the host's window: the page's answer to `close_asked`, the phone stopped; and its close held while
             // the page finishes what a close would lose
             Command::CloseWindow => self.close_window(),
@@ -790,7 +833,12 @@ impl Core {
                     "an optimised"
                 }
             ),
-            capabilities: Capability::DESKTOP.to_vec(),
+            // a phone's files where the program has a helper to read them
+            capabilities: Capability::DESKTOP
+                .iter()
+                .copied()
+                .filter(|c| *c != Capability::PhoneFiles || self.files.here())
+                .collect(),
             // the launcher's DSP choice (`dsp.toml`: the two it offers)
             dsp: Some(match ngfxe_app_shell::native::dspfile::read(&self.roots.config) {
                 ngfxe_emu_proto::options::DspChoice::Lle => DspMode::Lle,
@@ -1167,24 +1215,39 @@ impl Core {
     /// The phone closed (the page's `close`): its session ended, its files written, then the launcher's model again,
     /// which tells the page they are on disk.
     fn close(&mut self) {
-        let _ = self.with_phone(|p, host| p.close(host));
+        self.end_phone();
+        // whether its last state was kept is said before it goes
+        let _ = self.services.keeper.flush(KEEPER_WAIT);
+        self.look_kept();
         self.phone = None;
         self.running_board = None;
         self.running.store(false, std::sync::atomic::Ordering::Relaxed);
         self.services.pc = None;
         self.services.live.close_devices();
         self.pace = Pace::Wait;
-        let _ = self.services.keeper.flush(KEEPER_WAIT);
         self.display_blank(None);
         // its folder changed (its memory, its record's last start, its snapshots): the cards are read again
         self.start_scan();
         self.library();
     }
 
+    /// What became of the files the keeper was given, said where one was refused.
+    fn look_kept(&mut self) {
+        let _ = self.with_phone(|p, host| p.look_kept(host));
+    }
+
+    /// The phone's session ended, once it has finished what it writes.
+    fn end_phone(&mut self) {
+        let _ = self.with_phone(|p, host| {
+            p.settle(host, SETTLE_US);
+            p.close(host);
+        });
+    }
+
     /// The core ends (the window closes): the running phone closed as a close does.
     fn shut(&mut self) {
         if self.phone.is_some() {
-            let _ = self.with_phone(|p, host| p.close(host));
+            self.end_phone();
             self.phone = None;
             self.running_board = None;
             self.running.store(false, std::sync::atomic::Ordering::Relaxed);

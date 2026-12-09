@@ -2,32 +2,41 @@
 
 //! The studio on real inputs, skipped with a message without them (`NGFXE_REQUIRE_CORPUS` makes a skip a failure):
 //! each die of the cache (`NGFXE_CACHE`, else the user's `ngfxe` cache folder: the newest
-//! `dies/<build>/r<N>/final.nor`) opens to its regions, passes every die check it answers, and keeps its PMM's record
-//! data masked until revealed; an installer of `NGFXE_FIRMWARES` opens to its MCU container by a deep link. Only
-//! counts, kinds and verdicts are asserted; no byte of firmware is kept.
+//! `dies/<build>/r<N>/final.nor`) opens to its regions, passes every die check it answers, lists its files, each one's bytes
+//! there at its node, and shows every byte of the stores a person's data is in: the PMM's records, the 3220's sector store,
+//! and the 6230's NOR and NAND whole, whose stores are not read. An export is the die, byte for byte. An installer of `NGFXE_FIRMWARES` opens to its MCU container by a deep link.
+//! Only counts, kinds and verdicts are asserted; no byte of firmware is kept.
 
 #[cfg(all(feature = "engine", not(target_arch = "wasm32")))]
 mod real {
     use std::time::{Duration, Instant};
 
     use ngfxe_fw_proto::die::RegionKind;
+    use ngfxe_fw_proto::phone::PhoneStore;
     use ngfxe_fw_proto::{RootSpec, VerdictDto};
     use ngfxe_fw_studio::backend::local::LocalBackend;
-    use ngfxe_fw_studio::model::explorer::{Explorer, RowKey, Sel};
+    use ngfxe_fw_studio::model::explorer::{Dest, Explorer, RowKey, Sel};
     use ngfxe_fw_studio::model::hexpages::Byte;
     use ngfxe_fw_studio::model::paths::DeepLink;
     use ngfxe_testkit::corpus::Root;
     use ngfxe_testkit::trial::{self, Failed, Trial};
 
-    /// The six target builds.
-    const BUILDS: [&str; 6] = [
-        "rh20-0408",
-        "rh20-0634",
-        "rm37-0310",
-        "rm37-0410",
-        "rm37-0420",
-        "rm37-0440",
+    /// The builds whose dies are mapped, each with whether it has a sector store.
+    const BUILDS: [(&str, bool); 9] = [
+        ("rh20-0408", false),
+        ("rh20-0634", false),
+        ("rm37-0310", false),
+        ("rm37-0410", false),
+        ("rm37-0420", false),
+        ("rm37-0440", false),
+        ("nhl4jx-v0541", false),
+        ("npl5-v0317", false),
+        ("rh37-v0622", true),
     ];
+    /// The build whose media are not mapped.
+    const UNREAD: &str = "rh12-v0550";
+    /// What one look at the hex view asks for.
+    const LOOK: u64 = 0x1_0000;
 
     fn settle(e: &mut Explorer) -> Result<(), Failed> {
         let t = Instant::now();
@@ -47,16 +56,93 @@ mod real {
         Ok(())
     }
 
+    /// Whether the selected row's bytes show as `file`'s: a look of [`LOOK`] bytes at each `step` of it.
+    fn shown(c: &mut trial::Checks, e: &mut Explorer, file: &[u8], step: usize) -> Result<(), Failed> {
+        let t = e
+            .hex
+            .target()
+            .ok_or_else(|| Failed::from("no bytes to look at"))?
+            .clone();
+        for at in (0..t.len).step_by(step) {
+            let end = (at + LOOK).min(t.len);
+            e.want_bytes(at..end);
+            settle(e)?;
+            let same = (at..end).all(|o| e.hex.byte(o) == Byte::Data(file[(t.start + o) as usize]));
+            c.ok(&format!("the bytes at 0x{:X} of the file", t.start + at), same)?;
+        }
+        Ok(())
+    }
+
+    /// The files of the image opened: each listed, the bytes of each at its node, and its records' pages.
+    fn files(c: &mut trial::Checks, e: &mut Explorer, sectors: bool) -> Result<(), Failed> {
+        let f = e
+            .files()
+            .and_then(|f| f.done())
+            .ok_or_else(|| Failed::from("no files"))?
+            .clone();
+        c.ok("at rest", f.at_rest)?;
+        c.eq("a volume", f.stores.iter().any(|s| s.store == PhoneStore::Fat), sectors)?;
+        let counted: u32 = f.stores.iter().map(|s| s.files).sum();
+        c.eq("no file deleted by a person", f.deleted, 0)?;
+        c.eq("files listed", f.files.len(), (counted + f.older) as usize)?;
+        c.ok("more than a few", f.files.len() > 40)?;
+        for f in &f.files {
+            e.want_preview(&f.path);
+        }
+        settle(e)?;
+        let got = e.take_previews();
+        c.eq("files read", got.len(), f.files.len())?;
+        for (path, bytes) in got {
+            let row = f.files.iter().find(|f| f.path == path);
+            let size = row.map(|f| f.size).unwrap_or(u64::MAX);
+            c.eq("a file's bytes", bytes.map(|b| b.len() as u64), Ok(size))?;
+        }
+        e.want_records();
+        settle(e)?;
+        let r = e
+            .records()
+            .and_then(|r| r.done())
+            .ok_or_else(|| Failed::from("no records"))?;
+        c.ok("records in pages", r.records.len() > 500 && r.pages.len() > 20)
+    }
+
+    /// The medium at `path`, whose stores are not read: its bytes all the same.
+    fn unread(c: &mut trial::Checks, path: &std::path::Path) -> Result<(), Failed> {
+        let file = std::fs::read(path).map_err(|e| Failed::from(e.to_string()))?;
+        let mut e = Explorer::new(Box::new(LocalBackend::native(None, None).map_err(Failed::from)?));
+        e.open(RootSpec::HostPath {
+            path: path.display().to_string(),
+        });
+        settle(&mut e)?;
+        e.select_row(0);
+        shown(c, &mut e, &file, 0x10_0000)
+    }
+
+    /// The 6230's media.
+    fn unread_trial() -> Trial {
+        trial::on_die("real media of a phone not read yet: shown whole", UNREAD, false, |c| {
+            let nor = ngfxe_testkit::corpus::die(UNREAD).ok_or_else(|| Failed::from("the die vanished"))?;
+            unread(c, &nor)?;
+            // the NAND is beside the die where the factory made it
+            let nand = nor.with_extension("nand");
+            if nand.is_file() {
+                unread(c, &nand)?;
+            }
+            Ok(())
+        })
+    }
+
     /// A firmware test on `build`'s die (left out of the fast tier).
-    fn die_trial(build: &'static str) -> Trial {
+    fn die_trial(build: &'static str, sectors: bool) -> Trial {
         trial::on_die(
-            &format!("real die {build}: regions, checks, masks"),
+            &format!("real die {build}: regions, checks, bytes"),
             build,
             false,
             move |c| {
                 let die = ngfxe_testkit::corpus::die(build).ok_or_else(|| Failed::from("the die vanished"))?;
-                let mut e = Explorer::new(Box::new(LocalBackend::native(None).map_err(Failed::from)?));
+                let mut e = Explorer::new(Box::new(LocalBackend::native(None, None).map_err(Failed::from)?));
                 let path = die.display().to_string();
+                let file = std::fs::read(&die).map_err(|e| Failed::from(e.to_string()))?;
                 e.open(RootSpec::HostPath { path: path.clone() });
                 settle(&mut e)?;
                 let d = e.die(&path).ok_or_else(|| Failed::from("no die map"))?.clone();
@@ -79,22 +165,26 @@ mod real {
                     "identified as an MCU image",
                     id.mcu.as_ref().is_some_and(|m| m.e1.ident.starts_with("OK|")),
                 )?;
-                // the PMM's first category: its record data masked, then revealed
-                let row = e
-                    .rows()
-                    .iter()
-                    .position(|r| matches!(r, RowKey::Region(_, k, _) if d.regions[*k].kind == RegionKind::Pmm))
-                    .ok_or_else(|| Failed::from("no PMM row"))?;
-                e.select_row(row);
-                e.want_bytes(0..0x1_0000);
+                files(c, &mut e, sectors)?;
+                // the stores a person's data is in, in the hex view
+                let rows = |e: &Explorer, kind| {
+                    let of = |r: &RowKey| matches!(r, RowKey::Region(_, k, _) if d.regions[*k].kind == kind);
+                    (0..e.rows().len()).filter(|i| of(&e.rows()[*i])).collect::<Vec<_>>()
+                };
+                let store = rows(&e, RegionKind::Sectors);
+                c.eq("a sector store", store.len(), usize::from(sectors))?;
+                for row in rows(&e, RegionKind::Pmm).into_iter().chain(store) {
+                    e.select_row(row);
+                    shown(c, &mut e, &file, LOOK as usize)?;
+                }
+                e.select_row(0);
+                let id = e.export(Dest::Download).ok_or_else(|| Failed::from("no export"))?;
                 settle(&mut e)?;
-                let masked = (0..0x1_0000u64).filter(|o| e.hex.byte(*o) == Byte::Masked).count();
-                c.ok("record data masked", masked > 0)?;
-                e.set_reveal(&path, true);
-                e.want_bytes(0..0x1_0000);
-                settle(&mut e)?;
-                let masked = (0..0x1_0000u64).filter(|o| e.hex.byte(*o) == Byte::Masked).count();
-                c.eq("masked once revealed", masked, 0)?;
+                let out = e.take_finished();
+                c.ok(
+                    "the export is the file, byte for byte",
+                    out.iter().any(|f| f.id == id && f.bytes == file),
+                )?;
                 c.ok("measured", e.timings.len() == 1)?;
                 Ok(())
             },
@@ -109,7 +199,7 @@ mod real {
             &[REL],
             |corpus, c| {
                 let inst = corpus.path(REL).display().to_string();
-                let mut e = Explorer::new(Box::new(LocalBackend::native(None).map_err(Failed::from)?));
+                let mut e = Explorer::new(Box::new(LocalBackend::native(None, None).map_err(Failed::from)?));
                 e.open_link(DeepLink::parse(&format!(
                     "{inst}#!/@overlay!/Disk1/@is/rh2040pra04.080"
                 )));
@@ -138,9 +228,10 @@ mod real {
 
     pub(crate) fn trials() -> Vec<Trial> {
         let mut v = Vec::new();
-        for b in BUILDS {
-            v.push(die_trial(b));
+        for (b, sectors) in BUILDS {
+            v.push(die_trial(b, sectors));
         }
+        v.push(unread_trial());
         v.push(installer_trial());
         v
     }

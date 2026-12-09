@@ -10,6 +10,7 @@
 
 @import "@ngfxe/ui-kit/styles.css";
 @import "@ngfxe/brand/styles.css";
+@import "@ngfxe/preview/styles.css";
 @import "@ngfxe/ui-tokens/contract.emulator.css";
 @import "@ngfxe/theme-default/theme.css";
 

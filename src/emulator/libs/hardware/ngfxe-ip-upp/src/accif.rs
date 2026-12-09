@@ -13,7 +13,8 @@
 //! message arriving raises the wake once. Each byte lands in ACCIFFRXR's high byte with the RX net, the next only once
 //! FRXR has been read and a byte-time after the previous one. A byte left unread for 10 ms is overrun by the next and
 //! the arrival is signalled again. This tolerance is the model's \[D\]: without it a PC talking to a booting phone
-//! leaves the cable dead.
+//! leaves the cable dead. With the ring routed to it (RBCSR bits 2..1 = 3) the F-UART moves its bytes through RBTXR and
+//! RBRXR instead, and infrared has no ring (`accif/ring.rs`).
 //!
 //! The IR handshake \[C\]: IRUSR bit 6 follows IRCSR bit 10 at once (the firmware spins on it with no timeout).
 //!
@@ -44,6 +45,7 @@ mod clock;
 mod fuart;
 mod host;
 mod ir;
+mod ring;
 
 use alloc::boxed::Box;
 
@@ -75,6 +77,8 @@ pub const FBRSR: u32 = 0x08;
 pub const FS_RX8: u16 = 0x0001;
 /// FSSR bit 1: one byte per FTXR write.
 pub const FS_TX8: u16 = 0x0002;
+/// FSSR bit 7: nothing waits to be sent (moves with the ring alone).
+pub const FS_TXNONE: u16 = 0x0080;
 /// FSSR bit 8: TX empty.
 pub const FS_TXEMPTY: u16 = 0x0100;
 
@@ -102,8 +106,12 @@ pub const IRFER: u32 = 0x4A;
 pub const RBTXR: u32 = 0x54;
 /// RBRXR: the ring's RX data register.
 pub const RBRXR: u32 = 0x56;
+/// RBTXICWR: the words the TX net waits for (storage: the net fires as the F-UART's ring runs empty).
+pub const RBTXICWR: u32 = 0x5A;
 /// RBTXCR: TX pointers.
 pub const RBTXCR: u32 = 0x5C;
+/// RBRXICWR: the words waiting that fire the RX net.
+pub const RBRXICWR: u32 = 0x60;
 /// RBRXCR: RX pointers.
 pub const RBRXCR: u32 = 0x62;
 /// RBCSR (a pair with RBCCR).
@@ -118,8 +126,10 @@ pub const IR_TX8: u16 = 0x0002;
 pub const IR_NOECHO: u16 = 0x0008;
 /// ACCIFCSR bit 1: SIR off.
 pub const CS_SIROFF: u16 = 0x0002;
-/// RBCSR bits 2..1: the ring's route; 0 = IR.
+/// RBCSR bits 2..1: the ring's route; 0 = IR, 2 = none, 3 = the F-UART.
 pub const RB_ROUTE: u16 = 0x0006;
+/// The route to the F-UART.
+pub const RB_FUART: u16 = 0x0006;
 /// RBCSR bit 3: flush TX (a pulse).
 pub const RB_TXFLUSH: u16 = 0x0008;
 /// RBCSR bit 4: flush RX.
@@ -737,6 +747,7 @@ impl Device for Accif {
             return;
         }
         let v16 = value as u16;
+        let fuart = self.ring_fuart();
         let mut paired = false;
         for &(x, y) in &PAIRS {
             if off == x || off == y {
@@ -753,9 +764,13 @@ impl Device for Accif {
         let now = crate::clock::ticks(a.time);
         match off {
             FTXR => self.tx_start(now, v16),
+            RBTXR if fuart => self.ring_tx_word(now, v16),
             RBTXR => self.ir_tx_word(now, v16, a.is_dma()),
             RBCSR => self.ir_flush(v16),
             _ => {}
+        }
+        if fuart && !self.ring_fuart() {
+            self.ring_unroute();
         }
     }
 

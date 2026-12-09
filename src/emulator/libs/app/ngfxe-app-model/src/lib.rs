@@ -14,6 +14,7 @@ pub mod config;
 pub mod content;
 pub mod data_url;
 pub mod env;
+pub mod files;
 pub mod flags;
 pub mod folder;
 pub mod gateway;
@@ -25,11 +26,13 @@ pub mod keymap;
 pub mod mms;
 pub mod options;
 pub mod ota;
+pub mod personal;
 pub mod recent;
 pub mod settings;
 pub mod shortcuts;
 pub mod store;
 pub mod tap;
+pub mod travel;
 
 /// A record as TOML text under its comment line, `# <header>`: how each file the app writes for a phone or for the
 /// launcher begins (`phone.toml`, `image.stamp`, `options.toml`, `gui.toml`).

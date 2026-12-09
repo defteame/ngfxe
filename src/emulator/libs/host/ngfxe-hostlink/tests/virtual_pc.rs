@@ -59,7 +59,7 @@ fn a_tool_connecting_while_the_virtual_pc_has_the_cable_waits_its_turn() {
     assert_eq!(&first[..4], &[0x1E, 0x00, 0x0C, 0x1B], "the virtual PC's request");
     // a tool connects and talks: the OS accepts its connection into the listen queue; the far end does not take it
     let mut tool = TcpStream::connect(&addr).expect("the tool connects");
-    tool.write_all(b"waiting").expect("its bytes go into the socket");
+    tool.write_all(b"UUwaiting").expect("its bytes go into the socket");
     assert!(
         !poll_until(&mut f, |p, _| p.new || p.gone),
         "the tool is not taken while the virtual PC has the cable"
@@ -68,10 +68,15 @@ fn a_tool_connecting_while_the_virtual_pc_has_the_cable_waits_its_turn() {
     // the virtual PC's jobs end: it releases the cable, and the tool is taken at the same poll with what it sent
     // meanwhile
     f.pc_mut().stop_all("the test is done with it");
+    assert_eq!(
+        read_all(&mut f),
+        ngfxe_pc::fbus::link::closing_frame(),
+        "its last frame leaves the phone ready for the tool"
+    );
     assert!(poll_until(&mut f, |p, _| p.gone && p.new), "handed over in one poll");
     assert!(f.connected() && !f.pc_holds());
     assert!(f.peer().starts_with("127.0.0.1:"), "{}", f.peer());
-    assert_eq!(read_all(&mut f), b"waiting");
+    assert_eq!(read_all(&mut f), b"UUwaiting");
     // the phone's bytes now go to the tool
     assert_eq!(f.write(b"phone"), 5);
     let _ = f.poll();

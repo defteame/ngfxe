@@ -10,15 +10,19 @@
 //! - The files are queued when the run starts, or at `--install-at STEP`; an item over the cable first asks the phone
 //!   who it is, so one queued at power-on waits for the phone to come up.
 //! - Each step is a line (`install   step N 1 NgTest: 40 % (560 of 1391 bytes)`), printed even with `--quiet`.
-//! - Without `--steps` the run ends a second of guest time after the last item ended.
+//! - Without `--steps` the run ends once the flash has been quiet for a few seconds of guest time after the last item
+//!   ended, so `--nor-out`'s image holds each file whole: the phone answers before its flash does. A phone that writes on
+//!   is stopped after a minute, and a line says so.
 //! - Exit 1 when an item was refused (by ngfxe or the phone), 4 when the run ended with items not done.
 
+use std::borrow::Cow;
 use std::time::Duration;
 
 use ngfxe_app_model::content::ContentFile;
 use ngfxe_app_model::content::flow::{Flow, FlowOptions, PcPort};
 use ngfxe_emu_proto::common::LinkId;
 use ngfxe_emu_session::Session;
+use ngfxe_hostlink::frontend::guest_of;
 use ngfxe_hostlink::virtual_pc::{Job, JobId, Transport, Update};
 use ngfxe_hostlink::{FarEnd, Links, TcpEndpoint};
 
@@ -27,8 +31,74 @@ use crate::exit;
 /// The largest file `--install` reads, bytes: well over the largest the builds take.
 pub(crate) const READ_MAX: u64 = 8 << 20;
 
-/// How long the run goes on once the last item ended (with no `--steps`): the phone's own writes settle \[S\].
-const SETTLE: Duration = Duration::from_secs(1);
+/// How long the flash has been quiet when the run ends, once the last item ended (with no `--steps`).
+const QUIET: Duration = Duration::from_secs(4);
+/// The longest the run waits for that.
+const SETTLE_MAX: Duration = Duration::from_secs(60);
+/// How often the flash is looked at meanwhile.
+const LOOK: Duration = Duration::from_millis(250);
+
+/// The steps `d` of guest time takes.
+fn steps_of(s: &Session, d: Duration) -> u64 {
+    s.machine_hz().saturating_mul(u64::try_from(d.as_millis()).unwrap_or(0)) / 1_000
+}
+
+/// The phone's flash after the last item, watched until it is quiet: at steps of the guest's own time, so a run ends at
+/// the same step whatever its slices.
+struct Settling {
+    /// The step the queue was done at.
+    from: u64,
+    /// The flash as last seen.
+    seen: Vec<u8>,
+    /// The step it was last seen to change at.
+    changed: u64,
+    /// The step it is looked at next.
+    look: u64,
+    /// The step the run ends at, once known.
+    end: Option<u64>,
+}
+
+impl Settling {
+    fn new(s: &Session) -> Settling {
+        let now = s.steps();
+        Settling {
+            from: now,
+            seen: flash(s).into_owned(),
+            changed: now,
+            look: now.saturating_add(steps_of(s, LOOK)),
+            end: None,
+        }
+    }
+
+    /// Looks at the flash where it is time to; whether the phone was still writing when the wait was given up.
+    fn look(&mut self, s: &Session) -> bool {
+        let now = s.steps();
+        if self.end.is_some() || now < self.look {
+            return false;
+        }
+        self.look = now.saturating_add(steps_of(s, LOOK));
+        let die = flash(s);
+        if *die != *self.seen {
+            self.seen = die.into_owned();
+            self.changed = now;
+        }
+        let quiet = now - self.changed >= steps_of(s, QUIET);
+        let late = now - self.from >= steps_of(s, SETTLE_MAX);
+        if quiet || late {
+            self.end = Some(now);
+        }
+        late && !quiet
+    }
+}
+
+/// The phone's flash as it is.
+fn flash(s: &Session) -> Cow<'_, [u8]> {
+    s.media()
+        .into_iter()
+        .next()
+        .and_then(|(_, m)| m.whole().ok())
+        .unwrap_or_default()
+}
 
 /// The virtual PC as the flow asks it: the run's host links and its session.
 struct Port<'a> {
@@ -58,8 +128,8 @@ pub(crate) struct Installing {
     at: u64,
     /// No `--steps`: the run ends once the queue is done.
     until_done: bool,
-    /// The step the queue was last seen done at.
-    idle_since: Option<u64>,
+    /// The queue is done, and the flash is watched until it is quiet.
+    settling: Option<Box<Settling>>,
     ups: Vec<(LinkId, Update)>,
 }
 
@@ -90,7 +160,7 @@ impl Installing {
             pending: Some(files),
             at: at.unwrap_or(0),
             until_done,
-            idle_since: None,
+            settling: None,
             ups: Vec::new(),
         }
     }
@@ -119,28 +189,31 @@ impl Installing {
             };
             self.flow.update(t, u);
         }
-        self.flow.pump(&mut Port {
-            s: &mut *s,
-            links: &mut *links,
-            lines: &mut lines,
-        });
+        let now = guest_of(s);
+        self.flow.pump(
+            &mut Port {
+                s: &mut *s,
+                links: &mut *links,
+                lines: &mut lines,
+            },
+            now,
+        );
         lines.extend(self.flow.take_lines());
         let steps = s.steps();
         out.extend(lines.into_iter().map(|l| format!("install   step {steps} {l}")));
-        if self.pending.is_none() && !self.flow.busy() {
-            self.idle_since.get_or_insert(steps);
-        } else {
-            self.idle_since = None;
+        if !self.until_done || self.pending.is_some() || self.flow.busy() {
+            self.settling = None;
+        } else if self.settling.get_or_insert_with(|| Box::new(Settling::new(s))).look(s) {
+            out.push(format!(
+                "install   step {steps} the phone was still writing its flash {} s after the last file",
+                SETTLE_MAX.as_secs()
+            ));
         }
     }
 
-    /// Whether the run may end here: with no `--steps`, the queue done and a second of guest time since.
-    pub(crate) fn finished(&self, s: &Session) -> bool {
-        let settle = s
-            .machine_hz()
-            .saturating_mul(u64::try_from(SETTLE.as_millis()).unwrap_or(0))
-            / 1_000;
-        self.until_done && self.idle_since.is_some_and(|at| s.steps() >= at.saturating_add(settle))
+    /// Whether the run may end here: with no `--steps`, the queue done and the flash settled.
+    pub(crate) fn finished(&self) -> bool {
+        self.settling.as_ref().is_some_and(|q| q.end.is_some())
     }
 
     /// Whether items are still to be sent (the virtual PC wants its 1 ms slices while they are).
@@ -148,9 +221,14 @@ impl Installing {
         self.flow.busy()
     }
 
-    /// The step the files are queued at, while the run is before it.
+    /// The step this part of the run has something to do at next: the files queued, while the run is before it; the
+    /// flash looked at.
     pub(crate) fn due(&self, steps: u64) -> Option<u64> {
-        (self.pending.is_some() && self.at > steps).then_some(self.at)
+        let at = match &self.settling {
+            Some(q) => Some(q.look),
+            None => self.pending.as_ref().map(|_| self.at),
+        };
+        at.filter(|at| *at > steps)
     }
 
     /// The end: a summary line, and the exit it asks (0 all installed; 1 one refused; 4 some not done).

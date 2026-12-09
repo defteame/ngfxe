@@ -16,6 +16,8 @@ import { Client } from "../src/client.ts";
 import type { CoreHandle, LoadPc, PcModule } from "../src/content/layer.ts";
 import type { PhoneOptions } from "../src/generated/protocol.ts";
 import type { ImagesEnv } from "../src/images/layer.ts";
+import type { FilesWorker } from "../src/phone-files/page.ts";
+import { type FilesGlue, runFilesWorker } from "../src/phone-files/run.ts";
 import type { CoreModule } from "../src/worker/layer.ts";
 import { startCoreStack } from "../src/worker/stack.ts";
 
@@ -36,6 +38,37 @@ function nodePc(wasmDir: string): LoadPc {
   };
 }
 
+/** A phone's files worker in this process, its module from `wasmDir` (`ngfxe_web_files.js`, `ngfxe_web_files_bg.wasm`),
+ *  on one end of a channel as a browser's worker is on its own. */
+function nodeFiles(wasmDir: string): () => FilesWorker {
+  return () => {
+    const { port1, port2 } = new MessageChannel();
+    const glue: FilesGlue = {
+      default: async () => {
+        const m = (await import(pathToFileURL(join(wasmDir, "ngfxe_web_files.js")).href)) as FilesGlue & {
+          initSync(module: { module: BufferSource }): unknown;
+        };
+        m.initSync({ module: await readFile(join(wasmDir, "ngfxe_web_files_bg.wasm")) });
+        glue.PhoneFiles = m.PhoneFiles;
+      },
+      PhoneFiles: undefined as unknown as FilesGlue["PhoneFiles"],
+    };
+    runFilesWorker(glue, port2);
+    const w: FilesWorker = {
+      onmessage: null,
+      onerror: null,
+      postMessage: (m, transfer) => {
+        port1.postMessage(m, transfer ?? []);
+      },
+      terminate: () => {
+        port1.close();
+      },
+    };
+    port1.onmessage = (ev) => w.onmessage?.(ev);
+    return w;
+  };
+}
+
 /** A core in this process from the module in `wasmDir` (`ngfxe_web_core.js` and `ngfxe_web_core_bg.wasm`, as
  *  `cargo xtask web` leaves them — with `options.dsp` `lle`, the LLE module's `ngfxe_web_core_lle.js` and
  *  `ngfxe_web_core_lle_bg.wasm`): its client. `dispose()` closes the channel, so the process can end. `images` gives
@@ -51,7 +84,7 @@ export async function startNodeCore(
   const { port1, port2 } = new MessageChannel();
   // the worker's stack without the built-in sounds layer: the Node tests name no sounds folder
   startCoreStack(port2, glue, { pc: nodePc(wasmDir), sounds: null, images });
-  const core = new Client({ store: "memory", links: "", ...options }, port1, null);
+  const core = new Client({ store: "memory", links: "", ...options }, port1, null, null, nodeFiles(wasmDir));
   const dispose = core.dispose.bind(core);
   core.dispose = () => {
     dispose();

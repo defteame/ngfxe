@@ -91,7 +91,7 @@ pub(crate) fn gateway() -> Vec<LinkTarget> {
 
 /// The desktop programs, as their portable zips carry them.
 pub(crate) fn desktop() -> Vec<LinkTarget> {
-    ["ngfxe-desktop", STUDIO_PACKAGE]
+    ["ngfxe-desktop", "ngfxe-cli", STUDIO_PACKAGE]
         .iter()
         .map(|p| LinkTarget::new(p, "x86_64-pc-windows-msvc", &[]))
         .collect()

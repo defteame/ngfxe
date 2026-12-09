@@ -15,6 +15,7 @@
     "src/shared/libs/ui/ngfxe-ui-tokens",
     "src/shared/libs/ui/ngfxe-theme-default",
     "src/shared/libs/ui/ngfxe-brand",
+    "src/shared/libs/ui/ngfxe-preview",
     "src/shared/libs/host/ngfxe-host-web"
   ],
   "engines": {

@@ -7,6 +7,7 @@
 use ngfxe_content::fixture as synth;
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use ngfxe_app_model::content::flow::{Flow, FlowOptions, PcPort};
 use ngfxe_app_model::content::{ContentFile, QueueCmd, RefusedBy, Stage, Via};
@@ -179,7 +180,7 @@ fn drive(
     record(flow, &mut seen);
     let mut answered = 0;
     for _ in 0..200 {
-        flow.pump(port);
+        flow.pump(port, Duration::ZERO);
         record(flow, &mut seen);
         if port.jobs.len() == answered {
             break;
@@ -311,7 +312,7 @@ fn a_jad_and_its_jar_are_one_item_and_items_go_one_at_a_time() {
     assert_eq!(v.items[0].files, [String::from("NgApp.jad"), String::from("NgApp.jar")]);
     assert_eq!(v.items[1].title, "t.mid");
     let (mut port, mut phone) = (Port::default(), Phone::new(c));
-    flow.pump(&mut port);
+    flow.pump(&mut port, Duration::ZERO);
     assert_eq!(port.jobs.len(), 1, "one job at a time");
     assert_eq!(flow.view().items[1].stage, Stage::Checked, "the tone waits its turn");
     let seen = drive(&mut flow, &mut port, &mut phone, &mut |_, j| {
@@ -470,7 +471,7 @@ fn refusals_are_said_in_words_and_send_nothing() {
     );
     assert!(words[3].0.starts_with("notes.txt: "), "{}", words[3].0);
     let mut port = Port::default();
-    flow.pump(&mut port);
+    flow.pump(&mut port, Duration::ZERO);
     assert!(port.jobs.is_empty(), "nothing sent");
     assert!(!flow.busy());
     assert_eq!(flow.counts(), (0, 4));
@@ -536,7 +537,7 @@ fn the_phone_s_refusal_the_link_s_and_a_snapshot_s_stop() {
         refuse: Some(String::from("This phone has no FBUS link")),
         ..Port::default()
     };
-    flow.pump(&mut port);
+    flow.pump(&mut port, Duration::ZERO);
     assert_eq!(
         flow.view().items[0].stage,
         Stage::Refused {
@@ -567,7 +568,7 @@ fn the_person_chooses_a_route_and_the_list_is_kept_tidy() {
     flow.command(QueueCmd::Route { item: 1, route: 2 });
     assert_eq!(flow.view().items[0].route, Some(2));
     let mut port = Port::default();
-    flow.pump(&mut port);
+    flow.pump(&mut port, Duration::ZERO);
     assert!(
         matches!(&port.jobs[0].2, Job::ObexPush { mime: Some(m), .. } if m == "image/jpeg"),
         "{:?}",

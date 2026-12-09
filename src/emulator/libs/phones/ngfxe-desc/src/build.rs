@@ -165,8 +165,7 @@ impl BuildPins {
 /// (`CONTRIBUTING.md#golden-moves`). SHA-256s are lower-case hex.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BuildStatus {
-    /// Being brought up: its goldens (in a shard of their own) change without a golden move; `publish` refuses its
-    /// dies.
+    /// Being brought up: its goldens (in a shard of their own) change without a golden move.
     Bringup {
         /// The SHA-256 of the die its goldens were recorded on, where the factory's trial pins one.
         die: Option<&'static str>,

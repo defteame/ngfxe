@@ -13,13 +13,23 @@
 //! a page that loads nothing but its own files ([`SITE_CSP`], [`site_headers_file`]), and serves ngfxe's schemas
 //! ([`SITE_PATH_HEADERS`]).
 //!
-//! Also the two ports a page on this machine meets: the preview's ([`PREVIEW_PORT`]) and `ngfxe bridge`'s
-//! ([`BRIDGE_PORT`]), which the local environment's `connect-src` names.
+//! Also the ports on a person's own computer: the preview's ([`PREVIEW_PORT`]) and `ngfxe bridge`'s
+//! ([`BRIDGE_PORTS`]), which the `connect-src` of every environment with links names ([`bridge_origins`]).
 
 /// `npm run preview`'s port. Fixed: browser storage is per origin, so another port would lose the phones kept there.
 pub const PREVIEW_PORT: u16 = 8431;
-/// `ngfxe bridge`'s.
-pub const BRIDGE_PORT: u16 = 8432;
+/// Where `ngfxe bridge` may be: it takes the first of these that is free, and a page that wants it looks at them in this
+/// order. The list is short and fixed because a hosted page's policy has to name every address. The numbers keep clear
+/// of the preview (8431) and the local stack (8433, 8434), and of the ports systems hand out themselves (from 32768).
+pub const BRIDGE_PORTS: [u16; 4] = [8432, 8532, 18_432, 28_432];
+/// The hosted app's origin: `ngfxe bridge` serves its page without being told to.
+pub const HOSTED_APP: &str = "https://app.ngfxe.com";
+
+/// The WebSocket origins `ngfxe bridge` may be at, in order ([`BRIDGE_PORTS`]).
+#[must_use]
+pub fn bridge_origins() -> Vec<String> {
+    BRIDGE_PORTS.iter().map(|p| format!("ws://127.0.0.1:{p}")).collect()
+}
 /// The CSP every answer of the page carries: the page runs its own scripts and wasm, talks to its own origin (and the
 /// origins [`csp`] adds), takes its own manifest and starts its own workers alone (the installable page's service
 /// worker among them), and no page may frame it.
@@ -39,6 +49,12 @@ pub fn csp(connect: &[String]) -> String {
     )
 }
 
+/// The policy of the workers that read what comes from strangers and need nothing but what the page hands them (a phone's
+/// files, out of its flash image): their own code, no connection, no worker of their own. It is sent beside [`CSP`], and a
+/// browser holds the worker to both.
+pub const ALONE_CSP: &str =
+    "script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; frame-ancestors 'none'";
+
 /// The headers every answer of the app carries, in this order: the policy `csp` (the page's: [`csp`] with its
 /// environment's origins), cross-origin isolation's three headers, `nosniff`, `no-referrer`.
 #[must_use]
@@ -56,12 +72,13 @@ pub fn base_headers(csp: &str) -> [(&'static str, &str); 6] {
 /// The paths whose answers carry one header more, as a static host's patterns name them (a path, or a folder's `/*`).
 /// The environment file is revalidated on every load and the access link's page (`/pass/`) is never stored; the service
 /// worker is `no-cache` so each update check asks the site; the manifest's type is set whatever a host's own table says
-/// of `.webmanifest`.
-pub const PATH_HEADERS: [(&str, &str, &str); 4] = [
+/// of `.webmanifest`; the workers' scripts the page's build puts in `assets/alone/` have [`ALONE_CSP`].
+pub const PATH_HEADERS: [(&str, &str, &str); 5] = [
     ("/env.json", "Cache-Control", "public, max-age=0, must-revalidate"),
     ("/pass/*", "Cache-Control", "no-store"),
     ("/sw.js", "Cache-Control", "no-cache"),
     ("/manifest.webmanifest", "Content-Type", "application/manifest+json"),
+    ("/assets/alone/*", "Content-Security-Policy", ALONE_CSP),
 ];
 
 /// A static host's `_headers` file (Cloudflare's and Netlify's form: a path pattern, then its headers indented) holding

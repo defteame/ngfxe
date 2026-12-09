@@ -24,7 +24,15 @@ import type {
   ContentView,
   CoreInfo,
   Download,
+  FilesExport,
+  PersonalData,
+  PersonalFound,
+  PersonalList,
+  PersonalRow,
+  PhoneFolder,
   Face,
+  FilesSaved,
+  FilesView,
   FirmwareFile,
   GatewayView,
   ImageTransfer,
@@ -53,6 +61,9 @@ import type {
   DspMode,
   WindowCommand,
 } from "../core/types";
+import type { Listed } from "../model/files/apps";
+import type { Place } from "../model/files/listing";
+import type { Sort } from "../model/files/order";
 import type { DropPlan } from "../model/input/dropRoute";
 import type { TryFailure } from "../model/library/tryIt";
 import type { TryTable } from "../model/library/tryPhones";
@@ -333,6 +344,8 @@ export interface PhonesSlice {
   offeredForms: Record<string, string>;
   /** Each build as it last stood, by build. */
   builds: Record<string, BuildProgress>;
+  /** When each build was last begun here, by build (ms since 1970, the page's clock): its card's time while it runs. */
+  buildsSince: Record<string, number>;
   /** What each build was last given, by build: a product file with its installer, or the installer alone (which
    *  tells where the image's permanent memory comes from). */
   builtFrom: Record<string, "product_file" | "installer">;
@@ -431,6 +444,10 @@ export interface PhonesSlice {
   saveConfig(key: string, options: PhoneOptions, dsp: DspMode): void;
   /** The running phone's configuration changed: Live applied and kept, On restart held, Fixed refused. */
   changeRunning(patch: Partial<PhoneOptions>, dsp?: DspMode): void;
+  /** The running phone's links that did not open, tried again. */
+  retryLinks(): void;
+  /** The running phone's `link` on a port that nothing has, which its options then keep. */
+  freeLinkPort(link: "fbus" | "ir"): void;
   /** Applies the waiting changes: the phone restarts from its memory with them (after the restart bar's *Restart
    *  now* asks; `force` is the answer). */
   restartNow(force?: boolean): Promise<void>;
@@ -470,8 +487,9 @@ export interface ContentState {
 /** The slice's fields and actions. */
 export interface ContentSlice {
   content: ContentState;
-  /** Installs files on the running phone (a drop's content, the picker's): the panel opens on the queue. */
-  installFiles(files: File[]): void;
+  /** Installs files on the running phone (a drop's content, the picker's), into a folder of its Gallery where one is named:
+   *  the panel opens on the queue. */
+  installFiles(files: File[], folder?: PhoneFolder): void;
   /** A drop, routed by what it holds: content to the running phone's install queue, firmware to the list of phones,
    *  what happened said in words. */
   dropFiles(plan: DropPlan): void;
@@ -619,6 +637,107 @@ export interface MmsSlice {
   sendMmsBack(key: number): void;
   /** Forgets the messages: the phone they were from closed, or another opened. */
   forgetMms(): void;
+}
+
+// A phone's own files (`./files.ts`)
+
+/** A save or an export of a phone's files under way, and how far it has come (`of` 0: not known yet). */
+export interface FilesBusy {
+  what: "save" | "export" | "delete";
+  /** The files asked for (a save's). */
+  ids: readonly string[];
+  /** The lists of personal data an export reads first; then nothing is written yet. */
+  reads?: readonly PersonalList[];
+  /** It is of the phone's personal data: a list, or a conversation. */
+  personal?: boolean;
+  done: number;
+  of: number;
+  /** The files it waits for, by name: the phone is writing them. */
+  waiting: readonly string[];
+  /** What a delete waits for. */
+  why?: string;
+}
+
+/** A phone's files as the page has them while something shows them. */
+export interface PhoneFilesState {
+  /** The core's last listing; null until the first. */
+  view: FilesView | null;
+  busy: FilesBusy | null;
+  /** The last export's end, until another begins or its dialog closes; `short`: what of the phone's lists is not in it. */
+  exported: (FilesSaved & { short: readonly string[] }) | null;
+  /** The files saved while the page shows them, by id and checksum: their tick. Nothing is kept of it. */
+  saved: ReadonlySet<string>;
+  /** The files the phone has deleted that the listing still has, by id and checksum: it follows a moment later. */
+  gone: ReadonlySet<string>;
+  /** Where the browser stands. */
+  place: Place;
+  /** What came with the phone is shown too: on each time the browser opens. */
+  prebuilt: boolean;
+  /** The order of its lists: each its own again, each time the browser opens. */
+  sort: Sort;
+}
+
+/** One of the running phone's lists as the page has it. */
+export interface ListRead {
+  /** How its last read stands; null before any. */
+  row: PersonalRow | null;
+  /** What was read last, and when (ms since 1970). */
+  found: PersonalFound | null;
+  at: number | null;
+  /** How its read went on lately, for the time it still takes. */
+  pace: readonly { at: number; done: number }[];
+}
+
+/** The slice of the running phone's personal data (`./personal.ts`). */
+export interface PersonalSlice {
+  personal: Readonly<Record<PersonalList, ListRead>>;
+  /** Reads lists, one after another; null where one could not be read or they were stopped (the rows say which). */
+  readPersonal(lists: readonly PersonalList[]): Promise<PersonalData | null>;
+  stopPersonal(): void;
+  /** Nothing of it is kept: the phone stopped, restarted or went back in time. */
+  forgetPersonal(): void;
+}
+
+/** The slice's fields and actions. A phone's `key` is its row's in the library, or `""` for the running phone. */
+export interface FilesSlice {
+  /** Each phone's files something on the page shows, by key. */
+  phoneFiles: Readonly<Record<string, PhoneFilesState>>;
+  /** The stopped phone whose files Home shows in a window (its key). */
+  filesOpen: string | null;
+  /** The phone *Export all content…* is open for (its key). */
+  exportOpen: string | null;
+  /** The phone *Export phone instance…* is open for (its key). */
+  instanceOpen: string | null;
+  /** The end of a save, where nothing else on the page says it (a toast does). */
+  filesSaid: { text: string; more?: string; left: boolean } | null;
+  /** Opens a phone's files for one more view of them; gives its end: the last to go closes them. */
+  watchFiles(key: string): () => void;
+  refreshFiles(key: string): void;
+  goFiles(key: string, place: Place): void;
+  /** A file's bytes, for a thumbnail or a preview. */
+  fileBytes(key: string, id: string): Promise<Blob>;
+  /** Saves files, multimedia messages and their parts (`ids`), and personal data beside them. */
+  saveFiles(key: string, ids: readonly string[], personal?: PersonalData): Promise<void>;
+  /** *Export all content…*: the `lists` of the running phone's personal data read first, then all of it written. */
+  exportFiles(key: string, what: FilesExport, lists?: readonly PersonalList[]): Promise<void>;
+  cancelFiles(key: string): void;
+  /** Has the running phone delete files (the person was asked). */
+  deleteFiles(files: readonly Listed[]): Promise<void>;
+  /** Adds files to the running phone through its install queue, into a folder of its Gallery or (none) each where the phone
+   *  keeps its kind: those given, or those picked in the host's own dialog. */
+  addFiles(folder: PhoneFolder | null, files?: File[]): void;
+  /** Shows what came with the phone in every list of its files, or leaves it out. */
+  showPrebuilt(key: string, on: boolean): void;
+  /** Puts every list of its files into an order. */
+  sortFiles(key: string, sort: Sort): void;
+  /** *Phone content…* of a stopped phone, in a window (null: closed). */
+  showFiles(key: string | null): void;
+  /** *Export all content…* of a phone (null: closed). */
+  showExport(key: string | null): void;
+  /** *Export phone instance…* of a phone (null: closed). */
+  showInstance(key: string | null): void;
+  /** Forgets the running phone's files: it closed, or another opened. */
+  forgetFiles(): void;
 }
 
 // *Try it* (`./tryIt.ts`)
@@ -786,6 +905,8 @@ export interface AppState
     ContentSlice,
     PhonesSlice,
     MmsSlice,
+    FilesSlice,
+    PersonalSlice,
     TrySlice,
     PrivacySlice,
     LogSlice,
@@ -857,6 +978,8 @@ export interface AppState
   dsp: DspMode;
   /** The core is starting its other module (a DSP chosen). */
   dspBusy: boolean;
+  /** The family whose machine module the core runs (`Core.family`), null for today's modules. */
+  family: string | null;
   /** LLE mode's sounds kept whole, newest last: as many as the running phone keeps (`soundsKeptOf`; none where it
    *  keeps none, *Keep captured sounds* off). */
   sounds: SoundTake[];
@@ -882,10 +1005,15 @@ export interface AppState
   openFolder(key: string): void;
   remove(key: string): void;
   reset(key: string): void;
-  exportPhone(key: string): Promise<void>;
+  /** Exports a phone instance; `history: false`: without its snapshots, replays, screenshots, captured sounds and sent
+   *  messages. */
+  exportPhone(key: string, options?: { history?: boolean }): Promise<void>;
   /** *Export image…*: saves a firmware image's file for the person (a download, or the host's save dialog), named
    *  after its model and firmware. */
   exportImage(key: string): Promise<void>;
+  /** *Export flash image…* of a phone's snapshot: its flash image as it was then, named after the phone and the
+   *  snapshot. */
+  exportSnapshotImage(key: string, s: SnapshotInfo): Promise<void>;
   /** Powers a row's phone on (`from`: its memory, the default, or one of its snapshots; `owned`: its lock is this
    *  page's to ask, another tab's asked about already). */
   powerOn(key?: string, keep?: boolean, from?: RestartFrom, owned?: boolean): Promise<void>;
@@ -897,6 +1025,9 @@ export interface AppState
   cancelPowerOn(): void;
   /** The DSP for the phones powered on from now on: the core's other module started. */
   setDsp(dsp: DspMode): Promise<void>;
+  /** The machine module of `family` (null: today's) for the phones powered on from now on, where the page offers it:
+   *  started over the same storage (a model of the family's page, its phones). */
+  setFamily(family: string | null): Promise<void>;
   /** A sound kept whole handed to the browser to save. */
   saveSound(name: string): void;
   /** Plays a sound kept whole in the page, through the phone's own sound (its output lowered meanwhile); the one

@@ -6,8 +6,8 @@
 //!
 //! `build(&ResolvedNode, &NodeBuildOptions, &<its knobs>, [<its world's ports>,] LaidMedia, &Accel)`
 //!
-//! The world's ports: the UPP node takes the network its radio camps on ([`crate::world::upp_network`]); the TIKU node
-//! takes none. Each arm also runs the flash check at reset through the node's space.
+//! The world's ports: each node takes the network its radio camps on ([`crate::world::upp_network`],
+//! `tiku_network` with the feature `node-tiku`). Each arm also runs the flash check at reset through the node's space.
 //!
 //! Each arm needs its node crate's feature (`node-<slug>`). Without it the line is refused, so a family's boards fail
 //! at `boards_assemble` rather than at compile time ([`node_crate_builds`]).
@@ -74,13 +74,17 @@ impl From<UppOptions> for NodeKnobs {
 /// Access to the UPP node's options.
 #[cfg(feature = "node-upp")]
 impl NodeKnobs {
-    /// The run's options for line `soc`'s node crate: the UPP node takes them all, the TIKU node its `RunKnobs` and SIM
-    /// holder.
+    /// The run's options for line `soc`'s node crate: the UPP node takes them all, the TIKU node its `RunKnobs`, SIM
+    /// holder and the burst front end's settings.
     #[must_use]
     pub fn of_line(soc: SocKind, o: UppOptions) -> NodeKnobs {
         match soc {
             #[cfg(feature = "node-tiku")]
-            SocKind::Tiku => NodeKnobs::Tiku(TikuOptions { run: o.run, sim: o.sim }),
+            SocKind::Tiku => NodeKnobs::Tiku(TikuOptions {
+                run: o.run,
+                sim: o.sim,
+                air: o.air,
+            }),
             _ => NodeKnobs::Upp(o),
         }
     }
@@ -254,7 +258,8 @@ pub(crate) fn node(
         #[cfg(feature = "node-tiku")]
         (SocKind::Tiku, NodeKnobs::Tiku(k)) => {
             let time = ngfxe_node_tiku::TIME_BASE;
-            let mut n = TikuBuilder::build(node, machine, k, media, accel)
+            let net = crate::world::tiku_network(world, k, time.step_hz()).map_err(AssemblyError::Node)?;
+            let mut n = TikuBuilder::build(node, machine, k, net, media, accel)
                 .map(Box::new)
                 .map_err(AssemblyError::Node)?;
             let checked = n.fab_mut().space(|sp| flash_check::check(sp, base, len, expect));

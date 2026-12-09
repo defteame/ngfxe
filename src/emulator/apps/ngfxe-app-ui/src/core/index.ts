@@ -31,7 +31,9 @@ export async function createCore(
 ): Promise<Core> {
   if (kind === "demo") {
     const { createMockCore } = await import("./mock");
+    const { isFilesDemo } = await import("./mockFiles");
     const { isLightScript } = await import("./mockLights");
+    const { isPersonalDemo } = await import("./mockPersonal");
     const q = new URLSearchParams(search);
     const ready = q.get("ready");
     const fail = q.get("fail");
@@ -39,6 +41,8 @@ export async function createCore(
     const lights = q.get("lights");
     const skins = q.get("skins");
     const compass = q.get("compass");
+    const phoneFiles = q.get("phonefiles");
+    const personal = q.get("personal");
     return createMockCore({
       noPhones: q.get("phones") === "none",
       logBurst: Number(q.get("logs") ?? "0") || 0,
@@ -82,6 +86,12 @@ export async function createCore(
       ...(compass === "measuring" || compass === "calibrating" ? { compass } : {}),
       // Sounds kept whole the Demo phone made before, offered as it starts in LLE mode
       ...(Number(q.get("sounds") ?? "0") > 0 ? { sounds: Math.min(100, Number(q.get("sounds"))) } : {}),
+      // The demo phones' own files in another state, a save of them held half way, a host that asks where a save goes
+      ...(isFilesDemo(phoneFiles) ? { phoneFiles } : {}),
+      // Its contacts and messages read in another state
+      ...(isPersonalDemo(personal) ? { personal } : {}),
+      saveHeld: q.get("save") === "held",
+      desktop: q.get("host") === "desktop",
       // Held still for screenshots
       still: stillAsked(search),
     });

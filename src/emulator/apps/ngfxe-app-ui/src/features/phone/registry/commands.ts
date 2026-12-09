@@ -24,6 +24,8 @@ import {
   CloudDownloadIcon,
   CodeXmlIcon,
   DownloadIcon,
+  FolderDownIcon,
+  FolderIcon,
   FolderSearchIcon,
   GlobeIcon,
   HistoryIcon,
@@ -76,6 +78,7 @@ import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import type { PhoneCommand, WindowCommand } from "../../../core/types";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
+import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
 import { SEND as SEND_SETTINGS, settingsOffered, type SettingsKind } from "../../../model/options/internet";
 import { POP_PORT_NONE, popPortChoices } from "../../../model/options/connectorWords";
 import { identifiedHeadsetOn, pinIn, popPortNow } from "../../../model/options/plugs";
@@ -86,14 +89,14 @@ import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/look
 import { realNear, sizeWords } from "../../../model/skin/size";
 import { offeredSkins, only, showingWords, ticked, viewsOf } from "../../../model/skin/views";
 import { SPEED } from "../../../model/status/meterWords";
-import { hostCan } from "../../../store/can";
+import { hostCan, runningFiles } from "../../../store/can";
 import { canDo, canPick } from "../../../store/context";
 import { MEDIA_GROUP, menuShown, type AppState, type PhoneSession } from "../../../store/store";
 import { WINDOW_COMMANDS } from "../../../store/windowCommands";
 import { appearanceIn } from "../../theme";
 import { setImmersiveFrom } from "../immersive";
 import { showStageControls } from "../stage/StageControls";
-import { sectionsShown } from "./sections";
+import { sectionsShown, sheetPages } from "./sections";
 
 /** Where a command is placed, in order. */
 export const PLACEMENTS = ["menubar", "palette", "view", "appearance", "stage", "more"] as const;
@@ -406,6 +409,36 @@ const PHONE: readonly PhoneRegistration[] = [
         : [],
   },
   {
+    // the phone's own files, off the phone: the whole of it at once, and the section
+    id: "phone-files",
+    menu: "Phone",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx) =>
+      runningFiles(ctx.s)
+        ? [
+            {
+              id: "export-files",
+              words: EXPORT_ALL,
+              icon: FolderDownIcon,
+              keywords: ["export everything", "files", "photos", "backup", "save all", "zip"],
+              run: () => {
+                ctx.s.showExport("");
+              },
+            },
+            {
+              id: "phone-files",
+              words: FILES_TITLE,
+              icon: FolderIcon,
+              keywords: ["phone files", "photos", "pictures", "sounds", "gallery", "save", "browse"],
+              run: () => {
+                ctx.s.setMenu(true, "files");
+              },
+            },
+          ]
+        : [],
+  },
+  {
     id: "stop",
     menu: "Phone",
     kind: "actions",
@@ -533,10 +566,10 @@ const PHONE: readonly PhoneRegistration[] = [
           ? [
               {
                 id: "export",
-                words: hostFiles ? "Export phone instance…" : "Export phone instance",
+                words: `${EXPORT_INSTANCE}…`,
                 icon: DownloadIcon,
                 run: () => {
-                  void ctx.s.exportPhone("");
+                  ctx.s.showInstance("");
                 },
               },
             ]
@@ -902,7 +935,7 @@ const PHONE: readonly PhoneRegistration[] = [
           ctx.s.setMenu(!menuShown(ctx.s.menu));
         },
       },
-      ...sectionsShown(ctx.s.developer).map(({ id, words, icon }) => ({
+      ...sectionsShown(ctx.s.developer, runningFiles(ctx.s)).map(({ id, words, icon }) => ({
         id: `menu-${id}`,
         words: `Menu: ${words}`,
         keywords: ["section", "panel", "inspector"],
@@ -922,6 +955,24 @@ const PHONE: readonly PhoneRegistration[] = [
         },
       },
     ],
+  },
+  {
+    // the sections the phone's sheet has no tab for (the key map is Help's, below)
+    id: "pages",
+    menu: "View",
+    kind: "actions",
+    at: ["more"],
+    items: (ctx) =>
+      sheetPages(sectionsShown(ctx.s.developer, runningFiles(ctx.s)))
+        .filter((s) => s.id !== "keyboard")
+        .map(({ id, words, icon }) => ({
+          id: `page-${id}`,
+          words,
+          icon,
+          run: () => {
+            ctx.s.setMenu(true, id);
+          },
+        })),
   },
   // — Help —
   {

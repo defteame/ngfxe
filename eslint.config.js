@@ -34,6 +34,7 @@ export default tseslint.config(
       // made by `cargo xtask gen ts` and `cargo xtask web`
       "src/emulator/libs/app/ngfxe-core/src/generated/**",
       "src/emulator/libs/app/ngfxe-core/wasm/*.js",
+      "src/shared/libs/ui/ngfxe-preview/wasm/*.js",
       "src/firmware-tools/libs/facade/ngfxe-fw-studio-client/src/generated/**",
       "src/firmware-tools/libs/facade/ngfxe-fw-studio-client/wasm/*.js",
       "src/shared/libs/host/ngfxe-host-web/src/generated/**",
@@ -72,6 +73,7 @@ export default tseslint.config(
       "src/product-catalog/apps/ngfxe-catalog-browser/src/**/*.{ts,tsx}",
       "src/shared/libs/ui/ngfxe-ui-kit/src/**/*.{ts,tsx}",
       "src/shared/libs/ui/ngfxe-brand/src/**/*.{ts,tsx}",
+      "src/shared/libs/ui/ngfxe-preview/src/**/*.{ts,tsx}",
       "src/site/apps/ngfxe-site/src/**/*.{ts,tsx}",
     ],
     ...reactHooks.configs.flat.recommended,
@@ -93,6 +95,7 @@ export default tseslint.config(
       "src/product-catalog/apps/ngfxe-catalog-browser/src/**/*.{ts,tsx}",
       "src/shared/libs/ui/ngfxe-ui-kit/src/**/*.{ts,tsx}",
       "src/shared/libs/ui/ngfxe-brand/src/**/*.{ts,tsx}",
+      "src/shared/libs/ui/ngfxe-preview/src/**/*.{ts,tsx}",
       "src/site/apps/ngfxe-site/src/**/*.{ts,tsx}",
     ],
     ignores: [

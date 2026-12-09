@@ -2,8 +2,8 @@
 
 //! The studio's core driven by the studio protocol's JSON, over the real native backend and the synthesised die and
 //! installer (`support`), with a test host answering the dialogs and a test outlet keeping the events: tree windows, a
-//! region and its die checks, hex bytes masked until a reveal, exports saved and downloaded, keys, go-to, close, the
-//! probe and the protocol's refusals. Also the desktop program's core thread over real files in a scratch folder (the
+//! region and its die checks, its bytes, exports saved and downloaded, keys, go-to, close, the probe and the protocol's
+//! refusals. Also the desktop program's core thread over real files in a scratch folder (the
 //! recent list, the die cache, an export written and one refused inside a git work tree, *Quit*), and the headless
 //! `--out` and `--measure`.
 
@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ngfxe_fw_proto::phone::{PhoneCompare, PhoneFiles, PhoneMark};
 use ngfxe_fw_proto::studio::{
     CachedDie, Capability, Event, FetchState, HexWindow, JobState, Row, RowKind, SelectionView, StatusView,
 };
@@ -239,10 +240,21 @@ fn the_tree_lists_a_die_and_its_regions_in_windows() {
         assert_eq!(row.kind, RowKind::Region);
         assert!(!row.view, "a region is told by its kind");
     }
-    assert!(
-        rows.iter()
-            .any(|x| x.label == "hole" && x.badges.iter().any(|b| b.text == "unit data"))
-    );
+    // a phone's own data has its label: the regions with any, and each store once
+    let own: Vec<&str> = rows
+        .iter()
+        .filter(|x| x.badges.iter().any(|b| b.text == "unit data"))
+        .map(|x| x.label.as_str())
+        .collect();
+    let want = [
+        "Files",
+        "Records",
+        "hole",
+        "PMM category 2",
+        "PMM category 1",
+        "PMM category 0",
+    ];
+    assert_eq!(own, want);
     assert_eq!(total as usize, rows.len(), "the window holds the whole tree here");
     // a smaller window: the rows asked for, the total unchanged
     r.send(r#"{"type":"tree_view","first":2,"count":3}"#);
@@ -282,23 +294,13 @@ fn a_region_selected_by_row_shows_its_die_checks_and_its_bytes() {
     r.send(&format!(r#"{{"type":"select_row","row":{pmm}}}"#));
     let sel = r.last_selection().unwrap();
     assert!(sel.region.is_some(), "a region");
-    // the hex view: the region's bytes, unit data masked
+    // the hex view: the region's bytes, as the die holds them
     r.send(r#"{"type":"hex_view","top":0,"rows":64,"cols":16}"#);
     let w = r.last_hex().unwrap();
     assert_eq!(w.cols, 16);
-    assert_eq!(w.bytes.len(), 64 * 16);
-    assert_eq!(w.marks.len(), w.bytes.len());
+    assert_eq!(w.marks, "d".repeat(64 * 16), "every page read");
     assert!(w.address >= 0x01FF_C000, "a region's flash address: {:X}", w.address);
-    assert!(w.marks.contains('m') && w.any_masked, "the PMM's record data masked");
-    assert!(!w.marks.contains('-'), "every page read: {}", w.marks);
-    // revealed: no masked byte
-    r.send(r#"{"type":"reveal","path":"synthetic.nor","on":true}"#);
-    let w = r.last_hex().unwrap();
-    assert!(w.reveal && !w.marks.contains('m'), "{}", w.marks);
-    assert!(r.last_selection().unwrap().revealed);
-    assert_eq!(r.last_status().revealed, 1);
-    r.send(r#"{"type":"reveal","path":"synthetic.nor","on":false}"#);
-    assert!(r.last_hex().unwrap().marks.contains('m'), "masked again");
+    assert_eq!(w.bytes, support::die()[w.start as usize..][..64 * 16]);
 }
 
 #[test]
@@ -325,7 +327,7 @@ fn go_to_jumps_and_the_keys_move_in_the_tree() {
     // the keys: down, up, home, end, left back to the root, enter collapses
     r.send(r#"{"type":"nav","key":"down"}"#);
     let label = |r: &Rig| r.last_tree().1.iter().find(|x| x.selected).map(|x| x.label.clone());
-    assert_eq!(label(&r).as_deref(), Some("MCU"));
+    assert_eq!(label(&r).as_deref(), Some("Files"), "a die's views first");
     r.send(r#"{"type":"nav","key":"end"}"#);
     assert_eq!(label(&r).as_deref(), Some("PMM category 0"));
     r.send(r#"{"type":"nav","key":"left"}"#);
@@ -346,7 +348,7 @@ fn an_export_goes_through_the_save_dialog_and_one_is_downloaded() {
     r.open_die();
     let ppm = r.row("PPM window");
     r.send(&format!(r#"{{"type":"select_row","row":{ppm}}}"#));
-    r.send(r#"{"type":"export","with_unit_data":false}"#);
+    r.send(r#"{"type":"export"}"#);
     assert_eq!(*r.host.offered.lock().unwrap(), ["synthetic.nor.PPM-window.bin"]);
     r.studio.save_to(Some(String::from("out/window.bin")));
     r.settle();
@@ -374,7 +376,7 @@ fn an_export_goes_through_the_save_dialog_and_one_is_downloaded() {
     // a host that downloads: the bytes beside the event
     let mut d = rig(vec![Capability::HostPaths, Capability::Downloads]);
     d.open_die();
-    d.send(r#"{"type":"export","with_unit_data":false}"#);
+    d.send(r#"{"type":"export"}"#);
     let (ev, bytes) = d
         .kept
         .lock()
@@ -383,13 +385,11 @@ fn an_export_goes_through_the_save_dialog_and_one_is_downloaded() {
         .find(|(e, _)| matches!(e, Event::Download { .. }))
         .cloned()
         .expect("a download");
-    let Event::Download { masked, sha256, .. } = ev else {
+    let Event::Download { sha256, .. } = ev else {
         unreachable!()
     };
-    let bytes = bytes.expect("its bytes beside");
-    assert_eq!(bytes.len(), die.len());
-    assert!(masked > 0 && bytes != die, "unit data masked");
-    assert_eq!(sha256.len(), 64);
+    assert!(bytes.expect("its bytes beside") == die, "the die's own");
+    assert_eq!(sha256, ngfxe_digest::sha256_hex(&die).to_string());
     let jobs = d
         .events()
         .into_iter()
@@ -399,11 +399,7 @@ fn an_export_goes_through_the_save_dialog_and_one_is_downloaded() {
             _ => None,
         })
         .unwrap();
-    let plural = if masked == 1 { "" } else { "s" };
-    let want = format!(
-        "Downloaded synthetic.nor ({} B, {masked} unit data range{plural} masked)",
-        die.len()
-    );
+    let want = format!("Downloaded synthetic.nor ({} B)", die.len());
     assert!(
         matches!(&jobs[0].state, JobState::Done { text, written: false } if *text == want),
         "{jobs:?}"
@@ -502,14 +498,274 @@ fn the_protocol_refuses_what_it_should() {
     );
 }
 
+// ---- a phone's flash image -----------------------------------------------------------------------------------------
+
+use support::{GIF, NAME};
+
+impl Rig {
+    fn open_phone(&mut self, name: &str) {
+        self.send(r#"{"type":"hello","protocol":1}"#);
+        self.send(r#"{"type":"tree_view","first":0,"count":200}"#);
+        self.send(&format!(r#"{{"type":"open","inputs":[{{"path":"{name}"}}]}}"#));
+    }
+
+    fn last_files(&self) -> Option<PhoneFiles> {
+        self.events()
+            .into_iter()
+            .rev()
+            .find_map(|e| match e {
+                Event::Files { files } => Some(files.value.map(|b| *b)),
+                _ => None,
+            })
+            .expect("a files event")
+    }
+
+    fn labels(&self) -> Vec<String> {
+        self.last_tree().1.into_iter().map(|r| r.label).collect()
+    }
+
+    /// What the studio wrote where it is kept or shown apart from the files: the log, the status line, the jobs, the
+    /// diagnostics, the errors.
+    fn lines(&self) -> String {
+        self.events()
+            .into_iter()
+            .filter(|e| {
+                matches!(
+                    e,
+                    Event::Log { .. }
+                        | Event::Status { .. }
+                        | Event::Jobs { .. }
+                        | Event::Diagnostics { .. }
+                        | Event::Error { .. }
+                )
+            })
+            .map(|e| format!("{e:?}\n"))
+            .collect()
+    }
+}
+
+const PICTURE: &str = "phone.nor!/@fm/Gallery/Images/Zanzibar.gif";
+
+#[test]
+fn a_phone_s_files_show_at_once() {
+    let mut r = rig(desktop_caps());
+    r.open_phone("phone.nor");
+    let views = [
+        "Files",
+        "Files with deleted ones",
+        "Records",
+        "Old records",
+        "MCU software",
+    ];
+    assert_eq!(&r.labels()[1..6], views);
+    let (_, rows) = r.last_tree();
+    assert!(rows[1..5].iter().all(|r| r.expandable), "{rows:?}");
+    let f = r.last_files().unwrap();
+    assert!(f.stores[0].files == 3 && !f.prebuilt_known && f.files.len() == 5);
+    assert_eq!((f.deleted, f.older), (1, 1));
+    let picture = f.files.iter().find(|f| f.path == PICTURE).unwrap();
+    assert_eq!(picture.save_as, "Zanzibar.gif");
+    // in the tree: its folder, with no label of its own under the store's
+    let row = r.row("Files");
+    r.send(&format!(r#"{{"type":"toggle_row","row":{row}}}"#));
+    r.send(&format!(r#"{{"type":"select","path":"{}"}}"#, PICTURE));
+    assert_eq!(r.last_selection().unwrap().image.as_deref(), Some("phone.nor"));
+    let (_, rows) = r.last_tree();
+    let labelled = |label: &str| {
+        let row = rows
+            .iter()
+            .find(|x| x.label == label)
+            .unwrap_or_else(|| panic!("{label}"));
+        row.badges.iter().any(|b| b.text == "unit data")
+    };
+    assert!(labelled("Files") && !labelled("Gallery") && !labelled("Zanzibar.gif"));
+    r.send(r#"{"type":"records"}"#);
+    let records = r.events().into_iter().rev().find_map(|e| match e {
+        Event::Records { records } => records.value,
+        _ => None,
+    });
+    assert!(records.is_some_and(|r| r.records.len() > 5));
+
+    // its bytes for the preview, then saved as the phone named and dated it
+    r.kept.lock().unwrap().clear();
+    r.send(&format!(r#"{{"type":"file_bytes","path":"{}"}}"#, PICTURE));
+    let bytes = r.kept.lock().unwrap().iter().find_map(|(e, b)| match e {
+        Event::FileBytes { path, problem: None } if path == PICTURE => b.clone(),
+        _ => None,
+    });
+    assert_eq!(bytes.unwrap(), [GIF, b"Zanzibar"].concat());
+    r.send(&format!(r#"{{"type":"save_file","path":"{}"}}"#, PICTURE));
+    assert_eq!(r.host.offered.lock().unwrap().as_slice(), ["Zanzibar.gif"]);
+    r.studio.save_to(Some(String::from("out.gif")));
+    r.settle();
+    let saved = r.host.delivered.lock().unwrap().pop().unwrap();
+    assert_eq!(
+        (saved.bytes, saved.time),
+        ([GIF, b"Zanzibar"].concat(), picture.time.clone())
+    );
+    assert!(
+        picture.time.is_some() && !saved.called.contains(NAME),
+        "{}",
+        saved.called
+    );
+
+    // what is no more: a deleted file saved like any other, an older copy never
+    let path_of = |mark| f.files.iter().find(|f| f.marks.contains(&mark)).unwrap().path.clone();
+    let (gone, older) = (path_of(PhoneMark::Deleted), path_of(PhoneMark::OlderCopy));
+    r.send(&format!(r#"{{"type":"save_file","path":"{gone}"}}"#));
+    r.studio.save_to(Some(String::from("gone.gif")));
+    r.settle();
+    assert_eq!(r.host.delivered.lock().unwrap().pop().unwrap().bytes, GIF);
+    r.send(&format!(r#"{{"type":"save_file","path":"{older}"}}"#));
+    r.studio.save_to(Some(String::from("older.gif")));
+    r.settle();
+    assert!(r.host.delivered.lock().unwrap().is_empty());
+}
+
+/// No line of the log, the status, a job, a diagnostic or an error holds a name of the person's.
+#[test]
+fn no_line_names_a_person_s_file() {
+    let mut r = rig(vec![Capability::HostPaths, Capability::Downloads, Capability::Recent]);
+    r.open_phone("phone.nor");
+    let f = r.last_files().unwrap();
+    for f in &f.files {
+        r.send(&format!(r#"{{"type":"select","path":"{}"}}"#, f.path));
+        r.send(&format!(r#"{{"type":"save_file","path":"{}"}}"#, f.path));
+        r.send(r#"{"type":"export"}"#);
+    }
+    r.send(r#"{"type":"save_all","prebuilt":true}"#);
+    let downloads: Vec<(String, Vec<u8>)> = r
+        .kept
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|(e, b)| match e {
+            Event::Download { name, .. } => Some((name.clone(), b.clone()?)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        downloads.len(),
+        10,
+        "five files exported, four of them saved, and all in one"
+    );
+    assert_eq!(downloads.last().unwrap().0, "phone files.zip");
+    assert!(downloads.last().unwrap().1.starts_with(b"PK"));
+    // a link to a file that is not there
+    r.send(r#"{"type":"open","inputs":[{"path":"phone.nor#!/@fm/Gallery/Zanzibar none.gif"}]}"#);
+    r.send(r#"{"type":"open","inputs":[{"path":"phone.nor#!/@fm/Gallery/Images/Zanzibar.gif"}]}"#);
+    r.send(r#"{"type":"close","path":"phone.nor"}"#);
+    let lines = r.lines();
+    assert!(lines.contains("Save object 0x1"), "{lines}");
+    assert!(!lines.contains(NAME), "{lines}");
+    assert_eq!(r.host.recent(), ["phone.nor"], "the recent list keeps the file alone");
+}
+
+/// Two images held against each other: the files by their names, a record's bytes in each, and nothing once one of them is
+/// closed.
+#[test]
+fn two_images_are_compared() {
+    let mut r = rig(desktop_caps());
+    r.open_phone("factory.nor");
+    r.send(r#"{"type":"open","inputs":[{"path":"phone.nor"}]}"#);
+    let last = |r: &Rig, f: fn(Event) -> Option<PhoneCompare>| r.events().into_iter().rev().find_map(f);
+    let report = |r: &Rig| {
+        last(r, |e| match e {
+            Event::Compare { compare } => Some(*compare.value?),
+            _ => None,
+        })
+    };
+    let images = r.events().into_iter().rev().find_map(|e| match e {
+        Event::Images { images } => Some(images),
+        _ => None,
+    });
+    let names: Vec<String> = images.unwrap().into_iter().map(|i| i.name).collect();
+    assert_eq!(names, ["factory.nor", "phone.nor"]);
+    assert!(report(&r).is_none());
+    r.send(r#"{"type":"compare","a":"factory.nor","b":"phone.nor!/@fm"}"#);
+    let c = report(&r).unwrap();
+    assert_eq!(
+        (c.a.as_str(), c.b.as_str(), c.files.len()),
+        ("factory.nor", "phone.nor", 2)
+    );
+    assert!(c.files.iter().all(|f| f.name.contains(NAME)), "{:?}", c.files);
+    let bytes = |r: &mut Rig, path: &str| {
+        r.kept.lock().unwrap().clear();
+        r.send(&format!(r#"{{"type":"file_bytes","path":"{path}"}}"#));
+        let kept = r.kept.lock().unwrap();
+        kept.iter().find_map(|(e, b)| match e {
+            Event::FileBytes { problem: None, .. } => b.clone(),
+            _ => None,
+        })
+    };
+    let sun = bytes(&mut r, "factory.nor!/@pmm/158/1");
+    assert_eq!(sun.as_deref(), Some(GIF), "the first file's record");
+    let added = c.records.iter().find(|x| x.name == "158/2").and_then(|x| x.b.clone());
+    let picture = bytes(&mut r, &added.unwrap());
+    assert_eq!(picture, Some([GIF, b"Zanzibar"].concat()));
+    r.kept.lock().unwrap().clear();
+    r.send(r#"{"type":"close","path":"factory.nor"}"#);
+    let gone = r.events().into_iter().rev().find_map(|e| match e {
+        Event::Compare { compare } => Some(compare.state),
+        _ => None,
+    });
+    assert_eq!(gone, Some(FetchState::NotAsked));
+    assert!(!r.lines().contains(NAME));
+}
+
+/// The hex view of a phone's image says what its bytes are, and whose file's; and goes to a record by its reference, from
+/// anywhere in the image.
+#[test]
+fn the_hex_view_names_what_it_shows() {
+    let mut r = rig(desktop_caps());
+    r.open_phone("phone.nor");
+    r.send(r#"{"type":"hex_view","top":0,"rows":24,"cols":8}"#);
+    r.send(r#"{"type":"select","path":"phone.nor!/@mcu"}"#);
+    assert!(r.last_hex().unwrap().spans.is_empty(), "software by itself");
+    r.send(r#"{"type":"hex_goto","text":"158/2"}"#);
+    assert_eq!(r.last_selection().unwrap().path, "phone.nor");
+    let w = r.last_hex().unwrap();
+    let cursor = w.cursor.unwrap();
+    assert_eq!((w.cols, w.start), (8, 0));
+    let at = |w: &HexWindow, off: u64| w.spans.iter().find(|s| s.range.contains(off)).cloned().unwrap();
+    let header = at(&w, cursor);
+    assert_eq!(header.words[1..], ["Record 158/2, live", "Header"]);
+    assert_eq!(header.range.start, cursor);
+    let data = at(&w, cursor + 16);
+    assert_eq!(data.words[2], "Data");
+    assert_eq!(data.file.unwrap().name, "Zanzibar.gif");
+    // a region of the image: the same runs, from the region's start
+    let row = r.row("PMM category 2");
+    r.send(&format!(r#"{{"type":"select_row","row":{row}}}"#));
+    r.send(r#"{"type":"hex_view","top":0,"rows":24,"cols":16}"#);
+    let w = r.last_hex().unwrap();
+    assert_eq!((w.start, w.spans[0].range.start), (0xA0_0000, 0));
+    assert!(
+        w.spans[0].words[1].starts_with("Header: active, generation "),
+        "{:?}",
+        w.spans[0]
+    );
+    r.send(r#"{"type":"hex_goto","text":"999/1"}"#);
+    assert!(r.lines().contains("No record 999/1 here"));
+}
+
 // ---- the desktop program's core thread, over real files ----------------------------------------------------------
 
 #[derive(Clone, Default)]
-struct Events(Arc<Mutex<Vec<String>>>);
+struct Events(Arc<Mutex<Vec<String>>>, Arc<Mutex<Vec<Vec<u8>>>>);
 
 impl Sink for Events {
     fn event(&self, json: String) {
         self.0.lock().unwrap().push(json);
+    }
+    fn bytes(&self, message: Vec<u8>) {
+        let len = u32::from_le_bytes(message[4..8].try_into().unwrap()) as usize;
+        assert_eq!(message[..4], *b"B\0\0\0");
+        self.0
+            .lock()
+            .unwrap()
+            .push(String::from_utf8(message[8..8 + len].to_vec()).unwrap());
+        self.1.lock().unwrap().push(message[8 + len..].to_vec());
     }
 }
 
@@ -560,6 +816,78 @@ fn post(c: &CoreThread, json: &str) {
     c.post(format!(r#"{{"protocol":1,"command":{json}}}"#));
 }
 
+/// A person's phone on the desktop: the files it came with told by its build's factory image in the cache, a picture's
+/// bytes beside its event, a file saved with the phone's own time.
+#[test]
+fn the_desktop_core_marks_and_saves_a_phone_s_files() {
+    let s = TempDir::new("fw-studio-phone").unwrap();
+    let die = s.path().join("upp.nor");
+    std::fs::write(&die, support::phone(true)).unwrap();
+    let rev = s.path().join("cache").join("dies").join("made-0100").join("r1");
+    std::fs::create_dir_all(&rev).unwrap();
+    std::fs::write(rev.join("final.nor"), support::phone(false)).unwrap();
+    let out = s.path().join("saved").join("picture.gif");
+    let script = Arc::new(Script {
+        save: Mutex::new(Some(out.clone())),
+        picks: Mutex::new(vec![die.clone()]),
+    });
+    let opts = Options {
+        cache: Some(s.path().join("cache")),
+        ..Options::default()
+    };
+    let ev = Events::default();
+    let core = CoreThread::start(Box::new(ev.clone()), opts.clone(), script, Arc::new(Closes::default())).unwrap();
+    post(&core, r#"{"type":"hello","protocol":1}"#);
+    post(&core, r#"{"type":"pick"}"#);
+    let listed = ev.wait("the files", |e| e["type"] == "files" && e["files"]["state"] == "done");
+    let files = &listed["files"]["value"];
+    assert_eq!(files["prebuilt_known"], true);
+    let marks: Vec<(&str, bool)> = files["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| (f["name"].as_str().unwrap(), f["marks"][0] == "prebuilt"))
+        .collect();
+    assert_eq!(
+        marks,
+        [
+            ("Sun.gif", true),
+            ("Zanzibar.gif", false),
+            ("19+15550100Zanzibar", false),
+            // deleted, and an older copy
+            ("Zanzibar gone.gif", false),
+            ("Zanzibar.gif", false),
+        ]
+    );
+    let node = files["files"][1]["path"].clone();
+    post(&core, &format!(r#"{{"type":"file_bytes","path":{node}}}"#));
+    ev.wait("the bytes", |e| e["type"] == "file_bytes");
+    assert_eq!(ev.1.lock().unwrap().as_slice(), [[GIF, b"Zanzibar"].concat()]);
+    post(&core, &format!(r#"{{"type":"save_file","path":{node}}}"#));
+    ev.wait("the file written", |e| {
+        e["type"] == "jobs" && e["jobs"][0]["state"]["written"] == true
+    });
+    assert_eq!(std::fs::read(&out).unwrap(), [GIF, b"Zanzibar"].concat());
+    let age = std::fs::metadata(&out).unwrap().modified().unwrap().elapsed().unwrap();
+    assert!(age > Duration::from_secs(365 * 86_400), "the phone's date, years ago");
+    drop(core);
+
+    // the cache's own image: its every file came with the phone
+    let script = Arc::new(Script {
+        save: Mutex::new(None),
+        picks: Mutex::new(vec![rev.join("final.nor")]),
+    });
+    let ev = Events::default();
+    let core = CoreThread::start(Box::new(ev.clone()), opts, script, Arc::new(Closes::default())).unwrap();
+    post(&core, r#"{"type":"hello","protocol":1}"#);
+    post(&core, r#"{"type":"pick"}"#);
+    let files = ev.wait("the factory's files", |e| {
+        e["type"] == "files" && e["files"]["state"] == "done"
+    });
+    let files = files["files"]["value"]["files"].as_array().unwrap();
+    assert!(files.len() == 1 && files[0]["marks"][0] == "prebuilt", "{files:?}");
+}
+
 #[test]
 fn the_desktop_core_keeps_the_recent_list_lists_the_cache_and_writes_exports() {
     let s = TempDir::new("fw-studio-core").unwrap();
@@ -592,12 +920,12 @@ fn the_desktop_core_keeps_the_recent_list_lists_the_cache_and_writes_exports() {
     });
     let file = s.path().join("studio").join("studio.json");
     let text = std::fs::read_to_string(&file).unwrap();
-    assert!(text.contains("synthetic.nor") && !text.contains("reveal"), "{text}");
+    assert!(text.contains("synthetic.nor"), "{text}");
     post(&core, r#"{"type":"list_cached"}"#);
     let cached = ev.wait("the cache", |e| e["type"] == "cached");
     assert_eq!(cached["dies"][0]["build"], "rh20-0408 (r3)");
     // an export through the save dialog, written off the core's thread
-    post(&core, r#"{"type":"export","with_unit_data":false}"#);
+    post(&core, r#"{"type":"export"}"#);
     let done = ev.wait("the export written", |e| {
         e["type"] == "jobs"
             && e["jobs"][0]["state"]["text"]
@@ -609,11 +937,11 @@ fn the_desktop_core_keeps_the_recent_list_lists_the_cache_and_writes_exports() {
         text.starts_with(&format!("Wrote 16777216 B to {}", out.display())),
         "{text}"
     );
-    assert_eq!(std::fs::read(&out).unwrap().len(), 16 << 20);
+    assert!(std::fs::read(&out).unwrap() == support::die(), "byte for byte");
     // into this repository's work tree: refused
     let inside = Path::new(env!("CARGO_MANIFEST_DIR")).join("target-studio-test.nor");
     *script.save.lock().unwrap() = Some(inside.clone());
-    post(&core, r#"{"type":"export","with_unit_data":false}"#);
+    post(&core, r#"{"type":"export"}"#);
     let refused = ev.wait("the refusal", |e| {
         e["type"] == "jobs"
             && e["jobs"]
@@ -671,7 +999,7 @@ fn a_refused_start_is_shown_in_a_box_unless_headless() {
     assert_eq!(run(&["--tab", "nope"]), std::process::ExitCode::from(2));
     assert_eq!(
         shown.borrow().last().map(String::as_str),
-        Some("--tab nope: details, hex or die")
+        Some("--tab nope: details, contents, preview, hex or die")
     );
     assert_eq!(shown.borrow().len(), 2);
     assert_eq!(

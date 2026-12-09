@@ -14,7 +14,7 @@
 //! | `mcu tiku-dsp IMG [--census]` | a TIKU image's two DSP programs: where each lies, what the MCU hands each DSP, what each DSP's loaders load, the A-DSP's section table checked against its XOR-16s, every program byte by who claims it; with `--census` the descent, every byte classed and every dense run placed (public) |
 //! | `mcu tiku-chip IMG` | a TIKU image's chip tables as a draft: the blocks and their extents, the interrupt banks and sources, the timers and their clocks, the early pad settings, the pins, the power chip's slots and the flash parts (public) |
 //! | `pm read\|import` | a `.pm` described (never its values); a `.pm` or a virgin store written as an MCU image's flat PMM |
-//! | `fs list\|extract\|compare DIE` | a die's FileManager: its objects, its files written out, compared with a UCP window |
+//! | `fs list\|extract\|compare DIE` | a phone's files in a die: listed, written out, compared with a UCP window |
 //! | `die assemble\|lay` | the static die; the laid die, as `ngfxe run` lays it (`--steps 0 --nor-out`) |
 //! | `census [ROOT]` | a library walked: every package opened, every image identified, decrypted in memory where a profile serves it, and probed; JSON lines per package and per image under the census directory, resumable; `--summary` the per-product-type roll-up, `--export` its tab-separated form, `--export-all` the catalog's four exports, `--check` the records against their schema |
 //!
@@ -74,7 +74,7 @@ pub fn exit_of(e: &ngfxe_fw_core::Error) -> u8 {
     name = "ngfxe-fw",
     bin_name = "ngfxe-fw",
     version,
-    about = "The firmware tools: identify, extract, decrypt, the MCU, PM, FileManager and die verbs, and the library census",
+    about = "The firmware tools: identify, extract, decrypt, the MCU, PM, files and die verbs, and the library census",
     disable_help_subcommand = true
 )]
 struct Cli {
@@ -136,7 +136,7 @@ enum Cmd {
         #[command(subcommand)]
         cmd: pmfs::PmCmd,
     },
-    /// A die's FileManager
+    /// A phone's files in a die
     Fs {
         #[command(subcommand)]
         cmd: pmfs::FsCmd,

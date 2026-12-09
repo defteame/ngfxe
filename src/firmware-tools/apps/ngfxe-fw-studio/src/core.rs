@@ -12,7 +12,6 @@
 //!   commands and whenever the backend has something.
 //! - Changes only: the core keeps the last JSON of each view event (tree window, selection, hex window, jobs, status)
 //!   and sends one only when it differs; new log and diagnostic entries are appended.
-//! - Privacy: only the page's [`Command::Reveal`] (sent after its confirmation) reveals; the reveal stays in memory.
 
 use std::collections::BTreeMap;
 
@@ -22,7 +21,7 @@ use ngfxe_fw_proto::studio::{
 };
 use ngfxe_fw_proto::{ReqId, RootSpec};
 
-use crate::model::explorer::{Dest, Explorer, Fetch, Finished, RowKey, Sel};
+use crate::model::explorer::{Dest, Explorer, Fetch, Finished, RowKey, Sel, is_record};
 use crate::model::hexpages::{Byte, parse_goto};
 use crate::model::paths::DeepLink;
 
@@ -76,6 +75,17 @@ struct HexView {
     cols: u8,
 }
 
+/// What a save dialog was asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Saving {
+    /// The selection's export.
+    Export,
+    /// A phone's file, by its node.
+    File(String),
+    /// Every file of a flash image, with those its phone came with or not.
+    All(String, bool),
+}
+
 /// The core.
 pub struct Studio {
     explorer: Explorer,
@@ -92,7 +102,10 @@ pub struct Studio {
     diag_sent: u64,
     engine_sent: bool,
     hello: bool,
-    save_pending: Option<bool>,
+    save_pending: Option<Saving>,
+    /// A record to go to, once the image's records are here.
+    goto_record: Option<String>,
+    phone_sent: Option<(Option<String>, u64)>,
 }
 
 /// A model fetch as the protocol's.
@@ -119,12 +132,7 @@ fn fetched<T: Clone>(f: &Fetch<Box<T>>) -> Fetched<T> {
 
 /// What a finished download says in its job.
 fn downloaded(f: &Finished) -> String {
-    let masked = match f.masked {
-        0 => String::new(),
-        1 => String::from(", 1 unit data range masked"),
-        n => format!(", {n} unit data ranges masked"),
-    };
-    format!("Downloaded {} ({} B{masked})", f.name, f.bytes.len())
+    format!("Downloaded {} ({} B)", f.called, f.bytes.len())
 }
 
 impl Studio {
@@ -150,6 +158,8 @@ impl Studio {
             engine_sent: false,
             hello: false,
             save_pending: None,
+            goto_record: None,
+            phone_sent: None,
         }
     }
 
@@ -202,6 +212,7 @@ impl Studio {
                 self.log_sent = 0;
                 self.diag_sent = 0;
                 self.engine_sent = false;
+                self.phone_sent = None;
                 let ready = Event::Ready {
                     protocol: STUDIO_PROTOCOL,
                     version: String::from(env!("CARGO_PKG_VERSION")),
@@ -248,13 +259,13 @@ impl Studio {
             Command::TreeView { first, count } => self.tree = (first, count.min(4_096)),
             Command::SelectRow { row } => self.explorer.select_row(row as usize),
             Command::ToggleRow { row } => self.explorer.toggle_row(row as usize),
-            Command::Select { path, region } => self.explorer.select(match region {
-                Some(i) => Sel::Region(path, i as usize),
-                None => Sel::Node(path),
-            }),
+            Command::Select { path, region } => match region {
+                Some(i) => self.explorer.select(Sel::Region(path, i as usize)),
+                None => self.explorer.show(&path),
+            },
             Command::Nav { key } => self.nav(key),
             Command::HexView { top, rows, cols } => {
-                let cols = if cols == 32 { 32 } else { 16 };
+                let cols = if matches!(cols, 8 | 32) { cols } else { 16 };
                 self.hex = Some(HexView {
                     top,
                     rows: rows.min(1_024),
@@ -262,8 +273,15 @@ impl Studio {
                 });
             }
             Command::HexGoto { text } => self.hex_goto(&text),
-            Command::Reveal { path, on } => self.explorer.set_reveal(&path, on),
-            Command::Export { with_unit_data } => self.export(with_unit_data),
+            Command::Export => self.export(),
+            Command::Records => self.explorer.want_records(),
+            Command::FileBytes { path } => self.explorer.want_preview(&path),
+            Command::Compare { a, b } => self.explorer.compare(&a, &b),
+            Command::SaveFile { path } => match self.explorer.file(&path).map(|f| f.save_as.clone()) {
+                Some(name) => self.save(&name, Saving::File(path)),
+                None => self.error("Nothing to save: the file is not listed"),
+            },
+            Command::SaveAll { prebuilt } => self.save_all(prebuilt),
             Command::CancelJob { id } => self.explorer.cancel_job(ReqId(id)),
             Command::ClearJobs => self.explorer.clear_jobs(),
             Command::ListCached => {
@@ -305,10 +323,35 @@ impl Studio {
 
     /// Where the host's save dialog said an export goes (`None`: the person gave up).
     pub fn save_to(&mut self, path: Option<String>) {
-        let with_unit_data = self.save_pending.take().unwrap_or(false);
-        if let Some(p) = path {
-            let _ = self.explorer.export(Dest::File(p), with_unit_data);
+        if let (Some(what), Some(p)) = (self.save_pending.take(), path) {
+            self.start(what, Dest::File(p));
         }
+    }
+
+    fn start(&mut self, what: Saving, dest: Dest) {
+        let started = match what {
+            Saving::Export => self.explorer.export(dest),
+            Saving::File(path) => self.explorer.save_file(&path, dest),
+            Saving::All(image, prebuilt) => self.explorer.save_all(&image, prebuilt, dest),
+        };
+        if started.is_none() {
+            self.error("Nothing to save: it is no longer open");
+        }
+    }
+
+    /// Saves every file of the flash image the selection is in, with those its phone came with where `prebuilt`.
+    fn save_all(&mut self, prebuilt: bool) {
+        let image = self
+            .explorer
+            .selection()
+            .and_then(|s| self.explorer.image_of(s.path()))
+            .and_then(|i| Some((self.explorer.node(&i)?.record.name.clone(), i)));
+        let Some((name, image)) = image else {
+            self.error("Nothing to save: select a phone's flash image");
+            return;
+        };
+        let stem = name.rsplit_once('.').map_or(name.as_str(), |(s, _)| s);
+        self.save(&format!("{stem} files.zip"), Saving::All(image, prebuilt));
     }
 
     /// What the host's write of job `id` came to.
@@ -321,7 +364,10 @@ impl Studio {
         let sel = self.explorer.selection()?;
         let n = self.explorer.node(sel.path())?;
         n.record.size?;
-        let name = n.record.name.clone();
+        let name = self
+            .explorer
+            .file(sel.path())
+            .map_or_else(|| n.record.name.clone(), |f| f.save_as.clone());
         Some(match (sel, self.explorer.die(sel.path())) {
             (Sel::Region(_, i), Some(d)) => d
                 .regions
@@ -331,19 +377,24 @@ impl Studio {
         })
     }
 
-    fn export(&mut self, with_unit_data: bool) {
+    fn export(&mut self) {
         let Some(name) = self.suggested() else {
             self.error("Nothing to export: select a node or a region with bytes");
             return;
         };
+        self.save(&name, Saving::Export);
+    }
+
+    /// Saves `what` where the host's dialog says, offering `name`, or as a download.
+    fn save(&mut self, name: &str, what: Saving) {
         if self.has(Capability::Saves) {
-            if self.host.pick_save(&name) {
-                self.save_pending = Some(with_unit_data);
+            if self.host.pick_save(name) {
+                self.save_pending = Some(what);
             } else {
                 self.error("No save dialog here");
             }
         } else if self.has(Capability::Downloads) {
-            let _ = self.explorer.export(Dest::Download, with_unit_data);
+            self.start(what, Dest::Download);
         } else {
             self.error("This host neither saves nor downloads");
         }
@@ -387,19 +438,51 @@ impl Studio {
         }
     }
 
+    /// Goes to the record asked for once the image's records are here: in the image's own bytes, its header first.
+    fn goto_record(&mut self) {
+        let Some(name) = self.goto_record.clone() else { return };
+        let Some((image, at)) = self.explorer.record_at(&name) else {
+            let waits = self.explorer.records().is_some_and(Fetch::loading);
+            if !waits {
+                self.goto_record = None;
+                self.error(format!("No record {name} here"));
+            }
+            return;
+        };
+        self.goto_record = None;
+        self.explorer.show(&image);
+        // the new target is taken now, so its first window does not go back to its top
+        let _ = self.hex_window();
+        self.jump(at);
+    }
+
+    /// Shows view offset `off` a third of the way down, the cursor on it.
+    fn jump(&mut self, off: u64) {
+        let v = self.hex.unwrap_or(HexView {
+            top: 0,
+            rows: 0,
+            cols: 16,
+        });
+        let row = off / u64::from(v.cols.max(1));
+        self.hex = Some(HexView {
+            top: row.saturating_sub(u64::from(v.rows) / 3),
+            ..v
+        });
+        self.hex_cursor = Some(off);
+        self.hex_jumped = true;
+    }
+
     fn hex_goto(&mut self, text: &str) {
-        let (Some(t), Some(v)) = (self.explorer.hex.target().cloned(), self.hex) else {
+        if is_record(text.trim()) {
+            self.goto_record = Some(text.trim().to_owned());
+            self.goto_record();
+            return;
+        }
+        let Some(t) = self.explorer.hex.target().cloned().filter(|_| self.hex.is_some()) else {
             return;
         };
         if let Some(off) = parse_goto(text, t.address) {
-            let off = off.min(t.len.saturating_sub(1));
-            let row = off / u64::from(v.cols.max(1));
-            self.hex = Some(HexView {
-                top: row.saturating_sub(u64::from(v.rows) / 3),
-                ..v
-            });
-            self.hex_cursor = Some(off);
-            self.hex_jumped = true;
+            self.jump(off.min(t.len.saturating_sub(1)));
         }
     }
 
@@ -428,7 +511,7 @@ impl Studio {
             identify: fetched(&n.identify),
             die: fetched(&n.die),
             diagnostics: n.diagnostics.clone(),
-            revealed: self.explorer.revealed(path),
+            image: self.explorer.image_of(path),
         })
     }
 
@@ -455,6 +538,7 @@ impl Studio {
         let end = top.saturating_add(u64::from(v.rows)).saturating_mul(cols).min(t.len);
         if end > start {
             self.explorer.want_bytes(start..end);
+            self.explorer.want_structure(start..end);
         }
         let mut bytes = Vec::with_capacity(usize::try_from(end - start).unwrap_or(0));
         let mut marks = String::with_capacity(bytes.capacity());
@@ -462,7 +546,6 @@ impl Studio {
             let (b, m) = match self.explorer.hex.byte(off) {
                 Byte::Data(b) => (b, 'd'),
                 Byte::Hole => (0, 'h'),
-                Byte::Masked => (0, 'm'),
                 Byte::Missing => (0, '-'),
             };
             bytes.push(b);
@@ -473,7 +556,6 @@ impl Studio {
             start: t.start,
             len: t.len,
             address: t.address,
-            reveal: t.reveal,
             top,
             cols: v.cols,
             rows: v.rows,
@@ -481,7 +563,7 @@ impl Studio {
             jumped: std::mem::take(&mut self.hex_jumped),
             bytes,
             marks,
-            any_masked: self.explorer.hex.any_masked(),
+            spans: self.explorer.spans(start..end),
             failure: self.explorer.hex.failure().cloned(),
         })
     }
@@ -507,9 +589,30 @@ impl Studio {
             roots: u32::try_from(e.roots().len()).unwrap_or(u32::MAX),
             in_flight: u32::try_from(e.in_flight()).unwrap_or(u32::MAX),
             running: u32::try_from(e.jobs.iter().filter(|j| j.state == JobState::Running).count()).unwrap_or(u32::MAX),
-            revealed: u32::try_from(e.reveal_count()).unwrap_or(u32::MAX),
             last_open_ms: e.timings.last().map(|t| t.open_to_tree_ms),
             notice: e.notice().map(str::to_owned),
+        }
+    }
+
+    /// Sends the files and records of the flash image the selection is in, when either changed, and the bytes asked for.
+    fn phone(&mut self) {
+        let image = self.explorer.selection().and_then(|s| self.explorer.image_of(s.path()));
+        let now = Some((image, self.explorer.phone_changes));
+        if self.phone_sent != now {
+            self.phone_sent = now;
+            let files = self.explorer.files().map(fetched).unwrap_or_default();
+            let records = self.explorer.records().map(fetched).unwrap_or_default();
+            self.out.send(&Event::Files { files }, None);
+            self.out.send(&Event::Records { records }, None);
+            let compare = self.explorer.compared().map(fetched).unwrap_or_default();
+            self.out.send(&Event::Compare { compare }, None);
+        }
+        for (path, got) in self.explorer.take_previews() {
+            let (bytes, problem) = match got {
+                Ok(b) => (Some(b), None),
+                Err(why) => (None, Some(why)),
+            };
+            self.out.send(&Event::FileBytes { path, problem }, bytes);
         }
     }
 
@@ -524,7 +627,6 @@ impl Studio {
                         job: f.id.0,
                         name: f.name.clone(),
                         sha256: f.sha256.clone(),
-                        masked: u32::try_from(f.masked).unwrap_or(u32::MAX),
                     };
                     let id = f.id;
                     self.out.send(&ev, Some(f.bytes));
@@ -570,6 +672,12 @@ impl Studio {
             selection: self.selection_view().map(Box::new),
         };
         self.view("selection", &selection, &selection, false);
+        self.goto_record();
+        let images = Event::Images {
+            images: self.explorer.images(),
+        };
+        self.view("images", &images, &images, false);
+        self.phone();
         let hex = Event::Hex {
             window: self.hex_window(),
         };

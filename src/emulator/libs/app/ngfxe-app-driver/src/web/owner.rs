@@ -62,6 +62,30 @@ fn locks() -> Option<JsValue> {
         .filter(|l| !l.is_undefined() && !l.is_null())
 }
 
+/// Whether another context of this browser holds the phone of `folder` now; `false` where the engine cannot say.
+pub(super) async fn held(folder: &str) -> bool {
+    let Some(locks) = locks() else { return false };
+    let Some(query) = Reflect::get(&locks, &JsValue::from_str("query"))
+        .ok()
+        .and_then(|f| f.dyn_into::<Function>().ok())
+    else {
+        return false;
+    };
+    let Some(asked) = query.call0(&locks).ok().and_then(|p| p.dyn_into::<Promise>().ok()) else {
+        return false;
+    };
+    let Ok(state) = JsFuture::from(asked).await else {
+        return false;
+    };
+    let name = JsValue::from_str(&name(folder));
+    Reflect::get(&state, &JsValue::from_str("held")).is_ok_and(|held| {
+        js_sys::Array::is_array(&held)
+            && js_sys::Array::from(&held)
+                .iter()
+                .any(|l| Reflect::get(&l, &JsValue::from_str("name")).is_ok_and(|n| n == name))
+    })
+}
+
 /// One request for `name`, if it is free: `Some` when granted (a steal shows in `stolen()`), `None` when another
 /// context holds it.
 async fn try_once(

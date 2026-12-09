@@ -7,10 +7,10 @@
 //! restores a snapshot offers its suites again: the offer is the operator's and in no snapshot.
 
 use ngfxe_app_model::ota::{JAD_MAX, JAR_MAX};
-use ngfxe_content::manifest::{Attributes, Grammar};
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_session::Session;
 use ngfxe_host::files::{self, ReadError};
+use ngfxe_media::manifest::{Attributes, Grammar};
 
 /// The suites still to offer, in the order given.
 #[derive(Debug)]

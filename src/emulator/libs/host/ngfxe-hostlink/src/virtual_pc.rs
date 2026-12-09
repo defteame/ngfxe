@@ -427,8 +427,11 @@ mod tests {
             polls,
             "the tool is not polled while the virtual PC has the cable"
         );
-        // its job ends (stopped here): it releases the cable, and the waiting tool is taken at the same poll
+        // its job ends (stopped here): once its closing frame is out it releases the cable, and the waiting tool is
+        // taken at the same poll
         f.pc_mut().stop_all("done");
+        assert_eq!(f.poll(), Polled::default(), "its last frame first");
+        assert_eq!(read_all(&mut f), ngfxe_pc::fbus::link::closing_frame());
         assert_eq!(f.poll(), Polled { gone: true, new: true });
         assert!(f.connected() && !f.pc_holds());
         assert_eq!(f.peer(), "127.0.0.1:61234");

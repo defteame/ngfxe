@@ -140,6 +140,20 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     })
 }
 
+/// `text` as the whole of `path`, or why not in a person's words.
+fn plainly(path: &Path, text: &str) -> Result<(), String> {
+    files::write_atomic(path, &files::sibling(path, ".tmp"), text.as_bytes())
+        .map_err(|e| files::refusal(&e.error).to_owned())
+}
+
+/// Writes a phone's kept state into its folder `dir`, all of it or none: `files`, each its path there and its bytes.
+///
+/// # Errors
+/// The host's: the folder holds the state before, whole.
+pub fn keep_together(dir: &Path, files: &[(String, Vec<u8>)]) -> Result<(), AtomicError> {
+    files::write_together(dir, folder::COMMIT_FILE, files)
+}
+
 /// Copies `from` to `to` through `to.tmp` and a rename, as [`write_atomic`] writes: `to` is either as it was or the
 /// whole copy, never part of it (a phone's files duplicated or taken in, the app closed mid-way).
 ///
@@ -314,9 +328,9 @@ impl PhoneDir {
     /// Writes its options.
     ///
     /// # Errors
-    /// The host's error.
+    /// Why not, in a person's words.
     pub fn save_options(&self, o: &PhoneOptions) -> Result<(), String> {
-        write_atomic(&self.options_path(), o.to_toml().as_bytes())
+        plainly(&self.options_path(), &o.to_toml())
     }
 
     /// Its source image's record, if it has one that reads.
@@ -330,17 +344,29 @@ impl PhoneDir {
     /// Writes its source image's record.
     ///
     /// # Errors
-    /// The host's error.
+    /// Why not, in a person's words.
     pub fn save_stamp(&self, s: &ImageStamp) -> Result<(), String> {
-        write_atomic(&self.stamp_path(), s.to_toml().as_bytes())
+        plainly(&self.stamp_path(), &s.to_toml())
     }
 
-    /// Forgets the kept state (*Reset*: the die and the RTC; snapshots and screenshots stay).
+    /// Finishes a write of the kept state that was cut short (the computer went off, another program had a file open), so
+    /// its files are of one moment. Before any of them is read; never while the phone runs.
+    ///
+    /// # Errors
+    /// Why not, in a person's words: the files must not be read yet.
+    pub fn finish(&self) -> Result<(), String> {
+        files::finish_together(&self.path, folder::COMMIT_FILE).map_err(|e| files::refusal(&e.error).to_owned())
+    }
+
+    /// Forgets the kept state (*Reset*: the die, what is kept beside it (the SIM card's contents, a 6230's NAND) and the
+    /// RTC; snapshots and screenshots stay).
     ///
     /// # Errors
     /// The host's.
     pub fn reset(&self) -> Result<(), String> {
-        for p in [self.die(), self.rtc()] {
+        // a write of it cut short goes with it
+        let commit = self.path.join(folder::COMMIT_FILE);
+        for p in [commit, self.die(), self.rtc()].into_iter().chain(self.media_beside()) {
             match std::fs::remove_file(&p) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -348,6 +374,24 @@ impl PhoneDir {
             }
         }
         Ok(())
+    }
+
+    /// What is kept beside the die (`ngfxe_app_model::folder::beside_die`): the SIM card's contents (`upp.sim`), a
+    /// 6230's NAND (`upp.nand`).
+    #[must_use]
+    pub fn media_beside(&self) -> Vec<PathBuf> {
+        let Some(media) = self.die().parent().map(Path::to_path_buf) else {
+            return Vec::new();
+        };
+        let mut v: Vec<PathBuf> = std::fs::read_dir(&media)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| folder::beside_die(&e.file_name().to_string_lossy()))
+            .map(|e| e.path())
+            .collect();
+        v.sort();
+        v
     }
 }
 
@@ -517,6 +561,11 @@ mod tests {
         write_atomic(&p.die(), &[1, 2, 3]).unwrap();
         write_atomic(&p.rtc(), b"the backup domain").unwrap();
         assert!(p.has_die() && p.rtc().exists());
+        // a 6230's NAND and the SIM card's contents beside its die
+        let (nand, sim) = (p.die().with_extension("nand"), p.die().with_extension("sim"));
+        write_atomic(&nand, &[4, 5]).unwrap();
+        write_atomic(&sim, &[6]).unwrap();
+        assert_eq!(p.media_beside(), [nand.clone(), sim.clone()]);
         let o = PhoneOptions {
             scale: 4,
             ..PhoneOptions::default()
@@ -524,7 +573,7 @@ mod tests {
         p.save_options(&o).unwrap();
         assert_eq!(p.options(&PhoneOptions::default()).scale, 4);
         p.reset().unwrap();
-        assert!(!p.has_die() && !p.rtc().exists());
+        assert!(!p.has_die() && !p.rtc().exists() && !nand.exists() && !sim.exists());
         assert!(p.options_path().exists(), "a reset keeps the options");
         assert_eq!(kept_phones(&roots).len(), 1);
     }

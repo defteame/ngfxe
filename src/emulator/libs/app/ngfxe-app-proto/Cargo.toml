@@ -15,13 +15,15 @@ workspace = true
 [features]
 # TypeScript declarations of the protocol (`cargo xtask gen ts`), for the types here and in the model. Off in every
 # shipped build; this crate's tests turn it on (tests/typescript.rs).
-ts = ["dep:ts-rs", "ngfxe-app-model/ts"]
+ts = ["dep:ts-rs", "ngfxe-app-model/ts", "ngfxe-media/ts"]
 
 # Host-free on every target (the desktop's core, the web core's worker, Node): the app's model and, of the rest of the
 # workspace, only the session protocol's types.
 [dependencies]
 ngfxe-app-model = { workspace = true }
 ngfxe-emu-proto = { workspace = true }
+# a file's kind, the one list the apps and the firmware studio share
+ngfxe-media = { workspace = true, features = ["serde"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 ts-rs = { workspace = true, optional = true }

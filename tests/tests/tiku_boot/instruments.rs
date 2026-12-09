@@ -238,7 +238,8 @@ pub(super) fn on_a_hand_made_die() -> Result<(), Failed> {
         power_key_held: true,
         trace: None,
     };
-    let mut n = TikuBuilder::build(&r, &machine, &knobs, media, &Accel::default()).map_err(fail)?;
+    let net = crate::net_off(&knobs)?;
+    let mut n = TikuBuilder::build(&r, &machine, &knobs, net, media, &Accel::default()).map_err(fail)?;
     let tps = TIME_BASE.master_hz() / TIME_BASE.step_hz();
     let mut out = Vec::new();
     for s in 0..8 {

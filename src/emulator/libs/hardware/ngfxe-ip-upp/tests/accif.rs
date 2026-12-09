@@ -442,3 +442,238 @@ fn test_ir_state_roundtrip() {
     let want = (twin.ir.rx_wp << 4) | twin.ir.rx_rp;
     assert_eq!(t.rd(accif::RBRXCR), want);
 }
+
+/// A cable byte at FBRSR's reset value.
+const BT: u64 = 2260;
+
+/// The serial driver's set-up: one byte a word each way, the rings flushed and routed to the F-UART, the RX net at
+/// eight words.
+fn ring_to_fuart(t: &mut T) {
+    t.wr(accif::FSSR, u32::from(accif::FS_RX8));
+    t.wr(accif::FSSR, u32::from(accif::FS_TX8));
+    t.wr(accif::RBTXICWR, 1);
+    t.wr(accif::RBCSR, u32::from(accif::RB_TXFLUSH | accif::RB_RXFLUSH));
+    t.wr(accif::RBCCR, 0x0079);
+    t.wr(accif::RBCSR, u32::from(accif::RB_FUART));
+    t.wr(accif::RBTXICWR, 0x000F);
+    t.wr(accif::RBRXICWR, 8);
+}
+
+/// The driver's way out of it: the rings to none.
+fn ring_to_none(t: &mut T) {
+    t.wr(accif::RBCCR, 0x0002);
+    t.wr(accif::RBCSR, 0x0004);
+}
+
+/// The words waiting, as the driver counts them from a pointer register.
+fn waiting(cr: u32) -> u32 {
+    ((cr >> 4) & 0x0F).wrapping_sub(cr & 0x0F) & 0x0F
+}
+
+impl T {
+    /// Ticks at every byte-time from `from` (exclusive), `n` of them.
+    fn bytes(&mut self, from: u64, n: u64) {
+        for k in 1..=n {
+            self.tick_to(from + k * BT);
+        }
+    }
+}
+
+/// The cable's bytes enter the ring at the byte-time, one a word; the RX net waits for eight, the wake does not.
+#[test]
+fn test_ring_rx() {
+    let mut t = setup();
+    ring_to_fuart(&mut t);
+    assert_eq!(t.acc.tick_due(), u64::MAX);
+    assert_eq!(t.acc.host_send(b"at&f\r\nati3"), 10);
+    assert_eq!(t.acc.tick_due(), 0);
+    t.tick_to(5000);
+    assert_eq!(t.grp1(), 0x0004, "the wake alone");
+    assert_eq!(t.acc.tick_due(), 5000 + BT);
+    t.bytes(5000, 7);
+    assert_eq!(t.grp1(), 0x0004, "seven words wait: no RX net");
+    assert_eq!(waiting(t.rd(accif::RBRXCR)), 7);
+    t.tick_to(5000 + 8 * BT);
+    assert_eq!(t.grp1(), 0x0005, "the eighth fires it");
+    t.ack_grp1();
+    for b in b"at&f\r\nat" {
+        assert_eq!(t.rd(accif::RBRXR), u32::from(*b) << 8);
+    }
+    assert_eq!(t.rd(accif::RBRXCR), 0x88);
+    t.bytes(5000 + 8 * BT, 4);
+    assert_eq!(t.grp1(), 0, "two more: the driver's own poll finds them");
+    assert_eq!(waiting(t.rd(accif::RBRXCR)), 2);
+    assert_eq!(t.rd(accif::RBRXR), u32::from(b'i') << 8);
+    assert_eq!(t.rd(accif::RBRXR), u32::from(b'3') << 8);
+    assert_eq!(t.rd(accif::RBRXR), 0, "empty");
+    assert_eq!((t.acc.n_rx_bytes, t.acc.n_rx_reads, t.acc.n_wakes), (10, 0, 1));
+    assert_eq!(t.acc.tick_due(), u64::MAX);
+    // FSSR bit 0 clear: two bytes a word
+    t.wr(accif::FSCR, u32::from(accif::FS_RX8));
+    assert_eq!(t.acc.host_send(&[0x12, 0x34, 0x56]), 3);
+    t.tick_to(100_000);
+    t.bytes(100_000, 3);
+    assert_eq!(waiting(t.rd(accif::RBRXCR)), 1);
+    assert_eq!(t.rd(accif::RBRXR), 0x1234);
+}
+
+/// Sixteen bytes through RBTXR leave for the cable at the byte-time; the TX net fires once, as the last leaves.
+#[test]
+fn test_ring_tx() {
+    let mut t = setup();
+    ring_to_fuart(&mut t);
+    let sent = u32::from(accif::FS_TXEMPTY | accif::FS_TXNONE);
+    let msg = *b"\r\nNokia 6220\r\nOK";
+    t.f.cx.now = 1000;
+    for b in msg {
+        t.wr(accif::RBTXR, u32::from(b) << 8);
+    }
+    assert_eq!(t.rd(accif::RBTXCR), 0x00, "sixteen words in: the pointers meet");
+    t.wr(accif::RBTXR, 0x5500);
+    assert_eq!(t.acc.ir.n_tx_dropped, 1, "no room for a seventeenth");
+    assert_eq!(t.rd(accif::FSSR) & sent, 0);
+    assert_eq!(t.acc.tick_due(), 1000 + BT);
+    assert!(!t.acc.ir_tx_dreq());
+    let mut got = [0u8; 32];
+    t.tick_to(1000 + 15 * BT);
+    assert_eq!(t.acc.host_recv(&mut got), 15);
+    assert_eq!(got[..15], msg[..15]);
+    assert_eq!(t.rd(accif::RBTXCR), 0x0F);
+    assert_eq!(t.grp1(), 0);
+    t.tick_to(1000 + 16 * BT);
+    assert_eq!(t.acc.host_recv(&mut got), 1);
+    assert_eq!(got[0], msg[15]);
+    assert_eq!(t.grp1(), 0x0002);
+    assert_eq!(t.f.fab.raises(0x16), 1);
+    assert_eq!(t.rd(accif::FSSR) & sent, sent);
+    assert_eq!((t.acc.n_tx_bytes, t.acc.ir.n_tx_bytes), (16, 0));
+    assert_eq!(t.acc.ir_host_recv(&mut got), 0, "nothing on the air");
+    assert_eq!(t.acc.tick_due(), u64::MAX);
+}
+
+/// Fifteen unread words hold the line; one read lets the next byte in, and 10 ms without a read loses it.
+#[test]
+fn test_ring_overrun() {
+    let mut t = setup();
+    ring_to_fuart(&mut t);
+    let msg: Vec<u8> = (0x20..0x38).collect();
+    assert_eq!(t.acc.host_send(&msg), 24);
+    t.tick_to(5000);
+    t.bytes(5000, 40);
+    let last = 5000 + 15 * BT;
+    assert_eq!(waiting(t.rd(accif::RBRXCR)), 15);
+    assert_eq!((t.acc.host_pending(), t.acc.n_rx_overruns), (9, 0));
+    let stale = 26_000_000 / accif::RX_STALE_DIV;
+    assert_eq!(t.acc.tick_due(), last + stale);
+    assert_eq!(t.rd(accif::RBRXR), 0x2000);
+    t.tick_to(5000 + 41 * BT);
+    assert_eq!((waiting(t.rd(accif::RBRXCR)), t.acc.host_pending()), (15, 8));
+    t.ack_grp1();
+    let lost = 5000 + 41 * BT + stale;
+    t.tick_to(lost - 1);
+    assert_eq!((t.grp1(), t.acc.n_rx_overruns), (0, 0));
+    t.tick_to(lost);
+    assert_eq!((t.acc.host_pending(), t.acc.n_rx_overruns), (7, 1));
+    assert_eq!(t.grp1(), 0x0004, "the arrival is signalled again");
+    // the words the ring holds are the oldest, in order
+    for b in 0x21..0x30u32 {
+        assert_eq!(t.rd(accif::RBRXR), b << 8);
+    }
+    t.tick_to(lost + BT);
+    assert_eq!(t.rd(accif::RBRXR), 0x3100, "0x30 was lost");
+}
+
+/// The flushes empty the rings on the cable as they do for infrared.
+#[test]
+fn test_ring_flush() {
+    let mut t = setup();
+    ring_to_fuart(&mut t);
+    let sent = u32::from(accif::FS_TXEMPTY | accif::FS_TXNONE);
+    assert_eq!(t.acc.host_send(b"abc"), 3);
+    t.tick_to(5000);
+    t.bytes(5000, 3);
+    t.wr(accif::RBTXR, 0x4100);
+    t.wr(accif::RBTXR, 0x4200);
+    t.wr(accif::RBCSR, u32::from(accif::RB_RXFLUSH));
+    assert_eq!(waiting(t.rd(accif::RBRXCR)), 0);
+    assert_eq!(t.rd(accif::RBRXR), 0);
+    assert_eq!(waiting(t.rd(accif::RBTXCR)), 2, "the RX flush is the RX ring's");
+    t.ack_grp1();
+    t.wr(accif::RBCSR, u32::from(accif::RB_TXFLUSH));
+    assert_eq!(waiting(t.rd(accif::RBTXCR)), 0);
+    assert_eq!(t.rd(accif::FSSR) & sent, sent);
+    t.tick_to(5000 + 20 * BT);
+    let mut got = [0u8; 8];
+    assert_eq!((t.acc.host_recv(&mut got), t.grp1()), (0, 0));
+}
+
+/// Infrared is deaf and mute while the rings are the F-UART's. Routed to none, the cable is FRXR's again and what the
+/// driver had still to send is dropped; routed to 0, the rings are infrared's.
+#[test]
+fn test_ring_and_back() {
+    let mut t = setup();
+    let mut got = [0u8; 8];
+    ring_to_fuart(&mut t);
+    assert_eq!(t.acc.ir_host_send(t.f.cx.now, &[0xFF, 0xC0]), 2);
+    t.tick_to(1000 + 3 * IR_BT);
+    assert_eq!((t.acc.ir.n_rx_dropped, t.grp1()), (2, 0));
+
+    let now = t.f.cx.now;
+    t.wr(accif::RBTXR, 0x4100);
+    t.wr(accif::RBTXR, 0x4200);
+    t.tick_to(now + BT);
+    ring_to_none(&mut t);
+    assert_eq!(t.acc.ir.n_tx_dropped, 1);
+    let sent = u32::from(accif::FS_TXEMPTY | accif::FS_TXNONE);
+    assert_eq!(t.rd(accif::FSSR) & sent, sent);
+    assert_eq!(t.acc.host_send(&[0x1E]), 1);
+    let now = t.f.cx.now;
+    t.tick_to(now + IR_BT);
+    t.tick_to(now + IR_BT + BT);
+    assert_eq!(t.grp1(), 0x0005);
+    assert_eq!(t.rd(accif::FRXR), 0x1E00);
+    assert_eq!(t.acc.host_recv(&mut got), 1);
+    assert_eq!((got[0], t.acc.ir_host_recv(&mut got)), (0x41, 0));
+
+    // infrared's own opening
+    t.ack_grp1();
+    t.wr(accif::RBCCR, 0x0006);
+    t.wr(accif::RBCSR, 0x0000);
+    t.wr(accif::RBCSR, u32::from(accif::RB_TXFLUSH | accif::RB_RXFLUSH));
+    let now = t.f.cx.now;
+    assert_eq!(t.acc.ir_host_send(now, &[0x11, 0x22]), 2);
+    t.wr(accif::RBTXR, 0xFFC0);
+    t.tick_to(now + 2 * IR_BT);
+    assert_eq!(t.rd(accif::RBRXR), 0x1122);
+    assert_eq!(t.acc.ir_host_recv(&mut got), 2);
+    assert_eq!(got[..2], [0xFF, 0xC0]);
+    assert_eq!(t.acc.host_recv(&mut got), 0);
+}
+
+/// The rings on the cable saved half way, received words waiting and others on their way out, go on the same in a twin.
+#[test]
+fn test_ring_state_roundtrip() {
+    let mut t = setup();
+    ring_to_fuart(&mut t);
+    assert_eq!(t.acc.host_send(b"at*nokiafbus"), 12);
+    t.tick_to(5000);
+    t.bytes(5000, 5);
+    t.wr(accif::RBTXR, 0x4F00);
+    t.wr(accif::RBTXR, 0x4B00);
+    let mut twin = new_accif();
+    round_trip("upp.accif", &mut t.acc, &mut twin);
+    let t0 = t.f.cx.now;
+    assert_eq!(t.acc.tick_due(), twin.tick_due());
+    for k in 1..=7 {
+        t.acc.tick(&mut t.f.cx.fx, t0 + k * BT);
+        twin.tick(&mut t.f.cx.fx, t0 + k * BT);
+        t.f.cx.drain(&mut t.f.fab);
+        assert_eq!(t.acc, twin, "{k} bytes on");
+    }
+    let mut got = [0u8; 4];
+    assert_eq!(twin.host_recv(&mut got), 2);
+    assert_eq!(got[..2], *b"OK");
+    for b in b"at*nokiafbus" {
+        assert_eq!(t.f.rd16(&mut twin, accif::RBRXR), u32::from(*b) << 8);
+    }
+}

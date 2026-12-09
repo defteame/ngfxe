@@ -112,6 +112,12 @@ pub trait Host: Sync {
     fn cancelled(&self) -> bool {
         false
     }
+    /// The build's teller, where its long stages are told by the phone's own steps (the `tiku` family's first boot,
+    /// `crate::watch`): asked once, as such a build begins; its `false` stops the stage under way. None, by default.
+    #[cfg(feature = "tiku")]
+    fn teller(&self) -> Option<crate::watch::Teller> {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -136,12 +142,10 @@ mod tests {
             ]
         );
         for order in [
-            // the S40 lay, and the areas' lay
+            // the S40 lay, the areas' lay and the TIKU first boot
             &[Inputs, Extracting, Checked, FactorySet, FactorySet, DieChecked][..],
             // the image lay
             &[Inputs, Laid, FactorySet, FactorySet, DieChecked],
-            // the TIKU bring-up lay
-            &[Inputs, Laid, DieChecked],
         ] {
             let done: Vec<u32> = order.iter().map(|p| p.done()).collect();
             assert!(done.windows(2).all(|w| w[0] <= w[1]), "{order:?}: {done:?}");

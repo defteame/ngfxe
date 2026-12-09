@@ -344,6 +344,7 @@
   --region-ppm: oklch(0.62 0.13 155);
   --region-ucp: oklch(0.62 0.1 200);
   --region-pmm: oklch(0.72 0.15 65);
+  --region-sectors: oklch(0.66 0.17 35);
   --region-erased: oklch(0.88 0 0);
   --region-data: oklch(0.6 0 0);
   --catalog-picture: oklch(1 0 0);
@@ -486,6 +487,7 @@
   --region-ppm: oklch(0.68 0.13 155);
   --region-ucp: oklch(0.68 0.1 200);
   --region-pmm: oklch(0.76 0.15 65);
+  --region-sectors: oklch(0.7 0.16 35);
   --region-erased: oklch(0.31 0 0);
   --region-data: oklch(0.53 0 0);
   --catalog-picture: oklch(0.86 0 0);
@@ -629,6 +631,7 @@
     --region-ppm: oklch(0.68 0.13 155);
     --region-ucp: oklch(0.68 0.1 200);
     --region-pmm: oklch(0.76 0.15 65);
+    --region-sectors: oklch(0.7 0.16 35);
     --region-erased: oklch(0.31 0 0);
     --region-data: oklch(0.53 0 0);
     --catalog-picture: oklch(0.86 0 0);

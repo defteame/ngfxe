@@ -759,6 +759,7 @@ export const TOKENS = {
   "region-ppm": studio({ axis: "mode", kind: "colour", role: "data", doc: "the PPM's" }),
   "region-ucp": studio({ axis: "mode", kind: "colour", role: "data", doc: "the UCP's" }),
   "region-pmm": studio({ axis: "mode", kind: "colour", role: "data", doc: "the PMM's" }),
+  "region-sectors": studio({ axis: "mode", kind: "colour", role: "data", doc: "a sector store's" }),
   "region-erased": studio({ axis: "mode", kind: "colour", role: "data", doc: "erased flash" }),
   "region-data": studio({ axis: "mode", kind: "colour", role: "data", doc: "data" }),
 

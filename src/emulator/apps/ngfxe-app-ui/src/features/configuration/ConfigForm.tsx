@@ -83,6 +83,7 @@ import {
   internetWords,
 } from "../../model/options/internet";
 import { ACCESS_ALLOW, ACCESS_DENY, CAMERA_CHOICES, MIC_CHOICES } from "../../model/options/mediaLive";
+import { browserBlocks } from "../../model/options/links";
 import { CODECS, codecValue } from "../../model/options/options";
 import { pinField, pinIn } from "../../model/options/plugs";
 import { SOUNDS_KEPT_CHOICES, soundsOn } from "../../model/options/soundsKept";
@@ -131,6 +132,7 @@ import { InternetWay } from "./InternetWay";
 import { hasCaption, KindCaption } from "./KindCaption";
 import { type ConfigMode } from "./kinds";
 import { OptionsProblem } from "./OptionsProblem";
+import { LinkControl } from "./PcTools";
 import { PopPortChoice } from "./PopPortChoice";
 import { TurnControl } from "./TurnControl";
 import { useSummaryHost } from "./useSummaryHost";
@@ -578,9 +580,11 @@ export function ConfigForm({
   const coverShell = face?.connectors.find((c) => c.kind === "functional-cover")?.options[0] ?? null;
   // the Pop-Port, with what it takes (the build's table): one choice (`./PopPortChoice.tsx`)
   const popPort = face?.connectors.find((c) => c.kind === "pop-port") ?? null;
-  // the PC tools' links: the desktop listens itself; a hosted site's are off, the core says why
+  // the PC tools' links: the desktop listens itself; a site that has none says why, and so does a browser that blocks
+  // them
   const linksDirect = useApp((s) => hostCan(s, "tcp_links"));
-  const linksOff = useApp((s) => s.info?.unavailable.find((u) => u.capability === "host_links")?.reason ?? null);
+  const linksNone = useApp((s) => s.info?.unavailable.find((u) => u.capability === "host_links")?.reason ?? null);
+  const linksOff = linksNone ?? (linksDirect ? null : browserBlocks(navigator.vendor, window.location.protocol));
   const links = o.fbus_tcp !== "" || o.ir_tcp !== "";
   const now = running && status && face ? status : null;
 
@@ -1565,57 +1569,48 @@ export function ConfigForm({
         </div>
       </Group>
 
-      {/* the FBUS cable and infrared (IrDA) a PC tool reaches over `ngfxe bridge`, or on this computer's TCP port where
-          the host listens itself (`tcp_links`); their traffic logged as frames. What the section is for at its top */}
+      {/* the cable and infrared a PC tool reaches on this computer's TCP ports: the desktop app listens itself, a page
+          goes through `ngfxe bridge` (`./PcTools.tsx`). What the section is for at its top, then why there are none here */}
       <Group id="pc" note={PC_TOOLS_NOTE}>
-        <Row id="fbus_tcp" label="FBUS cable" htmlFor={f("fbus")} waiting={w("fbus_tcp")}>
+        {linksOff === null ? null : (
+          <p className="text-note text-pretty text-warning" data-links-off="">
+            {linksOff}
+          </p>
+        )}
+        <Row id="fbus_tcp" label="FBUS cable" labelId={f("fbus-l")} waiting={w("fbus_tcp")}>
           {(row) => (
-            <Input
-              id={f("fbus")}
-              mono
-              name="fbus_tcp"
-              placeholder="off"
-              disabled={linksOff !== null}
-              aria-describedby={[row.describedBy, f("links-note")].filter((x) => x !== undefined).join(" ")}
+            <LinkControl
+              link="fbus"
+              label="FBUS cable"
               value={o.fbus_tcp}
-              onChange={(e) => {
-                set({ fbus_tcp: e.target.value.trim() });
+              onChange={(fbus_tcp) => {
+                set({ fbus_tcp });
               }}
+              view={now?.links.fbus ?? null}
+              direct={linksDirect}
+              blocked={linksOff !== null}
+              row={row}
             />
           )}
         </Row>
-        <Row id="ir_tcp" label="Infrared (IrDA)" htmlFor={f("ir")} waiting={w("ir_tcp")}>
-          {(row) => (
-            <>
-              <Input
-                id={f("ir")}
-                mono
-                name="ir_tcp"
-                placeholder="off"
-                disabled={linksOff !== null}
-                aria-describedby={[row.describedBy, f("links-note")].filter((x) => x !== undefined).join(" ")}
+        {now?.links.ir.state.is === "missing" ? null : (
+          <Row id="ir_tcp" label="Infrared (IrDA)" labelId={f("ir-l")} waiting={w("ir_tcp")}>
+            {(row) => (
+              <LinkControl
+                link="ir"
+                label="Infrared (IrDA)"
                 value={o.ir_tcp}
-                onChange={(e) => {
-                  set({ ir_tcp: e.target.value.trim() });
+                onChange={(ir_tcp) => {
+                  set({ ir_tcp });
                 }}
+                view={now?.links.ir ?? null}
+                direct={linksDirect}
+                blocked={linksOff !== null}
+                row={row}
               />
-              <p
-                id={f("links-note")}
-                className="text-note text-muted-foreground"
-                data-links-off={linksOff === null ? undefined : ""}
-              >
-                {linksOff ??
-                  (linksDirect ? (
-                    "TCP port or ADDR:PORT on this computer."
-                  ) : (
-                    <>
-                      Through <span className="font-mono">ngfxe bridge</span>: a TCP port or ADDR:PORT.
-                    </>
-                  ))}
-              </p>
-            </>
-          )}
-        </Row>
+            )}
+          </Row>
+        )}
         <Row id="link_log" label="Traffic" labelId={f("log-l")} waiting={w("link_log")}>
           {(row) => (
             <CheckRow
@@ -1624,7 +1619,7 @@ export function ConfigForm({
               checked={o.link_log}
               disabled={!links}
               aria-describedby={row.describedBy}
-              note={links ? undefined : "Set a link above first"}
+              note={links ? "What a PC tool and the phone say, in Logs" : "Turn a link on first"}
               noteData={links ? undefined : { "data-reason": "link_log" }}
               onCheckedChange={(on) => {
                 set({ link_log: on === true });

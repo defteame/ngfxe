@@ -3,11 +3,12 @@
 // pre-built image's download, and a cancelled request (an `AbortError`).
 
 import type { ImageEvent } from "./api.ts";
-import type { PhoneState } from "./generated/protocol.ts";
+import type { PersonalData, PhoneState } from "./generated/protocol.ts";
 
 /** A failed phone state in words (`PhoneState::failed`); null for any other state. */
 export function failure(s: PhoneState): string | null {
-  if (typeof s === "string") {
+  // a phone the firmware reset by itself starts again
+  if (typeof s === "string" || "reset" in s) {
     return null;
   }
   if ("refused" in s) {
@@ -27,6 +28,11 @@ export function abortError(message: string): Error {
   const e = new Error(message);
   e.name = "AbortError";
   return e;
+}
+
+/** Personal data of which nothing was read yet. */
+export function noPersonal(): PersonalData {
+  return { found: { contacts: null, messages: null, calendar: null, calls: null }, lost: 0 };
 }
 
 /** A download's end as `fetchImage` resolves it: the library row's key, or the error it rejects with. */

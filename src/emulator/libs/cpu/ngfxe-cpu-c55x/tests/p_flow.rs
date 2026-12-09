@@ -9,8 +9,8 @@
 mod support;
 
 use ngfxe_cpu_c55x::{
-    BareBus, BusFault, C55xBus, Config, CoreFacts, Lead3, MmapHigh, MmrPages, Mode, Regs, St2High, StackMode,
-    StatusLayout, Step, Stop, Trip, VectorReturn, VectorSlot, status,
+    BareBus, BusFault, C55xBus, CircularZero, Config, CoreFacts, Lead3, MmapHigh, MmrPages, Mode, Regs, St2High,
+    StackMode, StatusLayout, Step, Stop, Trip, VectorReturn, VectorSlot, status,
 };
 use ngfxe_emu_core::Origin;
 use ngfxe_isa_c55x::table::Qual;
@@ -678,7 +678,7 @@ fn vector_0_selects_the_stacks_and_the_lead3_reads_10_as_its_dual_stack() {
 }
 
 /// The core facts the test buses state, by index: each differs from [`CoreFacts::REFERENCE`] in one fact.
-const STATED: [CoreFacts; 5] = [
+const STATED: [CoreFacts; 6] = [
     CoreFacts {
         vector_return: VectorReturn::Fast,
         ..CoreFacts::REFERENCE
@@ -697,6 +697,10 @@ const STATED: [CoreFacts; 5] = [
     },
     CoreFacts {
         mmr_pages: MmrPages::Below(0x60),
+        ..CoreFacts::REFERENCE
+    },
+    CoreFacts {
+        circular_zero: CircularZero::Linear,
         ..CoreFacts::REFERENCE
     },
 ];

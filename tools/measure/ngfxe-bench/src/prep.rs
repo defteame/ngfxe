@@ -23,6 +23,7 @@ use std::process::{Command, Stdio};
 
 use ngfxe_trial_builds::held::{self, Held};
 
+use crate::class_file::{Classes, Fixed};
 use crate::machine;
 
 /// What makes the held states, as their cache key spells it: the command and the machine's behaviour
@@ -32,6 +33,18 @@ pub(crate) fn maker() -> String {
     held::maker(ngfxe_emu_session::MACHINE_BEHAVIOUR)
 }
 
+/// The behaviour of the machine a die runs on: the TIKU node's for a TIKU die (`ngfxe_emu_session::behaviour`, the
+/// number its replay log names), else the machine's of record (`MACHINE_BEHAVIOUR`), so every UPP state keeps its key.
+#[must_use]
+fn behaviour_of(die: &[u8]) -> u32 {
+    if ngfxe_emu_session::open::tiku::reads_as(die)
+        && let Some(b) = ngfxe_emu_session::behaviour(ngfxe_desc::SocKind::Tiku)
+    {
+        return b;
+    }
+    ngfxe_emu_session::MACHINE_BEHAVIOUR
+}
+
 /// `ngfxe run --no-landmarks` as a process of the program `--ngfxe` names, keyed by this machine's
 /// behaviour.
 struct Program<'a> {
@@ -39,6 +52,8 @@ struct Program<'a> {
     exe: Option<&'a Path>,
     /// The replay log of the run whose snapshot is kept ([`log_of`]), which [`held::Maker::check`] reads.
     log: Option<PathBuf>,
+    /// The behaviour of the machine the die runs on ([`behaviour_of`]).
+    behaviour: u32,
 }
 
 /// The replay log the run of `args` writes: the one that writes the snapshot kept (`--snapshot-out` without
@@ -76,7 +91,7 @@ fn logged(log: Option<&Path>, wanted: u32, exe: &str) -> Result<(), String> {
 
 impl held::Maker for Program<'_> {
     fn behaviour(&self) -> u32 {
-        ngfxe_emu_session::MACHINE_BEHAVIOUR
+        self.behaviour
     }
 
     /// The run the program makes, the one that writes the snapshot kept writing its replay log too ([`log_of`]).
@@ -144,7 +159,144 @@ pub(crate) fn held_snapshot(
     ngfxe: Option<&Path>,
     log: impl FnMut(&str),
 ) -> Result<PathBuf, String> {
-    held::snapshot(h, die, cache, scene, &mut Program { exe: ngfxe, log: None }, log)
+    let bytes = std::fs::read(die).map_err(|e| format!("{}: {e}", die.display()))?;
+    let mut p = Program {
+        exe: ngfxe,
+        log: None,
+        behaviour: behaviour_of(&bytes),
+    };
+    held::snapshot(h, die, cache, scene, &mut p, log)
+}
+
+/// The text a [`Fixed`] state is keyed by in place of a script (`held::key`'s last part): its step and its presses.
+fn fixed_text(f: &Fixed) -> String {
+    format!("fixed: step {}, keys {}", f.step, f.keys)
+}
+
+/// The fixed held state `f`'s snapshot on `die` (no scenario: a family whose run takes no scripted user yet), made by
+/// the program `ngfxe` names unless the cache has it, keyed as a scripted state is (`held::key`, its step and presses
+/// in place of the script): `ngfxe run --no-landmarks` from power-on with its options and presses to its step, writing
+/// the snapshot and its replay log, twice, the two snapshots equal section for section (the run is deterministic);
+/// then [`Program`]'s check (the log's machine behaviour, the restore in this bench's machine). The presses are kept
+/// beside it, as a scripted state's are, for a base's own.
+///
+/// # Errors
+///
+/// No program where the cache lacks the state, a run failed, the two snapshots differ, the check refused it.
+pub(crate) fn fixed_snapshot(
+    f: &Fixed,
+    die: &Path,
+    cache: &Path,
+    ngfxe: Option<&Path>,
+    mut log: impl FnMut(&str),
+) -> Result<PathBuf, String> {
+    use held::Maker as _;
+    let bytes = std::fs::read(die).map_err(|e| format!("{}: {e}", die.display()))?;
+    let mut p = Program {
+        exe: ngfxe,
+        log: None,
+        behaviour: behaviour_of(&bytes),
+    };
+    let key = held::key(p.behaviour(), &bytes, &f.args, &f.prep, &fixed_text(f));
+    let snap = cache.join(format!("held-{}-{key:016x}.snap", f.name));
+    if snap.is_file() && held::presses(&snap).is_some() {
+        return Ok(snap);
+    }
+    let dir = cache.join(format!("work-{}-{key:016x}-{}", f.name, std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let at = |name: &str| dir.join(name).display().to_string();
+    let run = |extra: &[String]| {
+        let mut a = vec![String::from("--flash"), die.display().to_string()];
+        a.extend(f.args.iter().chain(&f.prep).cloned());
+        if !f.keys.is_empty() {
+            a.extend([String::from("--keys"), f.keys.clone()]);
+        }
+        a.extend([String::from("--steps"), f.step.to_string()]);
+        a.extend(extra.iter().cloned());
+        a.push(String::from("--quiet"));
+        a
+    };
+    log(&format!(
+        "held {}: {} from power-on to step {}, to a snapshot ...",
+        f.name, f.build, f.step
+    ));
+    let _ = p.run(&run(&[String::from("--snapshot-out"), at("held.snap")]))?;
+    log(&format!("held {}: the same run again ...", f.name));
+    // its replay log names the same machine behaviour as the first's
+    let _ = p.run(&run(&[String::from("--snapshot-out"), at("again.snap")]))?;
+    let first = std::fs::read(dir.join("held.snap")).map_err(|e| format!("held {}: {e}", f.name))?;
+    let second = std::fs::read(dir.join("again.snap"))
+        .map_err(|e| format!("held {}: the second run's snapshot: {e}", f.name))?;
+    if let Some(d) = held::differ(&first, &second)? {
+        return Err(format!(
+            "held {}: two runs to step {} differ: {d} (the machine is not deterministic)",
+            f.name, f.step
+        ));
+    }
+    let h = Held {
+        name: f.name.clone(),
+        build: f.build.clone(),
+        args: f.args.clone(),
+        prep: f.prep.clone(),
+        script: String::new(),
+    };
+    p.check(&h, &bytes, &f.args, &first)
+        .map_err(|e| format!("held {}: not kept: {e}", f.name))?;
+    if let Err(e) = std::fs::rename(dir.join("held.snap"), &snap)
+        && !snap.is_file()
+    {
+        return Err(format!("{}: {e}", snap.display()));
+    }
+    let kept = snap.with_extension("presses");
+    std::fs::write(&kept, format!("step {}\nkeys {}\n", f.step, f.keys))
+        .map_err(|e| format!("{}: {e}", kept.display()))?;
+    let _ = std::fs::remove_dir_all(&dir);
+    log(&format!("held {}: {}", f.name, snap.display()));
+    Ok(snap)
+}
+
+/// Where a class held at state `name` of `all` starts: the state's snapshot on `die` (made unless the cache has it:
+/// [`held_snapshot`], [`fixed_snapshot`]), the options every run from it takes, and the options it was made with (for a
+/// base's own snapshot).
+pub(crate) struct Start {
+    /// The snapshot.
+    pub(crate) snap: PathBuf,
+    /// The state's options, `{scene}` spelled.
+    pub(crate) args: Vec<String>,
+    /// Its options and its preparation's, as its maker ran them.
+    pub(crate) made_with: Vec<String>,
+}
+
+/// The start of a class held at state `name` ([`Start`]).
+///
+/// # Errors
+///
+/// As [`held_snapshot`] and [`fixed_snapshot`]; a state the file lacks.
+pub(crate) fn start(
+    all: &Classes,
+    name: &str,
+    die: &Path,
+    cache: &Path,
+    scene: &Path,
+    ngfxe: Option<&Path>,
+    log: impl FnMut(&str),
+) -> Result<Start, String> {
+    if let Some(f) = all.fixed.get(name) {
+        let snap = fixed_snapshot(f, die, cache, ngfxe, log)?;
+        return Ok(Start {
+            snap,
+            args: f.args.clone(),
+            made_with: f.args.clone(),
+        });
+    }
+    let state = all.held.get(name).ok_or_else(|| format!("no held state {name}"))?;
+    let snap = held_snapshot(state, die, cache, scene, ngfxe, log)?;
+    Ok(Start {
+        snap,
+        args: held::expand(&state.args, scene),
+        made_with: [held::expand(&state.args, scene), held::expand(&state.prep, scene)].concat(),
+    })
 }
 
 /// The run that makes a base commit's own snapshot of a held state: the bench's `run` of `build` from power-on with
@@ -343,6 +495,7 @@ mod tests {
         let mut p = Program {
             exe: Some(Path::new("ngfxe")),
             log: Some(log.clone()),
+            behaviour: MACHINE_BEHAVIOUR,
         };
         write(Some(MACHINE_BEHAVIOUR + 1));
         let e = p.check(&h, b"die", &[], b"snapshot").unwrap_err();

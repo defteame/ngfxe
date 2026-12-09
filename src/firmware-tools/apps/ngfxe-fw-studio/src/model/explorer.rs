@@ -10,8 +10,8 @@
 //! gets its regions as child rows from the engine's `Die` answer; a region is shown and exported as its range of the
 //! node.
 //!
-//! Privacy: the engine masks unit-data bytes unless a request reveals the node. A reveal is per node, set by the user
-//! after a confirmation, kept in memory only ([`Explorer::set_reveal`]) and cleared when the root closes.
+//! Privacy: a phone's files are listed and shown like any other; a line of the log, a notice and a job name none of them
+//! (`phone`).
 //!
 //! This file holds [`Explorer`], its rows, requests and jobs; each submodule adds an `impl Explorer`:
 //!
@@ -19,20 +19,25 @@
 //! |---|---|
 //! | `reads` | what the UI reads, the finished exports taken and saved, a line said |
 //! | `requests` | the requests, sent by path and remembered by id |
-//! | `actions` | what the user does: select, toggle, a row clicked, the reveal, an export, the jobs |
+//! | `actions` | what the user does: select, toggle, a row clicked, an export, the jobs |
+//! | `phone` | a phone's flash image: its files and records, a file's bytes, the files saved |
 //! | `answers` | what came back: the clock, the poll, the diagnostics, the answer per request kind |
 //! | `tree` | the tree: the rows flattened, each row's view, the roots settled, the state as JSON |
 
 mod actions;
 mod answers;
+mod phone;
 mod reads;
 mod requests;
 mod tree;
+
+pub use phone::is_record;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use ngfxe_fw_proto::die::DieReport;
+use ngfxe_fw_proto::phone::{DCT4_NOR, PhoneCompare, PhoneFiles, PhoneRecords};
 use ngfxe_fw_proto::studio::{Badge, JobState, Row, RowKind, Tone};
 use ngfxe_fw_proto::{
     Answer, Body, Capabilities, DiagnosticDto, ErrorDoc, Event, IdentifyRecord, Listing, NodeRecord, Page, ReqId,
@@ -43,7 +48,7 @@ use serde_json::json;
 use crate::backend::{Backend, BackendMsg, Notice};
 use crate::model::hexpages::{HexModel, HexTarget, PageData};
 use crate::model::log::LogTail;
-use crate::model::paths::{DeepLink, ancestors, human};
+use crate::model::paths::{DeepLink, ancestors, human, last_segment};
 
 /// `Info` requests for the rows in view, at most this many at a time.
 pub const INFO_IN_FLIGHT: usize = 8;
@@ -106,6 +111,10 @@ pub struct NodeState {
     pub identify: Fetch<Box<IdentifyRecord>>,
     /// Its die map, when it is a DCT-4 image or die.
     pub die: Fetch<Box<DieReport>>,
+    /// Its files, when it is a phone's flash image.
+    pub files: Fetch<Box<PhoneFiles>>,
+    /// Its records, when it is one.
+    pub records: Fetch<Box<PhoneRecords>>,
     /// Diagnostics its requests' work emitted about it.
     pub diagnostics: Vec<DiagnosticDto>,
 }
@@ -115,7 +124,7 @@ impl NodeState {
     fn placeholder(path: &str) -> NodeState {
         NodeState::new(NodeRecord {
             path: path.to_owned(),
-            name: crate::model::paths::last_segment(path).to_owned(),
+            name: last_segment(path).to_owned(),
             kind: ngfxe_fw_proto::NodeKindDto::Entry,
             size: None,
             privacy: ngfxe_fw_proto::PrivacyDto::Private,
@@ -133,6 +142,8 @@ impl NodeState {
             children: Fetch::NotAsked,
             identify: Fetch::NotAsked,
             die: Fetch::NotAsked,
+            files: Fetch::NotAsked,
+            records: Fetch::NotAsked,
             diagnostics: Vec::new(),
         }
     }
@@ -165,19 +176,18 @@ impl NodeState {
         graph || listed || die
     }
 
-    /// Whether it might be a DCT-4 image or die: bytes the registry does not recognise (a flat image), or identify
-    /// found MCU facts.
+    /// Whether it might be a DCT-4 image or die: a phone's flash image, bytes the registry does not recognise (a flat MCU
+    /// image), or identify found MCU facts.
     #[must_use]
     pub fn may_be_die(&self) -> bool {
         if self.identify.done().is_some_and(|i| i.mcu.is_some()) {
             return true;
         }
         self.record.size.is_some_and(|s| s >= 0x1_0000)
-            && self
-                .record
-                .info
-                .as_ref()
-                .is_some_and(|i| i.format.is_none() && i.children.is_none_or(|n| n == 0))
+            && self.record.info.as_ref().is_some_and(|i| match &i.format {
+                Some(f) => f.id == DCT4_NOR,
+                None => i.children.is_none_or(|n| n == 0),
+            })
     }
 }
 
@@ -233,6 +243,8 @@ pub struct Job {
     pub id: ReqId,
     /// What it exports (the job's label).
     pub label: String,
+    /// What its line calls the file, for one of a phone's: never its name.
+    pub file: Option<String>,
     /// Where it goes.
     pub dest: Dest,
     /// Bytes done and in total.
@@ -259,12 +271,14 @@ pub struct Finished {
     pub dest: Dest,
     /// The engine's suggested file name.
     pub name: String,
+    /// What a line about it calls it: the name, or for a phone's file what stands for it.
+    pub called: String,
+    /// The time the phone gave it, for a phone's file (`2004-12-07T18:03:00`).
+    pub time: Option<String>,
     /// The bytes.
     pub bytes: Vec<u8>,
     /// Their SHA-256.
     pub sha256: String,
-    /// Ranges masked in them.
-    pub masked: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -274,6 +288,11 @@ enum Pending {
     Children(String),
     Identify(String),
     Die(String),
+    Files(String),
+    Records(String),
+    Preview(String),
+    Structure,
+    Compare,
     Read(u64),
     Export,
     Close(String),
@@ -310,7 +329,11 @@ pub struct Explorer {
     /// Diagnostics received in all (those dropped from the front included).
     pub diagnostics_total: u64,
     caps: Option<Arc<Capabilities>>,
-    reveal: BTreeSet<String>,
+    previews: Vec<(String, Result<Vec<u8>, String>)>,
+    structure: Option<phone::Structured>,
+    compared: Option<phone::Compared>,
+    /// How often an image's files or records changed: the page is sent them again when it differs.
+    pub phone_changes: u64,
     deep: Vec<DeepLink>,
     measuring: BTreeMap<String, f64>,
     /// Open → tree shown, per root opened.
@@ -355,7 +378,10 @@ impl Explorer {
             diagnostics: VecDeque::new(),
             diagnostics_total: 0,
             caps: None,
-            reveal: BTreeSet::new(),
+            previews: Vec::new(),
+            structure: None,
+            compared: None,
+            phone_changes: 0,
             deep: Vec::new(),
             measuring: BTreeMap::new(),
             timings: Vec::new(),

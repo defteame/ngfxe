@@ -8,6 +8,9 @@ use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState, hold_ms};
 use ngfxe_app_model::content::{QueueCmd, Via};
 use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::options::{PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
+use ngfxe_app_model::personal::{
+    NoSim, PersonalData, PersonalFound, PersonalList, PersonalRow, PersonalState, PersonalView,
+};
 use ngfxe_app_model::settings::SettingsKind;
 
 use super::*;
@@ -44,8 +47,12 @@ fn page_json(c: &Command) -> serde_json::Value {
         Command::Import { purpose, paths } => json!({"type": "import", "purpose": purpose, "paths": paths}),
         Command::Remove { key } => json!({"type": "remove", "key": key}),
         Command::Reset { key } => json!({"type": "reset", "key": key}),
-        Command::Export { key } => json!({"type": "export", "key": key}),
-        Command::ExportImage { key, name } => json!({"type": "export_image", "key": key, "name": name}),
+        Command::Export { key, without_history } => {
+            json!({"type": "export", "key": key, "without_history": without_history})
+        }
+        Command::ExportImage { key, name, snapshot } => {
+            json!({"type": "export_image", "key": key, "name": name, "snapshot": snapshot})
+        }
         Command::Open {
             key,
             options,
@@ -131,10 +138,11 @@ fn page_json(c: &Command) -> serde_json::Value {
         } => json!({"type": "catalog", "server": server, "enabled": enabled, "banner": banner, "change": change}),
         Command::FetchImage { id, replace } => json!({"type": "fetch_image", "id": id, "replace": replace}),
         Command::CancelImage { id } => json!({"type": "cancel_image", "id": id}),
-        Command::Install { names } => json!({"type": "install", "names": names}),
+        Command::Install { names, folder } => json!({"type": "install", "names": names, "folder": folder}),
         Command::Content { cmd } => json!({"type": "content", "cmd": cmd}),
-        Command::Pick { what } => json!({"type": "pick", "what": what}),
+        Command::Pick { what, folder } => json!({"type": "pick", "what": what, "folder": folder}),
         Command::Drop { paths } => json!({"type": "drop", "paths": paths}),
+        Command::DropInto { folder } => json!({"type": "drop_into", "folder": folder}),
         Command::OpenFolder { key } => json!({"type": "open_folder", "key": key}),
         Command::Devices => json!({"type": "devices"}),
         Command::Storage => json!({"type": "storage"}),
@@ -167,6 +175,29 @@ fn page_json(c: &Command) -> serde_json::Value {
         Command::CancelBuild { build } => json!({"type": "cancel_build", "build": build}),
         Command::CloseWindow => json!({"type": "close_window"}),
         Command::HoldClose { hold } => json!({"type": "hold_close", "hold": hold}),
+        Command::OpenFiles { key } => json!({"type": "open_files", "key": key}),
+        Command::RefreshFiles { key } => json!({"type": "refresh_files", "key": key}),
+        Command::CloseFiles { key } => json!({"type": "close_files", "key": key}),
+        Command::FileBytes { key, id, max, picture } => {
+            json!({"type": "file_bytes", "key": key, "id": id, "max": max, "picture": picture})
+        }
+        Command::SaveFiles { key, ids, personal } => {
+            json!({"type": "save_files", "key": key, "ids": ids, "personal": personal})
+        }
+        Command::ExportFiles {
+            key,
+            groups,
+            prebuilt,
+            zip,
+            personal,
+        } => json!({
+            "type": "export_files", "key": key, "groups": groups, "prebuilt": prebuilt, "zip": zip, "personal": personal,
+        }),
+        Command::ReadPersonal { lists } => json!({"type": "read_personal", "lists": lists}),
+        Command::StopPersonal => json!({"type": "stop_personal"}),
+        Command::DeleteFiles { files } => json!({"type": "delete_files", "files": files}),
+        Command::StopDelete => json!({"type": "stop_delete"}),
+        Command::CancelFiles { key } => json!({"type": "cancel_files", "key": key}),
     }
 }
 
@@ -333,6 +364,11 @@ fn every_phone_command() -> Vec<PhoneCommand> {
         PhoneCommand::RunFor { ms: 200 },
         PhoneCommand::RunFor { ms: 0 },
         PhoneCommand::FullSpeed { on: true },
+        PhoneCommand::Links {
+            fbus: "6000".into(),
+            ir: String::new(),
+            log: true,
+        },
         PhoneCommand::SaveSnapshot { name: None },
         PhoneCommand::SaveSnapshot {
             name: Some("Before the \"call\"".into()),
@@ -377,6 +413,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::Resume
             | PhoneCommand::RunFor { .. }
             | PhoneCommand::FullSpeed { .. }
+            | PhoneCommand::Links { .. }
             | PhoneCommand::SaveSnapshot { .. }
             | PhoneCommand::LoadSnapshot { .. }
             | PhoneCommand::Screenshot { .. }
@@ -388,6 +425,140 @@ fn every_phone_command() -> Vec<PhoneCommand> {
         }
     }
     all
+}
+
+/// The commands of a phone's own files, with what each may leave out.
+fn every_files_command() -> Vec<Command> {
+    let key = || "phone:p1".to_owned();
+    vec![
+        Command::OpenFiles { key: key() },
+        Command::OpenFiles { key: String::new() },
+        Command::RefreshFiles { key: key() },
+        Command::CloseFiles { key: key() },
+        Command::FileBytes {
+            key: key(),
+            id: "a".into(),
+            max: None,
+            picture: true,
+        },
+        Command::FileBytes {
+            key: key(),
+            id: "a".into(),
+            max: Some(4096),
+            picture: false,
+        },
+        Command::SaveFiles {
+            key: key(),
+            ids: vec!["a".into(), "b".into()],
+            personal: None,
+        },
+        Command::SaveFiles {
+            key: key(),
+            ids: vec![],
+            personal: Some(Box::default()),
+        },
+        Command::ExportFiles {
+            key: key(),
+            groups: vec![
+                FileGroup::Photos,
+                FileGroup::Pictures,
+                FileGroup::Sounds,
+                FileGroup::Music,
+                FileGroup::Apps,
+                FileGroup::Themes,
+                FileGroup::Messages,
+                FileGroup::Other,
+            ],
+            prebuilt: true,
+            zip: false,
+            personal: None,
+        },
+        Command::ExportFiles {
+            key: String::new(),
+            groups: Vec::new(),
+            prebuilt: false,
+            zip: true,
+            personal: Some(Box::new(personal())),
+        },
+        Command::ReadPersonal {
+            lists: PersonalList::ALL.to_vec(),
+        },
+        Command::StopPersonal,
+        Command::DeleteFiles {
+            files: vec![held(), FileHeld { id: None, ..held() }, app_held()],
+        },
+        Command::StopDelete,
+        Command::CancelFiles { key: key() },
+    ]
+}
+
+/// A file of the phone's as a delete names it.
+fn held() -> FileHeld {
+    FileHeld {
+        id: Some(0x0001_006C),
+        folder: vec!["Gallery".into(), "Images".into()],
+        name: "Image001.jpg".into(),
+        store_type: Some(0x20001),
+        size: Some(0),
+        time: ngfxe_media::personal::When::new(2026, 12, 7, 10, 30, 0),
+        crc: Some(0xBEEF),
+        app: None,
+    }
+}
+
+/// A Java app of the phone's as a delete names it.
+fn app_held() -> FileHeld {
+    FileHeld {
+        id: Some(0x0001_0050),
+        folder: vec!["java".into(), "games".into()],
+        name: "Chess".into(),
+        store_type: None,
+        size: None,
+        time: None,
+        crc: None,
+        app: Some(AppHeld {
+            name: "Chess".into(),
+            files: vec![held()],
+        }),
+    }
+}
+
+/// A folder of the phone's as an install names it.
+fn folder() -> FolderHeld {
+    FolderHeld {
+        id: None,
+        path: vec!["predefgallery".into(), "predefphotos".into()],
+        words: "Gallery › Images".into(),
+    }
+}
+
+/// A phone's personal data of invented people.
+fn personal() -> PersonalData {
+    use ngfxe_media::personal::{Bitmap, Contact, Keeper, Personal, TextMessage, When};
+    PersonalData {
+        found: Personal {
+            contacts: Some(vec![Contact {
+                keeper: Keeper::Sim,
+                location: 3,
+                name: "Ada Example".into(),
+                picture: vec![0x47, 0x49, 0x46],
+                ..Contact::default()
+            }]),
+            messages: Some(vec![TextMessage {
+                text: "Ready?".into(),
+                time: When::new(2026, 12, 7, 10, 30, 0),
+                picture: Some(Bitmap {
+                    width: 8,
+                    height: 2,
+                    rows: vec![0xF0, 0x0F],
+                }),
+                ..TextMessage::default()
+            }]),
+            ..Personal::default()
+        },
+        no_sim: Some(NoSim::Pin),
+        lost: 1,
+    }
 }
 
 /// Every command, one of each variant (and every phone command, every name of the enums in them).
@@ -473,10 +644,23 @@ fn every_command() -> Vec<Command> {
         Command::Refresh,
         Command::Remove { key: "k".into() },
         Command::Reset { key: "k".into() },
-        Command::Export { key: String::new() },
+        Command::Export {
+            key: String::new(),
+            without_history: false,
+        },
+        Command::Export {
+            key: String::new(),
+            without_history: true,
+        },
         Command::ExportImage {
             key: "images/x.nor".into(),
             name: "XX-1 V 04.08.nor".into(),
+            snapshot: None,
+        },
+        Command::ExportImage {
+            key: "phone:p".into(),
+            name: "p a.nor".into(),
+            snapshot: Some("phones/p/snapshots/a.snap".into()),
         },
         Command::Open {
             key: "images/x.nor".into(),
@@ -716,8 +900,12 @@ fn every_command() -> Vec<Command> {
         },
         Command::Install {
             names: vec!["Game.jad".into(), "Game.jar".into()],
+            folder: None,
         },
-        Command::Install { names: Vec::new() },
+        Command::Install {
+            names: Vec::new(),
+            folder: Some(folder()),
+        },
         Command::Content {
             cmd: QueueCmd::Prefer {
                 via: Some(Via::Infrared),
@@ -740,6 +928,7 @@ fn every_command() -> Vec<Command> {
             paths: vec![r"C:\Users\a b\x.nor".into(), "/home/a/skin-folder".into()],
         },
         Command::Drop { paths: Vec::new() },
+        Command::DropInto { folder: None },
         Command::OpenFolder { key: String::new() },
         Command::OpenFolder {
             key: "phone:ab12-0100-x".into(),
@@ -817,6 +1006,8 @@ fn every_command() -> Vec<Command> {
         Command::HoldClose { hold: true },
         Command::HoldClose { hold: false },
     ]);
+    // a phone's own files
+    all.extend(every_files_command());
     // the camera's card (beside the array: its frame is the stack's bound)
     all.push(Command::CameraCard {
         lines: vec!["CAMERA".into(), "WAITING FOR".into(), "PERMISSION".into()],
@@ -832,7 +1023,11 @@ fn every_command() -> Vec<Command> {
     });
     all.push(Command::WatchUses { on: true });
     all.push(Command::PreviewCamera { on: false });
-    all.extend(read::PICKS.iter().map(|&(_, what)| Command::Pick { what }));
+    all.push(Command::DropInto { folder: Some(folder()) });
+    all.extend(read::PICKS.iter().map(|&(_, what)| Command::Pick {
+        what,
+        folder: (what == PickFor::Content).then(folder),
+    }));
     all.extend(every_phone_command().into_iter().map(Command::Phone));
     // (the host's pre-built image settings: an array of their own, under the same threshold)
     all.extend([
@@ -900,6 +1095,7 @@ fn every_command() -> Vec<Command> {
             | Command::Content { .. }
             | Command::Pick { .. }
             | Command::Drop { .. }
+            | Command::DropInto { .. }
             | Command::OpenFolder { .. }
             | Command::Devices
             | Command::Storage
@@ -920,7 +1116,18 @@ fn every_command() -> Vec<Command> {
             | Command::FirmwareVariants { .. }
             | Command::CancelBuild { .. }
             | Command::CloseWindow
-            | Command::HoldClose { .. } => {}
+            | Command::HoldClose { .. }
+            | Command::OpenFiles { .. }
+            | Command::RefreshFiles { .. }
+            | Command::CloseFiles { .. }
+            | Command::FileBytes { .. }
+            | Command::SaveFiles { .. }
+            | Command::ExportFiles { .. }
+            | Command::ReadPersonal { .. }
+            | Command::StopPersonal
+            | Command::DeleteFiles { .. }
+            | Command::StopDelete
+            | Command::CancelFiles { .. } => {}
         }
     }
     for p in [
@@ -1613,6 +1820,202 @@ fn events_write_the_json_a_page_reads() {
         .unwrap(),
         r#"{"type":"need_frame","width":352,"height":288}"#
     );
+}
+
+/// Personal data's words on the wire: the lists by name, times as a calendar writes them, bytes as Base64, and the
+/// records out of every log.
+#[test]
+fn personal_data_on_the_wire() {
+    use serde_json::json;
+    let view = Event::Personal(Box::new(PersonalView {
+        rows: vec![PersonalRow {
+            list: PersonalList::Messages,
+            state: PersonalState::Reading,
+            done: 3,
+            total: 20,
+            why: None,
+        }],
+    }));
+    assert_eq!(
+        serde_json::to_value(&view).unwrap(),
+        json!({"type": "personal", "rows": [{"list": "messages", "state": "reading", "done": 3, "total": 20}]})
+    );
+    let data = personal();
+    let v = serde_json::to_value(&data).unwrap();
+    assert_eq!(v["found"]["contacts"][0]["picture"], "R0lG");
+    assert_eq!(v["found"]["messages"][0]["time"], "2026-12-07T10:30:00");
+    assert_eq!(
+        v["found"]["messages"][0]["picture"],
+        json!({"width": 8, "height": 2, "rows": "8A8="})
+    );
+    let found = Event::PersonalFound(Box::new(PersonalFound {
+        list: PersonalList::Contacts,
+        found: data.found.clone(),
+        no_sim: None,
+        lost: 0,
+    }));
+    let v = serde_json::to_value(&found).unwrap();
+    assert_eq!((&v["type"], &v["list"]), (&json!("personal_found"), &json!("contacts")));
+    let c = Command::ExportFiles {
+        key: String::new(),
+        groups: Vec::new(),
+        prebuilt: false,
+        zip: false,
+        personal: Some(Box::new(data)),
+    };
+    for said in [format!("{found:?}"), format!("{c:?}")] {
+        assert!(!said.contains("Ada") && !said.contains("Ready"), "{said}");
+    }
+}
+
+#[test]
+fn a_phones_files_are_written_as_a_page_reads_them() {
+    let files = Event::Files(Box::new(FilesView {
+        key: String::new(),
+        state: FilesState::Ready,
+        source: FilesSource::Kept,
+        at: Some(1_100_000_000_000),
+        prebuilt: true,
+        files: vec![PhoneFile {
+            view: FileView {
+                id: "fm-6c".into(),
+                name: Some("Image001.jpg".into()),
+                kind: ngfxe_media::Kind::Jpeg,
+                kind_by: ngfxe_media::By::Magic,
+                size: 4251,
+                time: Some("2004-12-07T18:03:00".into()),
+                store_type: Some(0x20001),
+                stored_as: None,
+                marks: vec![FileMark::BeingWritten],
+            },
+            group: FileGroup::Photos,
+            folder: vec!["Gallery".into(), "Images".into()],
+            from: Some(FileFrom::Camera),
+            crc: 0x1234,
+            held: None,
+        }],
+        folders: vec![PhoneFolder {
+            folder: vec!["Gallery".into(), "Images".into()],
+            held: folder(),
+        }],
+        apps: vec![PhoneApp {
+            id: "fm-70".into(),
+            name: "Chess".into(),
+            vendor: Some("Maker".into()),
+            version: None,
+            kind: Some(AppKind::Game),
+            files: vec!["fm-70".into(), "fm-71".into()],
+            jar: Some("fm-70".into()),
+            jad: Some("fm-71".into()),
+            size: 61_616,
+            time: None,
+            marks: vec![FileMark::Prebuilt],
+            crc: 9,
+            icon: Some(FileView {
+                id: "fm-70.icon".into(),
+                name: Some("icon.png".into()),
+                kind: ngfxe_media::Kind::Png,
+                kind_by: ngfxe_media::By::Magic,
+                size: 177,
+                time: None,
+                store_type: None,
+                stored_as: None,
+                marks: vec![],
+            }),
+            held: Some(app_held()),
+        }],
+        messages: vec![MultimediaMessage {
+            id: "fm-6d".into(),
+            folder: "Inbox".into(),
+            from: Some("+15550100".into()),
+            to: vec![],
+            cc: vec![],
+            subject: Some("Hello".into()),
+            at: Some(1_100_000_000_000),
+            time: None,
+            size: 90,
+            marks: vec![],
+            crc: 7,
+            parts: vec![MultimediaPart {
+                view: FileView {
+                    id: "fm-6d.0".into(),
+                    name: Some("Text 1".into()),
+                    kind: ngfxe_media::Kind::Text,
+                    kind_by: ngfxe_media::By::Extension,
+                    size: 2,
+                    time: None,
+                    store_type: None,
+                    stored_as: None,
+                    marks: vec![],
+                },
+                text: Some("Hi".into()),
+            }],
+        }],
+        error: None,
+    }));
+    let said = format!("{files:?}");
+    assert!(
+        !said.contains("+1555") && !said.contains("Hello") && !said.contains("Hi"),
+        "{said}"
+    );
+    assert_eq!(
+        files.to_json().unwrap(),
+        r#"{"type":"files","key":"","state":"ready","source":"kept","at":1100000000000,"prebuilt":true,"files":[{"id":"fm-6c","name":"Image001.jpg","kind":"jpeg","kind_by":"magic","size":4251,"time":"2004-12-07T18:03:00","store_type":131073,"marks":["being-written"],"group":"photos","folder":["Gallery","Images"],"from":"camera","crc":4660}],"messages":[{"id":"fm-6d","folder":"Inbox","from":"+15550100","to":[],"cc":[],"subject":"Hello","at":1100000000000,"size":90,"marks":[],"crc":7,"parts":[{"id":"fm-6d.0","name":"Text 1","kind":"text","kind_by":"extension","size":2,"marks":[],"text":"Hi"}]}],"apps":[{"id":"fm-70","name":"Chess","vendor":"Maker","kind":"game","files":["fm-70","fm-71"],"jar":"fm-70","jad":"fm-71","size":61616,"marks":["prebuilt"],"crc":9,"icon":{"id":"fm-70.icon","name":"icon.png","kind":"png","kind_by":"magic","size":177,"marks":[]},"held":{"id":65616,"folder":["java","games"],"name":"Chess","app":{"name":"Chess","files":[{"id":65644,"folder":["Gallery","Images"],"name":"Image001.jpg","store_type":131073,"size":0,"time":"2026-12-07T10:30:00","crc":48879}]}}}],"folders":[{"folder":["Gallery","Images"],"held":{"path":["predefgallery","predefphotos"],"words":"Gallery › Images"}}]}"#
+    );
+    let json = serde_json::to_string(&held()).unwrap();
+    assert_eq!(
+        json,
+        r#"{"id":65644,"folder":["Gallery","Images"],"name":"Image001.jpg","store_type":131073,"size":0,"time":"2026-12-07T10:30:00","crc":48879}"#
+    );
+    assert!(
+        !format!("{:?}{:?}", held(), folder()).contains("Image"),
+        "no name in a log"
+    );
+    let deleted = Event::FilesDeleted(Box::new(FilesDeleted {
+        files: 2,
+        left_out: vec![LeftOut::new("a.jpg", "why")],
+        error: None,
+    }));
+    assert_eq!(
+        deleted.to_json().unwrap(),
+        r#"{"type":"files_deleted","files":2,"left_out":[{"name":"a.jpg","why":"why"}]}"#
+    );
+    let saved = Event::FilesSaved(Box::new(FilesSaved {
+        key: "phone:p1".into(),
+        name: "Anna photos.zip".into(),
+        files: 2,
+        bytes: 9,
+        left_out: vec![LeftOut::new("a.jpg", "why")],
+        ..FilesSaved::default()
+    }));
+    assert_eq!(
+        saved.to_json().unwrap(),
+        r#"{"type":"files_saved","key":"phone:p1","name":"Anna photos.zip","files":2,"bytes":9,"left_out":[{"name":"a.jpg","why":"why"}]}"#
+    );
+    let bytes = Event::FileBytes {
+        key: String::new(),
+        id: "fm-6c".into(),
+        mime: None,
+        total: None,
+        error: None,
+    };
+    assert_eq!(
+        bytes.to_json().unwrap(),
+        r#"{"type":"file_bytes","key":"","id":"fm-6c"}"#
+    );
+    let saving = Event::FilesSaving(Box::new(FilesSaving {
+        key: String::new(),
+        done: 12,
+        of: 46,
+        waiting: Vec::new(),
+    }));
+    assert_eq!(
+        saving.to_json().unwrap(),
+        r#"{"type":"files_saving","key":"","done":12,"of":46}"#
+    );
+    for e in [files, saved, bytes, saving] {
+        assert_eq!(Event::from_json(&e.to_json().unwrap()), Ok(e));
+    }
 }
 
 #[test]

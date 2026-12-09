@@ -11,7 +11,7 @@
 //! Each run is a new session, as with the tools. gnokii sets bit 0x20 in its first frame's sequence byte ("initialise
 //! the sequence counter in the phone"); Gammu does not. RH-20 06.34 ACKs a frame whose sequence it did not expect with
 //! bit 7 set and does not act on it (04.08 and the RM-37 builds do not), so on 06.34 a Gammu session straight after
-//! another session can go unanswered.
+//! another session can go unanswered. [`Link::finish`] ends a session so that it is answered.
 
 pub mod seq;
 
@@ -148,6 +148,21 @@ impl<W: Wire> Link<W> {
     ) -> Result<T, Error> {
         let Link { wire, io, inner, rx } = self;
         Ok(drive(wire, io, rx, op(inner))??)
+    }
+
+    /// Ends the session: the phone expects the next tool to start at sequence number 0
+    /// ([`ngfxe_pc::fbus::link::closing_frame`]).
+    ///
+    /// # Errors
+    ///
+    /// The host's, when the connection is broken.
+    pub fn finish(&mut self) -> Result<(), Error> {
+        self.run(|l| {
+            Box::pin(async move {
+                l.finish();
+                Ok(())
+            })
+        })
     }
 
     /// Reads what has arrived, waiting up to `timeout`; false when the phone's end closed.

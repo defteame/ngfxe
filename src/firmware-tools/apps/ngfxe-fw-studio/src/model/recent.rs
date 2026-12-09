@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The recent inputs: the host paths the native studio opened, newest first, at most [`RECENT_MAX`], kept in
-//! `<config>/ngfxe/studio/studio.json` (private, on this computer only). Never kept: a reveal, key material, a byte of
+//! `<config>/ngfxe/studio/studio.json` (private, on this computer only). Never kept: key material, a byte of
 //! any node, a node id. The view's preferences are the page's, in its storage. A damaged or newer file is not an error:
 //! the list starts empty.
 
@@ -67,7 +67,6 @@ mod tests {
         assert_eq!(r.recent[0], "f5.nor");
         let back = Recent::from_text(Some(&r.to_text()));
         assert_eq!(back, r);
-        assert!(!r.to_text().contains("reveal"), "nothing but the list");
         assert_eq!(Recent::from_text(Some("{not json")), Recent::default());
         assert_eq!(Recent::from_text(None), Recent::default());
         let odd = Recent::from_text(Some(r#"{"recent": ["a", ""], "extra": 1}"#));

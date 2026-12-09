@@ -162,8 +162,8 @@ mod tests {
     }
 
     /// The built-in map on a registered board's keys: no error, and a note for each line alone that binds a key the
-    /// board lacks and another board has (most boards lack `select`, the 3220 the volume keys); every other line binds
-    /// normally.
+    /// board lacks and another board has (most boards lack `select`, the 3220 the volume keys, the 6230 the plugs);
+    /// every other line binds normally.
     #[test]
     fn the_built_in_map_reads_whole_on_the_registered_boards() {
         let built_in = KeyMap::builtin();
@@ -173,26 +173,30 @@ mod tests {
             let mut keys = Keys::new();
             let r = keys.read(keymap::web_default_text(), Some(&names), "the test");
             assert!(r.bindings.errors.is_empty(), "{}: {:?}", b.id, r.bindings.errors);
-            let lacking: Vec<&str> = built_in
+            // the keys the notes name, one note per line: a key can have two lines (the charger's `C`, and `F11`,
+            // which the web's own section unbinds after), so each key once
+            let mut noted: Vec<&str> = r
+                .bindings
+                .notes
+                .iter()
+                .map(|n| {
+                    n.split_once(": '")
+                        .and_then(|(_, rest)| rest.split_once("' is not a key of this phone"))
+                        .map(|(key, _)| key)
+                        .unwrap_or_else(|| panic!("{}: {n}", b.id))
+                })
+                .collect();
+            noted.sort_unstable();
+            noted.dedup();
+            let mut lacking: Vec<&str> = built_in
                 .entries
                 .iter()
                 .map(|e| e.target.as_str())
                 .filter(|t| !names.contains(t))
                 .collect();
-            assert_eq!(
-                r.bindings.notes.len(),
-                lacking.len(),
-                "{}: {:?}",
-                b.id,
-                r.bindings.notes
-            );
-            for (note, key) in r.bindings.notes.iter().zip(&lacking) {
-                assert!(
-                    note.contains(&format!("'{key}' is not a key of this phone")),
-                    "{}: {note}",
-                    b.id
-                );
-            }
+            lacking.sort_unstable();
+            lacking.dedup();
+            assert_eq!(noted, lacking, "{}: {:?}", b.id, r.bindings.notes);
             let map = r.map.expect("the map is used");
             assert!(
                 map.entries.iter().all(|e| names.contains(&e.target.as_str())),

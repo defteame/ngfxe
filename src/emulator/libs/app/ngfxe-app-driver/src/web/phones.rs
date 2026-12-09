@@ -7,6 +7,8 @@
 //! shell reads and writes a folder's record and a new phone's place in the browser's storage
 //! ([`ngfxe_app_shell::web::phones`]); here are the requests over the storage, and this host's refusals.
 
+use std::collections::BTreeSet;
+
 use ngfxe_app_model::command::{NotDeleted, Notice, PhoneCmd};
 use ngfxe_app_model::folder;
 use ngfxe_app_model::options::PhoneOptions;
@@ -135,19 +137,16 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
     let Some((name, to)) = within(STAGE_MS, place(&store, name, &ops::copy_name(&old, from.slug()))).await else {
         return not_duplicated(w, &not_answered("finding a folder for the copy"));
     };
+    let (files, mut newer) = match Box::pin(kept_files(&store, &from, files)).await {
+        Ok(f) => f,
+        Err(why) => return not_duplicated(w, &why),
+    };
     // the files a duplicate takes (both hosts' one rule, `ngfxe_app_shell::cards::duplicated`)
     for rel in files.iter().filter(|r| cards::duplicated(r)) {
         let src = format!("{}/{rel}", from.path);
-        let r = match within(STAGE_MS, store.read(&src)).await {
-            Some(Ok(Some(b))) => match within(STAGE_MS, store.write(&format!("{}/{rel}", to.path), &b)).await {
-                Some(Ok(())) => Ok(()),
-                Some(Err(e)) => Err(format!("{rel}: {e}")),
-                None => Err(not_answered(&format!("writing {rel}"))),
-            },
-            Some(Ok(None)) => Ok(()),
-            Some(Err(e)) => Err(format!("{rel}: {e}")),
-            None => Err(not_answered(&format!("reading {rel}"))),
-        };
+        let at = newer.iter().position(|(p, _)| *p == src);
+        let newer = at.map(|k| core::mem::take(&mut newer[k].1));
+        let r = Box::pin(copy_file(&store, (&src, newer), &format!("{}/{rel}", to.path), rel)).await;
         if let Err(why) = r {
             let _ = within(STAGE_MS, store.remove(&to.path)).await;
             return not_duplicated(w, &why);
@@ -171,6 +170,48 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
     );
 }
 
+/// The file `rel` of a phone copied to `to`: the bytes given, else those of `src` (none there: nothing to copy).
+async fn copy_file(store: &Store, (src, newer): (&str, Option<Vec<u8>>), to: &str, rel: &str) -> Result<(), String> {
+    let b = match newer {
+        Some(b) => b,
+        None => match within(STAGE_MS, store.read(src)).await {
+            Some(Ok(Some(b))) => b,
+            Some(Ok(None)) => return Ok(()),
+            Some(Err(e)) => return Err(format!("{rel}: {e}")),
+            None => return Err(not_answered(&format!("reading {rel}"))),
+        },
+    };
+    match within(STAGE_MS, store.write(to, &b)).await {
+        Some(r) => r.map_err(|e| format!("{rel}: {e}")),
+        None => Err(not_answered(&format!("writing {rel}"))),
+    }
+}
+
+/// The phone's `files` with those of its state as last committed, and that state's bytes by their paths in storage: all of
+/// one moment, since a running phone's card and clock are newer in its journal than in their files.
+async fn kept_files(
+    store: &Store,
+    from: &PhoneDir,
+    files: Vec<String>,
+) -> Result<(BTreeSet<String>, Vec<(String, Vec<u8>)>), String> {
+    let kept = library::Kept { store, dir: from };
+    let state = match within(STAGE_MS, ngfxe_app_shell::journal::read_committed(&kept)).await {
+        Some(Ok(s)) => s,
+        Some(Err(e)) => return Err(format!("the phone's memory did not read: {e}")),
+        None => return Err(not_answered("reading the phone's memory")),
+    };
+    let mut files: BTreeSet<String> = files.into_iter().collect();
+    let mut newer = Vec::new();
+    if let Some(s) = state {
+        newer.push((from.die(), s.die));
+        for (rel, b) in s.with {
+            newer.push((format!("{}/{rel}", from.path), b));
+            files.insert(rel);
+        }
+    }
+    Ok((files, newer))
+}
+
 /// A duplicate given up: why, said (the copy begun let go by its caller).
 fn not_duplicated(w: &Shared, why: &str) {
     failed(w, format!("The phone was not duplicated: {why}"));
@@ -192,6 +233,11 @@ pub(super) async fn remove(w: &Shared, key: &str) {
         notice(w, Notice::not_deleted(NotDeleted::Phone(e)));
     }
     Box::pin(refresh(w)).await;
+}
+
+/// The folder of the phone a snapshot command names, where `file` is one of its snapshots.
+pub(super) fn folder_with(w: &Shared, key: &str, file: &str) -> Option<PhoneDir> {
+    folder_of(w, key).filter(|d| snapshot_in(d, file))
 }
 
 /// The folder a snapshot command names: a phone's, or (an empty key) the running phone's.
@@ -257,7 +303,7 @@ fn snapshot_in(dir: &PhoneDir, file: &str) -> bool {
 /// `name_snapshot`.
 pub(super) async fn name(w: &Shared, key: &str, file: &str, name: &str) {
     let Some(store) = store_of(w) else { return };
-    let Some(dir) = folder_of(w, key).filter(|d| snapshot_in(d, file)) else {
+    let Some(dir) = folder_with(w, key, file) else {
         notice(w, Notice::error(format!("{file} is not a snapshot of that phone")));
         return;
     };
@@ -282,7 +328,7 @@ pub(super) async fn name(w: &Shared, key: &str, file: &str, name: &str) {
 /// `remove_snapshot`.
 pub(super) async fn remove_snapshot(w: &Shared, key: &str, file: &str) {
     let Some(store) = store_of(w) else { return };
-    let Some(dir) = folder_of(w, key).filter(|d| snapshot_in(d, file)) else {
+    let Some(dir) = folder_with(w, key, file) else {
         notice(w, Notice::error(format!("{file} is not a snapshot of that phone")));
         return;
     };

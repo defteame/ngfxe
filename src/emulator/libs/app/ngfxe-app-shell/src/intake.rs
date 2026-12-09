@@ -36,6 +36,7 @@ pub struct Models(Vec<String>);
 
 impl Models {
     /// The support table's models, read now.
+    #[cfg(not(feature = "tiku"))]
     #[must_use]
     pub fn read() -> Models {
         Models(
@@ -171,9 +172,77 @@ pub fn removed_words(names: &[String], kept: Kept) -> String {
     }
 }
 
+// the family being brought up built in (the shell's `tiku`): its models among those an import keeps
+#[cfg(feature = "tiku")]
+impl Models {
+    /// The support table's models and the models of the families being brought up ([`bringup_models`]), read now:
+    /// the app offers both, the latter marked as early.
+    #[must_use]
+    pub fn read() -> Models {
+        let table = ngfxe_catalogue::support::table().models.into_iter();
+        Models(table.chain(bringup_models()).map(|m| m.product).collect())
+    }
+}
+
+/// The models of the families being brought up that this build holds, each as the support table would list it were
+/// its family offered (the table leaves such a family out: `ngfxe_catalogue::support::table_of`), in the table's
+/// order: what the app offers apart, marked as early. `@ngfxe/core`'s `generated/firmware-<family>.json` is the same
+/// rows, which the catalogue's pair writes.
+#[cfg(feature = "tiku")]
+#[must_use]
+pub fn bringup_models() -> Vec<ngfxe_catalogue::support::ModelSupport> {
+    use ngfxe_catalogue::{CATALOGUE, Catalogue};
+    use ngfxe_desc::{Family, FamilyStatus};
+    static OFFERED: std::sync::OnceLock<Catalogue> = std::sync::OnceLock::new();
+    let bringup = |f: &Family| f.status == FamilyStatus::Bringup;
+    let offered = OFFERED.get_or_init(|| {
+        let families: Vec<&'static Family> = CATALOGUE
+            .families
+            .iter()
+            .map(|f| -> &'static Family {
+                if bringup(f) {
+                    Box::leak(Box::new(Family {
+                        status: FamilyStatus::Supported,
+                        ..**f
+                    }))
+                } else {
+                    f
+                }
+            })
+            .collect();
+        Catalogue {
+            families: Box::leak(families.into_boxed_slice()),
+        }
+    });
+    let ours = |product: &str| {
+        CATALOGUE
+            .families
+            .iter()
+            .filter(|f| bringup(f))
+            .any(|f| f.products.iter().any(|p| p.designator == product))
+    };
+    ngfxe_catalogue::support::table_of(offered)
+        .models
+        .into_iter()
+        .filter(|m| ours(&m.product))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The family being brought up offers its models with their builds, as the page's generated table has them
+    /// (`@ngfxe/core`'s `firmware-<family>.json`), so a model is offered to build from a person's package.
+    #[cfg(feature = "tiku")]
+    #[test]
+    fn the_families_in_bring_up_offer_their_builds() {
+        let rows = bringup_models();
+        assert!(!rows.is_empty());
+        for m in &rows {
+            assert!(!m.builds.is_empty(), "{}: no builds", m.product);
+        }
+    }
 
     /// Every kind *Install content…* offers is sent there, and no other.
     #[test]

@@ -9,7 +9,8 @@ time, natively and in the browser's worker. Both give the same bytes.
 
 - `io`: bytes in and out, the clock and the poll. Each operation is an `async fn` that reads as the tool's sequence.
 - `fbus`: a Phonet session over a DKU-5 cable, with the identify, phonebook and SMS requests of gnokii 0.6.31 and
-  Gammu 1.42, byte for byte.
+  Gammu 1.42, byte for byte; a phone's personal data read into records (`fbus::personal`), and its files read and
+  deleted (`fbus::files`).
 - `irda`: SIR framing, IrLAP, IrLMP with IAS, Tiny TP and IrOBEX: receiving what the phone pushes, pushing to it, and
   PC Suite's folder browsing.
 - `job`: PC operations as data, run one at a time; content install plans land here. `trace` is the line sink and

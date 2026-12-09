@@ -128,11 +128,13 @@ describe("the quick guide", () => {
   it("says where the phones are kept: this browser, with an export to keep, or the desktop app's folder", () => {
     const web = text(quickGuide(facts()), "keep");
     expect(web).toContain("Your phones are kept in this browser, which may clear its storage.");
-    expect(web).toContain("Export phone instance, in Actions");
+    expect(web).toContain("Export phone instance…, in Actions");
+    expect(web).toContain("Phone content saves your photos, messages and other files to this device");
     expect(web).toContain("Import phone instance… on Home takes it back");
     const desktop = text(quickGuide(facts({ desktop: true })), "keep");
     expect(desktop).toContain("Your phones are kept on this computer, in ngfxe's data folder.");
     expect(desktop).not.toContain("browser");
+    expect(desktop).toContain("other files to this computer");
     for (const t of [web, desktop]) expect(t).toContain("Settings › Storage… shows what is kept here");
   });
 

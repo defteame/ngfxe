@@ -11,7 +11,7 @@
 //! | [`pmfile`] | the Phoenix `.pm` text (`[area]` sections, `sub = hex` entries), its values held as unit data |
 //! | [`geometry`] | the PMM geometry located in a decrypted MCU image on the reader's own anchor: devices, pages, the type directory, the size classes |
 //! | [`store`] | the page and record walk over a flat image with the reference PMM reader's findings (`E-…`, `W-…`) |
-//! | [`filemanager`] | the FileManager over records 157/158: objects, paths, files (fragments joined), the reference FileManager reader's extraction and compare |
+//! | [`filemanager`] | the FileManager's records (157, 158 and a message's and a Java app's): its objects and each one's bytes, fragments joined |
 //! | [`format`] | the registry handlers `pm.pm-file` and `pm.pmm-pages` |
 //!
 //! `no_std + alloc`, host-free, bounded: every read is checked and hostile bytes give findings, never a panic.

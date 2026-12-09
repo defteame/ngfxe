@@ -7,7 +7,7 @@
 use ngfxe_app_model::command::Notice;
 use ngfxe_emu_proto::api::Event;
 use ngfxe_emu_proto::payload::{HostPoint, InputKind, PowerKind, ShotCause, SnapshotCause};
-use ngfxe_hostlink::Endpoint;
+use ngfxe_hostlink::Opens;
 use ngfxe_hostlink::frontend::{self};
 
 use super::host::{Host, Job, JobStore};
@@ -20,7 +20,7 @@ fn trace_left_out(e: &Event, keep_ports: bool) -> bool {
     !keep_ports && e.trace_port().is_some_and(|p| super::TRACE_PORTS.contains(&p))
 }
 
-impl<E: Endpoint> Phone<E> {
+impl<E: Opens> Phone<E> {
     /// A multimedia message the phone sent: its parts kept in the phone's folder (`mms/<time>-<number>/`), the message
     /// shown to the page (texts, pictures as `data:` URLs), and the answer naming where it went.
     fn mms_sent<H: Host>(
@@ -134,6 +134,8 @@ impl<E: Endpoint> Phone<E> {
                         None => Self::notice(h, Notice::error("Screenshot not saved")),
                     }
                 }
+                // the phone restarts (`Phone::restart_after_reset`): no failure to go back before
+                Event::Rewind(r) if r.reset => self.reset = true,
                 Event::Rewind(r) => {
                     // the capture's file and the lines are every frontend's; the file is written by the keeper
                     let jobs = JobStore::default();
@@ -159,7 +161,10 @@ impl<E: Endpoint> Phone<E> {
                 Event::Host(HostPoint::LinksEnd) => {
                     lines.extend(self.links.end(self.s.options().outputs.quiet));
                 }
-                Event::LinkBytes { .. } => {
+                Event::LinkBytes { to_phone, .. } => {
+                    if to_phone {
+                        self.told_at = Some(self.s.tick());
+                    }
                     let _ = self.links.event(&e, &mut lines);
                 }
                 Event::Restored { .. } => {
@@ -177,6 +182,8 @@ impl<E: Endpoint> Phone<E> {
                     }
                 }
                 Event::Power(p) if p.kind == PowerKind::Off => self.persist(h, "power-off"),
+                // a reset the machine performs itself: one a PC's request brought is the firmware's refusal of it
+                Event::Power(p) if p.kind == PowerKind::Reset && self.told_lately() => self.reset = true,
                 // the phone's camera took the live frame it had: the page's next, please
                 Event::Need(InputKind::CameraScene) => self.live.need_frame(h),
                 // the phone starts listening: it hears the microphone from now on

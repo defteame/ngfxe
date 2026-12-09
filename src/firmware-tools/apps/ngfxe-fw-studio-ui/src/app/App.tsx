@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-// The firmware studio's window: the top bar with its menus, the explorer, the node's views (Details, Hex, Die), the
-// jobs, log and diagnostics, the status bar; the dialogs (a reveal asked first, an export of revealed data asked again,
-// About), the palette and the toasts. Files come through the page's own picker and drops where the host hands files
-// over (`page_files`), else through the host's dialogs.
+// The firmware studio's window: the top bar with its menus, the explorer, the node's views (Details, Hex, Die; for a
+// phone's flash image Contents, and Preview for a file of it), the jobs, log and diagnostics, the status bar; About, the
+// palette and the toasts. Files come through the page's own picker and drops where the host hands files over
+// (`page_files`), else through the host's dialogs.
 
 import { Settings2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -11,7 +11,6 @@ import { useStore } from "zustand";
 import {
   AlertDialog,
   AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -30,7 +29,7 @@ import {
 } from "@ngfxe/ui-kit/components/command";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { MenuItemText } from "@ngfxe/ui-kit/components/dropdown-menu";
-import { Callout, Spinner } from "@ngfxe/ui-kit/components/form";
+import { Spinner } from "@ngfxe/ui-kit/components/form";
 import {
   Menubar,
   MenubarCheckboxItem,
@@ -69,17 +68,47 @@ import { count, human, lastSegment } from "../model/format";
 import { HexView } from "../features/hex/HexView";
 import { keyAction, OWNS_KEYS, shortcutText } from "../model/keys";
 import { browserPrefs, keptSize } from "../shared/lib/prefs";
-import { can, type StudioState, type StudioStore, type Tab } from "../store/store";
+import { fileOf } from "../model/phone";
+import { TABS, type Tab } from "../model/tabs";
+import { can, type StudioState, type StudioStore } from "../store/store";
 import { askUpdate, useUpdates } from "../store/updates";
+import { Compare } from "../features/compare/Compare";
+import { Contents } from "../features/contents/Contents";
+import { FilePane } from "../features/contents/FilePane";
 import { Details } from "../features/views/Details";
 import { Die } from "../features/views/Die";
 import { useOpen } from "./useOpen";
 
-const TABS: { tab: Tab; title: string }[] = [
-  { tab: "details", title: "Details" },
-  { tab: "hex", title: "Hex" },
-  { tab: "die", title: "Die" },
-];
+const TITLES: Record<Tab, string> = {
+  details: "Details",
+  contents: "Contents",
+  preview: "Preview",
+  hex: "Hex",
+  die: "Die",
+  compare: "Compare",
+};
+
+/** The views the selection has: a flash image's contents for what is in one, a preview for a file of one, and no die
+ *  view for a part of one that has no map of its own; two images' comparison once there is one. */
+function viewsOf(s: Pick<StudioState, "selection" | "files" | "compare">): readonly Tab[] {
+  const sel = s.selection;
+  const image = sel?.image != null;
+  const file = sel ? fileOf(s.files.value, sel.path) : null;
+  const mapped = sel?.die.state === "done" || sel?.die.state === "loading";
+  return TABS.filter((t) => {
+    if (t === "contents") return image;
+    if (t === "preview") return file !== null;
+    if (t === "compare") return s.compare.state !== "not_asked";
+    return t !== "die" || !image || mapped;
+  });
+}
+
+/** The view shown: the one chosen, or for a selection without it the nearest to it. */
+function viewOf(s: Pick<StudioState, "selection" | "files" | "compare" | "tab">): Tab {
+  const views = viewsOf(s);
+  if (views.includes(s.tab)) return s.tab;
+  return s.tab === "preview" && views.includes("contents") ? "contents" : "details";
+}
 
 /** Opens the page's files, each sent beside the command. */
 function openFiles(store: StudioStore, files: readonly File[]): void {
@@ -181,7 +210,7 @@ function Menus({ store, open }: { store: StudioStore; open: () => void }) {
           <MenubarItem
             disabled={!bytes}
             onSelect={() => {
-              store.getState().askExport();
+              store.getState().exportSelected();
             }}
           >
             <MenuItemText title="Export…" note={bytes ? undefined : sel ? "It holds no bytes of its own" : why} />
@@ -214,14 +243,14 @@ function Menus({ store, open }: { store: StudioStore; open: () => void }) {
         <MenubarTrigger>View</MenubarTrigger>
         <MenubarContent>
           <MenubarRadioGroup
-            value={s.tab}
+            value={viewOf(s)}
             onValueChange={(v) => {
               store.getState().setTab(v as Tab);
             }}
           >
-            {TABS.map((t) => (
-              <MenubarRadioItem key={t.tab} value={t.tab}>
-                {t.title} <MenubarShortcut>{shortcutText(t.tab, desktop)}</MenubarShortcut>
+            {viewsOf(s).map((t) => (
+              <MenubarRadioItem key={t} value={t}>
+                {TITLES[t]} <MenubarShortcut>{shortcutText(t, desktop)}</MenubarShortcut>
               </MenubarRadioItem>
             ))}
           </MenubarRadioGroup>
@@ -243,24 +272,7 @@ function Menus({ store, open }: { store: StudioStore; open: () => void }) {
             Jobs, log and diagnostics
           </MenubarCheckboxItem>
           <MenubarSeparator />
-          {sel?.revealed ? (
-            <MenubarItem
-              onSelect={() => {
-                store.getState().send({ type: "reveal", path: sel.path, on: false });
-              }}
-            >
-              Mask unit data
-            </MenubarItem>
-          ) : (
-            <MenubarItem
-              disabled={!sel}
-              onSelect={() => {
-                if (sel) store.getState().setDialog({ kind: "reveal", path: sel.path });
-              }}
-            >
-              <MenuItemText title="Reveal unit data…" note={sel ? undefined : why} />
-            </MenubarItem>
-          )}
+          <CompareWith store={store} />
         </MenubarContent>
       </MenubarMenu>
       <MenubarMenu>
@@ -286,6 +298,37 @@ function Menus({ store, open }: { store: StudioStore; open: () => void }) {
   );
 }
 
+/** *Compare with*: the other flash images open, the selection's held against the one chosen; with none, why. */
+function CompareWith({ store }: { store: StudioStore }) {
+  const image = useStore(store, (s) => s.selection?.image ?? null);
+  const images = useStore(store, (s) => s.images);
+  const others = images.filter((i) => i.path !== image);
+  if (image === null || others.length === 0)
+    return (
+      <MenubarItem disabled>
+        <MenuItemText
+          title="Compare with"
+          note={image === null ? "Select a phone's flash image first" : "Open another phone's flash image first"}
+        />
+      </MenubarItem>
+    );
+  return (
+    <Submenu label="Compare with">
+      {others.map((i) => (
+        <MenubarItem
+          key={i.path}
+          title={i.path}
+          onSelect={() => {
+            store.getState().startCompare(i.path, image);
+          }}
+        >
+          {i.name}
+        </MenubarItem>
+      ))}
+    </Submenu>
+  );
+}
+
 /** A menu bar submenu that calls `onOpen` as it opens. */
 function Submenu({ label, onOpen, children }: { label: string; onOpen?: () => void; children: ReactNode }) {
   return (
@@ -301,8 +344,12 @@ function Submenu({ label, onOpen, children }: { label: string; onOpen?: () => vo
 }
 
 function Centre({ store }: { store: StudioStore }) {
-  const tab = useStore(store, (s) => s.tab);
+  const tab = useStore(store, viewOf);
   const sel = useStore(store, (s) => s.selection);
+  const files = useStore(store, (s) => s.files);
+  const compare = useStore(store, (s) => s.compare);
+  const views = viewsOf({ selection: sel, files, compare });
+  const file = sel ? fileOf(files.value, sel.path) : null;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-control shrink-0 flex-wrap items-center gap-2 px-3 py-1 hairline-b">
@@ -313,45 +360,26 @@ function Centre({ store }: { store: StudioStore }) {
           }}
         >
           <TabsList>
-            {TABS.map((t) => (
-              <TabsTrigger key={t.tab} value={t.tab}>
-                {t.title}
+            {views.map((t) => (
+              <TabsTrigger key={t} value={t}>
+                {TITLES[t]}
               </TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
         {sel ? (
           <>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={sel.record.size === null}
-              onClick={() => {
-                store.getState().askExport();
-              }}
-            >
-              Export…
-            </Button>
-            {sel.revealed ? (
+            {/* a phone's file has its Save… beside its preview */}
+            {file !== null && (tab === "contents" || tab === "preview") ? null : (
               <Button
                 size="sm"
                 variant="outline"
+                disabled={sel.record.size === null}
                 onClick={() => {
-                  store.getState().send({ type: "reveal", path: sel.path, on: false });
+                  store.getState().exportSelected();
                 }}
               >
-                Mask unit data
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                title="Show this node's unit data (asks first)"
-                onClick={() => {
-                  store.getState().setDialog({ kind: "reveal", path: sel.path });
-                }}
-              >
-                Reveal unit data…
+                {file?.path === sel.path ? "Save…" : "Export…"}
               </Button>
             )}
             <Button
@@ -372,14 +400,26 @@ function Centre({ store }: { store: StudioStore }) {
           </>
         ) : null}
       </div>
-      {sel?.revealed ? (
-        <Callout variant="warning" role="status" className="m-3 mb-0">
-          {`Unit data revealed on ${lastSegment(sel.path)}: IMEIs and personal data visible until you close the file.`}
-        </Callout>
-      ) : null}
-      <div className={cn("@container min-h-0 flex-1 overflow-auto p-3", tab === "hex" && "flex flex-col")}>
+      {/* each view, and each file's preview, from its top */}
+      <div
+        key={tab === "preview" ? `preview ${file?.path ?? ""}` : tab}
+        className={cn(
+          "@container min-h-0 flex-1 overflow-auto p-3",
+          (tab === "hex" || tab === "contents") && "flex flex-col",
+        )}
+      >
         {tab === "details" ? (
           <Details store={store} />
+        ) : tab === "contents" ? (
+          <Contents store={store} />
+        ) : tab === "preview" ? (
+          file ? (
+            <div className="mx-auto max-w-3xl">
+              <FilePane store={store} file={file} />
+            </div>
+          ) : null
+        ) : tab === "compare" ? (
+          <Compare store={store} />
         ) : tab === "hex" ? (
           <HexView store={store} />
         ) : (
@@ -415,15 +455,6 @@ function StatusBar({ store }: { store: StudioStore }) {
       });
     }
     if (st.running > 0) parts.push({ key: "j", node: `${count(st.running, "job")} running` });
-    parts.push(
-      st.revealed === 0
-        ? { key: "p", node: "Unit data masked", className: "text-muted-foreground" }
-        : {
-            key: "p",
-            node: `Unit data revealed on ${count(st.revealed, "node")}`,
-            className: "text-privacy font-medium",
-          },
-    );
     if (st.last_open_ms !== null) {
       parts.push({
         key: "t",
@@ -471,63 +502,6 @@ function Dialogs({ store }: { store: StudioStore }) {
   };
   return (
     <>
-      <AlertDialog
-        open={d?.kind === "reveal"}
-        onOpenChange={(o) => {
-          if (!o) close();
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Reveal unit data?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {`${d?.kind === "reveal" ? lastSegment(d.path) : ""} may hold IMEIs, serial numbers and personal data.`}
-            </AlertDialogDescription>
-            <AlertDialogDescription>Lasts until you close the file.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (d?.kind === "reveal") store.getState().send({ type: "reveal", path: d.path, on: true });
-              }}
-            >
-              Reveal
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog
-        open={d?.kind === "export_p2"}
-        onOpenChange={(o) => {
-          if (!o) close();
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Export with unit data?</AlertDialogTitle>
-            <AlertDialogDescription>Include the revealed unit data, or export them zeroed?</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="secondary"
-              onClick={() => {
-                store.getState().send({ type: "export", with_unit_data: false });
-              }}
-            >
-              Export masked
-            </AlertDialogAction>
-            <AlertDialogAction
-              onClick={() => {
-                store.getState().send({ type: "export", with_unit_data: true });
-              }}
-            >
-              Export with unit data
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
       <Dialog open={d?.kind === "about"} onClose={close} title="About the firmware studio">
         <div className="flex flex-col gap-3 text-body">
           {/* a desktop's folder breaks anywhere */}
@@ -547,7 +521,7 @@ function Dialogs({ store }: { store: StudioStore }) {
               ))}
             </KeyValueList>
           </div>
-          <p className="text-muted-foreground">Unit data stay masked until revealed; your files are never uploaded.</p>
+          <p className="text-muted-foreground">Your files are never uploaded.</p>
           <p className="text-muted-foreground">
             Source on{" "}
             <TextLink href={REPOSITORY} target="_blank" rel="noreferrer">
@@ -605,7 +579,7 @@ function Palette({ store, open }: { store: StudioStore; open: () => void }) {
             <>
               <CommandItem
                 onSelect={run(() => {
-                  store.getState().askExport();
+                  store.getState().exportSelected();
                 })}
               >
                 Export… <CommandShortcut>{shortcutText("export", desktop)}</CommandShortcut>
@@ -631,14 +605,14 @@ function Palette({ store, open }: { store: StudioStore; open: () => void }) {
           ))}
         </CommandGroup>
         <CommandGroup heading="View">
-          {TABS.map((t) => (
+          {viewsOf(s).map((t) => (
             <CommandItem
-              key={t.tab}
+              key={t}
               onSelect={run(() => {
-                store.getState().setTab(t.tab);
+                store.getState().setTab(t);
               })}
             >
-              {t.title} <CommandShortcut>{shortcutText(t.tab, desktop)}</CommandShortcut>
+              {TITLES[t]} <CommandShortcut>{shortcutText(t, desktop)}</CommandShortcut>
             </CommandItem>
           ))}
           <CommandItem
@@ -655,24 +629,21 @@ function Palette({ store, open }: { store: StudioStore; open: () => void }) {
           >
             {s.bottomShown ? "Hide jobs, log and diagnostics" : "Show jobs, log and diagnostics"}
           </CommandItem>
-          {sel && !sel.revealed ? (
-            <CommandItem
-              onSelect={run(() => {
-                store.getState().setDialog({ kind: "reveal", path: sel.path });
-              })}
-            >
-              Reveal unit data…
-            </CommandItem>
-          ) : null}
-          {sel?.revealed ? (
-            <CommandItem
-              onSelect={run(() => {
-                store.getState().send({ type: "reveal", path: sel.path, on: false });
-              })}
-            >
-              Mask unit data
-            </CommandItem>
-          ) : null}
+          {sel?.image != null
+            ? s.images
+                .filter((i) => i.path !== sel.image)
+                .map((i) => (
+                  <CommandItem
+                    key={i.path}
+                    value={`Compare with ${i.path}`}
+                    onSelect={run(() => {
+                      store.getState().startCompare(i.path, sel.image ?? i.path);
+                    })}
+                  >
+                    {`Compare with ${i.name}`}
+                  </CommandItem>
+                ))
+            : null}
         </CommandGroup>
         <CommandGroup heading="Help">
           <CommandItem
@@ -765,7 +736,7 @@ function StudioBody({ store }: { store: StudioStore }) {
           open();
           return;
         case "export":
-          st.askExport();
+          st.exportSelected();
           return;
         case "close":
           st.closeSelected();

@@ -98,6 +98,16 @@ pub const ACCIF_NETS: AccifNets = AccifNets {
     ir_frame_end: NetId(0x0F),
     ir_rx: NetId(0x14),
 };
+/// MFI's RX FSM's event: `HW_MFIRxFSMInt`, CTSI source `0x433` (`CTSIIIDR6` bit 3), as on the UPP \[S; C:fw: the C-DSP's
+/// vector 7 handler (`0x022C0B`) reads `CTSIIIDR6` bits 2–4, as the UPP's does\].
+pub const MFI_RX_FSM: NetId = NetId(0x433);
+/// MFI's TX FSM's event: `HW_MFITxFSMInt`, source `0x434` (`CTSIIIDR6` bit 2), as on the UPP \[S; C:fw: as above\].
+pub const MFI_TX_FSM: NetId = NetId(0x434);
+/// MFI's receive request: its own line to the C-DSP's vector 2, as on the UPP \[D: 05.50's C-DSP vector 2 (`0x020BEA`)
+/// reads no `IIDR` and writes no mask, as the UPP's MFI handler does\].
+pub const MFI_RX_VECTOR: u8 = 2;
+/// MFI's transmit request: its own line to the C-DSP's vector 3 \[D: vector 3 (`0x02192C`) likewise\].
+pub const MFI_TX_VECTOR: u8 = 3;
 /// Timer4, the one-shot deadline queue: the image enables interrupt id `0x47E` with its first deadline and disables it
 /// with its last, through the id table \[C:fw\]. The 58 paired with it is a dispatcher priority slot.
 pub const TIMER4: NetId = icv(0, 7);

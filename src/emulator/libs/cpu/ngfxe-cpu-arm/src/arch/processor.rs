@@ -80,6 +80,18 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         self.run.since = 0;
     }
 
+    /// A waiting core's count moved to the edges by `limit`, where its runs to `limit` would leave it while no input
+    /// is asserted ([`RunOn::run`] returns [`RunExit::Gated`]): a node's jump over steps the core waits through. A
+    /// core that runs is left as it is.
+    pub fn wait_to(&mut self, limit: Time) {
+        if self.waiting {
+            let last = self.run.clock.edges_by(self.run.t0, limit);
+            if self.run.since < last {
+                self.run.since = last;
+            }
+        }
+    }
+
     /// Where [`Processor::reset`] enters.
     #[must_use]
     pub fn reset_entry(&self) -> u32 {

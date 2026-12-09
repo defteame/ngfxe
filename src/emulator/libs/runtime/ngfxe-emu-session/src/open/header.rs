@@ -104,6 +104,11 @@ pub(super) fn header(
     for line in node_lines(a, &ReportAsk::Sim) {
         h.say(line);
     }
+    match media::lay_sim(inputs, o, a) {
+        Ok(Some(line)) => h.say(line),
+        Ok(None) => {}
+        Err(e) => return Err(refused(h, e)),
+    }
     if let Some(m) = &o.mic {
         match &inputs.mic {
             // silence (`--mic none`): no file, no line
@@ -207,6 +212,20 @@ pub(super) fn header(
         }
     };
     // --- the host links: the frontend's endpoint listens; its address, or why not ------------------------------------
+    if o.links.ir_tcp.is_some() && a.facts.ir.is_none() {
+        // before any link is said to listen: a refusal is the last thing a run says
+        return Err(refused(
+            h,
+            OpenError::new(
+                OpenStage::IrTcp,
+                ExitKind::Usage,
+                format!(
+                    "--ir-tcp: this phone has no infrared (board {}). Leave out --ir-tcp; its cable works (--fbus-tcp)",
+                    a.facts.board_id
+                ),
+            ),
+        ));
+    }
     if let Some(t) = &o.links.fbus_tcp {
         if spec::parse_listen(t).is_none() {
             return Err(refused(h, spec::listen_refusal("--fbus-tcp", t)));
@@ -225,17 +244,7 @@ pub(super) fn header(
             None => {}
         }
     }
-    if let Some(t) = &o.links.ir_tcp {
-        let Some(ir) = a.facts.ir else {
-            return Err(refused(
-                h,
-                OpenError::new(
-                    OpenStage::IrTcp,
-                    ExitKind::Usage,
-                    format!("--ir-tcp: board {} has no IrDA transceiver", a.facts.board_id),
-                ),
-            ));
-        };
+    if let (Some(t), Some(ir)) = (&o.links.ir_tcp, a.facts.ir) {
         if spec::parse_listen(t).is_none() {
             return Err(refused(h, spec::listen_refusal("--ir-tcp", t)));
         }

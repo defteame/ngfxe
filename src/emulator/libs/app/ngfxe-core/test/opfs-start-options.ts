@@ -6,8 +6,8 @@
 //
 // `--at move` (the default) refuses the move of the whole-file write over `options.toml`, its last step: the core
 // writes the options in place instead, and nothing is said. `--at write` refuses the write into its temporary before
-// (what Chrome does with a full storage), told by its bytes (the options' text): the core sends an error in the
-// storage's words, which name the file, as the desktop's core does: a plain error, naming no phone's options as not
+// (what Chrome does with a full storage), told by its bytes (the options' text): the phone says once that its state could
+// not be kept, as it says of any other file of its own, in plain words: a plain error, naming no phone's options as not
 // kept (`options_not_kept` belongs to a Save's `remember` alone); the file is as it was.
 //
 //   node opfs-start-options.ts --wasm DIR --image FILE [--at move|write]
@@ -51,7 +51,7 @@ const opened = await core.open(key, options).then(
   () => "running",
   (e: unknown) => `refused: ${e instanceof Error ? e.message : String(e)}`,
 );
-const naming = () => notices.slice(from).filter((n) => n.error && n.text.includes("options.toml"));
+const naming = () => notices.slice(from).filter((n) => n.error && n.text.includes("could not be kept"));
 // the notice (10 s at most: a silent core never sends it); where none is due, a moment for one
 if (at === "move") await new Promise((ok) => setTimeout(ok, 1000));
 else for (let i = 0; i < 100 && naming().length === 0; i++) await new Promise((ok) => setTimeout(ok, 100));
@@ -78,10 +78,10 @@ const r = {
   checks: {
     // the storage refused the options' file at the start (its move over it; or its temporary's write)
     refused: at === "move" ? tally.writesRefused.some((p) => p === file) : tally.writesRefused.length === 1,
-    // the move refused: written in place, nothing said; the temporary's write refused: reported, naming the file
+    // the move refused: written in place, nothing said; the temporary's write refused: reported, naming no file
     said: at === "move" ? naming().length === 0 : naming().length === 1,
     // a plain error: no Save's options named as not kept
-    plain: naming().every((n) => n.options_not_kept == null),
+    plain: said.every((n) => n.options_not_kept == null && !n.text.includes("options.toml")),
     // the file whole: the options it started with, or as it was
     whole: before !== "" && after.startsWith("# ngfxe: the options this phone runs with"),
     // the phone ran all the same

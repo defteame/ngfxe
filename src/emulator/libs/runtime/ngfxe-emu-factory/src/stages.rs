@@ -21,9 +21,12 @@ const SLICE: u64 = 1 << 22;
 /// What a stage's run left.
 #[derive(Clone, Debug)]
 pub struct Run {
-    /// The die as the guest left it (`--nor-out`'s bytes): the session's first medium, the only one on a board the
-    /// stages run (every UPP board has one).
+    /// The die as the guest left it (`--nor-out`'s bytes): the session's first medium (every UPP board has one, a TIKU
+    /// board a NAND beside it).
     pub die: Vec<u8>,
+    /// The session's other media as the guest left them, each by its slot (`tiku.nand`), in the board's order; empty
+    /// on a board of one medium.
+    pub others: Vec<(String, Vec<u8>)>,
     /// Every line the run printed, in order (the stage's log).
     pub lines: Vec<Line>,
     /// The messages the scripted PC received, in order.
@@ -74,6 +77,9 @@ impl Collected {
                 self.lines.push(l.clone());
             }
         }
+        // a watched build's progress by the phone's steps, and its stop (`crate::watch`)
+        #[cfg(feature = "tiku")]
+        crate::watch::slice(s);
     }
 }
 
@@ -132,15 +138,23 @@ pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<
     if f.exit != ExitKind::Ok {
         return Err(FactoryError::failed(stage, format!("the run exits {:?}", f.exit)));
     }
-    // the die the session left, read through its handle (held whole: its slice, copied once)
-    let die = f
-        .media
-        .first()
-        .and_then(|(_, m)| ngfxe_emu_session::surface::read_whole(&**m).ok())
-        .map(std::borrow::Cow::into_owned)
+    // the die the session left, read through its handle (held whole: its slice, copied once), and the media beside it
+    let mut media = f.media.iter().map(|(slot, m)| {
+        ngfxe_emu_session::surface::read_whole(&**m)
+            .ok()
+            .map(|b| (slot.0.clone(), b.into_owned()))
+    });
+    let die = media
+        .next()
+        .flatten()
+        .map(|(_, b)| b)
         .ok_or_else(|| FactoryError::failed(stage, "the session left no die"))?;
+    let others = media
+        .map(|m| m.ok_or_else(|| FactoryError::failed(stage, "the session left a medium unread")))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(Run {
         die,
+        others,
         lines,
         rx,
         power_off: off,
@@ -176,7 +190,25 @@ pub struct Answer {
 /// # Errors
 /// [`FactoryError::Failed`] naming the first answer missing or wrong.
 pub fn factory_set_check(run: &Run) -> Result<(Vec<Answer>, u64, String), FactoryError> {
-    use crate::procedure::dct4::{FACTORY_SET_AT, PN_MTC, PN_NVD, POWER_OFF_AT};
+    use crate::procedure::dct4::{FACTORY_SET_AT, POWER_OFF_AT};
+    factory_set_check_at(
+        run,
+        (FACTORY_SET_AT, POWER_OFF_AT),
+        "factory set User Data: NVD_SET_DEFAULT_RESP, status 0",
+    )
+}
+
+/// [`factory_set_check`] for a stage C that sends the factory set at step `set_at` and the power-off at `off_at`, its
+/// answer named `set`.
+///
+/// # Errors
+/// [`FactoryError::Failed`] naming the first answer missing or wrong.
+pub fn factory_set_check_at(
+    run: &Run,
+    (set_at, off_at): (u64, u64),
+    set: &'static str,
+) -> Result<(Vec<Answer>, u64, String), FactoryError> {
+    use crate::procedure::dct4::{PN_MTC, PN_NVD};
     let mode_normal = |b: &[u8]| b.len() > 4 && b.get(3) == Some(&0xC0) && b.get(4) == Some(&1);
     let nvd_ok = |b: &[u8]| b.len() > 7 && b.get(3) == Some(&0x02) && b.get(4..8) == Some(&[0u8; 4][..]);
     let off_ok = |b: &[u8]| b.len() > 4 && b.get(3) == Some(&0x68) && b.get(4) == Some(&0);
@@ -184,19 +216,13 @@ pub fn factory_set_check(run: &Run) -> Result<(Vec<Answer>, u64, String), Factor
     let checks: [Check<'_>; 3] = [
         (
             0,
-            FACTORY_SET_AT,
+            set_at,
             PN_MTC,
             &mode_normal,
             "the boot: NORMAL mode announced (C0 01)",
         ),
-        (
-            FACTORY_SET_AT,
-            POWER_OFF_AT,
-            PN_NVD,
-            &nvd_ok,
-            "factory set User Data: NVD_SET_DEFAULT_RESP, status 0",
-        ),
-        (POWER_OFF_AT, 1 << 62, PN_MTC, &off_ok, "power off: 68 00"),
+        (set_at, off_at, PN_NVD, &nvd_ok, set),
+        (off_at, 1 << 62, PN_MTC, &off_ok, "power off: 68 00"),
     ];
     let mut out = Vec::new();
     for (after, before, ty, ok, what) in checks {
@@ -212,7 +238,7 @@ pub fn factory_set_check(run: &Run) -> Result<(Vec<Answer>, u64, String), Factor
         });
     }
     match &run.power_off {
-        Some((at, why)) if *at >= POWER_OFF_AT => Ok((out, *at, why.clone())),
+        Some((at, why)) if *at >= off_at => Ok((out, *at, why.clone())),
         _ => Err(FactoryError::failed(
             Stage::StageC,
             "the phone did not switch itself off",

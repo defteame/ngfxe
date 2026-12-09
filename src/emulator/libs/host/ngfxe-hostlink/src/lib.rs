@@ -8,15 +8,23 @@
 //! on: their PC is a separate module (`docs/architecture/apps.md#content-install`; in the browser it stays outside the
 //! machine module and its budget), and the far ends lend it the cable ([`far::PcCable`]).
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod bind;
 pub mod bridge;
 pub mod endpoint;
 pub mod far;
 pub mod frontend;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod guard;
+pub mod hold;
 pub mod link;
 pub mod links;
 pub mod log;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod poc;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod search;
+pub mod state;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod tcp;
 #[cfg(feature = "virtual-pc")]
@@ -24,10 +32,11 @@ pub mod virtual_pc;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 
-pub use endpoint::{Counts, Endpoint, Polled};
+pub use endpoint::{Counts, Endpoint, Opens, Polled};
 pub use far::{Far, PcCable};
 pub use link::HostLink;
-pub use links::Links;
+pub use links::{Links, SliceAsk, SlicePlan};
+pub use state::{LinkState, NoLink};
 #[cfg(not(target_arch = "wasm32"))]
 pub use tcp::TcpEndpoint;
 #[cfg(feature = "virtual-pc")]

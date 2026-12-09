@@ -12,7 +12,7 @@
 //!   rather than hold it.
 //! - Nothing of it reaches the machine: it belongs to the sound, presentation only.
 
-use ngfxe_hostlink::Endpoint;
+use ngfxe_hostlink::Opens;
 
 use super::Phone;
 use super::host::Host;
@@ -39,7 +39,7 @@ impl VibraSaid {
     }
 }
 
-impl<E: Endpoint> Phone<E> {
+impl<E: Opens> Phone<E> {
     /// The sound not sent yet, sent now: the chunk's rest, ahead of a state said after it.
     pub(super) fn post_pcm<H: Host>(&mut self, h: &mut H) {
         if self.pcm_out.is_empty() {

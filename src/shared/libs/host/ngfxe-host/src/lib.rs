@@ -22,6 +22,7 @@
 //! | [`portable`] | where a desktop program keeps what it writes: a named folder, a portable copy's `data\` (marker `portable.txt`), or the user's folders |
 //! | [`rtc`] | the backup cell's file (`--rtc`) |
 //! | [`sounds`] | the built-in sounds' folder and names (native); with the `sounds` feature, a sound found, read, checked and decoded |
+//! | `local` | the person's own clock, in their time zone; a helper process's bounds (native) |
 //! | [`outputs`] | the screenshot and sound files and the lines printed about them |
 //! | [`url`] | a URL's authority, split as its readers split it; the loopback hosts a configured origin may name |
 //! | `capture` | the live camera (the `capture` feature, native) |
@@ -40,6 +41,8 @@ pub mod exit;
 pub mod files;
 pub mod image;
 pub mod library;
+#[cfg(any(windows, unix))]
+pub mod local;
 pub mod outputs;
 pub mod pace;
 pub mod placement;

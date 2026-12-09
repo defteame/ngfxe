@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// An answer that stops coming, in the core's worker: a fetch whose headers or body bytes stop arriving, the connection
+// An answer that stops coming, in the core's worker and for the modules the page fetches: a fetch whose headers or body bytes stop arriving, the connection
 // still open. A browser can leave a body's last part with its network service and never hand it to the page's reader
 // [C:run: NetLog, four stalls: the whole body read off the network, the worker answering every ping, its reader never
 // given the last part], and a read without a limit then waits for good. So every fetch here is read against a stall's
@@ -109,6 +109,18 @@ export async function fetchWhole(
       }
     }
   }
+}
+
+/** A module's `.wasm` at `url`, compiled; read as a small file is (`fetchWhole`). */
+export async function fetchModule(
+  url: URL,
+  fetchFn: typeof fetch = (input, init) => globalThis.fetch(input, init),
+  ms: number = STALL_MS,
+): Promise<WebAssembly.Module> {
+  const bytes = await fetchWhole(fetchFn, url.href, {}, ms, (r) => {
+    if (!r.ok) throw new Error(`${url.pathname.split("/").at(-1) ?? ""}: HTTP ${String(r.status)}`);
+  });
+  return WebAssembly.compile(bytes as Uint8Array<ArrayBuffer>);
 }
 
 /** The failure a small file's second stall ends in. */

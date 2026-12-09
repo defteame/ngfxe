@@ -67,7 +67,7 @@ fn opaque_round_trip(payload: &[u8]) {
 
 /// D4SN (`ngfxe_emu_state::d4sn`): the header, the identity check against the header's own identity, every section of
 /// the payload loaded and re-saved (and of the bytes as a bare registry buffer), the schema reader's view of the file,
-/// and the section diff of the file with itself.
+/// the section diff of the file with itself, and the phone's media out of it.
 pub fn d4sn(data: &[u8]) {
     if let Ok(info) = d4sn::read_header(data, "fuzz")
         && let Ok((_, payload)) = d4sn::open(data, &info.id, "fuzz")
@@ -77,6 +77,7 @@ pub fn d4sn(data: &[u8]) {
     opaque_round_trip(data);
     let _ = d4sn::File::parse(data, "fuzz");
     let _ = diff::buffers(data, data);
+    let _ = ngfxe_emu_session::snapshot::media(data, &[]);
 }
 
 /// The snapshot schema (the TSV of `ngfxe_emu_state::schema`): the text before the first NUL parsed, the bytes after it

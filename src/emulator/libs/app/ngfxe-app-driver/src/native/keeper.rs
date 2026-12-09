@@ -1,28 +1,35 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The keeper natively (`docs/architecture/apps.md#the-desktop-app`): the thread that writes a phone folder's files so
-//! the core thread never waits for a disk. The kept die, `rtc.txt` and other whole files go through a temporary file
-//! and a rename (what a power cut would leave); text logs are appended; `session.log` holds what the last session
-//! printed (made anew by each phone's first line). The driver names files by `/`-separated paths
-//! ([`crate::driver::Job`]); a failure is reported as a notice.
+//! the core thread never waits for a disk. The kept state's files (the die, the SIM card, the clock) change together or
+//! not at all (`ngfxe_host::files::write_together`), and other whole files go through a temporary file and a rename (what a
+//! power cut would leave); text logs are appended; `session.log` holds what the last session printed (made anew by each
+//! phone's first line). The driver names files by `/`-separated paths ([`crate::driver::Job`]).
+//!
+//! A refusal is the driver's to say, once for all of them ([`Keeper::kept_late`], [`Keeper::refusal`]): the core thread is
+//! told there is one. The host's own words go to the phone's log. A snapshot the person saves is answered here.
 
-use std::collections::BTreeMap;
+use std::collections::VecDeque;
+use std::collections::btree_map::{BTreeMap, Entry};
+use std::io;
 use std::io::{BufWriter, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use ngfxe_app_model::command::Notice;
 use ngfxe_app_proto::protocol::Event;
 use ngfxe_app_proto::protocol::envelope::event_json;
-use ngfxe_app_shell::native::folders::write_atomic;
+use ngfxe_app_shell::native::folders::keep_together;
+use ngfxe_host::files;
 
 use super::Outlet;
 use crate::driver::Job;
 use crate::keeper_wait::{Look, Wait};
+use crate::refusals::Refusals;
 
 /// How often a wait for the keeper looks at its progress ([`Keeper::wait_written`]).
 const LOOK: Duration = Duration::from_millis(50);
@@ -31,12 +38,16 @@ const LOOK: Duration = Duration::from_millis(50);
 pub(crate) enum Work {
     /// A phone's session starts: its `session.log` is made anew by its first line.
     Session,
-    /// The kept state: the die (when a block of it changed) and the backup domain's text, each at its path.
+    /// The kept state, all of it or none.
     Persist {
-        /// The die's path and bytes, when any of it changed since the last write.
-        die: Option<(PathBuf, Vec<u8>)>,
-        /// `rtc.txt`'s path and text.
-        rtc: (PathBuf, Vec<u8>),
+        /// The phone's folder.
+        dir: PathBuf,
+        /// Its files that changed, each its path in the folder and its bytes.
+        files: Vec<(String, Vec<u8>)>,
+        /// They are all of it. Else they go with the state given before, and are refused where that was.
+        all: bool,
+        /// When it was given, seconds since 1970.
+        unix: i64,
     },
     /// A file of the driver's.
     Job(Job),
@@ -44,32 +55,80 @@ pub(crate) enum Work {
     Flush(Sender<()>),
 }
 
+/// What became of what the keeper was given, for the core thread to say.
+#[derive(Default)]
+struct Answers {
+    /// The kept states', in order.
+    late: VecDeque<Result<i64, String>>,
+    /// The other files'.
+    refusals: Refusals,
+}
+
+/// The answers, whatever a thread that held them did.
+fn held(a: &Mutex<Answers>) -> std::sync::MutexGuard<'_, Answers> {
+    a.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// The keeper's thread and the way to it.
 pub(crate) struct Keeper {
     tx: Sender<Work>,
     thread: Option<JoinHandle<()>>,
+    answers: Arc<Mutex<Answers>>,
     /// The work it has done (each [`Work`] taken): its progress, for a wait ([`Keeper::wait_written`]).
     done: Arc<AtomicU64>,
 }
 
 impl Keeper {
-    /// Starts the keeper, reporting its failures on `outlet`.
+    /// Starts the keeper, saying the person's snapshots on `outlet` and calling `refused` when a file was refused, or a
+    /// state was kept again after one ([`Keeper::kept_late`], [`Keeper::refusal`]).
     ///
     /// # Errors
     /// The host would not start a thread.
-    pub(crate) fn start(outlet: Arc<dyn Outlet>) -> Result<Keeper, String> {
+    pub(crate) fn start(outlet: Arc<dyn Outlet>, refused: impl Fn() + Send + 'static) -> Result<Keeper, String> {
         let (tx, rx) = mpsc::channel();
         let done = Arc::new(AtomicU64::new(0));
-        let counted = Arc::clone(&done);
+        let answers = Arc::new(Mutex::new(Answers::default()));
+        let writer = Writer {
+            outlet,
+            refused: Box::new(refused),
+            done: Arc::clone(&done),
+            answers: Arc::clone(&answers),
+            logs: BTreeMap::new(),
+            replay: None,
+            before: None,
+        };
         let thread = std::thread::Builder::new()
             .name("ngfxe-keeper".to_owned())
-            .spawn(move || Writer::new(outlet, counted).run(&rx))
+            .spawn(move || writer.run(&rx))
             .map_err(|e| format!("the keeper's thread did not start: {e}"))?;
         Ok(Keeper {
             tx,
             thread: Some(thread),
+            answers,
             done,
         })
+    }
+
+    /// What became of a kept state given before, once (the driver's `Host::kept_late`).
+    pub(crate) fn kept_late(&self) -> Option<Result<i64, String>> {
+        held(&self.answers).late.pop_front()
+    }
+
+    /// Why another of the phone's files is refused (the driver's `Host::refusal`).
+    pub(crate) fn refusal(&self) -> Option<String> {
+        held(&self.answers).refusals.look()
+    }
+
+    /// A phone's session starts, what it was given before all written: its `session.log` made anew, and nothing refused
+    /// but `already`, a file of its folder refused as it started, and why.
+    pub(crate) fn session(&self, already: Option<String>) {
+        let mut a = held(&self.answers);
+        *a = Answers::default();
+        if let Some(why) = already {
+            a.refusals.file(why);
+        }
+        drop(a);
+        self.send(Work::Session);
     }
 
     /// Work, in order.
@@ -125,24 +184,20 @@ impl Drop for Keeper {
 /// The keeper's state, on its thread.
 struct Writer {
     outlet: Arc<dyn Outlet>,
+    /// Tells the core thread a file was refused.
+    refused: Box<dyn Fn() + Send>,
     /// The work done, counted (`Keeper::done`).
     done: Arc<AtomicU64>,
+    answers: Arc<Mutex<Answers>>,
     /// The text logs open for appending, by path (`session.log`: made anew once a session).
-    logs: BTreeMap<PathBuf, BufWriter<std::fs::File>>,
+    logs: BTreeMap<String, BufWriter<std::fs::File>>,
     /// The replay log being written.
-    replay: Option<(PathBuf, BufWriter<std::fs::File>)>,
+    replay: Option<BufWriter<std::fs::File>>,
+    /// Why the last state was refused: until one comes whole, the changes since would go with files it did not leave.
+    before: Option<String>,
 }
 
 impl Writer {
-    fn new(outlet: Arc<dyn Outlet>, done: Arc<AtomicU64>) -> Writer {
-        Writer {
-            outlet,
-            done,
-            logs: BTreeMap::new(),
-            replay: None,
-        }
-    }
-
     fn run(mut self, rx: &Receiver<Work>) {
         while let Ok(w) = rx.recv() {
             self.work(w);
@@ -157,38 +212,80 @@ impl Writer {
         self.flush();
     }
 
-    fn fail(&self, what: &str, why: &str) {
-        self.say(Notice::error(format!("{what} NOT written: {why}")));
-    }
-
     fn say(&self, n: Notice) {
         self.outlet.event(event_json(&Event::Notice(n), None));
     }
 
+    /// `what` was refused for `e`: the host's words to the phone's log, where it has one open.
+    fn note(&mut self, what: &str, e: &dyn std::fmt::Display) {
+        if let Some(l) = self.logs.values_mut().next() {
+            let _ = writeln!(l, "KEEP      {what} not written: {e}");
+        }
+    }
+
+    /// A file that is not tried again was refused.
+    fn file(&mut self, what: &str, e: &io::Error) {
+        self.note(what, e);
+        held(&self.answers).refusals.file(files::refusal(e).to_owned());
+        (self.refused)();
+    }
+
+    /// The logs' lines on disk. What a disk refuses stays in its buffer for the next time; a log is said to be refused
+    /// while any does.
     fn flush(&mut self) {
-        for w in self.logs.values_mut() {
-            let _ = w.flush();
+        let mut refused = false;
+        let mut answers = held(&self.answers);
+        for (path, l) in &mut self.logs {
+            let r = l.flush().map_err(|e| files::refusal(&e).to_owned());
+            refused |= answers.refusals.log(path, 0, r);
         }
-        if let Some((_, w)) = self.replay.as_mut() {
-            let _ = w.flush();
+        drop(answers);
+        if let Some(e) = self.replay.as_mut().and_then(|w| w.flush().err()) {
+            self.end_replay(&e);
         }
+        if refused {
+            (self.refused)();
+        }
+    }
+
+    /// The replay log ends at its last whole write: records after a gap would replay another run.
+    fn end_replay(&mut self, e: &io::Error) {
+        if let Some(w) = self.replay.take() {
+            // its buffer is not for the disk any more
+            let _ = w.into_parts();
+        }
+        self.file("the replay log, which ends here,", e);
     }
 
     fn work(&mut self, w: Work) {
         match w {
             Work::Session => {
                 self.flush();
-                self.logs.clear();
-                self.replay = None;
-            }
-            Work::Persist { die, rtc } => {
-                if let Some((path, bytes)) = die
-                    && let Err(e) = write_atomic(&path, &bytes)
-                {
-                    self.fail("The phone's die", &e);
+                // what a disk refused of the last phone's is let go, never written into the next one's files
+                for (_, l) in std::mem::take(&mut self.logs) {
+                    let _ = l.into_parts();
                 }
-                if let Err(e) = write_atomic(&rtc.0, &rtc.1) {
-                    self.fail("The phone's clock", &e);
+                self.replay = None;
+                self.before = None;
+            }
+            Work::Persist { dir, files, all, unix } => {
+                // a log that is refused is tried again, at the state's pace
+                let again = held(&self.answers).refusals.again();
+                for path in again {
+                    self.log(path, &[]);
+                }
+                let was = self.before.is_some();
+                let r = match self.before.take().filter(|_| !all) {
+                    Some(why) => Err(why),
+                    None => keep_together(&dir, &files).map_err(|e| {
+                        self.note("the kept state", &e);
+                        files::refusal(&e.error).to_owned()
+                    }),
+                };
+                self.before = r.as_ref().err().cloned();
+                held(&self.answers).late.push_back(r.map(|()| unix));
+                if was || self.before.is_some() {
+                    (self.refused)();
                 }
             }
             Work::Job(j) => self.job(j),
@@ -199,45 +296,47 @@ impl Writer {
         }
     }
 
+    /// `lines` for the log at `path`, after a word on those missing before them.
+    fn log(&mut self, path: String, lines: &[String]) {
+        let (gap, mut missing) = held(&self.answers).refusals.gap(&path);
+        let l = match self.logs.entry(path.clone()) {
+            Entry::Occupied(e) => Ok(e.into_mut()),
+            Entry::Vacant(e) => create(Path::new(&path)).map(|f| e.insert(BufWriter::new(f))),
+        };
+        let mut left = lines.iter();
+        let r = l.and_then(|l| {
+            l.write_all(gap.as_bytes())?;
+            missing = 0;
+            left.try_for_each(|line| writeln!(l, "{line}").inspect_err(|_| missing += 1))
+        });
+        // what reached the buffer is on disk once it is flushed
+        if let Err(e) = r {
+            missing += left.len() as u64;
+            let why = files::refusal(&e).to_owned();
+            if held(&self.answers).refusals.log(&path, missing, Err(why)) {
+                (self.refused)();
+            }
+        }
+    }
+
     fn job(&mut self, j: Job) {
         match j {
             Job::Write { path, bytes } => {
-                if let Err(e) = write_atomic(Path::new(&path), &bytes) {
-                    self.fail(&path, &e);
+                if let Err(e) = whole(&path, &bytes) {
+                    self.file(&path, &e);
                 }
             }
-            Job::Log { path, lines } => {
-                let p = PathBuf::from(&path);
-                if !self.logs.contains_key(&p) {
-                    match create(&p) {
-                        Ok(f) => {
-                            self.logs.insert(p.clone(), BufWriter::new(f));
-                        }
-                        Err(e) => return self.fail(&path, &e),
-                    }
-                }
-                if let Some(w) = self.logs.get_mut(&p) {
-                    for l in lines {
-                        if writeln!(w, "{l}").is_err() {
-                            self.logs.remove(&p);
-                            return self.fail(&path, "a line");
-                        }
-                    }
-                }
-            }
+            Job::Log { path, lines } => self.log(path, &lines),
             Job::ReplayOpen { path, header } => {
-                let p = PathBuf::from(&path);
-                match create(&p) {
-                    Ok(f) => {
-                        let mut w = BufWriter::new(f);
-                        if w.write_all(&header).is_err() {
-                            return self.fail(&path, "its header");
-                        }
-                        self.replay = Some((p, w));
-                    }
+                let opened = create(Path::new(&path)).and_then(|f| {
+                    let mut w = BufWriter::new(f);
+                    w.write_all(&header).map(|()| w)
+                });
+                match opened {
+                    Ok(w) => self.replay = Some(w),
                     Err(e) => {
                         self.replay = None;
-                        self.fail(&path, &e);
+                        self.file(&path, &e);
                     }
                 }
             }
@@ -246,37 +345,45 @@ impl Writer {
                 let _ = std::fs::remove_file(&path);
             }
             // the person's snapshot: said saved once it is on disk (the core thread lists it again after a flush)
-            Job::Snapshot { path, bytes, name } => match write_atomic(Path::new(&path), &bytes) {
+            Job::Snapshot { path, bytes, name } => match whole(&path, &bytes) {
                 Ok(()) => {
                     if let Some(n) = name {
                         let file = ngfxe_app_model::folder::snapshot_name_file(&path);
-                        if let Err(e) = write_atomic(Path::new(&file), n.as_bytes()) {
-                            self.fail(&file, &e);
+                        if let Err(e) = whole(&file, n.as_bytes()) {
+                            self.note(&file, &e);
+                            let why = files::refusal(&e);
+                            self.say(Notice::error(format!("The snapshot's name was not kept: {why}")));
                         }
                     }
                     self.say(Notice::info("Snapshot saved"));
                 }
-                Err(e) => self.say(Notice::error(format!("The snapshot was not saved: {e}"))),
+                Err(e) => {
+                    self.note(&path, &e);
+                    let why = files::refusal(&e);
+                    self.say(Notice::error(format!("The snapshot was not saved: {why}")));
+                }
             },
             Job::Replay(bytes) => {
-                if let Some((p, w)) = self.replay.as_mut()
-                    && w.write_all(&bytes).is_err()
-                {
-                    let path = p.display().to_string();
-                    self.replay = None;
-                    self.fail(&path, "a record");
+                if let Some(e) = self.replay.as_mut().and_then(|w| w.write_all(&bytes).err()) {
+                    self.end_replay(&e);
                 }
             }
         }
     }
 }
 
+/// `bytes` written as the whole of `path`, or the file as it was.
+fn whole(path: &str, bytes: &[u8]) -> io::Result<()> {
+    let p = Path::new(path);
+    files::write_atomic(p, &files::sibling(p, ".tmp"), bytes).map_err(|e| e.error)
+}
+
 /// A file made anew (its folders too).
-fn create(p: &Path) -> Result<std::fs::File, String> {
+fn create(p: &Path) -> io::Result<std::fs::File> {
     if let Some(dir) = p.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+        std::fs::create_dir_all(dir)?;
     }
-    std::fs::File::create(p).map_err(|e| format!("cannot create {}: {e}", p.display()))
+    std::fs::File::create(p)
 }
 
 #[cfg(test)]
@@ -305,7 +412,7 @@ mod tests {
         let scratch = TempDir::new("native-keeper-files").unwrap();
         let d = scratch.path().join("files");
         let said = Arc::new(Said::default());
-        let k = Keeper::start(said.clone()).unwrap();
+        let k = Keeper::start(said.clone(), || {}).unwrap();
         let log = slash(&d.join("p").join("session.log"));
         let snap = slash(&d.join("p").join("snapshots").join("snap-1.snap"));
         let replay = slash(&d.join("p").join("replays").join("1").join("session.ngrl"));
@@ -324,8 +431,14 @@ mod tests {
         }));
         k.send(Work::Job(Job::Replay(vec![2, 3])));
         k.send(Work::Persist {
-            die: Some((d.join("p").join("media").join("upp.nor"), vec![9; 4])),
-            rtc: (d.join("p").join("rtc.txt"), b"x\n".to_vec()),
+            dir: d.join("p"),
+            files: vec![
+                ("media/upp.nor".into(), vec![9; 4]),
+                ("media/card.sim".into(), vec![8; 2]),
+                ("rtc.txt".into(), b"x\n".to_vec()),
+            ],
+            all: true,
+            unix: 12,
         });
         k.send(Work::Job(Job::Log {
             path: log.clone(),
@@ -339,6 +452,11 @@ mod tests {
             std::fs::read(d.join("p").join("media").join("upp.nor")).unwrap(),
             vec![9; 4]
         );
+        assert_eq!(
+            std::fs::read(d.join("p").join("media").join("card.sim")).unwrap(),
+            vec![8; 2]
+        );
+        assert_eq!((k.kept_late(), k.kept_late(), k.refusal()), (Some(Ok(12)), None, None));
         // the next session's log is made anew: what the last session printed
         k.send(Work::Session);
         k.send(Work::Job(Job::Log {
@@ -350,28 +468,111 @@ mod tests {
         assert!(said.0.lock().unwrap().is_empty(), "nothing failed");
     }
 
+    /// A disk that refuses a file: nothing said here, the core thread told, the state before whole in the folder, and
+    /// the log marked where its lines are missing.
     #[test]
-    fn a_file_that_cannot_be_written_is_said() {
+    fn a_refused_file_is_for_the_driver_to_say_and_the_state_before_stays_whole() {
         let scratch = TempDir::new("native-keeper-fail").unwrap();
-        let d = scratch.path().join("fail");
-        std::fs::create_dir_all(&d).unwrap();
-        // a folder where the file would go
-        std::fs::create_dir_all(d.join("taken")).unwrap();
+        let d = scratch.path().join("p");
         let said = Arc::new(Said::default());
-        let k = Keeper::start(said.clone()).unwrap();
+        let told = Arc::new(AtomicU64::new(0));
+        let counted = Arc::clone(&told);
+        let k = Keeper::start(said.clone(), move || {
+            counted.fetch_add(1, Ordering::Relaxed);
+        })
+        .unwrap();
+        let state = |n: u8| Work::Persist {
+            dir: d.clone(),
+            files: ["media/die.nor", "media/card.sim", "rtc.txt"]
+                .map(|f| (f.to_owned(), vec![n; 3]))
+                .to_vec(),
+            all: true,
+            unix: i64::from(n),
+        };
+        let now = || ["media/die.nor", "media/card.sim", "rtc.txt"].map(|f| std::fs::read(d.join(f)).unwrap());
+        let flush = || assert!(k.flush(Duration::from_secs(10)));
+        k.send(state(1));
+        flush();
+        assert_eq!((k.kept_late(), now()), (Some(Ok(1)), [1, 1, 1].map(|n| vec![n; 3])));
+        // the clock's temporary cannot be made: the die's and the card's are not taken either
+        let taken = d.join("rtc.txt.next.tmp");
+        std::fs::create_dir(&taken).unwrap();
+        k.send(state(2));
+        flush();
+        let late = k.kept_late().expect("an answer").expect_err("refused");
+        assert!(
+            !late.contains("rtc") && !late.contains('\\') && !late.contains("os error"),
+            "{late}"
+        );
+        assert_eq!(now(), [1, 1, 1].map(|n| vec![n; 3]), "the state before, whole");
+        assert_eq!(told.load(Ordering::Relaxed), 1);
+        std::fs::remove_dir(&taken).unwrap();
+        // a card and a clock given before that answer was heard go with the die that was refused: they are refused too,
+        // whatever the disk takes now, until a state comes whole
+        let card = |n: u8| Work::Persist {
+            dir: d.clone(),
+            files: ["media/card.sim", "rtc.txt"]
+                .map(|f| (f.to_owned(), vec![n; 3]))
+                .to_vec(),
+            all: false,
+            unix: i64::from(n),
+        };
+        for _ in 0..2 {
+            k.send(card(2));
+            flush();
+            assert_eq!(k.kept_late(), Some(Err(late.clone())));
+        }
+        assert_eq!(now(), [1, 1, 1].map(|n| vec![n; 3]));
+        k.send(state(3));
+        flush();
+        assert_eq!((k.kept_late(), now()), (Some(Ok(3)), [3, 3, 3].map(|n| vec![n; 3])));
+        k.send(card(4));
+        flush();
+        assert_eq!((k.kept_late(), now()), (Some(Ok(4)), [3, 4, 4].map(|n| vec![n; 3])));
+
+        // a log whose place is taken: refused until it is written, then marked
+        let log = d.join("session.log");
+        std::fs::create_dir(&log).unwrap();
+        let lines = |l: &[&str]| {
+            Work::Job(Job::Log {
+                path: slash(&log),
+                lines: l.iter().map(|l| (*l).to_owned()).collect(),
+            })
+        };
+        k.send(lines(&["a", "b"]));
+        flush();
+        assert!(k.refusal().is_some() && k.refusal().is_some());
+        std::fs::remove_dir(&log).unwrap();
+        // tried again as the state is kept
+        k.send(lines(&[]));
+        k.send(lines(&["c"]));
+        flush();
+        assert_eq!(k.refusal(), None);
+        assert_eq!(
+            std::fs::read_to_string(&log).unwrap(),
+            "\nKEEP      2 lines are missing here: the storage refused them\nc\n"
+        );
+        // another file: said once, its path and the host's words in the log alone
+        let sound = d.join("media").join("die.nor").join("x.wav");
         k.send(Work::Job(Job::Write {
-            path: slash(&d.join("taken")),
+            path: slash(&sound),
             bytes: vec![1],
         }));
-        assert!(k.flush(Duration::from_secs(10)));
-        let s = said.0.lock().unwrap();
-        assert_eq!(s.len(), 1);
-        assert!(
-            s[0].contains("NOT written") && s[0].contains(r#""error":true"#),
-            "{}",
-            s[0]
-        );
-        drop(s);
+        flush();
+        assert!(k.refusal().is_some_and(|w| !w.contains("wav")));
+        assert_eq!(k.refusal(), None);
+        assert!(std::fs::read_to_string(&log).unwrap().contains("x.wav not written: "));
+        assert!(said.0.lock().unwrap().is_empty(), "no notice of its own");
+        // the next phone's keeper has nothing to answer for
+        k.send(Work::Job(Job::Write {
+            path: slash(&sound),
+            bytes: vec![1],
+        }));
+        flush();
+        k.session(None);
+        assert_eq!((k.kept_late(), k.refusal()), (None, None));
+        k.session(Some("the disk is full".to_owned()));
+        assert_eq!(k.refusal().as_deref(), Some("the disk is full"));
     }
 
     #[test]
@@ -379,7 +580,7 @@ mod tests {
         let scratch = TempDir::new("native-keeper-snapshot").unwrap();
         let d = scratch.path().join("p").join("snapshots");
         let said = Arc::new(Said::default());
-        let k = Keeper::start(said.clone()).unwrap();
+        let k = Keeper::start(said.clone(), || {}).unwrap();
         let snap = slash(&d.join("snap-1.snap"));
         k.send(Work::Job(Job::Snapshot {
             path: snap.clone(),
@@ -423,7 +624,7 @@ mod tests {
     fn export_s_wait_ends_once_the_keeper_has_written_what_it_was_given() {
         let scratch = TempDir::new("native-keeper-export").unwrap();
         let log = slash(&scratch.path().join("p").join("session.log"));
-        let k = Keeper::start(Arc::new(Said::default())).unwrap();
+        let k = Keeper::start(Arc::new(Said::default()), || {}).unwrap();
         k.send(Work::Job(Job::Log {
             path: log.clone(),
             lines: vec!["a".into()],
@@ -439,6 +640,7 @@ mod tests {
         let k = Keeper {
             tx,
             thread: None,
+            answers: Arc::default(),
             done: Arc::new(AtomicU64::new(0)),
         };
         let begun = Instant::now();

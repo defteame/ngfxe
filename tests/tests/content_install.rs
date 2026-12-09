@@ -103,7 +103,8 @@ impl Pump for Install {
             };
             self.flow.update(t, u);
         }
-        self.flow.pump(&mut Port { s, links });
+        let now = guest_of(s);
+        self.flow.pump(&mut Port { s, links }, now);
         self.said.extend(self.flow.take_lines());
         self.record();
     }
@@ -279,6 +280,7 @@ impl Driven {
                     result: 0,
                     size,
                     name: got,
+                    ..
                 } if got == name => Some((size, 0)),
                 _ => None,
             },

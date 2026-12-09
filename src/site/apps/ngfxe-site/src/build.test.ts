@@ -123,7 +123,11 @@ describe("the landing site's build", () => {
       const names = readdirSync(SCHEMAS)
         .filter((f) => f.endsWith(".schema.json"))
         .sort();
-      expect(names).toEqual(["ngfxe.registry-1.schema.json", "ngfxe.skin-5.schema.json"]);
+      expect(names).toEqual([
+        "ngfxe.files.entry-1.schema.json",
+        "ngfxe.registry-1.schema.json",
+        "ngfxe.skin-5.schema.json",
+      ]);
       // the schemas alone: never the examples beside them
       expect(files(out).filter((f) => f.startsWith("schemas/"))).toEqual(names.map((n) => `schemas/${n}`));
       // each at its identity: the production site's address, `/schemas/<file>`

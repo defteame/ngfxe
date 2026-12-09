@@ -2,9 +2,10 @@
 
 # @ngfxe/fw-studio-ui
 
-The firmware studio's page: the explorer, the Details, Hex and Die views, the jobs and the log, drawn from what the
-studio's core sends. It runs over `@ngfxe/fw-studio-client` (the studio worker in a browser, the Tauri transport in
-`ngfxe-fw-studio`, which embeds this build) and the UI kit (`@ngfxe/ui-kit`), never the emulator's `@ngfxe/core`.
+The firmware studio's page: the explorer, the Details, Hex and Die views, the Contents and Preview of a phone's flash
+image, two images compared, the jobs and the log, drawn from what the studio's core sends. It runs over `@ngfxe/fw-studio-client` (the studio
+worker in a browser, the Tauri transport in `ngfxe-fw-studio`, which embeds this build), the UI kit (`@ngfxe/ui-kit`) and
+the previews (`@ngfxe/preview`), never the emulator's `@ngfxe/core`.
 
 Its folders follow the emulator app's layers ([the app's README](../../../emulator/apps/ngfxe-app-ui/README.md)).
 

@@ -74,7 +74,7 @@ import { basename, join } from "node:path";
 import { attachPage, sleep, startWebView, until } from "../../../../../tools/browser/cdp.mjs";
 import { windowChecks } from "../../../../../tools/browser/desktop-window.mjs";
 import { pngPixels } from "../../../../../tools/browser/png.mjs";
-import { colourShare } from "./drive.mjs";
+import { colourShare, exportCard, linkOn } from "./drive.mjs";
 import { deletePhone } from "./import-names.mjs";
 import { DEMO_SCENES, EDITOR_SCENES, TOUCH_SCENES } from "./skin-editor-scenes.mjs";
 import { press, skinLibrary } from "./skin-library.mjs";
@@ -120,7 +120,6 @@ import {
   stageFacts,
   stateWhen,
   transferEnd,
-  typeInto,
   uncovered,
   viewsJourney,
   zipNames,
@@ -1010,13 +1009,13 @@ async function test_dialogs(p) {
     step("dialogs: Export phone instance");
     mkdirSync(out, { recursive: true });
     const zip = join(out, "export.zip");
-    await dialog([zip], "Export phone instance", () => phoneMenu(p, a.name, "Export phone instance"));
+    await dialog([zip], "Export phone instance", () => exportCard(p, a.name));
     const saved = await until(() => (existsSync(zip) && statSync(zip).size > 0 ? zip : null), 120000, "the zip").catch(
       () => null,
     );
     // the zip is written under a temporary name and renamed: whole once it is there
     r.export = saved ? (zipNames(readFileSync(saved))?.map((e) => e.name) ?? null) : null;
-    await dialog([], "Export phone instance", () => phoneMenu(p, a.name, "Export phone instance"));
+    await dialog([], "Export phone instance", () => exportCard(p, a.name));
     await sleep(1500);
     r.given_up = readdirSync(out).length === 1;
   }
@@ -1731,8 +1730,8 @@ async function test_links(p) {
   const a = await phoneOf(p, buildA);
   await configure(p, a.name);
   const [fbus, ir] = [await freePort(), await freePort()];
-  await typeInto(p, "fbus_tcp", `127.0.0.1:${fbus}`);
-  await typeInto(p, "ir_tcp", `127.0.0.1:${ir}`);
+  await linkOn(p, "fbus", fbus);
+  await linkOn(p, "ir", ir);
   await saveConfig(p);
   await powerOnRow(p, a.name);
   await runTo(p, 100000000);
@@ -2249,7 +2248,7 @@ async function test_import_names(p) {
   const proposed = `${a.name}.zip`;
   const zip = join(dir, "export.zip");
   await p.host({ answer: [[zip]] });
-  await phoneMenu(p, a.name, "Export phone instance");
+  await exportCard(p, a.name);
   await until(() => (existsSync(zip) && statSync(zip).size > 0 ? zip : null), 120000, "the zip");
   const bytes = readFileSync(zip);
   await deletePhone(p, a.key, a.name);

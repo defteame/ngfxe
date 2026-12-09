@@ -10,14 +10,18 @@ line (`--install`), the browser's PC module (`ngfxe-web-pc`) and xtask use it.
 
 - `options`, `config`, `recent`: a phone's options and their checks, its configuration items (Live, On restart or
   Fixed: one table every page reads), the launcher's memory.
-- `folder`, `store`: a kept phone's folder, and where both hosts keep things.
+- `folder`, `store`, `travel`: a kept phone's folder, where both hosts keep things, and what of a folder goes into an
+  export and stays out of an import.
 - `keycode`, `keymap`, `ini`, `shortcuts`, `input`, `tap`: PC keys by their W3C `code` names, `keymap.ini`'s grammar
   (the built-in maps are this crate's `keymaps/keymap.ini` and `keymaps/keymap-web.ini`), the shortcuts, and the input
   rules (a held key is one press, every key lets go on blur).
 - `command`: a running phone's commands, states and notices.
 - `content`: the install queue's commands and view; with the feature `content`, the install flow itself, sans-IO:
-  files planned on the build's content caps (`ngfxe-content`) and run as the virtual PC's jobs (`ngfxe-pc`). The web
-  core's machine module is built without it.
+  files planned on the build's content caps (`ngfxe-content`) and run as the virtual PC's jobs (`ngfxe-pc`), and the
+  reads of personal data and the deletes of files between its items (`tasks`). The web core's machine module is built
+  without it.
+- `personal`, `files`: a running phone's contacts, messages, calendar and calls as a page asks for them and is told them;
+  its files as a change names them.
 - `internet`, `settings`, `gateway`, `mms`, `ota`, `accessory`: the phone's internet and the operator's services as the
   apps word them, and the site's gateway as the web core asks it, kept graceful (`gateway::health`).
 - `env`, `flags`: the app's environment file (`env.json`, `ngfxe.env/1`) and the feature flags' one registry

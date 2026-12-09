@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeSet, VecDeque};
 
-use ngfxe_hostlink::Endpoint;
+use ngfxe_hostlink::Opens;
 
 use super::Phone;
 use super::host::Host;
@@ -49,7 +49,7 @@ impl SnapshotBook {
     }
 }
 
-impl<E: Endpoint> Phone<E> {
+impl<E: Opens> Phone<E> {
     /// The folder's newest snapshot, if any (*Load the last snapshot*): of the phone's own mode where there is one (an
     /// LLE phone's `snap-lle-…`, the stand-in's `snap-…`; [`dsp::snapshot_of`]), else the folder's newest.
     #[must_use]

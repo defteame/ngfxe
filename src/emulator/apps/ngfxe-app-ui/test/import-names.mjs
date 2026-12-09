@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { answerStop, askStop, clickSettled, phoneMenu, powerOn, state, stateWhen, pressTaken } from "./drive.mjs";
+import { answerStop, askStop, clickSettled, phoneMenu, powerOn, pressTaken, state, stateWhen } from "./drive.mjs";
 
 /** The ways: each one's name for the zip and how it comes in. */
 function ways(suggested) {
@@ -68,7 +68,11 @@ export async function exportNames(h) {
     });
     const handed = JSON.stringify((await state(p)).downloads);
     await pressTaken(p, '[role="menuitem"]', "Export phone instance", {
-      what: "Export phone instance",
+      what: "Export phone instance…",
+      taken: `!!document.querySelector("[data-export-instance]") || null`,
+    });
+    await pressTaken(p, "[data-export-instance-run]", "", {
+      what: "Export phone instance's Export",
       taken: (s) => JSON.stringify(s?.downloads) !== handed || null,
       refusal: true,
     });

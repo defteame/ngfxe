@@ -16,6 +16,7 @@ pub mod lmp;
 pub mod obex;
 pub mod session;
 pub mod sir;
+pub mod stream;
 
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::format;
@@ -45,8 +46,7 @@ pub enum Error {
     Protocol(String),
     /// The caller's `keep` refused a received object (its message, such as a host file error).
     Keep(String),
-    /// The phone's OBEX server refused a folder-browsing request (IrOBEX 1.2 §3.2.1); [`obex::response_words`]
-    /// describes the code.
+    /// The phone's OBEX server refused a request (IrOBEX 1.2 §3.2.1); [`obex::response_words`] describes the code.
     Refused {
         /// The request: `SETPATH 'predefgames'`, `PUT 'Game.jar'`.
         what: String,

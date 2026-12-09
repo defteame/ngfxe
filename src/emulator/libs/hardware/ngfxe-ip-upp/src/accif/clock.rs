@@ -10,20 +10,16 @@ impl Accif {
     pub fn tick(&mut self, fx: &mut Effects, now: u64) {
         if self.tx_busy && now >= self.tx_done_at {
             for k in 0..self.tx_n as usize {
-                let b = self.tx_word[k];
-                if !self.to_host.put(b) {
-                    let _ = self.to_host.get();
-                    let _ = self.to_host.put(b);
-                    self.n_host_drop += 1;
-                }
-                self.n_tx_bytes += 1;
+                self.tx_out(self.tx_word[k]);
             }
             self.tx_n = 0;
             self.tx_busy = false;
             self.fs_status(FS_TXEMPTY, true);
             fx.raise(self.nets.tx);
         }
-        if self.from_host.n != 0 {
+        if self.ring_fuart() {
+            self.ring_tick(now, fx);
+        } else if self.from_host.n != 0 {
             if !self.rx_burst {
                 self.rx_burst = true;
                 self.rx_next_at = now.wrapping_add(self.byte_ticks());
@@ -77,7 +73,12 @@ impl Accif {
     #[must_use]
     pub const fn tick_due(&self) -> u64 {
         let mut due = if self.tx_busy { self.tx_done_at } else { u64::MAX };
-        if self.from_host.n != 0 {
+        if self.ring_fuart() {
+            let ring = self.ring_rx_due();
+            if ring < due {
+                due = ring;
+            }
+        } else if self.from_host.n != 0 {
             if !self.rx_burst {
                 return 0;
             }

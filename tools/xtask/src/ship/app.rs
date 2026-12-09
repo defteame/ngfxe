@@ -447,8 +447,16 @@ mod tests {
         );
         let headers = std::fs::read_to_string(out.join("prod/_headers")).unwrap();
         assert!(
-            headers.contains("connect-src 'self' https://gw.ngfxe.com wss://gw.ngfxe.com;"),
-            "{headers}"
+            headers.contains(
+                "connect-src 'self' https://files.ngfxe.com https://gw.ngfxe.com ws://127.0.0.1:18432 \
+                 ws://127.0.0.1:28432 ws://127.0.0.1:8432 ws://127.0.0.1:8532 wss://gw.ngfxe.com;"
+            ),
+            "prod's registry on files., its relay, and ngfxe bridge's ports on the visitor's computer: {headers}"
+        );
+        assert_eq!(
+            headers.matches("127.0.0.1").count(),
+            ngfxe_site_policy::BRIDGE_PORTS.len(),
+            "no other address there"
         );
         assert!(
             headers.contains("Cross-Origin-Embedder-Policy: require-corp"),
@@ -461,9 +469,12 @@ mod tests {
         assert_eq!(g["gate"], serde_json::json!("public"));
         assert_eq!(g["wire"], serde_json::json!([1]));
         let env = EnvFile::parse(&std::fs::read_to_string(out.join("prod/env.json")).unwrap()).unwrap();
-        assert!(
-            env.public && env.gate.is_none() && env.links_off(),
-            "the public site: no gate, the links off"
+        assert!(env.public && env.gate.is_none(), "the public site: no gate");
+        assert_eq!(env.links, Some(Some(String::from(ngfxe_app_model::env::BRIDGE))));
+        assert_eq!(
+            env.app.as_deref(),
+            Some(ngfxe_site_policy::HOSTED_APP),
+            "the page ngfxe bridge serves without being told to"
         );
         assert_eq!(
             env.internet.as_ref().map(|r| r.cookie.as_deref()),
@@ -490,7 +501,10 @@ mod tests {
         assert_eq!(g["gate"], serde_json::json!([hash('a'), hash('b')]));
         let dev = std::fs::read_to_string(out.join("dev/_headers")).unwrap();
         assert!(
-            dev.contains("connect-src 'self' https://files.ngfxe.com https://gw-dev.ngfxe.com wss://gw-dev.ngfxe.com;"),
+            dev.contains(
+                "connect-src 'self' https://files.ngfxe.com https://gw-dev.ngfxe.com ws://127.0.0.1:18432 \
+                     ws://127.0.0.1:28432 ws://127.0.0.1:8432 ws://127.0.0.1:8532 wss://gw-dev.ngfxe.com;"
+            ),
             "dev's registry on files., its relay: {dev}"
         );
         let dev_env = EnvFile::parse(&std::fs::read_to_string(out.join("dev/env.json")).unwrap()).unwrap();
@@ -501,21 +515,20 @@ mod tests {
         let prod_env = EnvFile::parse(&std::fs::read_to_string(out.join("prod/env.json")).unwrap()).unwrap();
         assert_eq!(
             prod_env.registry_of(),
-            ngfxe_app_model::env::RegistryOf::Named(String::from("/images/registry.json")),
-            "prod's registry the app's own /images/, as before"
+            ngfxe_app_model::env::RegistryOf::Named(String::from(ngfxe_app_model::env::NGFXE_REGISTRY)),
+            "prod's registry ngfxe's public one on files., read straight from the files' host"
         );
         let local = render(&root, "local", &out.join("local"), &Extra::default()).unwrap();
         assert_eq!(local, ["env.json", "_headers"], "nothing gated locally");
-        // the local environment's relay, and its links `ngfxe bridge`'s at its own port
-        let bridge = format!("ws://127.0.0.1:{}", ngfxe_site_policy::BRIDGE_PORT);
+        // the local environment's relay, and its links `ngfxe bridge`'s at its own ports
+        let bridge = String::from(ngfxe_app_model::env::BRIDGE);
         let env = EnvFile::parse(&std::fs::read_to_string(out.join("local/env.json")).unwrap()).unwrap();
         assert_eq!(env.links, Some(Some(bridge.clone())));
         assert!(
-            std::fs::read_to_string(out.join("local/_headers"))
-                .unwrap()
-                .contains(&format!(
-                    "connect-src 'self' http://127.0.0.1:8434 https://files.ngfxe.com {bridge} ws://127.0.0.1:8434;"
-                )),
+            std::fs::read_to_string(out.join("local/_headers")).unwrap().contains(
+                "connect-src 'self' http://127.0.0.1:8434 https://files.ngfxe.com ws://127.0.0.1:18432 \
+                     ws://127.0.0.1:28432 ws://127.0.0.1:8432 ws://127.0.0.1:8434 ws://127.0.0.1:8532;"
+            ),
             "a preview of one's own reads ngfxe's public registry"
         );
         // the local stack's: its gateway's port, and the policy as nginx's block
@@ -529,15 +542,23 @@ mod tests {
         let env = EnvFile::parse(&std::fs::read_to_string(out.join("stack/env.json")).unwrap()).unwrap();
         assert_eq!(
             env.connect_origins(),
-            ["http://127.0.0.1:8441", bridge.as_str(), "ws://127.0.0.1:8441"],
+            [
+                "http://127.0.0.1:8441",
+                "ws://127.0.0.1:18432",
+                "ws://127.0.0.1:28432",
+                "ws://127.0.0.1:8432",
+                "ws://127.0.0.1:8441",
+                "ws://127.0.0.1:8532"
+            ],
             "the stack's registry its own /images/"
         );
         assert_eq!(env.registry, Some(Some(String::from("/images/"))));
         let nginx = std::fs::read_to_string(&conf).unwrap();
         assert!(
-            nginx.contains(&format!(
-                "connect-src 'self' http://127.0.0.1:8441 {bridge} ws://127.0.0.1:8441;"
-            )),
+            nginx.contains(
+                "connect-src 'self' http://127.0.0.1:8441 ws://127.0.0.1:18432 ws://127.0.0.1:28432 \
+                 ws://127.0.0.1:8432 ws://127.0.0.1:8441 ws://127.0.0.1:8532;"
+            ),
             "{nginx}"
         );
         assert!(nginx.contains(&format!("alias {NGINX_IMAGES}/;")), "{nginx}");

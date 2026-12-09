@@ -16,7 +16,6 @@
 //! **State**: the section `net.mms` ([`SECTION`]), beside `net.ip` only on a GPRS cell with the operator's internet on.
 //! No host access, no randomness.
 
-pub mod pdu;
 mod state;
 
 pub use state::{SECTION, STATE_VERSION};
@@ -26,7 +25,8 @@ mod tests;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-pub use pdu::Part;
+use ngfxe_media::mms as pdu;
+pub use ngfxe_media::mms::Part;
 
 use ngfxe_transcode::image::{self, Format, Formats, Image, Policy};
 
@@ -481,7 +481,7 @@ impl Mmsc {
 
     /// Answers a PDU the phone POSTed.
     fn post(&mut self, r: &gate::Req) -> gate::Resp {
-        let Some(p) = pdu::read(&r.body) else {
+        let Some(p) = pdu::read(&r.body, PARTS_MAX) else {
             self.note(format_args!(
                 "the MMSC: the phone posted {} octets that are no MMS PDU",
                 r.body.len()

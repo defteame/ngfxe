@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-media-image"
+description = "The pictures of old phones that a browser does not decode, or not whole: GIF's frames and WBMP"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# what a preview's decoder may spend on a file (`Limits`), and the kinds it is asked for
+ngfxe-media = { workspace = true }

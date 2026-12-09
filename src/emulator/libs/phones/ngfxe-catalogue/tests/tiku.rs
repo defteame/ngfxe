@@ -135,8 +135,8 @@ fn a_6230_package_resolves_to_its_build_s_board_and_recipe() {
     assert_eq!(r.board.id, rh12::RH12_0660.id);
 }
 
-/// Its builds by id: the catalogue's eleven, newest first, being brought up with no die pinned; its boards the
-/// product's.
+/// Its builds by id: the catalogue's eleven, newest first, being brought up, 05.50 alone with its die pinned (the
+/// factory's first boot's); its boards the product's.
 #[test]
 fn its_builds_are_the_catalogue_s_by_their_ids() {
     let (p, b) = WITH_TIKU.build("rh12-v0550").expect("the 6230's 05.50");
@@ -146,7 +146,11 @@ fn its_builds_are_the_catalogue_s_by_their_ids() {
     );
     assert_eq!(p.builds.len(), 11);
     for b in p.builds {
-        assert!(matches!(b.status, BuildStatus::Bringup { die: None }), "{}", b.id);
+        assert!(
+            matches!(b.status, BuildStatus::Bringup { die } if die.is_some() == (b.id == "rh12-v0550")),
+            "{}",
+            b.id
+        );
         assert_eq!(WITH_TIKU.build(b.id).map(|(_, x)| x.id), Some(b.id));
     }
     for id in ["rh12-0660", "rh12-0700", "rh12-0720"] {

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The phone's FileManager, read out of the PMM (the reference FileManager reader's view). The Gallery, the Java
-//! folders and the tones are not a block file system: they are the FileManager's objects laid over PMM records in
-//! category 2, measured on a factory extraction \[C\]:
+//! The records of the phone's FileManager, read out of the PMM (the reference FileManager reader's view): its objects and
+//! each one's bytes. The files they make, with their paths, are `ngfxe-fw-media`'s, beside the phone's other stores. The
+//! Gallery, the Java folders and the tones are not a block file system: they are objects laid over PMM records in category
+//! 2, measured on a factory extraction \[C\]:
 //!
 //! ```text
 //! record 157 (0x9D), sub = object id -> the 0xE8-byte object:
@@ -12,22 +13,24 @@
 //!   +0xE0 u8 attrs[4]   +0xE4 u32 flags;   a folder's tail: {u32 length, u32 3, {u16 words, id}...}: its children
 //! record 158 (0x9E), sub = data sub -> the file's bytes; a file too big for one record is fragmented: fraglink 0
 //!   is the index {u16 count, u16 FFFF, u32 record address x count}, fraglink 1..count the pieces in order
+//! record 19 (0x13) and record 18 (0x12) hold a message's and a Java app's bytes the same way \[C:run: a multimedia
+//!   message received on a 6220, the 3220's Java apps\]
 //! ```
 //!
-//! Every rule is the reference FileManager reader's, so the extraction can be held file for file against it: objects
-//! from the live records the scan found (a later object with the same id replaces an earlier one; an object shorter
-//! than `0xE8` bytes is skipped); a file's bytes from its data sub's live records (the first simple record, else the
-//! index's pieces by address when all are there, else the pieces by `fraglink`); a path from the parents up to, not
-//! including, the object whose parent is the root; a file that records size 0 (a camera photo) takes the data record's
-//! length. The object's `size` is checked, never trusted.
+//! Every rule is the reference FileManager reader's, so the files can be held to it one by one: objects from the live
+//! records the scan found (a later object with the same id replaces an earlier one; an object shorter than `0xE8` bytes is
+//! skipped); a file's bytes from its data sub's live records (the first simple record, else the index's pieces by address
+//! when all are there and none is named twice, else the pieces by `fraglink`). An object's `size` of 0 is none recorded (a
+//! camera photo): its bytes are the data's. A record that is being written again stays the one read until its new copy is
+//! live ([`Scan::in_use`]), and an index's pieces are found by their addresses whether or not they are being replaced too.
 //!
 //! The FileManager's contents are private when they came from a data package's content (the factory's extraction) and
 //! unit data in a device dump: this module returns bytes and leaves the class to its caller's provenance.
 
-use alloc::borrow::ToOwned;
-use alloc::collections::{BTreeMap, BTreeSet};
-use alloc::format;
+use alloc::borrow::Cow;
+use alloc::collections::BTreeMap;
 use alloc::string::String;
+use alloc::vec;
 use alloc::vec::Vec;
 
 use ngfxe_bytes::endian::{be_u16, be_u32};
@@ -37,15 +40,17 @@ use ngfxe_fw_core::entry::{OddByte, until_nul, utf16_lossy};
 use crate::store::{FRAG_MASTER, FRAG_SIMPLE, RecordRow, Scan, Space, fragment_index};
 
 /// The object record.
-const REC_OBJ: u16 = 157;
+pub const REC_OBJ: u16 = 157;
 /// The file-data record.
 const REC_DATA: u16 = 158;
+/// The records that hold files' bytes: `REC_DATA`, a message's and a Java app's.
+pub const REC_FILES: [u16; 3] = [REC_DATA, 19, 18];
 /// An object's fixed length.
 const OBJ_BYTES: usize = 0xE8;
 /// The folder type.
 pub const FOLDER: u32 = 2;
 /// The root's parent.
-const ROOT_PARENT: u32 = 0x0FFF_FFFF;
+pub const ROOT_PARENT: u32 = 0x0FFF_FFFF;
 
 /// A timestamp as the object holds it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -154,267 +159,100 @@ pub fn decode_object(id: u16, payload: &[u8]) -> Option<Object> {
     })
 }
 
-/// A data sub's live records: `(fraglink, header address, payload)`.
-type Pieces<'a> = Vec<(u8, u32, &'a [u8])>;
+/// A record of a data sub.
+struct Piece<'a> {
+    frag: u8,
+    addr: u32,
+    payload: &'a [u8],
+    /// It is live, not being replaced.
+    live: bool,
+}
 
-/// The bytes of one data sub from its pieces.
-fn assemble(pieces: &Pieces<'_>) -> Vec<u8> {
-    if let Some((_, _, p)) = pieces.iter().find(|(f, _, _)| *f == FRAG_SIMPLE) {
-        return p.to_vec();
+/// A data sub's records: the live ones, then those being replaced.
+type Pieces<'a> = Vec<Piece<'a>>;
+
+/// The bytes of one data sub from its pieces, each piece's at most once, and the pieces' header addresses in their order.
+/// The record the data start at is a live one where there is one, whole or an index.
+fn assemble<'a>(pieces: &Pieces<'a>) -> (Cow<'a, [u8]>, Vec<u32>) {
+    let start = |live: bool, frag: u8| pieces.iter().find(|p| p.live == live && p.frag == frag);
+    let first = [
+        (true, FRAG_SIMPLE),
+        (true, FRAG_MASTER),
+        (false, FRAG_SIMPLE),
+        (false, FRAG_MASTER),
+    ]
+    .into_iter()
+    .find_map(|(live, frag)| start(live, frag));
+    if let Some(p) = first.filter(|p| p.frag == FRAG_SIMPLE) {
+        return (Cow::Borrowed(p.payload), vec![p.addr]);
     }
-    if let Some((_, _, ix)) = pieces.iter().find(|(f, _, _)| *f == FRAG_MASTER)
-        && let Some(addrs) = fragment_index(ix)
-    {
-        let by_addr: BTreeMap<u32, &[u8]> = pieces.iter().map(|(_, a, p)| (*a, *p)).collect();
-        if addrs.iter().all(|a| by_addr.contains_key(a)) {
-            return addrs
-                .iter()
-                .filter_map(|a| by_addr.get(a))
-                .flat_map(|p| p.iter().copied())
-                .collect();
+    if let Some(addrs) = first.and_then(|p| fragment_index(p.payload)) {
+        let mut by_addr: BTreeMap<u32, &[u8]> = pieces.iter().map(|p| (p.addr, p.payload)).collect();
+        let found: Vec<&[u8]> = addrs.iter().map_while(|a| by_addr.remove(a)).collect();
+        if found.len() == addrs.len() {
+            return (Cow::Owned(found.concat()), addrs);
         }
     }
-    let frags: BTreeMap<u8, &[u8]> = pieces
-        .iter()
-        .filter(|(f, _, _)| *f != FRAG_MASTER && *f != FRAG_SIMPLE)
-        .map(|(f, _, p)| (*f, *p))
+    // a live piece over one being replaced, the last of two
+    let of = |live: bool| pieces.iter().filter(move |p| p.live == live);
+    let frags: BTreeMap<u8, (u32, &[u8])> = of(false)
+        .chain(of(true))
+        .filter(|p| p.frag != FRAG_MASTER && p.frag != FRAG_SIMPLE)
+        .map(|p| (p.frag, (p.addr, p.payload)))
         .collect();
-    frags.values().flat_map(|p| p.iter().copied()).collect()
+    let (addrs, found): (Vec<u32>, Vec<&[u8]>) = frags.into_values().unzip();
+    (Cow::Owned(found.concat()), addrs)
 }
 
-/// A file of the FileManager: its path, its object and its bytes (`None` when it has no data record).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct File<'fm> {
-    /// Its path (`/Gallery/Tones/…`).
-    pub path: String,
-    /// Its object.
-    pub object: &'fm Object,
-    /// Its bytes.
-    pub data: Option<&'fm [u8]>,
-}
-
-impl File<'_> {
-    /// Whether the data disagrees with the object's size (0 is "not recorded", never a disagreement) or is missing:
-    /// the reference reader's "bad" file.
-    #[must_use]
-    pub fn bad(&self) -> bool {
-        match self.data {
-            None => true,
-            Some(d) => self.object.size != 0 && d.len() != self.object.size as usize,
-        }
-    }
-}
-
-/// The FileManager over a scanned store.
+/// The FileManager over a scanned store, its files' bytes borrowed from the flash where one record holds them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FileManager {
+pub struct FileManager<'a> {
     /// The objects by id.
     pub objects: BTreeMap<u16, Object>,
-    /// The object ids in first-appearance order (a later duplicate keeps the first one's place).
-    pub order: Vec<u16>,
-    /// Each data sub's bytes.
-    pub data: BTreeMap<u16, Vec<u8>>,
-    /// The number of live record-158 records.
-    pub data_records: usize,
+    /// Each data sub's bytes, by its record and sub-index.
+    pub data: BTreeMap<(u16, u16), Cow<'a, [u8]>>,
+    /// Where each data sub's bytes are: its records' header addresses, in the order their payloads make them.
+    pub places: BTreeMap<(u16, u16), Vec<u32>>,
 }
 
-impl FileManager {
-    /// Reads the FileManager out of `scan`'s live records over `space`.
+impl<'a> FileManager<'a> {
+    /// Reads the FileManager out of the records of `scan` in use, over `space`.
     #[must_use]
-    pub fn read(space: &Space<'_>, scan: &Scan) -> FileManager {
+    pub fn read(space: &Space<'a>, scan: &Scan) -> FileManager<'a> {
         let mut objects = BTreeMap::new();
-        let mut order = Vec::new();
-        let mut pieces: BTreeMap<u16, Pieces<'_>> = BTreeMap::new();
-        let mut data_records = 0usize;
-        for r in &scan.records {
+        let mut pieces: BTreeMap<(u16, u16), Pieces<'a>> = BTreeMap::new();
+        // the live ones first; of those being replaced, the objects still in use, and every piece an index may name
+        let replaced = scan.replaced.iter().filter(|r| r.used || r.id != REC_OBJ);
+        for (r, live) in scan
+            .records
+            .iter()
+            .map(|r| (r, true))
+            .chain(replaced.map(|r| (r, false)))
+        {
             let Some(payload) = RecordRow::payload(r, space) else {
                 continue;
             };
             if r.id == REC_OBJ {
-                if let Some(o) = decode_object(r.sub, payload)
-                    && objects.insert(r.sub, o).is_none()
-                {
-                    order.push(r.sub);
+                if let Some(o) = decode_object(r.sub, payload) {
+                    objects.insert(r.sub, o);
                 }
-            } else if r.id == REC_DATA {
-                pieces.entry(r.sub).or_default().push((r.fraglink, r.addr, payload));
-                data_records = data_records.saturating_add(1);
+            } else if REC_FILES.contains(&r.id) {
+                pieces.entry((r.id, r.sub)).or_default().push(Piece {
+                    frag: r.fraglink,
+                    addr: r.addr,
+                    payload,
+                    live,
+                });
             }
         }
-        let data = pieces.iter().map(|(sub, p)| (*sub, assemble(p))).collect();
-        FileManager {
-            objects,
-            order,
-            data,
-            data_records,
+        let (mut data, mut places) = (BTreeMap::new(), BTreeMap::new());
+        for (key, p) in &pieces {
+            let (bytes, at) = assemble(p);
+            data.insert(*key, bytes);
+            places.insert(*key, at);
         }
+        FileManager { objects, data, places }
     }
-
-    /// The path of object `id`: the names from it up to, not including, the object whose parent is the root.
-    #[must_use]
-    pub fn path(&self, id: u16) -> String {
-        let mut parts: Vec<&str> = Vec::new();
-        let mut seen = BTreeSet::new();
-        let mut oid = id;
-        while let Some(o) = self.objects.get(&oid) {
-            if !seen.insert(oid) || o.parent == ROOT_PARENT {
-                break;
-            }
-            parts.push(&o.name);
-            oid = (o.parent & 0xFFFF) as u16;
-        }
-        let mut s = String::from("/");
-        for (i, p) in parts.iter().rev().enumerate() {
-            if i > 0 {
-                s.push('/');
-            }
-            s.push_str(p);
-        }
-        s
-    }
-
-    /// Every file object, by ascending id, with its path and bytes.
-    #[must_use]
-    pub fn files(&self) -> Vec<File<'_>> {
-        self.objects
-            .values()
-            .filter(|o| !o.is_folder())
-            .map(|o| File {
-                path: self.path(o.id),
-                object: o,
-                data: (o.data_rec == REC_DATA)
-                    .then(|| self.data.get(&o.data_sub).map(Vec::as_slice))
-                    .flatten(),
-            })
-            .collect()
-    }
-
-    /// Every folder's path.
-    #[must_use]
-    pub fn folders(&self) -> BTreeSet<String> {
-        self.objects
-            .values()
-            .filter(|o| o.is_folder())
-            .map(|o| self.path(o.id))
-            .collect()
-    }
-
-    /// Every object with its path, sorted by path (ties in first-appearance order): the reference reader's listing.
-    #[must_use]
-    pub fn listing(&self) -> Vec<(String, &Object)> {
-        let mut rows: Vec<(String, &Object)> = self
-            .order
-            .iter()
-            .filter_map(|id| Some((self.path(*id), self.objects.get(id)?)))
-            .collect();
-        rows.sort_by(|a, b| a.0.cmp(&b.0));
-        rows
-    }
-
-    /// What the reference reader's extraction writes: every good file at its path (a later file at the same path
-    /// replaces an earlier one), and the paths of the bad ones.
-    #[must_use]
-    pub fn extraction(&self) -> (BTreeMap<String, &[u8]>, Vec<String>) {
-        let mut out = BTreeMap::new();
-        let mut bad = Vec::new();
-        for f in self.files() {
-            match f.data {
-                Some(d) if !f.bad() => {
-                    out.insert(f.path.trim_start_matches('/').to_owned(), d);
-                }
-                _ => bad.push(f.path),
-            }
-        }
-        (out, bad)
-    }
-}
-
-/// One entry a FileManager is compared with (a UCP's content list): its folder path (without a trailing `/`), its name,
-/// whether it is a folder, and its bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Expected<'a> {
-    /// The folder path (`/Gallery/Tones`, or empty for the root).
-    pub path: &'a str,
-    /// The name.
-    pub name: &'a str,
-    /// Whether it is a folder.
-    pub folder: bool,
-    /// The bytes.
-    pub data: &'a [u8],
-}
-
-/// What [`compare`] found.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Comparison {
-    /// Files byte-identical on the die.
-    pub identical: usize,
-    /// Their bytes.
-    pub bytes: u64,
-    /// Folders expected.
-    pub folders: usize,
-    /// One line per problem, in the reference reader's words (`MISSING …`, `DIFFERS …`).
-    pub problems: Vec<String>,
-}
-
-impl Comparison {
-    /// The compare's verdict: no problem and at least one identical file.
-    #[must_use]
-    pub fn ok(&self) -> bool {
-        self.problems.is_empty() && self.identical > 0
-    }
-
-    /// Its summary line.
-    #[must_use]
-    pub fn summary(&self) -> String {
-        format!(
-            "-- {} UCP file(s) byte-identical on the die ({} bytes), {} UCP folder(s), {} problem(s)",
-            self.identical,
-            self.bytes,
-            self.folders,
-            self.problems.len()
-        )
-    }
-}
-
-/// Holds `expected` (a content list) against the FileManager, file by file and byte for byte (the factory's check
-/// after the content extraction).
-#[must_use]
-pub fn compare(fm: &FileManager, expected: &[Expected<'_>]) -> Comparison {
-    let files = fm.files();
-    let mut by_path: BTreeMap<&str, &File<'_>> = BTreeMap::new();
-    for f in &files {
-        by_path.insert(f.path.as_str(), f);
-    }
-    let folders = fm.folders();
-    let mut c = Comparison::default();
-    for e in expected {
-        let full = if e.path.is_empty() {
-            format!("/{}", e.name)
-        } else {
-            format!("{}/{}", e.path, e.name)
-        };
-        if e.folder {
-            c.folders = c.folders.saturating_add(1);
-            if !folders.contains(&full) {
-                c.problems.push(format!("MISSING folder {full}"));
-            }
-            continue;
-        }
-        match by_path.get(full.as_str()) {
-            None => c.problems.push(format!("MISSING {full}")),
-            Some(f) if f.data != Some(e.data) => c.problems.push(format!(
-                "DIFFERS {full}: {} vs {} bytes in the UCP",
-                f.data
-                    .map_or_else(|| String::from("no data"), |d| format!("{} bytes", d.len())),
-                e.data.len()
-            )),
-            Some(_) => {
-                c.identical = c.identical.saturating_add(1);
-                c.bytes = c.bytes.saturating_add(e.data.len() as u64);
-            }
-        }
-    }
-    c
 }
 
 #[cfg(test)]

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-08): refusals and answers about the PC's links, in plainer words.
+#
+# - `ngfxe run --ir-tcp` on a phone with no infrared says so, and what works, before any link is said to listen.
+# - `ngfxe irda send` says it is looking for the phone and how to switch infrared on, looks for 150 s (was 600), and
+#   gives a refusal in words; after a Bad Request it names the places some phones take files by.
+# - The install queue words a refused infrared push as it words a refused folder put.
+# - The phone's file system results 0x04, 0x11 and 0x16 have words of their own.
+#
+# Held by ngfxe-cli's `a_phone_without_infrared_refuses_its_port_before_any_link_listens` and ngfxe-phonet's
+# `fs_result_words` case. No A/B leg meets these refusals, so no A/B output moves.

@@ -20,8 +20,12 @@ export {
   VERDICT_TEXTS,
 } from "./generated/studio.ts";
 
-/** What the core sent: an event, and the bytes beside it (a download's). */
-export type Listener = (event: Event, bytes?: ArrayBuffer) => void;
+/** What the core sent: an event, and the bytes beside it (a download's, a preview's). */
+export type Listener = (event: Event, bytes?: Blob) => void;
+
+/** The desktop channel's messages that are an event with bytes beside it: their first byte (`B`) and their header's
+ *  length (`ngfxe-fw-studio`'s `native::core_thread::beside`). */
+const BESIDE = { tag: 0x42, header: 8 };
 
 /** How to reach the core. */
 export interface StudioOptions {
@@ -47,14 +51,16 @@ export class StudioClient {
   }
 
   private receive(data: unknown): void {
-    const env = data as { protocol?: number; event?: Event; bytes?: ArrayBuffer } | null;
+    // the worker's bytes are a buffer, the desktop channel's a blob
+    const env = data as { protocol?: number; event?: Event; bytes?: ArrayBuffer; blob?: Blob } | null;
     if (!env || typeof env !== "object" || !env.event) return;
     if (env.protocol !== STUDIO_PROTOCOL) {
       const message = `the core speaks protocol ${String(env.protocol)}, the page ${String(STUDIO_PROTOCOL)}`;
       for (const l of this.listeners) l({ type: "panic", message });
       return;
     }
-    for (const l of this.listeners) l(env.event, env.bytes);
+    const bytes = env.blob ?? (env.bytes === undefined ? undefined : new Blob([env.bytes]));
+    for (const l of this.listeners) l(env.event, bytes);
   }
 
   /** Listens to the core's events; the returned function stops it. */
@@ -103,10 +109,12 @@ function studioWorker(): Worker {
 export function createStudio(options: StudioOptions = {}): StudioClient {
   if (options.endpoint) return new StudioClient(options.endpoint);
   if (inDesktop()) {
-    // the studio's protocol, JSON alone; a message lost on the channel becomes an error for the page (the studio has no
-    // request of its own to ask again)
+    // the studio's protocol, JSON but for a preview's bytes; a message lost on the channel becomes an error for the page
+    // (the studio has no request of its own to ask again)
     const load = (): Promise<Transport> =>
-      import("@ngfxe/host-web/tauri").then((m) => new m.TauriTransport({ protocol: STUDIO_PROTOCOL, lost: lostSaid }));
+      import("@ngfxe/host-web/tauri").then(
+        (m) => new m.TauriTransport({ protocol: STUDIO_PROTOCOL, blob: BESIDE, lost: lostSaid }),
+      );
     const t = new LazyTransport(load, STUDIO_PROTOCOL);
     return new StudioClient(t, () => t.close());
   }

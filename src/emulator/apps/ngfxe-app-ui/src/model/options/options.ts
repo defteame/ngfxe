@@ -5,6 +5,7 @@
 // `SPEECH_CODECS`); the check twins `PhoneOptions::check`, held to it by `@ngfxe/core/options-cases.json`
 // (`./options.test.ts`).
 
+import { samePort } from "./links";
 import { DEFAULT_OPTIONS, MAX_SCALE, SPEECH_CODECS } from "@ngfxe/core";
 
 import type { PhoneOptions } from "../../core/types";
@@ -67,7 +68,7 @@ export function checkOptions(o: PhoneOptions): string | null {
   if (o.scale > MAX_SCALE) return `Size: 1× to ${MAX_SCALE}×.`;
   const bad = [o.fbus_tcp, o.ir_tcp].find((a) => a !== "" && !listenOk(a));
   if (bad !== undefined) return `${bad}: use PORT or ADDR:PORT.`;
-  if (o.fbus_tcp !== "" && o.fbus_tcp === o.ir_tcp) return "The FBUS cable and infrared need different ports.";
+  if (samePort(o.fbus_tcp, o.ir_tcp)) return "The FBUS cable and infrared need different ports.";
   if (o.codec !== "" && !(SPEECH_CODECS as readonly string[]).includes(o.codec))
     return `${o.codec} is not a speech codec: fr, efr or amr12.2 … amr4.75.`;
   return null;

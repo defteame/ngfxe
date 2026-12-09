@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! What the page reads (roots, nodes, the selection, rows, requests in flight, reveals, the notice, die maps), the
+//! What the page reads (roots, nodes, the selection, rows, requests in flight, the notice, die maps), the
 //! finished exports taken and saved, and a line said.
 
 use super::*;
@@ -52,18 +52,6 @@ impl Explorer {
     #[must_use]
     pub fn idle(&self) -> bool {
         self.backend.in_flight() == 0 && self.pending.is_empty() && self.deep.is_empty()
-    }
-
-    /// Whether `path` has its unit-data bytes revealed.
-    #[must_use]
-    pub fn revealed(&self, path: &str) -> bool {
-        self.reveal.contains(path)
-    }
-
-    /// Nodes revealed.
-    #[must_use]
-    pub fn reveal_count(&self) -> usize {
-        self.reveal.len()
     }
 
     /// A row to bring into view this frame (once).

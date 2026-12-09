@@ -20,6 +20,8 @@ pub mod stamp;
 pub mod support;
 pub mod unlisted;
 pub mod variant;
+#[cfg(feature = "tiku")]
+pub mod watch;
 
 pub use error::{FactoryError, Stage};
 pub use host::{FileError, Host, Progress};

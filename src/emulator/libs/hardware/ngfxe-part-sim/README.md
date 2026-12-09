@@ -7,7 +7,8 @@ TIKU nodes put the card behind their SIM UART (`ngfxe-ip-upp`'s SIMIF, through i
 assembly's configuration names the holder `--sim` fills.
 
 - `SimCard` (`card`): the T=0 character engine in front of an `ApduBackend`; its `sim.card` section.
-- `MiniSim` (`minisim`): the built-in test card behind the engine; its `sim.minisim` section.
+- `MiniSim` (`minisim`): the built-in test card behind the engine; its `sim.minisim` section, and what a kept phone
+  keeps of the card between sessions (`MiniSim::kept`, `MiniSim::lay`).
 - `Holder`: what the phone's holder holds (`--sim`: the built-in card, with a PIN, or none).
 
 ## Latent defects, kept as they are

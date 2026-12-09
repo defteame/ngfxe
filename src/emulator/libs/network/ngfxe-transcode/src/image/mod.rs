@@ -15,42 +15,10 @@ pub mod wbmp;
 use alloc::vec;
 use alloc::vec::Vec;
 
-/// Why a picture could not be read.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Error {
-    /// Malformed; the text says what is wrong.
-    Bad(&'static str),
-    /// Cut short.
-    Truncated,
-    /// No pixels, or more than the decoder's limit ([`MAX_PX`]).
-    TooLarge,
-}
+pub use ngfxe_media_image::{Error, Image};
 
 /// The most pixels the gateway decodes \[S\], about a 4-megapixel photograph; a larger picture is refused.
 pub const MAX_PX: u32 = 4 << 20;
-
-/// An RGBA image, row by row from the top.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Image {
-    /// Width.
-    pub w: u32,
-    /// Height.
-    pub h: u32,
-    /// Pixels.
-    pub px: Vec<[u8; 4]>,
-}
-
-impl Image {
-    /// A transparent image.
-    #[must_use]
-    pub fn new(w: u32, h: u32) -> Image {
-        Image {
-            w,
-            h,
-            px: vec![[0, 0, 0, 0]; (w * h) as usize],
-        }
-    }
-}
 
 /// A picture format.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Where a phone's files lie, by its folders: the folders' names as a person reads them, the folders a file came into
+//! from the camera or from someone else, the Gallery, the Java apps' folders and the message store.
+//!
+//! The phones' own names decide, never a product: the FileManager's folders have the same few names on every build
+//! \[C:run: the folder trees of the 6220, 6610i, 7250i, 5140 and 3220 dies\], and the by-path file system of the Series
+//! 40 2nd Edition (the 3220's Gallery) names its folders by aliases (`predefgallery/predefphotos`).
+
+use ngfxe_app_proto::protocol::{AppKind, FileFrom};
+use ngfxe_media::names::display_name;
+
+/// The aliases of the by-path file system's predefined folders, with their names in the phone's own menus.
+const ALIASES: [(&str, &str); 16] = [
+    ("predefgallery", "Gallery"),
+    ("predefphotos", "Images"),
+    ("predefvideos", "Video clips"),
+    ("predefmusic", "Music files"),
+    ("predefgraphics", "Graphics"),
+    ("predefclipart", "Clip-arts"),
+    ("predeftones", "Tones"),
+    ("predefrecordings", "Recordings"),
+    ("predefthemes", "Themes"),
+    ("predeffilereceived", "Received files"),
+    ("predeffilerecieved", "Received files"),
+    ("predefreceived", "Received files"),
+    ("predefmessages", "Messages"),
+    ("predefjava", "java"),
+    ("predefplaylist", "Playlists"),
+    ("predefhiddenfolder", "Hidden"),
+];
+
+/// A folder's name for a person: a predefined folder's by its menu name, else its own, its hidden characters left out.
+#[must_use]
+pub fn shown(name: &str) -> String {
+    ALIASES
+        .iter()
+        .find(|(alias, _)| alias.eq_ignore_ascii_case(name))
+        .map_or_else(|| display_name(name), |(_, words)| (*words).to_owned())
+}
+
+/// What a folder of the phone is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// In the Gallery.
+    Gallery,
+    /// In the Java apps' folders.
+    Java,
+    /// In the message store: its files' names hold the senders' numbers.
+    Messages,
+    /// Anywhere else.
+    Other,
+}
+
+/// The names of `folder` as [`shown`] gives them, lower case.
+fn plain(folder: &[String]) -> Vec<String> {
+    folder.iter().map(|f| shown(f).to_lowercase()).collect()
+}
+
+/// What `folder` (its raw names from the top) is for.
+#[must_use]
+pub fn place(folder: &[String]) -> Place {
+    match plain(folder).first().map(String::as_str) {
+        Some("gallery") => Place::Gallery,
+        Some("java") => Place::Java,
+        Some("messages") => Place::Messages,
+        _ => Place::Other,
+    }
+}
+
+/// Which of the phone's lists the app in `folder` (its raw names from the top) is in: its games or its applications. An
+/// e-mail program lies in a folder of its own, in neither \[C:run: the same dies\], and outside their Java folders nothing
+/// says.
+#[must_use]
+pub fn app(folder: &[String]) -> Option<AppKind> {
+    let names = plain(folder);
+    match names.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["java", "games", ..] => Some(AppKind::Game),
+        ["java", "applications", ..] => Some(AppKind::App),
+        _ => None,
+    }
+}
+
+/// Whether `folder` (its raw names from the top) is one app's own, in the phone's lists of games and applications: what
+/// the phone's own *Delete* takes whole. Its e-mail program, beside those, is in no such list.
+#[must_use]
+pub fn one_app(folder: &[String]) -> bool {
+    matches!(
+        plain(folder).iter().map(String::as_str).collect::<Vec<_>>().as_slice(),
+        ["java", "games" | "applications", _]
+    )
+}
+
+/// Whether the file `name` of `folder` is a part of the list of its apps that a phone keeps beside their files, with each
+/// one's name, its files' numbers and what it may do. The phone takes an app off it in its own *Delete*; one deleted over
+/// the cable stays on it at least until the phone starts again, and the next of its name from the air is taken for a newer
+/// version of it \[C:run: the 5140's 03.17 and the 3220's 06.22; the 6220, the 6610i and the 7250i have none\].
+#[must_use]
+pub fn list_of_apps(folder: &[String], name: &str) -> bool {
+    // a letter no one types stands between its words
+    let letters: String = name.chars().filter(char::is_ascii).collect();
+    plain(folder) == ["hidden"] && letters.to_ascii_lowercase().starts_with("javamidletreg")
+}
+
+/// Where the files of `folder` (its raw names from the top) came from, where its name says.
+#[must_use]
+pub fn from(folder: &[String]) -> Option<FileFrom> {
+    let names = plain(folder);
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    match names.as_slice() {
+        // the camera's pictures ("Images" on the second generation of these builds, "Photos" on the first) and clips
+        ["gallery", "images" | "photos" | "video clips", ..] => Some(FileFrom::Camera),
+        ["gallery", "received files" | "received", ..] | ["received files" | "received", ..] => {
+            Some(FileFrom::Received)
+        }
+        _ => None,
+    }
+}
+
+/// Whether a file of `folder` (its raw names from the top) is the person's whatever image it is in: the camera's pictures,
+/// the recordings and what others sent. A phone comes with nothing there \[C:run: the nine factory images\], while an
+/// image read from a used phone has its owner's.
+#[must_use]
+pub fn own(folder: &[String]) -> bool {
+    let names = plain(folder);
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    matches!(
+        names.as_slice(),
+        [
+            "gallery",
+            "images" | "photos" | "recordings" | "received files" | "received",
+            ..
+        ] | ["received files" | "received", ..]
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn f(path: &str) -> Vec<String> {
+        path.split('/').filter(|p| !p.is_empty()).map(str::to_owned).collect()
+    }
+
+    #[test]
+    fn the_camera_s_folder_and_the_received_one_are_known_by_either_file_system_s_names() {
+        for (path, want) in [
+            ("Gallery/Images", Some(FileFrom::Camera)),
+            ("Gallery/Photos/Holiday", Some(FileFrom::Camera)),
+            ("predefgallery/predefphotos", Some(FileFrom::Camera)),
+            ("Gallery/Received files", Some(FileFrom::Received)),
+            ("Received files", Some(FileFrom::Received)),
+            ("Gallery/Graphics", None),
+            ("Images", None),
+            ("", None),
+        ] {
+            assert_eq!(from(&f(path)), want, "{path}");
+        }
+    }
+
+    #[test]
+    fn what_the_person_made_is_theirs_by_its_folder() {
+        for (path, want) in [
+            ("Gallery/Images", true),
+            ("Gallery/Recordings", true),
+            ("predefgallery/predefreceived", true),
+            ("Received files", true),
+            ("Gallery/Graphics", false),
+            ("Gallery/Video clips", false),
+            ("java/games/Snake", false),
+            ("", false),
+        ] {
+            assert_eq!(own(&f(path)), want, "{path}");
+        }
+    }
+
+    #[test]
+    fn an_app_is_a_game_by_its_folder() {
+        for (path, want) in [
+            ("java/games/Snake", Some(AppKind::Game)),
+            ("predefjava/Games", Some(AppKind::Game)),
+            ("java/applications/Converter", Some(AppKind::App)),
+            ("java/email/Mail", None),
+            ("Gallery/Received files", None),
+            ("games", None),
+        ] {
+            assert_eq!(app(&f(path)), want, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_folder_s_place_is_its_top_folder_s() {
+        for (path, want) in [
+            ("Gallery", Place::Gallery),
+            ("predefgallery/predeftones", Place::Gallery),
+            ("java/games/Snake", Place::Java),
+            ("Messages/INBOX", Place::Messages),
+            ("predefmessages/predefinbox", Place::Messages),
+            ("PBookImg", Place::Other),
+            ("", Place::Other),
+        ] {
+            assert_eq!(place(&f(path)), want, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_folder_s_hidden_characters_are_not_shown() {
+        assert_eq!(shown("a\u{202E}gpj"), "agpj");
+        assert_eq!(shown("predefGallery"), "Gallery");
+    }
+}

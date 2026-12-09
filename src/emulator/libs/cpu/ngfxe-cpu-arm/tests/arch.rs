@@ -388,6 +388,42 @@ fn the_wait_for_an_interrupt_gates_the_run() {
     assert_eq!((cpu.gpr(1), cpu.counts().irq), (1, 0));
 }
 
+/// A SoC's clock stop from outside (`Arm::wait_for_interrupt`) is the coprocessor's wait: gated runs that take the
+/// count to each limit, and `Arm::wait_to` leaves the count where they would; an input ends it whatever the CPSR masks.
+#[test]
+fn a_clock_stop_from_outside_is_the_cores_wait() {
+    let mut bus = Ram::new();
+    bus.arm(ENTRY, &[mov(1, 1, 0), mov(2, 2, 0)]);
+    let stopped = || {
+        let mut cpu = core::<Ti925tLe>();
+        cpu.set_clock(ClockDomain::new(360, 19).unwrap());
+        cpu.set_cpsr(mode::SYSTEM | psr::I | psr::F);
+        cpu.wait_for_interrupt();
+        cpu
+    };
+    let (mut stepped, mut jumped) = (stopped(), stopped());
+    // 90 master ticks a step: four gated steps, against one jump over them
+    for k in 1..=4 {
+        assert_eq!(stepped.run(&mut bus, Time(90 * k)), RunExit::Gated);
+    }
+    jumped.wait_to(Time(360));
+    assert_eq!(
+        (jumped.local(), jumped.counts().steps),
+        (stepped.local(), stepped.counts().steps)
+    );
+    assert_eq!(jumped.local(), Time(360), "19 edges of 360/19 by 360");
+    assert!(jumped.waiting());
+    // a running core is left as it is
+    let mut running = core::<Ti925tLe>();
+    running.wait_to(Time(1_000));
+    assert_eq!(running.local(), Time(0));
+    // an FIQ input ends the wait though CPSR.F masks it; the next instruction runs, nothing is taken
+    jumped.set_irq_inputs(FIQ_LINE);
+    assert_eq!(jumped.run(&mut bus, Time(360 + 19)), RunExit::Limit);
+    assert!(!jumped.waiting());
+    assert_eq!((jumped.gpr(1), jumped.counts().fiq), (1, 0));
+}
+
 #[test]
 fn the_clock_is_a_ratio() {
     let mut bus = Ram::new();

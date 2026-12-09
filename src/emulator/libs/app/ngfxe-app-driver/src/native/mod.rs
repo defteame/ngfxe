@@ -13,8 +13,8 @@
 //!   between, so a key waits no longer and a command wakes a waiting phone at once.
 //! - The scan thread (one per refresh) identifies the images, the caches' dies and the kept phones
 //!   ([`ngfxe_app_shell::native::library::scan`]); the phone never waits for it.
-//! - The keeper (one per core, `keeper`) writes the phone folder's files off the core thread: the kept die and
-//!   `rtc.txt` through a temporary file and a rename, and the driver's jobs.
+//! - The keeper (one per core, `keeper`) writes the phone folder's files off the core thread: the kept die, the SIM card
+//!   and the clock together, all of them or none, and the driver's jobs.
 //! - Storage is the shell's desktop folders ([`Roots`], `ngfxe_app_shell::native::folders`) and its launcher rows and
 //!   panels (`ngfxe_app_shell::native::library`).
 //!
@@ -27,6 +27,8 @@
 //! - imported skins (`ngfxe_app_shell::native::skins`), their pictures sent as blob messages ([`blob_message`]);
 //! - content install: the virtual PC's module (`ngfxe_app_model::content::module`) run natively, lent the phone's cable
 //!   once a slice;
+//! - a phone's own files, read and saved by a process of their own ([`files_helper`]), where the program names one
+//!   ([`Options::files`]);
 //! - the host's cameras and microphones (DirectShow, `cpal`), chosen by name at start or while the phone runs;
 //! - its window: a close asked while a phone runs, or while the page holds it (`hold_close`: a skin draft still to be
 //!   kept), is the page's to answer ([`NativeCore::close_asked`], `Event::CloseAsked`); the page's `close_window`
@@ -46,6 +48,7 @@
 
 mod audio;
 mod core_thread;
+pub mod files_helper;
 mod host;
 mod inputs;
 mod keeper;
@@ -128,6 +131,9 @@ pub struct Options {
     /// of its embedded page, which holds the built-in skins' shipped files, from which *Duplicate* copies a built-in
     /// skin (the core takes no bytes from its page). None: built-in skins are not duplicated.
     pub page_file: Option<PageFile>,
+    /// How the files helper is started ([`files_helper::serve`]): the desktop app's own program in a mode of its own. None:
+    /// no phone's files are read.
+    pub files: Option<files_helper::Program>,
 }
 
 impl Options {
@@ -143,6 +149,7 @@ impl Options {
             image: None,
             images: ngfxe_app_shell::native::premade::Defaults::default(),
             page_file: None,
+            files: None,
         }
     }
 }

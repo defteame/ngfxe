@@ -66,6 +66,28 @@ describe("the installable page's offline copy", () => {
       expect(kindOf(never)).toBeNull();
   });
 
+  it("keeps a family's modules and their workers' scripts on use, never at install", () => {
+    const family: BuildFile[] = [
+      { name: "assets/ngfxe_web_machine_fam_bg-HHHH.wasm", bytes: new Uint8Array([6]) },
+      { name: "assets/ngfxe_web_factory_fam_bg-IIII.wasm", bytes: new Uint8Array([7]) },
+      { name: "assets/worker-fam-JJJJ.js", bytes: "worker" },
+      { name: "assets/worker-maker-fam-KKKK.js", bytes: "maker" },
+      { name: "assets/famous-LLLL.js", bytes: "not the family's" },
+    ];
+    const b = describeBuild([...FILES, ...family], sha, ["fam"]);
+    expect(b.later).toEqual([
+      "assets/ngfxe_web_factory_bg-FFFF.wasm",
+      "assets/ngfxe_web_factory_fam_bg-IIII.wasm",
+      "assets/ngfxe_web_factory_lle_bg-GGGG.wasm",
+      "assets/ngfxe_web_machine_fam_bg-HHHH.wasm",
+      "assets/worker-fam-JJJJ.js",
+      "assets/worker-maker-fam-KKKK.js",
+    ]);
+    expect(b.shell).toContain("assets/famous-LLLL.js");
+    // without the family named, every one of its scripts is the shell's, as any other
+    expect(kindOf("assets/worker-fam-JJJJ.js")).toBe("shell");
+  });
+
   it("moves its version with any kept file's bytes or name, and only then", () => {
     const v = describeBuild(FILES, sha).version;
     expect(v).toMatch(/^[0-9a-f]{16}$/);

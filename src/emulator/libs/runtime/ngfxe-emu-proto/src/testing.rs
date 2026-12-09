@@ -663,6 +663,7 @@ pub fn event(g: &mut G) -> Event {
         17 => Event::Rewind(RewindFailure {
             what: g.s(),
             step: g.u(),
+            reset: g.b(),
             capture: g.opt(|g| RewindCapture {
                 step: g.u(),
                 seq: g.u(),

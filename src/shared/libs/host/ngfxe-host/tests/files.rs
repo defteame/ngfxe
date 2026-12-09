@@ -2,12 +2,13 @@
 
 //! The host's atomic write (`ngfxe_host::files::write_atomic`) on the file system: the whole file through either
 //! temporary and no temporary left; a failure says its step and where, keeps what was there and removes the
-//! temporary. Also a `/`-separated path under a folder (`files::under`) and a file's SHA-256 read in pieces
+//! temporary. Files written together (`files::write_together`): all of them or none, wherever it stops. Also a
+//! `/`-separated path under a folder (`files::under`) and a file's SHA-256 read in pieces
 //! (`files::sha256_file`).
 
 use std::path::{Path, PathBuf};
 
-use ngfxe_host::files::{AtomicStep, process_tmp, sha256_file, sibling, under, write_atomic};
+use ngfxe_host::files::{self, AtomicStep, process_tmp, sha256_file, sibling, under, write_atomic};
 
 fn scratch(name: &str) -> PathBuf {
     let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ngfxe_host_files_{name}"));
@@ -82,4 +83,88 @@ fn a_files_sha256_is_its_bytes_whatever_the_pieces() {
     }
     assert!(sha256_file(&d.join("absent.bin")).is_err());
     let _ = std::fs::remove_dir_all(&d);
+}
+
+/// Files written together: all new, or all as they were, and one that could not take its place waits for the next
+/// reader or writer.
+#[test]
+fn files_written_together_change_at_one_moment() {
+    const MARKER: &str = "kept.commit";
+    let d = scratch("together");
+    let d = d.as_path();
+    let set = |n: u8| {
+        ["media/a.nor", "media/a.sim", "rtc.txt"]
+            .map(|f| (f.to_owned(), vec![n; 5]))
+            .to_vec()
+    };
+    let now = |d: &Path| {
+        set(0)
+            .iter()
+            .map(|(f, _)| std::fs::read(under(d, f)).ok())
+            .collect::<Vec<_>>()
+    };
+    let all = |n: u8| vec![Some(vec![n; 5]); 3];
+    files::write_together(d, MARKER, &set(1)).unwrap();
+    assert_eq!(now(d), all(1));
+    assert!(!d.join(MARKER).exists() && std::fs::read_dir(d.join("media")).unwrap().count() == 2);
+
+    // one of them refused: a folder where its temporary goes
+    let taken = d.join("media/a.sim.next.tmp");
+    std::fs::create_dir(&taken).unwrap();
+    assert!(files::write_together(d, MARKER, &set(2)).is_err());
+    assert_eq!(now(d), all(1), "every one as it was");
+    files::finish_together(d, MARKER).unwrap();
+    assert_eq!(now(d), all(1));
+    std::fs::remove_dir(&taken).unwrap();
+
+    // one that cannot take its place yet: a folder there
+    let card = d.join("media/a.sim");
+    std::fs::remove_file(&card).unwrap();
+    std::fs::create_dir(&card).unwrap();
+    std::fs::write(card.join("x"), "x").unwrap();
+    files::write_together(d, MARKER, &set(3)).unwrap();
+    assert!(d.join(MARKER).exists());
+    // a reader is told to wait, and so is the next write, which would mix two moments
+    assert!(files::finish_together(d, MARKER).is_err());
+    assert!(files::write_together(d, MARKER, &set(4)).is_err());
+    std::fs::remove_dir_all(&card).unwrap();
+    files::finish_together(d, MARKER).unwrap();
+    assert_eq!(now(d), all(3));
+    assert!(!d.join(MARKER).exists());
+
+    // a marker that names a file outside the folder moves none there
+    let sub = d.join("media");
+    std::fs::write(d.join("out.txt.next.tmp"), "x").unwrap();
+    std::fs::write(sub.join(MARKER), "../out.txt\n/out.txt\n\n").unwrap();
+    files::finish_together(&sub, MARKER).unwrap();
+    assert!(!d.join("out.txt").exists() && !sub.join(MARKER).exists());
+}
+
+#[test]
+fn a_refused_write_is_said_in_plain_words() {
+    use std::io::{Error, ErrorKind};
+    for (kind, words) in [
+        (ErrorKind::StorageFull, "the disk is full"),
+        (ErrorKind::ReadOnlyFilesystem, "the disk can't be written to"),
+        (ErrorKind::PermissionDenied, "its folder can't be written to"),
+        (ErrorKind::NotFound, "its folder is gone"),
+        (ErrorKind::Other, "the disk refused it"),
+    ] {
+        assert_eq!(files::refusal(&Error::from(kind)), words);
+    }
+}
+
+#[test]
+fn a_file_set_aside_replaces_none_set_aside_before() {
+    let d = scratch("aside");
+    let p = d.join("upp.sim");
+    for (n, name) in ["upp.sim.bad", "upp.sim.bad2", "upp.sim.bad3"].into_iter().enumerate() {
+        std::fs::write(&p, [n as u8]).unwrap();
+        assert_eq!(files::set_aside(&p).unwrap(), d.join(name));
+        assert!(!p.exists());
+    }
+    for (n, name) in ["upp.sim.bad", "upp.sim.bad2", "upp.sim.bad3"].into_iter().enumerate() {
+        assert_eq!(std::fs::read(d.join(name)).unwrap(), [n as u8]);
+    }
+    assert!(files::set_aside(&p).is_err(), "none there");
 }

@@ -189,6 +189,36 @@ fn the_6230s_writes_before_its_mmu() {
     assert_eq!(b.refused(), (0, 0, 0, 0, 0));
 }
 
+/// The 6230's idle routine (05.50): `CCR.CLEAR` ← bit 23, then `CCR.SET` ← bit 23. The clear is the MCU's stop, taken
+/// once; no other store is (a clear without bit 23, a set, an `OUTPUT` write clearing it), and the stop is no state.
+#[test]
+fn the_idle_routines_clear_of_bit_23_is_the_mcus_stop() {
+    let mut b = Bench::new("brain-mcu-stop").strict();
+    let mut d = Brain::new();
+    b.wr32(&mut d, CCR, 0x0280_2000);
+    b.wr32(&mut d, CCR_CLEAR, 0x0400_0000);
+    b.wr32(&mut d, CCR_SET, brain::CCR_MCU_STOP);
+    b.wr32(&mut d, CCR, 0x0200_2000);
+    assert!(!d.take_mcu_stop(), "no clear of bit 23");
+    b.wr32(&mut d, CCR_SET, brain::CCR_MCU_STOP);
+    b.wr32(&mut d, CCR_CLEAR, brain::CCR_MCU_STOP);
+    assert_eq!(d.output(Row::Ccr) & brain::CCR_MCU_STOP, 0);
+    let bytes = save(brain::SECTION.name, &mut d).unwrap();
+    assert!(d.take_mcu_stop(), "the stop");
+    assert!(!d.take_mcu_stop(), "taken once");
+    b.wr32(&mut d, CCR_SET, brain::CCR_MCU_STOP);
+    assert_eq!(d.output(Row::Ccr) & brain::CCR_MCU_STOP, brain::CCR_MCU_STOP);
+    // a clear whatever the bit held: again, with bit 26 beside it
+    b.wr32(&mut d, CCR_CLEAR, brain::CCR_MCU_STOP);
+    b.wr32(&mut d, CCR_CLEAR, brain::CCR_MCU_STOP | 0x0400_0000);
+    assert!(d.take_mcu_stop());
+    // not state: a saved stop is not loaded
+    let mut back = Brain::new();
+    load(brain::SECTION.name, &mut back, &bytes).unwrap();
+    assert!(!back.take_mcu_stop());
+    assert_eq!(b.refused(), (0, 0, 0, 0, 0));
+}
+
 /// The section round-trips (`brain`, 13 words and two counts: 68 bytes); the reset clears the words.
 #[test]
 fn the_section_round_trips() {

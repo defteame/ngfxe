@@ -89,6 +89,8 @@ fn one_answer(answer: Vec<u8>) -> (String, std::thread::JoinHandle<Vec<u8>>) {
                 Err(_) => {}
             }
             // the request is whole: header + block + pad + checksums
+            let at = got.iter().position(|b| *b == 0x1E).unwrap_or(got.len());
+            let got = &got[at..];
             if !answered && got.len() >= 6 {
                 let n = usize::from(got[5]);
                 if got.len() >= 6 + n + (n & 1) + 2 {
@@ -128,6 +130,13 @@ fn one_exchange_with_a_scripted_phone() {
     let c = sums(&ack);
     ack.extend_from_slice(&c);
     want.extend(ack);
+    // and the closing frame (0x67): the phone expects the next tool at sequence number 0
+    let mut close = vec![
+        0x1E, 0x00, 0x0C, 0x10, 0x00, 0x07, 0x00, 0x01, 0x00, 0x10, 0x00, 0x01, 0x67, 0x00,
+    ];
+    let c = sums(&close);
+    close.extend_from_slice(&c);
+    want.extend(&close);
     assert_eq!(wire, want);
     // the same as lines
     let (addr, phone) = one_answer(answer);
@@ -138,4 +147,15 @@ fn one_exchange_with_a_scripted_phone() {
         "type             \"1B\"\npayload          \"01 39 00 08 ab\"\nframes           1\n"
     );
     let _ = phone.join();
+    // `reset` ends with that frame too, after the line that takes the cable back from a serial port
+    let (addr, phone) = one_answer(Vec::new());
+    let (code, out, err) = ngfxe(&["fbus", "reset", "--tcp", &addr]);
+    assert_eq!(
+        (code, out.trim_end()),
+        (exit::OK, "the phone is ready for another tool"),
+        "{err}"
+    );
+    let wire = phone.join().expect("the phone");
+    assert!(wire.windows(12).any(|w| w == b"AT*NOKIAFBUS"), "{wire:02X?}");
+    assert!(wire.ends_with(&close), "{wire:02X?}");
 }

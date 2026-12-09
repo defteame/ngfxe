@@ -9,7 +9,8 @@
 //! does the installing; nothing here writes the phone. The modules are listed in the README.
 //!
 //! The Phonet file system's requests and answers that carry a plan's file-system operations, and the phone's file CRC
-//! they are checked with, are [`ngfxe_phonet::fs`]'s; a JAR is read by `ngfxe-zip` on a JAR's rules ([`zip`]).
+//! they are checked with, are [`ngfxe_phonet::fs`]'s; a JAR is read by `ngfxe-zip` on a JAR's rules ([`zip`]); the kinds,
+//! the pictures' and tones' headers, the manifest and the JAD are `ngfxe-media`'s.
 //!
 //! The plans follow each build's content caps (`ngfxe-desc`), measured on its die \[C\] or derived from a sibling
 //! build.
@@ -27,8 +28,6 @@ extern crate alloc;
 #[cfg(feature = "fixture")]
 pub mod fixture;
 pub mod install;
-pub mod manifest;
-pub mod media;
 pub mod midlet;
 pub mod plan;
 pub mod sniff;
@@ -36,8 +35,10 @@ pub mod versit;
 pub mod zip;
 
 pub use install::{FolderPut, Install, JobOptions, Next};
+/// What [`sniff()`] gives.
+pub use ngfxe_media::Kind;
 pub use plan::{
-    Content, InstallPlan, Item, Options, PcOp, PlanFile, Refusal, gather, gather_from, no_route, plan, plan_all,
-    plan_route, routes_for,
+    Content, InstallPlan, Item, Options, PcOp, PlanFile, PutInto, Refusal, gather, gather_from, goes_into, no_route,
+    plan, plan_all, plan_route, routes_for,
 };
-pub use sniff::{Sniffed, sniff};
+pub use sniff::sniff;

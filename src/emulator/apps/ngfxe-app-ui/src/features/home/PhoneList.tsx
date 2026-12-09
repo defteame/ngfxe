@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 // Saved phone instances, a row each in the kit's action list: thumbnail, name (*Fresh* where it never ran), a muted
-// line of facts (model · firmware · DSP · snapshots · last used), Start, and its menu (Configure…, Snapshots…, Rename…,
-// Duplicate phone instance…, Export phone instance, Open folder, Reset to factory state…, Delete phone instance…). One
-// that cannot start says why on its own line instead of Start. Each row is a list item named by the instance's name.
+// line of facts (model · firmware · DSP · snapshots · last used), Start, and its menu (Configure…, Snapshots…, Export
+// all content… and Phone content… where its files can be read, Rename…, Duplicate phone instance…, Export phone instance,
+// Open folder, Reset to factory state…, Delete phone instance…). One that cannot start says why on its own line instead
+// of Start. Each row is a list item named by the instance's name.
 
 import type { ReactNode } from "react";
 import {
   CopyIcon,
   DownloadIcon,
   EllipsisIcon,
+  FolderDownIcon,
+  FolderIcon,
   FolderSearchIcon,
   HistoryIcon,
   PencilIcon,
@@ -27,10 +30,11 @@ import { Skeleton, Spinner } from "@ngfxe/ui-kit/components/form";
 import { cn } from "@ngfxe/ui-kit/utils";
 import type { PhoneCard } from "../../core/types";
 import { PhoneThumb } from "./PhoneThumb";
-import { hostCan } from "../../store/can";
+import { cardFiles, hostCan } from "../../store/can";
 import { useApp, useAppStore, useCan } from "../../store/context";
 import { panelOf } from "../../store/store";
 import { phoneFirmware } from "../../store/phones";
+import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../model/files/words";
 import { count } from "../../model/library/words";
 import { dspWord, lastUsed } from "../../model/library/cardWords";
 
@@ -41,6 +45,7 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
   const store = useAppStore();
   const exports = useCan("export");
   const hostFiles = useApp((s) => hostCan(s, "host_files"));
+  const files = useApp((s) => cardFiles(s, p));
   const act = store.getState;
   return (
     <Menu>
@@ -65,6 +70,25 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
         >
           <HistoryIcon /> Snapshots…
         </MenuItem>
+        {files ? (
+          <>
+            <MenuSeparator />
+            <MenuItem
+              onSelect={() => {
+                act().showExport(p.key);
+              }}
+            >
+              <FolderDownIcon /> {EXPORT_ALL}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                act().showFiles(p.key);
+              }}
+            >
+              <FolderIcon /> {FILES_TITLE}…
+            </MenuItem>
+          </>
+        ) : null}
         <MenuSeparator />
         <MenuItem
           onSelect={() => {
@@ -83,10 +107,10 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
         {exports ? (
           <MenuItem
             onSelect={() => {
-              void act().exportPhone(p.key);
+              act().showInstance(p.key);
             }}
           >
-            <DownloadIcon /> {hostFiles ? "Export phone instance…" : "Export phone instance"}
+            <DownloadIcon /> {EXPORT_INSTANCE}…
           </MenuItem>
         ) : null}
         {hostFiles ? (

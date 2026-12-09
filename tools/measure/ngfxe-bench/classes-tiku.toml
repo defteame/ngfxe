@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# THE 6230'S SPEED CLASSES (the TIKU family, being brought up), in the format of `classes.toml` (its header), run by a
+# bench built with the feature `tiku` against an `ngfxe` built with it:
+#
+#   cargo build --profile measure -p ngfxe-bench --features tiku
+#   cargo build --release -p ngfxe-cli --features tiku
+#   ngfxe-bench classes --aa --classes tools/measure/ngfxe-bench/classes-tiku.toml --ngfxe <that ngfxe>
+#
+# Kept apart from `classes.toml` so a bench without the family, and a cache without the 6230's die, run the other
+# classes as before.
+#
+# The family's run takes no scripted user yet, so a held state here is reached by presses to a step: [held.NAME] with
+# `steps` (from power-on), `keys` (`STEP:KEY[:HOLD]`, steps from power-on) and `prep` in place of `script`. One
+# `ngfxe run` writes its snapshot and a second run to the same step must equal it section for section.
+#
+# The node runs both DSPs on their own code, so every class names `--dsp lle` (reported with LLE mode's classes). The
+# MCU sleeps once its idle task may (the idle gate): at idle from about 390 M, while one sleep veto holds it awake from
+# the idle screen until then. Real time is 26 M steps a guest second.
+# A class runs on the build's die and the NAND beside it, the factory's first boot's, camped on the default cell. The
+# call is the network's call at 300 M, answered with Send at 380 M (the radio's trial's timing) and held in the snapshot;
+# a Java game comes with the node's apps.
+
+[held.tiku-idle]
+build = "rh12-v0550"
+steps = "300M"
+
+# the call in: the network calls at 300 M, the phone rings, Send answers it; held in the call
+[held.tiku-call]
+build = "rh12-v0550"
+steps = "420M"
+keys = ["380M:send"]
+prep = ["--call-in", "300M:+15551234"]
+
+[class.tiku-boot]
+title = "boot: 6230 05.50 from power-on to its idle screen (drawn at 281 M), 11.5 guest seconds"
+build = "rh12-v0550"
+args = ["--dsp", "lle"]
+steps = "300M"
+
+[class.tiku-idle]
+title = "idle: 6230 05.50 at its idle screen, 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-idle"
+args = ["--dsp", "lle"]
+steps = "260M"
+
+[class.tiku-menu]
+title = "menu: 6230 05.50 from the idle screen, select then 11 x down 20 M steps apart (the main menu round), 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-idle"
+args = ["--dsp", "lle"]
+steps = "260M"
+keys = ["+10M:select"]
+repeat = { key = "down", first = "+30M", every = "20M", times = 11 }
+
+[class.tiku-call]
+title = "call: 6230 05.50 in a call answered with send, the far end heard, 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-call"
+args = ["--dsp", "lle"]
+steps = "260M"

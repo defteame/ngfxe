@@ -20,8 +20,9 @@
 //!   ([`Overridable`] against the environment's [`Overrides`]); the environment's file (`env.json`'s `flags`); the
 //!   default, which is the fail-safe. Fixed for a page's life.
 //!
-//! The one Release flag is the skin editor's (`skins.editor`, Released: on everywhere, kept as a kill switch until it
-//! expires); the phone's own DSP code is the default without a flag.
+//! The Release flags: the skin editor's (`skins.editor`, Released: on everywhere, kept as a kill switch until it
+//! expires) and the models still being brought up (`models.early`, Preview: on in dev); the phone's own DSP code is the
+//! default without a flag.
 
 use serde::{Deserialize, Serialize};
 
@@ -313,6 +314,22 @@ pub const FLAGS: &[Flag] = &[
         )
     },
     Flag {
+        stage: Some(Stage::Preview),
+        overridable: Overridable::Gated,
+        description: "Models still being brought up: listed on Home marked Early, built from your own firmware files \
+                      and run on their family's own modules, which only they download. The desktop app offers what its \
+                      build has.",
+        added: "2026-12-07",
+        expires: Some("2027-06-05"),
+        ..flag(
+            "models.early",
+            Kind::Release,
+            Value::Bool { default: false },
+            Reach::Page,
+            Carrier::Page,
+        )
+    },
+    Flag {
         alias: Some("xlatmaker"),
         determinism: Some("xlat_schedules"),
         description: "Who makes the translator's blocks: the second worker (on), the core's worker (off), more \
@@ -540,6 +557,23 @@ pub const PARAMS: &[Param] = &[
     Param {
         name: "fetch",
         what: "the demo core: how a flash image of the registry downloads (slow, or failing part way)",
+    },
+    Param {
+        name: "phonefiles",
+        what: "the demo core: the phone's own files in another state (none, being read, not read, one being written)",
+    },
+    Param {
+        name: "personal",
+        what: "the demo core: the phone's contacts, messages, calendar and calls read in another state (held half way, \
+               waiting, failed, empty, cut short)",
+    },
+    Param {
+        name: "save",
+        what: "the demo core: a save of the phone's files that stops half way (`held`)",
+    },
+    Param {
+        name: "host",
+        what: "the demo core as the desktop app's host (`desktop`): a save asks where first",
     },
     Param {
         name: "queue",

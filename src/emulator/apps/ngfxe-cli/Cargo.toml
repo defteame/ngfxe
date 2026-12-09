@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-cli"
-description = "The ngfxe command line: run, identify, board, factory, library, images, scenario, snapshot, trace, fbus, irda, skin, bridge"
+description = "The ngfxe command line: run, identify, files, board, factory, library, images, scenario, snapshot, trace, fbus, irda, skin, bridge"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -49,7 +49,7 @@ ngfxe-site-policy = { workspace = true }
 # `--install`: the install flow and the build's content caps
 ngfxe-app-model = { workspace = true, features = ["content"] }
 # `--ota-offer` and `--cover-suite`: a JAD read as the install flow reads it
-ngfxe-content = { workspace = true }
+ngfxe-media = { workspace = true }
 ngfxe-desc = { workspace = true }
 # `ngfxe board list` and `ngfxe identify`
 ngfxe-catalogue = { workspace = true, features = ["upp"] }
@@ -79,3 +79,6 @@ serde_json = { workspace = true }
 # (`ngfxe_app_shell::skinfile`, without the shell's `native` layer)
 ngfxe-skin = { workspace = true, features = ["make"] }
 ngfxe-app-shell = { workspace = true }
+# `ngfxe files`: a phone's own files, by the apps' rules, and their kinds as the apps name them
+ngfxe-app-files = { workspace = true, features = ["native"] }
+ngfxe-app-proto = { workspace = true }

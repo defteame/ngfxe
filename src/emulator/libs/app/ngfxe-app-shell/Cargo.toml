@@ -20,6 +20,10 @@ native = [
   "dep:ngfxe-signing",
   "dep:toml",
 ]
+# The `tiku` family, in bring-up: its images identified (the little-endian image platform's reading, `image`) and its
+# models among those an import keeps (`intake`), a die's NAND taken in and duplicated with it (`cards::duplicated`).
+# Turned on by `ngfxe-app-driver`'s `tiku`; selects code, never what a UPP phone does.
+tiku = ["ngfxe-catalogue/tiku", "ngfxe-app-model/tiku"]
 
 [lints]
 workspace = true

@@ -9,6 +9,7 @@
 pub mod face;
 pub mod library;
 pub mod lights;
+pub mod links;
 pub mod premade;
 pub mod protocol;
 pub mod status;

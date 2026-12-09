@@ -8,6 +8,7 @@ use super::caps::{Capability, Unavailable};
 use super::choices::DspMode;
 use super::files::{DragGuess, ImportFor, ImportReport};
 use super::keys::KeyBindings;
+use super::phone_files::{FilesSaved, FilesSaving, FilesView};
 use super::probe::ProbeResult;
 use super::skins::{SkinChecked, SkinDraftDoc, SkinLibrary, SkinSvgExported, SkinSvgImported};
 use super::stats::CoreStats;
@@ -22,6 +23,8 @@ use crate::status::PhoneStatus;
 use crate::support::{BuildProgress, FirmwareFile, Support, VariantOffer};
 use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::content::ContentView;
+use ngfxe_app_model::files::{FilesDeleted, FilesDeleting};
+use ngfxe_app_model::personal::{PersonalFound, PersonalView};
 
 /// What the core sends a page: `{ type: … }` on the wire.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -352,6 +355,41 @@ pub enum Event {
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         relay_off: Option<String>,
     },
+    /// A phone's files ([`Command::OpenFiles`]): whole, as they are read and whenever they change, until they are
+    /// closed. No line of a log names one.
+    Files(Box<FilesView>),
+    /// A file's bytes ([`Command::FileBytes`]), beside the message (`blob`), or why there are none.
+    FileBytes {
+        /// The phone's key, as it was asked.
+        key: String,
+        /// The file's id.
+        id: String,
+        /// Its media type, where the bytes beside do not have it (the desktop's; a browser's `Blob` does).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        mime: Option<String>,
+        /// The file's whole length, where the bytes beside are its first ones only (the request's `max`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        total: Option<u64>,
+        /// Why there are no bytes.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        error: Option<String>,
+    },
+    /// A save or an export of a phone's files under way: its files written so far.
+    FilesSaving(Box<FilesSaving>),
+    /// What a save or an export of a phone's files did ([`Command::SaveFiles`], [`Command::ExportFiles`]). In a browser
+    /// the file itself is a [`Event::Download`] just before it.
+    FilesSaved(Box<FilesSaved>),
+    /// How far the reads of the running phone's personal data are ([`Command::ReadPersonal`]), whenever one moves.
+    Personal(Box<PersonalView>),
+    /// A list of it, read. The page has the only copy.
+    PersonalFound(Box<PersonalFound>),
+    /// A delete of the running phone's files that waits or is under way ([`Command::DeleteFiles`]), whenever it moves.
+    FilesDeleting(Box<FilesDeleting>),
+    /// What a delete did. The listing ([`Event::Files`]) follows once the phone has kept it.
+    FilesDeleted(Box<FilesDeleted>),
     /// The host's window was asked to close (the desktop's close button) while a phone runs: the page asks as its Stop
     /// asks and sends [`Command::CloseWindow`] once the phone has stopped; if the person keeps the phone, the window
     /// stays (the page sends nothing). Also sent while the page holds the close ([`Command::HoldClose`]) with no phone

@@ -57,6 +57,7 @@ import { VISUAL_CHECKS, VISUAL_RULES } from "./visual-checks.mjs";
 import { EDITOR_RULES, editorChecks } from "./editor-checks.mjs";
 import { skinEditing, skinEditingPoses, skinEditingSvg, skinsPage, skinStructure } from "./matrix-editor.mjs";
 import { spreadAt } from "./drive.mjs";
+import { filesScreens } from "./matrix-files.mjs";
 import { kitStates, stripFor, walkState, WALK } from "./matrix-states.mjs";
 
 /** Every detector's rules: the page's (`./visual-checks.mjs`) and the skin editor's (`./editor-checks.mjs`). */
@@ -674,8 +675,8 @@ async function hostAudioRuns(b) {
   }
 }
 
-/** The sections a phone's sheet keeps under its ⋯ rather than as tabs (under a finger alone), by the ⋯'s item. */
-const UNDER_MORE = { keyboard: "Keyboard map" };
+/** The sections a phone's sheet keeps under its ⋯ rather than as tabs, by the ⋯'s item. */
+const UNDER_MORE = { keyboard: "Keyboard map", logs: "Logs", developer: "Developer" };
 
 /** Shows the running phone's menu section `id`: the rail's icon, else the controls' Menu and the sheet's tab, or its
  *  ⋯'s item where the section is no tab. */
@@ -699,7 +700,7 @@ async function section(d, id) {
   await d.wait(open, 5000);
 }
 
-const SECTIONS = ["actions", "config", "keyboard", "snapshots", "status", "logs"];
+const SECTIONS = ["actions", "files", "config", "keyboard", "snapshots", "status", "logs"];
 
 /** A long notice, as a phone's operator settings are told (`ngfxe-app-model`'s `settings.rs`): a toast that was once
  *  cut short. */
@@ -759,6 +760,9 @@ async function sendBy(d, via) {
 
 /** The screens (`--only` names them): each a journey on a fresh page. */
 const SCREENS = {
+  // a phone's own files (`./matrix-files.mjs`)
+  ...filesScreens({ start: startDemo, section }),
+
   async home(d) {
     await d.go();
     await d.wait('button[data-product="AB-12"]');

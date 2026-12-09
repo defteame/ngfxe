@@ -14,6 +14,7 @@
 //! | [`PcOp::FsWriteFile`] | a script: an empty file, `0x02` (its id kept); then a script: writes `0x0C` of the plan's chunk at rising offsets, then the file's CRC `0x42`, equal to [`PlanFile::fs_crc`] — its progress, the file's bytes |
 //! | [`PcOp::FsPathCheckFolder`], [`PcOp::FsPathFree`] (by path) | in the checks' script: the folder's entry `0x68` (its name), the file's `0x68` (none) |
 //! | [`PcOp::FsPathWriteFile`] (by path) | a script: the file made, `0x72` (its handle kept); then a script: writes `0x58` of the plan's chunk, the close `0x74`, and the file's entry `0x68`, its size the file's — its progress, the file's bytes |
+//! | a write the phone refuses, or keeps otherwise than it was sent | [`Job::FsDelete`]: what the install made so far, the last first, each only while it is still what it made: its name, its folder, its type and the bytes the phone said it holds; then the refusal |
 //! | [`PcOp::PhonebookWrite`] | [`Job::ReadPhonebook`], ten locations at a time, to the first empty one; [`Job::WritePhonebook`] there |
 //! | [`PcOp::ObexConnect`] (the inbox), [`PcOp::ObexPut`], [`PcOp::ObexDisconnect`] | [`Job::ObexPush`]: the name, the MIME type, the bytes |
 //! | [`PcOp::ObexConnect`] (folder browsing), [`PcOp::ObexSetPath`]…, [`PcOp::ObexPut`]…, [`PcOp::ObexDisconnect`] | [`Job::FolderPut`] ([`FolderPut`]): down the aliases, the folder made, each file put |
@@ -30,12 +31,15 @@
 //! its refusal is an OBEX response code, reported here in words ([`irda::obex::response_words`]). [`Install::next`]
 //! takes the job as done when every file was put.
 
+use alloc::borrow::ToOwned;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::time::Duration;
 
+use ngfxe_media::personal::When;
 use ngfxe_pc::fbus::Memory;
+use ngfxe_pc::fbus::files::{At, FileRef};
 use ngfxe_pc::fbus::seq::{Script, Step as Request};
 use ngfxe_pc::irda;
 /// The folder-browsing put a plan's folder-browsing route becomes (`ngfxe-pc`'s).
@@ -55,7 +59,8 @@ pub enum Next {
     Run(Job),
     /// Done: where the content is, and what the person does on the phone now.
     Done(String),
-    /// Stopped: why, in the phone's words (what was written before stays on the phone).
+    /// Stopped: why, in the phone's words. What was written of it was taken off the phone again, where the phone still
+    /// answered and has it as it was written.
     Stopped(String),
 }
 
@@ -109,6 +114,8 @@ enum Wait {
     Read(u16, u16),
     /// The phonebook entry written.
     Written,
+    /// What a stopped install wrote, deleted.
+    Cleaned,
     /// An OBEX job: the operations it carried, the files it puts.
     Obex {
         /// The plan's operations the job carries.
@@ -135,6 +142,10 @@ pub struct Install {
     file: Option<u32>,
     /// By path: the handle of the file made and not yet written.
     handle: Option<[u8; 6]>,
+    /// What was made on the phone, in order, as the phone has it: deleted again when the install stops half way.
+    wrote: Vec<FileRef>,
+    /// Why it stops, while what it wrote is being deleted.
+    why: Option<String>,
     /// The next phonebook location to read, and the empty one found.
     read_from: u16,
     location: Option<u16>,
@@ -155,6 +166,8 @@ impl Install {
             made: Vec::new(),
             file: None,
             handle: None,
+            wrote: Vec::new(),
+            why: None,
             read_from: 1,
             location: None,
             started: false,
@@ -193,9 +206,54 @@ impl Install {
         if let Some(end) = &self.end {
             return end.clone();
         }
+        if self.wait == Some(Wait::Cleaned) {
+            // deleted or not: the install stops for what stopped it
+            let why = self.why.take().unwrap_or_default();
+            return self.finish(Next::Stopped(why));
+        }
         match self.judge(result) {
             Ok(()) => self.advance(),
+            // a phone that answered takes back what was written: a file cut short would stand in the Gallery, and a
+            // suite's folder in the way of the next try
+            Err(why) if result.is_ok() && !self.wrote.is_empty() => {
+                self.why = Some(why);
+                Next::Run(self.clean_up())
+            }
             Err(why) => self.finish(Next::Stopped(why)),
+        }
+    }
+
+    /// The job that deletes what was made, the last first.
+    fn clean_up(&mut self) -> Job {
+        self.wait = Some(Wait::Cleaned);
+        self.doing = String::from("deleting what was written");
+        let mut made = core::mem::take(&mut self.wrote);
+        made.reverse();
+        Job::FsDelete(made)
+    }
+
+    /// `name` of the type `store_type` was made at `at`, in the folder `parent`, with nothing in it yet.
+    fn made(&mut self, at: At, name: &str, parent: Option<u32>, store_type: Option<u32>) {
+        let time = self
+            .opts
+            .time
+            .filter(|_| store_type != Some(phonet::FOLDER) && parent.is_some());
+        self.wrote.push(FileRef {
+            at,
+            name: String::from(name),
+            parent,
+            store_type,
+            size: None,
+            time: time.and_then(|t| When::new(t.year, t.month, t.day, t.hour, t.minute, t.second)),
+            crc: None,
+            holds: Vec::new(),
+        });
+    }
+
+    /// The file made last holds the bytes of the checksum `crc`.
+    fn holds(&mut self, crc: u16) {
+        if let Some(f) = self.wrote.last_mut() {
+            f.crc = Some(crc);
         }
     }
 
@@ -499,6 +557,8 @@ impl Install {
             | Answer::Written { result }
             | Answer::Free { result, .. }
             | Answer::Crc { result, .. }
+            | Answer::Read { result, .. }
+            | Answer::Removed { result }
             | Answer::Details { result, .. } => format!(
                 "{}: {} (the phone's result {result:#04x})",
                 self.doing,
@@ -592,6 +652,10 @@ impl Install {
                         self.made.resize(slot + 1, None);
                     }
                     self.made[slot] = Some(id);
+                    if let Some(PcOp::FsMakeFolder { parent, name, .. }) = self.plan.ops.get(self.k).cloned() {
+                        let parent = self.id(parent).ok();
+                        self.made(At::Id(id), &name, parent, Some(phonet::FOLDER));
+                    }
                     self.k += 1;
                 }
                 Answer::Made { result: 0x0A, .. } => {
@@ -604,7 +668,16 @@ impl Install {
                 a => return Err(self.refused(&a)),
             },
             Wait::File => match self.answers(o, 1)?.remove(0) {
-                Answer::Made { result: 1, id } => self.file = Some(id),
+                Answer::Made { result: 1, id } => {
+                    self.file = Some(id);
+                    if let Some(PcOp::FsWriteFile {
+                        parent, file, fs_type, ..
+                    }) = self.plan.ops.get(self.k).cloned()
+                    {
+                        let (parent, name) = (self.id(parent).ok(), self.plan_file(file)?.name.clone());
+                        self.made(At::Id(id), &name, parent, Some(fs_type));
+                    }
+                }
                 a => return Err(self.refused(&a)),
             },
             Wait::Filled(file) => {
@@ -615,6 +688,10 @@ impl Install {
                     _ => return Err(format!("{}: the plan moved under the install", self.plan.title)),
                 };
                 let answers = self.answers(o, writes + 1)?;
+                // what is there now, as sent or not, is what the phone says
+                if let Answer::Crc { result: 1, crc } = answers[writes] {
+                    self.holds(crc);
+                }
                 for a in &answers[..writes] {
                     if !matches!(a, Answer::Written { result: 1 }) {
                         return Err(self.refused(a));
@@ -634,7 +711,13 @@ impl Install {
                 self.k += 1;
             }
             Wait::Opened => match self.answers(o, 1)?.remove(0) {
-                Answer::Opened { result: 0, handle } => self.handle = Some(handle),
+                Answer::Opened { result: 0, handle } => {
+                    self.handle = Some(handle);
+                    if let Some(PcOp::FsPathWriteFile { path, .. }) = self.plan.ops.get(self.k) {
+                        let (path, name) = (path.clone(), path.rsplit('\\').next().unwrap_or_default().to_owned());
+                        self.made(At::Path(path), &name, None, None);
+                    }
+                }
                 a => return Err(self.refused(&a)),
             },
             Wait::PathFilled(file) => {
@@ -645,8 +728,21 @@ impl Install {
                     _ => return Err(format!("{}: the plan moved under the install", self.plan.title)),
                 };
                 let answers = self.answers(o, writes + 2)?;
+                // by path the phone was not asked: the pieces it took, one after another
+                let taken = |a: &Answer| matches!(a, Answer::Path { msg: 0x59, result: 0 });
+                let pieces: Vec<u8> = match (self.plan.ops.get(self.k), self.plan_file(file)) {
+                    (Some(PcOp::FsPathWriteFile { chunk, .. }), Ok(f)) => {
+                        let all = f.bytes.chunks((*chunk).max(1) as usize);
+                        let there = all.zip(&answers).filter(|(_, a)| taken(a));
+                        there.flat_map(|(b, _)| b.iter().copied()).collect()
+                    }
+                    _ => Vec::new(),
+                };
+                if !pieces.is_empty() {
+                    self.holds(phonet::fs_crc16(&pieces));
+                }
                 for a in &answers[..writes] {
-                    if !matches!(a, Answer::Path { msg: 0x59, result: 0 }) {
+                    if !taken(a) {
                         return Err(self.refused(a));
                     }
                 }
@@ -665,6 +761,7 @@ impl Install {
                 self.handle = None;
                 self.k += 1;
             }
+            Wait::Cleaned => {}
             Wait::Read(_, last) => {
                 let Outcome::Phonebook(entries) = o else {
                     return Err(format!("{}: the job read no phonebook", self.doing));

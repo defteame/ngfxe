@@ -5,7 +5,8 @@
 //
 // The page gets the log as text (the `log` event), the core's structured diagnostics already printed
 // (`ngfxe-emu-core`'s `diag.rs`: `INVARIANT …`, `[reg] …`, `[L1c] …`), so a line is told by its prefix (the core's own,
-// printed byte for byte by every frontend), and the firmware's trace by its form. A line no family claims is shown.
+// printed byte for byte by every frontend), and the firmware's trace by its form. A line no family claims is shown: the
+// links' frames among them, which come only to someone who switched on *Log their traffic*.
 
 /** A family of lines only someone working on the emulator needs: its name and whether a line is one. */
 interface DevFamily {
@@ -42,12 +43,6 @@ export const DEV_FAMILIES: readonly DevFamily[] = [
   { id: "shadow", words: "the DSP's shadow comparison", is: starts("SHADOW ") },
   // the DSP translator's report and its warm start's
   { id: "xlat", words: "the DSP translator's report", is: starts("xlat ") },
-  // a cable's or the infrared's frames, byte by byte (the links' own lines, a client coming or going, stay shown)
-  {
-    id: "frames",
-    words: "the links' frames",
-    is: (l) => (l.startsWith("FBUS ") || l.startsWith("IR ")) && (l.includes(" << ") || l.includes(" >> ")),
-  },
   // the run's record, step by step (each key press and release, each change of the lights, the window's pauses): what a
   // replay is checked against
   { id: "record", words: "the run's record of keys, lights and pauses", is: starts("KEY ", "LIGHTS ", "WINDOW ") },

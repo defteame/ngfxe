@@ -21,6 +21,8 @@ use ngfxe_desc::{
     Product, SocKind,
 };
 
+pub mod content;
+
 // @generated begin products: `cargo xtask gen products` writes this block from src/products/; do not edit.
 pub mod products {
     //! The products of this family, one module each: a folder (`src/products/<slug>/`), or a file where nothing is
@@ -55,8 +57,7 @@ pub static FAMILY: Family = Family {
 /// What the `tiku` family's crates model. The assembly's feature `tiku` bundles `ngfxe-node-tiku` (the assembly's
 /// `node-tiku`), which composes the TIKU die around `ngfxe-cpu-arm`'s TI925T and two Lead3 megacells. Both DSP cores run
 /// their own code in an LLE build; the row lists no DSP core and no stand-in. Its models are those its boards name: the
-/// power chip, the current gauge, the radio (named, not composed: the node crate's `capabilities::NOT_COMPOSED`) and
-/// the display port's two panels.
+/// power chip, the current gauge, the RF die and the display port's two panels.
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Tiku],
     silicon: &["tikuedge-v1.11"],
@@ -122,7 +123,7 @@ mod tests {
     }
 
     /// The family is in bring-up and lists the 6230: three boards, each pinned, and eleven builds, newest first, each
-    /// `Bringup` with no die; only 05.50 has pins.
+    /// `Bringup`; only 05.50 has pins and a pinned die.
     #[test]
     fn the_family_is_being_brought_up_and_lists_its_products() {
         assert_eq!((FAMILY.name, FAMILY.status), ("tiku", FamilyStatus::Bringup));
@@ -157,7 +158,11 @@ mod tests {
         let boards = std::vec!["rh12-0660", "rh12-0700", "rh12-0720"];
         assert_eq!(ids, [("RH-12", boards.clone(), builds)]);
         for b in rh12::PRODUCT.builds {
-            assert!(matches!(b.status, BuildStatus::Bringup { die: None }), "{}", b.id);
+            assert!(
+                matches!(b.status, BuildStatus::Bringup { die } if die.is_some() == (b.id == "rh12-v0550")),
+                "{}",
+                b.id
+            );
             assert_eq!(b.pins.is_some(), b.id == "rh12-v0550", "{}", b.id);
             assert_eq!(b.dsp_programs.len(), 2, "{}: a program per DSP", b.id);
         }
@@ -187,7 +192,7 @@ mod tests {
                     one(shutdown),
                 ]
                 .concat(),
-                TikuPoint::RfBus { reset } => one(reset),
+                TikuPoint::RfBus { reset, pa_mode } => [one(reset), one(pa_mode)].concat(),
                 TikuPoint::Usb { control: p } | TikuPoint::Pins { pins: p, .. } => {
                     p.value().map(Vec::from).unwrap_or_default()
                 }
@@ -213,9 +218,10 @@ mod tests {
                     seen.push(p);
                 }
             }
-            // the NAND's interrupt, the card's supply, the display's two, the camera's four, the radio's reset, the
-            // USB transceiver's three, the infrared's three, the tuner's five, the amplifier's one, Bluetooth's eleven
-            assert_eq!(seen.len(), 32, "{}", b.id);
+            // the NAND's interrupt, the card's supply, the display's two, the camera's four, the radio's reset and its
+            // power amplifier's mode, the USB transceiver's three, the infrared's three, the tuner's five, the
+            // amplifier's one, Bluetooth's eleven
+            assert_eq!(seen.len(), 33, "{}", b.id);
         }
     }
 

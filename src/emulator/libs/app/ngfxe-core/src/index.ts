@@ -10,7 +10,11 @@ import { Client } from "./client.ts";
 import { Factory } from "./factory/host.ts";
 import { LazyTransport, inDesktop } from "@ngfxe/host-web/transport";
 import { PROTOCOL } from "./generated/protocol.ts";
-import { workerName } from "./worker/config.ts";
+import { workerName, type WorkerConfig } from "./worker/config.ts";
+import { familyCoreWorker, familyFactoryWorker } from "./families.ts";
+import { errorText } from "./images/rust-str.ts";
+import type { FilesIn } from "./phone-files/messages.ts";
+import { fetchModule } from "./worker/stall.ts";
 
 export type * from "./api.ts";
 export type * from "./generated/protocol.ts";
@@ -53,6 +57,8 @@ export { BRIDGE_LINKS } from "./client.ts";
 // the event emitter both cores keep their listeners in, for an app's own core
 export { Emitter } from "./events.ts";
 export { NGFXE_REGISTRY } from "./images/ngfxe.ts";
+// the families whose modules a page loads only for them, and their models
+export { FAMILIES, familyOfBuild, familyOfProduct, isFamily, withFamilies, type Family } from "./families.ts";
 export { dropEntries, filesOfDrop, walkEntries, type DroppedFile } from "./files.ts";
 export { reportOf } from "./report.ts";
 export { Held, modifierOf, shortcutOf, targetOf } from "./keys.ts";
@@ -82,28 +88,28 @@ export {
 } from "./skins.ts";
 
 /** The core's own worker: the package's bootstrap, which the app's bundler builds with the machine module's glue, or
- *  with `dsp: "lle"` the LLE module's (fetched only then, so a visitor on the stand-in never downloads it). Each is its
- *  own worker entry, so the bundler emits each module as its own asset. */
-function coreWorker(
-  dsp: CoreOptions["dsp"],
-  maker: CoreOptions["xlatMaker"],
-  makers?: number,
-  ring?: boolean,
-  sounds?: string | false,
-): Worker {
+ *  with `dsp: "lle"` the LLE module's (fetched only then, so a visitor on the stand-in never downloads it), or with a
+ *  `family` that family's machine module (./families.ts). Each is its own worker entry, so the bundler emits each
+ *  module as its own asset. */
+function coreWorker(options: CoreOptions): Worker {
+  const maker = options.xlatMaker;
   // the worker's settings travel in its name (./worker/config.ts): the LLE translator's makers (`nomaker`: none;
   // `noring` keeps their answers to messages on an isolated page) and the built-in sounds' folder
-  const name = workerName(dsp === "lle", {
+  const config: WorkerConfig = {
     maker: {
       on: maker !== false,
       rounds: maker === "rounds",
       ...(maker === "warm0" ? { warmAhead: 0 as const } : {}),
-      ...(makers === undefined ? {} : { makers }),
-      ring: ring !== false,
+      ...(options.xlatMakers === undefined ? {} : { makers: options.xlatMakers }),
+      ring: options.xlatRing !== false,
     },
-    sounds: soundsFolder(sounds),
-  });
-  return dsp === "lle"
+    sounds: soundsFolder(options.sounds),
+  };
+  if (options.family !== undefined) {
+    return familyCoreWorker(options.family, config);
+  }
+  const name = workerName(options.dsp === "lle", config);
+  return options.dsp === "lle"
     ? new Worker(new URL("./worker-lle.ts", import.meta.url), { type: "module", name })
     : new Worker(new URL("./worker.ts", import.meta.url), { type: "module", name });
 }
@@ -133,6 +139,27 @@ function factoryWorker(): Worker {
   });
 }
 
+/** The files module compiled, once for every files worker of the page. */
+let filesModule: Promise<WebAssembly.Module> | null = null;
+
+/** A phone's files worker (./phone-files/worker.ts), started for each phone whose files a page opens, so a page that never
+ *  does never downloads the files module. The page hands it the module: the worker itself may reach no network. */
+function filesWorker(): Worker {
+  const w = new Worker(new URL("./phone-files/worker.ts", import.meta.url), { type: "module", name: "ngfxe-files" });
+  filesModule ??= fetchModule(new URL("../wasm/ngfxe_web_files_bg.wasm", import.meta.url));
+  filesModule.then(
+    (module) => {
+      w.postMessage({ type: "module", module } satisfies FilesIn);
+    },
+    (e: unknown) => {
+      // the next worker tries again
+      filesModule = null;
+      w.postMessage({ type: "module", module: null, why: errorText(e) } satisfies FilesIn);
+    },
+  );
+  return w;
+}
+
 /** A core (module head): the one at `options.endpoint`; in the desktop app's web view, the native core over its IPC
  *  (./desktop-transport.ts, its own chunk); else in its worker. */
 export function createCore(options: CoreOptions = {}): NgfxeCore {
@@ -147,6 +174,6 @@ export function createCore(options: CoreOptions = {}): NgfxeCore {
     const worker = options.worker();
     return new Client(options, worker, worker);
   }
-  const worker = coreWorker(options.dsp, options.xlatMaker, options.xlatMakers, options.xlatRing, options.sounds);
-  return new Client(options, worker, worker, new Factory(factoryWorker));
+  const worker = coreWorker(options);
+  return new Client(options, worker, worker, new Factory(factoryWorker, familyFactoryWorker), filesWorker);
 }

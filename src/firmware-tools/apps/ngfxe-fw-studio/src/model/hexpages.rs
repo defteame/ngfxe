@@ -2,14 +2,14 @@
 
 //! The hex view's model: what the view shows (a node, or a range of it such as a die's region) and the 64 KiB pages of
 //! bytes read for it through `Read` — an LRU of at most [`KEEP`] pages, the pages in view and the next one asked for,
-//! at most [`IN_FLIGHT`] at a time. Each page keeps the engine's word on which of its bytes are holes and which are
-//! masked (unit data), so the view draws them apart and never shows a masked byte as data.
+//! at most [`IN_FLIGHT`] at a time. Each page keeps the engine's word on which of its bytes are holes, so the view
+//! draws them apart.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::ops::Range;
 use std::sync::Arc;
 
-use ngfxe_fw_proto::{ByteRange, ErrorDoc, Masked, ReqId};
+use ngfxe_fw_proto::{ByteRange, ErrorDoc, ReqId};
 
 /// A page's size, bytes.
 pub const PAGE: u64 = 64 * 1024;
@@ -40,8 +40,6 @@ pub struct HexTarget {
     pub len: u64,
     /// The address the address column gives the first byte (a die's flash address; else the node offset).
     pub address: u64,
-    /// The node's unit-data bytes revealed (the user's consent for this node, never persisted).
-    pub reveal: bool,
 }
 
 /// One page's bytes and the engine's word on them.
@@ -49,12 +47,10 @@ pub struct HexTarget {
 pub struct PageData {
     /// The node offset of its first byte.
     pub start: u64,
-    /// The bytes (masked ones zero).
+    /// The bytes.
     pub bytes: Vec<u8>,
     /// Never-written ranges.
     pub holes: Vec<ByteRange>,
-    /// Masked ranges.
-    pub masked: Vec<Masked>,
 }
 
 /// What one offset holds, for the view.
@@ -64,8 +60,6 @@ pub enum Byte {
     Data(u8),
     /// Never written.
     Hole,
-    /// Masked (unit data).
-    Masked,
     /// Not read yet.
     Missing,
 }
@@ -92,12 +86,12 @@ impl HexModel {
         self.target.as_ref()
     }
 
-    /// Shows `t` (dropping the pages of another node or reveal state); returns the reads to cancel.
+    /// Shows `t` (dropping the pages of another node); returns the reads to cancel.
     pub fn set_target(&mut self, t: Option<HexTarget>) -> Vec<ReqId> {
         if self.target == t {
             return Vec::new();
         }
-        let same_bytes = matches!((&self.target, &t), (Some(a), Some(b)) if a.path == b.path && a.reveal == b.reveal);
+        let same_bytes = matches!((&self.target, &t), (Some(a), Some(b)) if a.path == b.path);
         let mut cancel = Vec::new();
         if !same_bytes {
             cancel = self.loading().collect();
@@ -124,9 +118,7 @@ impl HexModel {
         let abs = t.start.saturating_add(off);
         match self.pages.get(&(abs / PAGE)) {
             Some(Page::Ready(p)) => {
-                if p.masked.iter().any(|m| m.range.contains(abs)) {
-                    Byte::Masked
-                } else if p.holes.iter().any(|h| h.contains(abs)) {
+                if p.holes.iter().any(|h| h.contains(abs)) {
                     Byte::Hole
                 } else {
                     usize::try_from(abs - p.start)
@@ -140,7 +132,8 @@ impl HexModel {
     }
 
     /// The page reads needed to show view offsets `visible` (and the page after): `(page index, node range)` for
-    /// each page not read and not on its way, at most as many as leave [`IN_FLIGHT`] reads in flight.
+    /// each page not read and not on its way, at most as many as leave [`IN_FLIGHT`] reads in flight. A page is asked for
+    /// whole, past the end of a region too: the next region's bytes are in it. The engine stops at the node's end.
     #[must_use]
     pub fn wanted(&self, visible: Range<u64>) -> Vec<(u64, ByteRange)> {
         let Some(t) = &self.target else {
@@ -164,7 +157,7 @@ impl HexModel {
             .take(IN_FLIGHT.saturating_sub(busy))
             .map(|p| {
                 let s = p * PAGE;
-                (p, ByteRange::new(s, (s + PAGE).min(end_node.max(s))))
+                (p, ByteRange::new(s, s + PAGE))
             })
             .collect()
     }
@@ -209,14 +202,6 @@ impl HexModel {
         })
     }
 
-    /// Whether a masked byte is among the pages read.
-    #[must_use]
-    pub fn any_masked(&self) -> bool {
-        self.pages
-            .values()
-            .any(|p| matches!(p, Page::Ready(d) if !d.masked.is_empty()))
-    }
-
     /// Reads in flight.
     #[must_use]
     pub fn in_flight(&self) -> usize {
@@ -227,7 +212,6 @@ impl HexModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ngfxe_fw_proto::PrivacyDto;
 
     fn target(start: u64, len: u64) -> HexTarget {
         HexTarget {
@@ -235,7 +219,6 @@ mod tests {
             start,
             len,
             address: 0x0100_0000 + start,
-            reveal: false,
         }
     }
 
@@ -260,18 +243,12 @@ mod tests {
                 start: 0x2_0000,
                 bytes,
                 holes: vec![ByteRange::new(0x2_0020, 0x2_0030)],
-                masked: vec![Masked {
-                    range: ByteRange::new(0x2_0010, 0x2_0011),
-                    class: PrivacyDto::UnitData,
-                    why: "x".into(),
-                }],
             },
         );
         assert_eq!(h.byte(0), Byte::Data(0xAB));
-        assert_eq!(h.byte(0x10), Byte::Masked, "masked, not the zero it reads as");
+        assert_eq!(h.byte(0x10), Byte::Data(0), "a zero is a byte");
         assert_eq!(h.byte(0x25), Byte::Hole);
         assert_eq!(h.byte(0x1_0000), Byte::Missing);
-        assert!(h.any_masked());
         // a new node drops the pages and names the reads to cancel
         h.loading_page(3, ReqId(8));
         let cancel = h.set_target(Some(HexTarget {
@@ -280,7 +257,22 @@ mod tests {
         }));
         assert_eq!(cancel, [ReqId(8)]);
         assert_eq!(h.byte(0), Byte::Missing);
-        assert_eq!(h.wanted(0..16), [(0, ByteRange::new(0, 16))], "clamped to the node");
+        assert_eq!(h.wanted(0..16), [(0, ByteRange::new(0, PAGE))]);
+    }
+
+    #[test]
+    fn a_page_two_regions_share_is_read_for_both() {
+        let mut h = HexModel::default();
+        let _ = h.set_target(Some(target(0, 0xC000)));
+        let [(p, range)] = h.wanted(0..0xC000).try_into().unwrap();
+        let data = PageData {
+            start: range.start,
+            bytes: vec![7; range.len() as usize],
+            holes: vec![],
+        };
+        h.ready(p, data);
+        assert!(h.set_target(Some(target(0xC000, 0x4000))).is_empty());
+        assert_eq!((h.byte(0), h.byte(0x3FFF)), (Byte::Data(7), Byte::Data(7)));
     }
 
     #[test]
@@ -294,7 +286,6 @@ mod tests {
                     start: p * PAGE,
                     bytes: vec![1; 4],
                     holes: vec![],
-                    masked: vec![],
                 },
             );
         }

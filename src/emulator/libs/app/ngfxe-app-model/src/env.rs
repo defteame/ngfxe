@@ -13,10 +13,10 @@
 //! - [`EnvFile::internet`]: the relay ([`Gateway`]), the hosted gateway's URL with its wire version, called
 //!   cross-origin with credentials, and the access code's cookie it needs. Absent or `null`: no internet through a
 //!   relay, and the option says why.
-//! - [`EnvFile::links`]: the host links' WebSocket origin (`ws://` or `wss://`), `ngfxe bridge`'s (locally
-//!   `ws://127.0.0.1:8432`, which the policy's `connect-src` then allows). `null`: off (hosted sites, where a bridge
-//!   would serve no one). Absent: the bridge at its default port, which a page's policy allows only where the file
-//!   names it.
+//! - [`EnvFile::links`]: where the PC tools' links go. [`BRIDGE`] (`"bridge"`): `ngfxe bridge` on the visitor's own
+//!   computer, at its ports (`ngfxe_site_policy::BRIDGE_PORTS`), each of which the policy's `connect-src` then names.
+//!   A WebSocket origin (`ws://` or `wss://`): a bridge of one's own. `null`: off. Absent: as `"bridge"`, which a page's
+//!   policy allows only where the file names it. A page looks there only once the person has turned a link on.
 //! - [`EnvFile::gate`]: the access code's gate ([`Gate`]), the cookie the access link's page (`/pass/`) sets, its
 //!   domain and lifetime; absent or `null` where nothing is gated. The page never holds the code: it reads the cookie
 //!   only to renew it, to show *Opened with an access code* and to offer to forget it. The render writes these three
@@ -59,9 +59,22 @@ pub fn relay_path(wire: u16) -> String {
 /// encodes them (`ngfxe_emu_proto::gateway::NET_WIRE`, the gateway's).
 pub const WIRE: u16 = ngfxe_emu_proto::gateway::NET_WIRE;
 
-/// Why a hosted page has no host links (`env.json`'s `links: null`): a link bridges the phone's cable or infrared to a
-/// PC tool on the computer running the bridge, so hosted it would serve no one.
-pub const LINKS_OFF: &str = "PC tools need the desktop app or ngfxe bridge";
+/// `links` for `ngfxe bridge` on the visitor's own computer, at its ports.
+pub const BRIDGE: &str = "bridge";
+
+/// Why a page has no links for PC tools (`env.json`'s `links: null`): whoever serves it left them out.
+pub const LINKS_OFF: &str = "This site has no links for PC tools; the desktop app has them";
+
+/// The WebSocket origins a page's links are looked for at, in order: the bridge's ([`BRIDGE`]), the one `links` names,
+/// or none (empty: off).
+#[must_use]
+pub fn link_origins(links: &str) -> Vec<String> {
+    match links {
+        "" => Vec::new(),
+        BRIDGE => ngfxe_site_policy::bridge_origins(),
+        one => vec![one.to_owned()],
+    }
+}
 
 /// The hosted gateway the web phone's fetches go to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,7 +150,8 @@ pub struct EnvFile {
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub internet: Option<Gateway>,
-    /// The host links' WebSockets: that origin; `null` — off; absent — the bridge's default port.
+    /// The PC tools' links: `"bridge"` — `ngfxe bridge` on the visitor's computer, at its ports; a WebSocket origin —
+    /// that one; `null` — off; absent — as `"bridge"`, outside the policy.
     #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "string | null"))]
     pub links: Option<Option<String>>,
@@ -370,10 +384,16 @@ impl EnvFile {
             Some(Some(r)) => check_registry_url(r)?,
             _ => {}
         }
-        if let Some(Some(l)) = &self.links {
+        if let Some(Some(l)) = &self.links
+            && l != BRIDGE
+        {
             match origin_of(l) {
                 Some((o, p)) if (o.starts_with("ws://") || o.starts_with("wss://")) && p.is_empty() => {}
-                _ => return Err(format!("links {l:?}: a ws:// or wss:// origin, or null (off)")),
+                _ => {
+                    return Err(format!(
+                        "links {l:?}: \"bridge\", a ws:// or wss:// origin, or null (off)"
+                    ));
+                }
             }
         }
         Ok(())
@@ -434,9 +454,8 @@ impl EnvFile {
                 out.push(o);
             }
         }
-        if let Some((o, _)) = self.links.clone().flatten().as_deref().and_then(origin_of) {
-            out.push(o);
-        }
+        let links = self.links.as_ref().and_then(Option::as_deref).unwrap_or_default();
+        out.extend(link_origins(links).iter().filter_map(|l| origin_of(l)).map(|(o, _)| o));
         out.sort();
         out.dedup();
         out
@@ -522,7 +541,7 @@ mod tests {
         assert_eq!(
             (local.links.clone(), local.links_off()),
             (None, false),
-            "absent: the bridge's default port, not in the policy"
+            "absent: the bridge, not in the policy"
         );
         assert_eq!(
             local.connect_origins(),
@@ -546,6 +565,26 @@ mod tests {
             ["https://files.ngfxe.com", "ws://127.0.0.1:8432"]
         );
         assert!(bridged.internet.is_none());
+        // the bridge on the visitor's computer: each of its ports, and no other address there
+        let hosted = EnvFile::parse(r#"{"schema": "ngfxe.env/1", "env": "prod", "links": "bridge"}"#).unwrap();
+        assert!(!hosted.links_off());
+        assert_eq!(
+            hosted.connect_origins(),
+            [
+                "https://files.ngfxe.com",
+                "ws://127.0.0.1:18432",
+                "ws://127.0.0.1:28432",
+                "ws://127.0.0.1:8432",
+                "ws://127.0.0.1:8532"
+            ]
+        );
+        assert!(EnvFile::parse(r#"{"schema": "ngfxe.env/1", "env": "prod", "links": "bridges"}"#).is_err());
+        assert!(link_origins("").is_empty() && link_origins("ws://h:1") == ["ws://h:1"]);
+        assert_eq!(
+            link_origins(BRIDGE)[0],
+            "ws://127.0.0.1:8432",
+            "tried in the bridge's own order"
+        );
     }
 
     #[test]
@@ -634,6 +673,13 @@ mod tests {
         let bare = EnvFile::parse(r#"{"schema": "ngfxe.env/1", "env": "mine"}"#).unwrap();
         assert_eq!(bare.registry_of(), RegistryOf::Ngfxe);
         assert_eq!(bare.connect_origins(), ["https://files.ngfxe.com"]);
+        // named by its URL (prod's file): the same origin in the policy, asked as a named registry is
+        let named = EnvFile::parse(&format!(
+            r#"{{"schema": "ngfxe.env/1", "env": "prod", "public": true, "registry": "{NGFXE_REGISTRY}"}}"#
+        ))
+        .unwrap();
+        assert_eq!(named.registry_of(), RegistryOf::Named(NGFXE_REGISTRY.into()));
+        assert_eq!(named.connect_origins(), ["https://files.ngfxe.com"]);
         let off = EnvFile::parse(r#"{"schema": "ngfxe.env/1", "env": "mine", "registry": null}"#).unwrap();
         assert_eq!(
             (off.registry_of(), off.connect_origins()),

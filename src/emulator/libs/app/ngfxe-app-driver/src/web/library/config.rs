@@ -27,18 +27,19 @@ const HOST: &str = if dsp::AVAILABLE {
 };
 
 /// A row's options kept (its Configure sheet's Save, *View › Look*): its folder's `options.toml`, and the last used. A
-/// write the storage refuses is reported as the keeper's notices report one (the file named before the storage's words,
-/// which name no file when the temporary's write was refused, as Chrome refuses a full storage's) and names the phone
-/// (`Notice::options_not_kept`), as the desktop's core does, so the page ends that phone's Save as not kept.
+/// write the storage refuses is reported in plain words and names the phone (`Notice::options_not_kept`), as the desktop's
+/// core does, so the page ends that phone's Save as not kept.
 pub(super) async fn remember(w: &Shared, key: &str, options: PhoneOptions) {
     let Some(store) = store_of(w) else { return };
     if let Some((_, dir)) = row(w, &store, key).await
         && let Err(e) = store.write(&dir.options_path(), options.to_toml().as_bytes()).await
     {
-        notice(
-            w,
-            Notice::options_not_kept(key, format!("{} NOT written: {e}", dir.options_path())),
-        );
+        let mut why = crate::web::host::plain(&dir.options_path(), &e);
+        // the file it was to replace did not survive the try (`Store::write`)
+        if e.contains("lost") {
+            why.push_str(", and the options kept before are lost");
+        }
+        notice(w, Notice::options_not_kept(key, why));
     }
     w.borrow_mut().recent.defaults = options;
     save_recent(w).await;

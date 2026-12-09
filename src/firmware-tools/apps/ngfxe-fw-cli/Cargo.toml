@@ -21,7 +21,7 @@ workspace = true
 
 [dependencies]
 # the tools track only (the tools-track rule): the facade, the crates whose facts the verbs print, the tools' host
-ngfxe-fw-facade = { workspace = true }
+ngfxe-fw-facade = { workspace = true, features = ["listing"] }
 ngfxe-fw-core = { workspace = true }
 ngfxe-fw-proto = { workspace = true }
 ngfxe-fw-crypt = { workspace = true }
@@ -29,7 +29,7 @@ ngfxe-fw-host = { workspace = true }
 ngfxe-fw-mcu = { workspace = true }
 ngfxe-fw-analyze = { workspace = true }
 ngfxe-fw-census = { workspace = true }
-ngfxe-fw-kb = { workspace = true }      # the census's words a record holds typed (a decryption outcome)
+ngfxe-fw-kb = { workspace = true }                             # the census's words a record holds typed (a decryption outcome)
 ngfxe-isa-c55x = { workspace = true }
 ngfxe-digest = { workspace = true }
 clap = { workspace = true }

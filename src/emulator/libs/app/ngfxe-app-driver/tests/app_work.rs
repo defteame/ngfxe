@@ -23,7 +23,7 @@ mod support;
 
 use std::cell::Cell;
 
-use ngfxe_app_driver::driver::{FrameHeader, Host, Job, Launch, Next, PageEvent, Persist, Phone, SLICE_US};
+use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone, SLICE_US};
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_proto::face::Face;
@@ -76,8 +76,8 @@ impl Host for Clock {
         self.pcm.extend_from_slice(samples);
     }
     fn audio_flush(&mut self) {}
-    fn persist(&mut self, _p: &Persist<'_>) -> Result<(), String> {
-        Ok(())
+    fn persist(&mut self, _p: &Persist<'_>) -> Result<Given, String> {
+        Ok(Given::Kept)
     }
     fn job(&mut self, _job: Job) {}
     fn download(&mut self, name: &str, bytes: Vec<u8>) {
@@ -148,6 +148,7 @@ fn driven(path: &str, bytes: &[u8], tick: u64) -> (End, SessionOptions, u64) {
         map: KeyMap::builtin(),
         dir: dir.path().display().to_string(),
         keep: None,
+        as_kept: true,
         replay: None,
         snapshots: Vec::new(),
         sound: true,
@@ -158,8 +159,9 @@ fn driven(path: &str, bytes: &[u8], tick: u64) -> (End, SessionOptions, u64) {
         takes: Vec::new(),
         sounds_kept: 20,
         ota: Vec::new(),
+        ports: ngfxe_app_driver::driver::Ports::default(),
     });
-    let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, [None, None], [None, None], &mut h).unwrap());
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, &mut h).unwrap());
     for _ in 0..SLICES {
         // the slices back to back, as the web worker runs them in one turn while behind real time
         if p.step(&mut h) == Next::Yield && p.may_run_on(&h) {

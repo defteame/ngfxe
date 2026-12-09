@@ -140,7 +140,7 @@ impl Session {
         }
         self.report_part(steps, sections, &mut all);
         if scenario_failed {
-            self.drivers.rewind_failure_at("scenario failed", steps);
+            self.drivers.rewind_failure_at("scenario failed", steps, false);
         }
         let mut sections: Vec<ReportSection> = Vec::new();
         if !quiet {

@@ -11,6 +11,7 @@
 //! * [`World`]: the virtual network outside the phone, from the host's side, never through `PhoneIo`.
 //! * [`behaviour`]: a SoC line's machine-behaviour number, which keys its dies and snapshots.
 //! * [`dsp_slots`]: a resolved board's DSP slots, each with its default and what this build can run.
+//! * [`media`]: a phone's media out of a snapshot, without a machine.
 //! * [`lst1`]: an LST1 trace replayed on the machine's ARM core, and two traces compared (`ngfxe trace`).
 //!
 //! Features: each node crate is a feature, `node-<slug>`, with its arm in [`AnyNode`], [`NodeKnobs`] and each dispatch
@@ -35,6 +36,7 @@ pub mod knobs;
 #[cfg(feature = "node-upp")]
 pub mod lines;
 pub mod lst1;
+pub mod media;
 pub mod runner;
 pub mod surface;
 pub mod world;
@@ -49,6 +51,7 @@ pub mod config {
     pub use ngfxe_part_camera::{ImageScene, Scene};
     pub use ngfxe_part_mem::nor::NorJedec;
     pub use ngfxe_part_sim::Holder;
+    pub use ngfxe_part_sim::minisim::kept_reads;
     pub use ngfxe_pmic_uem::RtcState;
     pub use ngfxe_vnet::{AirConfig, Handset, HostEv, SettingsFormat, Takes, VnetCell};
 }

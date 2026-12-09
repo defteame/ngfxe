@@ -4,7 +4,7 @@
 //! families: the snapshot loader, the traces, the scenario and key-map readers, the session's protocol and option
 //! grammars, the DSP translator's profile, every firmware format and decompressor, the network codecs, and what reads
 //! bytes the emulator does not control (the gateway's content rules, the operator's IP network, the PC's readers, a
-//! person's skin packages, pictures and sounds, the pre-built images' and the registries' files) — each harness a thin
+//! person's skin packages, pictures and sounds, a phone's files and its personal data, the pre-built images' and the registries' files) — each harness a thin
 //! function over the parsers' public entry points taking the fuzzer's bytes, the first of them a selector ([`pick`])
 //! where one input drives several entry points.
 //!
@@ -29,7 +29,9 @@ pub mod emu;
 pub mod formats;
 pub mod fw;
 pub mod host;
+pub mod media;
 pub mod net;
+pub mod personal;
 pub mod seeds;
 pub mod skin;
 
@@ -207,6 +209,11 @@ pub const TARGETS: &[Target] = &[
         seeds: seeds::pc_link,
     },
     Target {
+        name: "link_guard",
+        run: net::link_guard,
+        seeds: seeds::link_guard,
+    },
+    Target {
         name: "ws",
         run: net::ws,
         seeds: seeds::ws,
@@ -215,6 +222,46 @@ pub const TARGETS: &[Target] = &[
         name: "content",
         run: content::content,
         seeds: seeds::content,
+    },
+    Target {
+        name: "media",
+        run: media::media,
+        seeds: seeds::media,
+    },
+    Target {
+        name: "mms",
+        run: media::mms,
+        seeds: seeds::mms,
+    },
+    Target {
+        name: "cnt",
+        run: media::cnt,
+        seeds: seeds::cnt,
+    },
+    Target {
+        name: "fat",
+        run: media::fat,
+        seeds: seeds::fat,
+    },
+    Target {
+        name: "frames",
+        run: media::frames,
+        seeds: seeds::frames,
+    },
+    Target {
+        name: "personal",
+        run: personal::personal,
+        seeds: seeds::personal,
+    },
+    Target {
+        name: "phone_media",
+        run: media::phone_media,
+        seeds: seeds::phone_media,
+    },
+    Target {
+        name: "files_followed",
+        run: media::files_followed,
+        seeds: seeds::files_followed,
     },
     Target {
         name: "skin",

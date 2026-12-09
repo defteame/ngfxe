@@ -89,6 +89,15 @@ pub fn conformance<W: Wire>(link: &mut Link<W>) -> Result<Conformance, Error> {
     link.run(|l| Box::pin(pc::conformance(l)))
 }
 
+/// The phone made ready for any tool, whatever the last one left behind ([`ngfxe_pc::fbus::seq::reset`]).
+///
+/// # Errors
+///
+/// [`Error::NoAnswer`] when the phone did not answer on the cable.
+pub fn reset<W: Wire>(link: &mut Link<W>) -> Result<(), Error> {
+    link.run(|l| Box::pin(pc::reset(l)))
+}
+
 /// Sends one message of type `typ` and waits for the phone's message of the same type.
 ///
 /// # Errors

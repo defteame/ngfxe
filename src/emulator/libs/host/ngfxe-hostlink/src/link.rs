@@ -10,8 +10,10 @@
 
 use ngfxe_host::pace::{PaceRule, Pacer};
 
-use crate::endpoint::{Endpoint, IN_CAP};
-use crate::log::{LinkLog, LogKind};
+use crate::endpoint::{Counts, Endpoint, IN_CAP};
+use crate::hold::{Held, Hold};
+use crate::log::{LinkLog, LogKind, Show};
+use crate::state::LinkState;
 
 /// A host link's frontend half.
 #[derive(Debug)]
@@ -23,6 +25,20 @@ pub struct HostLink<E: Endpoint> {
     pacer: Pacer,
     /// Bytes given to the session and not yet taken into the phone's hold.
     queued: usize,
+    /// The browser's connections closed so far that have their line.
+    not_tools: u64,
+    /// The tools let go so far because they stopped reading.
+    stalled: u64,
+    /// The last one left so, and none has come since.
+    stopped: bool,
+    /// The cable watched for a tool's late ACKs (FBUS alone).
+    hold: Option<Hold>,
+    /// The counts when the client connected.
+    since: Counts,
+    /// The last client was ngfxe's own PC: its frames are logged without their payload.
+    own: bool,
+    /// Of [`HostLink::queued`], the bytes ngfxe's own PC wrote before a tool took the cable.
+    own_queued: usize,
 }
 
 impl<E: Endpoint> HostLink<E> {
@@ -37,6 +53,13 @@ impl<E: Endpoint> HostLink<E> {
             quiet,
             pacer: Pacer::new(PaceRule::LINK, hz),
             queued: 0,
+            not_tools: 0,
+            stalled: 0,
+            stopped: false,
+            hold: (name == crate::links::KINDS[0].0).then(|| Hold::new(hz)),
+            since: Counts::default(),
+            own: false,
+            own_queued: 0,
         }
     }
 
@@ -66,14 +89,26 @@ impl<E: Endpoint> HostLink<E> {
     /// pacing; a new one resets the log and, if paced ([`Endpoint::paced`]), anchors the pacing here. The lines go
     /// onto `out`, and the caller flushes each one.
     pub fn poll(&mut self, steps: u64, tick: u64, wall_us: u64, out: &mut Vec<String>) {
+        let before = self.ep.counts();
         let ev = self.ep.poll();
         if ev.gone {
             self.gone(steps, out);
         }
+        self.refused(steps, out);
         if ev.new {
-            if self.ep.paced() {
+            if let Some(h) = self.hold.as_mut() {
+                h.reset();
+            }
+            self.since = before; // what the poll read of it already is its own
+            self.stopped = false;
+            let tool = self.ep.paced();
+            if tool {
                 self.pacer.anchor(tick, wall_us); // guest time follows the wall from here
             }
+            if self.own {
+                self.own_queued = self.queued;
+            }
+            self.own = !tool;
             if let Some(l) = self.log.as_mut() {
                 l.reset();
             }
@@ -93,13 +128,38 @@ impl<E: Endpoint> HostLink<E> {
         if self.ep.check() {
             self.gone(steps, out);
         }
+        self.refused(steps, out);
+    }
+
+    /// Adds a line for each connection closed as a browser's since the last call.
+    fn refused(&mut self, steps: u64, out: &mut Vec<String>) {
+        let n = self.ep.counts().not_tools;
+        for _ in self.not_tools..n {
+            if !self.quiet {
+                out.push(format!(
+                    "{:<4} client refused at step {steps}: not a PC tool (a browser's connection)",
+                    self.name
+                ));
+            }
+        }
+        self.not_tools = n;
     }
 
     /// The client left at step `steps`: stops the pacing and adds the line.
     fn gone(&mut self, steps: u64, out: &mut Vec<String>) {
         self.pacer.stop(); // what it sent before it closed still goes in
+        if let Some(h) = self.hold.as_mut() {
+            h.reset();
+        }
+        let n = self.ep.counts().stalled;
+        self.stopped = n > self.stalled;
+        self.stalled = n;
         if !self.quiet {
-            out.push(format!("{:<4} client gone at step {steps}", self.name));
+            out.push(if self.stopped {
+                format!("{:<4} client let go at step {steps}: it stopped answering", self.name)
+            } else {
+                format!("{:<4} client gone at step {steps}", self.name)
+            });
         }
     }
 
@@ -111,6 +171,11 @@ impl<E: Endpoint> HostLink<E> {
         let n = self.ep.read(&mut buf);
         buf.truncate(n);
         self.queued += n;
+        if self.pacer.pacing()
+            && let Some(h) = self.hold.as_mut()
+        {
+            h.from_tool(&buf);
+        }
         buf
     }
 
@@ -118,16 +183,49 @@ impl<E: Endpoint> HostLink<E> {
     /// the client (dropped and counted without one).
     pub fn from_phone(&mut self, bytes: &[u8], steps: u64, tick: u64, out: &mut Vec<String>) {
         if let Some(l) = self.log.as_mut() {
-            l.feed(bytes, false, steps, tick, out);
+            l.feed(bytes, false, show(self.own), steps, tick, out);
+        }
+        if self.pacer.pacing()
+            && let Some(h) = self.hold.as_mut()
+        {
+            h.from_phone(bytes, tick);
         }
         let _ = self.ep.write(bytes);
+    }
+
+    /// Whether the next slice waits for a tool's late ACK ([`crate::hold`]), the machine at step `steps`, tick `tick`:
+    /// look again after this many wall microseconds. `allowed`: the phone may stop for it. A hold that ends starts the
+    /// pacing over, so no race follows it, and adds its line.
+    pub fn hold(&mut self, steps: u64, tick: u64, wall_us: u64, allowed: bool, out: &mut Vec<String>) -> Option<u64> {
+        if !self.pacer.pacing() {
+            return None;
+        }
+        match self.hold.as_mut()?.look(tick, wall_us, allowed) {
+            Held::No => None,
+            Held::Wait(us) => Some(us),
+            Held::Over(us) => {
+                self.pacer.anchor(tick, wall_us);
+                if !self.quiet {
+                    out.push(format!(
+                        "{:<4} waited {:.3} s at step {steps} for the client's acknowledgement",
+                        self.name,
+                        us as f64 / 1e6
+                    ));
+                }
+                None
+            }
+        }
     }
 
     /// Bytes the session took into the phone's hold at step `steps`, tick `tick`: logged `>>`.
     pub fn to_phone(&mut self, bytes: &[u8], steps: u64, tick: u64, out: &mut Vec<String>) {
         self.queued = self.queued.saturating_sub(bytes.len());
+        // what the PC wrote before a tool came is the PC's still
+        let (mine, rest) = bytes.split_at(self.own_queued.min(bytes.len()));
+        self.own_queued -= mine.len();
         if let Some(l) = self.log.as_mut() {
-            l.feed(bytes, true, steps, tick, out);
+            l.feed(mine, true, Show::Outline, steps, tick, out);
+            l.feed(rest, true, show(self.own), steps, tick, out);
         }
     }
 
@@ -138,6 +236,25 @@ impl<E: Endpoint> HostLink<E> {
             l.reset();
         }
         self.ep.replug();
+    }
+
+    /// The link's frames logged from now on, or not.
+    pub fn set_log(&mut self, log: Option<LogKind>, hz: u64) {
+        if log.is_none() || self.log.is_none() {
+            self.log = log.map(|k| LinkLog::new(self.name, k, hz));
+        }
+    }
+
+    /// What the link is doing, for the person.
+    #[must_use]
+    pub fn state(&self) -> LinkState {
+        self.ep.state(self.since)
+    }
+
+    /// Whether the last tool was let go because it stopped answering, and none has come since.
+    #[must_use]
+    pub const fn tool_stopped(&self) -> bool {
+        self.stopped
     }
 
     /// Whether a client is connected (a tool, or the virtual PC).
@@ -163,8 +280,13 @@ impl<E: Endpoint> HostLink<E> {
     pub fn report(&self) -> String {
         let c = self.ep.counts();
         let (n, us) = self.pacer.sleeps();
+        let web = match c.not_tools {
+            0 => String::new(),
+            w => format!(", {w} closed as a browser's"),
+        };
         format!(
-            "{:<4} {}: {} client(s), {} refused; {} byte(s) in, {} out, {} dropped; paced {n} time(s), {:.2} s asleep",
+            "{:<4} {}: {} client(s), {} refused{web}; {} byte(s) in, {} out, {} dropped; paced {n} time(s), {:.2} s \
+             asleep",
             self.name,
             self.ep.describe(),
             c.clients,
@@ -177,10 +299,15 @@ impl<E: Endpoint> HostLink<E> {
     }
 }
 
+/// How much of a frame the log shows, the client being ngfxe's own PC (`own`) or a tool.
+const fn show(own: bool) -> Show {
+    if own { Show::Outline } else { Show::Whole }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::endpoint::{Counts, Polled};
+    use crate::endpoint::Polled;
 
     /// An endpoint scripted by the test.
     #[derive(Default)]
@@ -191,6 +318,8 @@ mod tests {
         connected: bool,
         /// The client has closed: the next check sees it.
         closed: bool,
+        /// The client is ngfxe's own PC, which is never paced.
+        own: bool,
         n: Counts,
     }
 
@@ -243,6 +372,9 @@ mod tests {
         }
         fn counts(&self) -> Counts {
             self.n
+        }
+        fn paced(&self) -> bool {
+            !self.own
         }
     }
 
@@ -309,6 +441,46 @@ mod tests {
         out.clear();
         l.poll(40, 39, 0, &mut out);
         assert!(out.is_empty(), "reported once: {out:?}");
+    }
+
+    /// The PC's frames are logged without their payload, those still on their way when a tool takes the cable among
+    /// them; the tool's are whole.
+    #[test]
+    fn the_pc_s_bytes_stay_private_when_a_tool_takes_the_cable() {
+        let came = Polled { gone: false, new: true };
+        let ep = Fake {
+            polls: vec![came, Polled { gone: true, new: true }],
+            own: true,
+            ..Fake::default()
+        };
+        let mut l = HostLink::new("FBUS", ep, Some(LogKind::Fbus), true, 1);
+        let mut out = Vec::new();
+        l.poll(1, 1, 0, &mut out);
+        let frame = pc_frame(&[0x41, 0x42, 0x43]);
+        l.ep.inbox = frame.clone();
+        assert_eq!(l.client_bytes(), frame);
+        // the tool comes before the phone has taken the PC's last frame, and sends the same
+        l.ep.own = false;
+        l.poll(2, 2, 0, &mut out);
+        l.ep.inbox = frame.clone();
+        assert_eq!(l.client_bytes(), frame);
+        l.to_phone(&[frame.clone(), frame].concat(), 3, 3, &mut out);
+        assert_eq!(
+            out,
+            [
+                "FBUS >> @3 3.000000s 03 from 0C ftg 01 seq 40 (3 bytes)",
+                "FBUS >> @3 3.000000s 03 from 0C ftg 01 seq 40: 41 42 43"
+            ]
+        );
+    }
+
+    /// A frame of type 3 from the PC with `payload`.
+    fn pc_frame(payload: &[u8]) -> Vec<u8> {
+        let block = [payload, &[0x01, 0x40]].concat();
+        let mut f = vec![0u8; 64];
+        let n = ngfxe_phonet::fbus::encode_frame(&mut f, ngfxe_phonet::fbus::FRAME_ID, 0x00, 0x0C, 0x03, &block);
+        f.truncate(n as usize);
+        f
     }
 
     #[test]

@@ -261,6 +261,8 @@ pub(crate) struct Genio<'a> {
     pub stwire: Option<&'a mut ngfxe_ip_upp::stwire::StWire>,
     /// The power chip, whose registers the loops' enables read.
     pub uem: &'a Uem,
+    /// The radio: the RF die's reset and the amplifier's mode line (`crate::radio`).
+    pub radio: &'a mut crate::radio::Radio,
 }
 
 /// The power chip's registers for the loops' enables (`stwire::UemPort`): its own file and a UEMEK's second device.
@@ -288,6 +290,7 @@ impl PupPorts for Genio<'_> {
         {
             p.lcd.reset_pin(level);
         }
+        self.radio.genio(pin, level);
     }
     fn on_pin_wiring(&mut self, _: u32, _: bool, _: &mut Pup, _: &mut Effects) {}
     fn rd_filter(&mut self, off: u32, v: u16, pup: &Pup) -> Option<u16> {
@@ -311,12 +314,14 @@ mod tests {
         };
         let mut fx = Effects::default();
         let uem = Uem::new(ngfxe_pmic_uem::Backend::Uemek, crate::TIME_BASE.step_hz()).unwrap();
+        let mut radio = crate::radio::Radio::new(None, None, None, None);
         let mut g = Genio {
             accif: &mut accif,
             ir: Some(ir),
             panel: None,
             stwire: None,
             uem: &uem,
+            radio: &mut radio,
         };
         g.on_pin(23, true, &mut fx);
         assert!(!g.accif.ir.powered);

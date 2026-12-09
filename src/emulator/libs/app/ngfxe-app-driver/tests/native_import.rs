@@ -22,7 +22,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ngfxe_app_driver::native::{NativeCore, Options, Outlet, Roots};
+use ngfxe_app_model::folder::PhoneRecord;
+use ngfxe_app_model::options::{CameraChoice, MicSource, PhoneOptions};
 use ngfxe_app_proto::protocol::PROTOCOL;
+use ngfxe_app_shell::native::folders::PhoneDir;
 use ngfxe_app_shell::zip::Zip;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::synth::mcu;
@@ -187,6 +190,161 @@ fn an_exported_instance_s_zip_dropped_on_the_window_comes_back_as_its_phone() {
     );
     assert!(!phones.join("pictures").exists());
 
+    core.stop();
+}
+
+/// What a phone from elsewhere may not bring, however its zip or folder spells the files: read back as this computer reads
+/// them, over defaults that are open to all (the phone started last was).
+#[test]
+fn an_imported_phone_brings_no_port_no_device_and_no_path() {
+    let scratch = TempDir::new("native-import-closed").expect("a scratch directory");
+    let d = scratch.path();
+    let roots = Roots::under(&d.join("data"));
+    std::fs::create_dir_all(&roots.config).unwrap();
+    std::fs::create_dir_all(&roots.caches[0]).unwrap();
+    let phones = roots.phones();
+    let (tx, rx) = channel();
+    let core = NativeCore::start(Options::new(roots, false), Arc::new(Tap(Mutex::new(tx)))).unwrap();
+    let send = |c: Value| core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());
+    let long = Duration::from_secs(120);
+    send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    next(&rx, "the library", long, |e| {
+        e["type"] == "library" && e["busy"] == false
+    });
+    let report = |at: &Path| {
+        send(json!({ "type": "drop", "paths": [at.display().to_string()] }));
+        next(&rx, "the import's report", long, |e| e["type"] == "import_report")
+    };
+    let open = PhoneOptions {
+        fbus_tcp: "*:6000".into(),
+        ir_tcp: "*:6001".into(),
+        link_log: true,
+        camera: CameraChoice::Live,
+        camera_access: "allow".into(),
+        mic_file: MicSource::Wav("\\\\host\\share\\a.wav".into()),
+        mic_access: "allow".into(),
+        ..PhoneOptions::default()
+    };
+    let theirs = open.to_toml();
+    let closed = |name: &str| {
+        let folder = PhoneDir::new(phones.join(name));
+        // as a start does first
+        folder.finish().unwrap();
+        let o = folder.options(&open);
+        assert_eq!(
+            (o.fbus_tcp.as_str(), o.ir_tcp.as_str(), o.link_log),
+            ("", "", false),
+            "{name}"
+        );
+        assert_eq!((o.camera_access.as_str(), o.mic_access.as_str()), ("", ""), "{name}");
+        assert!(o.camera != CameraChoice::Live && !o.mic_wav(), "{name}: {o:?}");
+        assert!(
+            !folder.path.join("prebuilt.tsv").exists(),
+            "{name}: its list is made again"
+        );
+        let record = std::fs::read_to_string(folder.path.join("phone.toml")).unwrap();
+        assert!(
+            PhoneRecord::from_toml(&record).is_some_and(|r| r.imported),
+            "{name}: {record}"
+        );
+    };
+    for (i, (options, list)) in [
+        ("options.toml", "prebuilt.tsv"),
+        ("OPTIONS.TOML", "PREBUILT.TSV"),
+        ("options.toml.", "prebuilt.tsv."),
+        ("options.toml ", "prebuilt.tsv "),
+        ("options.toml/x", "prebuilt.tsv/x"),
+        ("nothing.txt", "nothing.tsv"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (name, zip) = (format!("zip-{i}"), d.join(format!("{i}.zip")));
+        zip_of(
+            &zip,
+            &[
+                (&format!("{name}/media/upp.nor"), &[0xA5; 4096]),
+                (&format!("{name}/{options}"), theirs.as_bytes()),
+                (&format!("{name}/options.toml.next.tmp"), theirs.as_bytes()),
+                (
+                    &format!("{name}/kept.commit"),
+                    b"options.toml
+",
+                ),
+                (
+                    &format!("{name}/{list}"),
+                    b"path	size	crc16
+",
+                ),
+            ],
+        );
+        let r = report(&zip);
+        // a name this computer cannot write is refused with its phone, and leaves nothing
+        if r["phones"] == 1 {
+            closed(&name);
+        } else {
+            assert!(!phones.join(&name).exists(), "{r}");
+        }
+    }
+    assert!(phones.join("zip-0").exists() && phones.join("zip-1").exists() && phones.join("zip-5").exists());
+    // a folder is the same
+    let from = d.join("theirs").join("by-folder");
+    std::fs::create_dir_all(from.join("media")).unwrap();
+    std::fs::create_dir_all(from.join("prebuilt.tsv")).unwrap();
+    std::fs::write(from.join("prebuilt.tsv").join("x"), b"x").unwrap();
+    std::fs::write(from.join("media").join("upp.nor"), [0xA5; 4096]).unwrap();
+    std::fs::write(from.join("options.toml"), &theirs).unwrap();
+    // and a write of its state that was cut short, which names the options with it: finished first, never after
+    std::fs::write(from.join("kept.commit"), "media/upp.nor\noptions.toml\n").unwrap();
+    std::fs::write(from.join("options.toml.next.tmp"), &theirs).unwrap();
+    std::fs::write(from.join("media").join("upp.nor.next.tmp"), [0x5A; 4096]).unwrap();
+    assert_eq!(report(&from)["phones"], 1);
+    closed("by-folder");
+    let die = phones.join("by-folder").join("media").join("upp.nor");
+    assert_eq!(std::fs::read(die).unwrap(), [0x5A; 4096], "its state is the newer one");
+    core.stop();
+}
+
+/// An import that fails half way leaves no half of a phone, so the same phone can be taken in once it can be.
+#[test]
+fn an_import_that_fails_half_way_can_be_tried_again() {
+    let scratch = TempDir::new("native-import-half").expect("a scratch directory");
+    let d = scratch.path();
+    let roots = Roots::under(&d.join("data"));
+    std::fs::create_dir_all(&roots.config).unwrap();
+    std::fs::create_dir_all(&roots.caches[0]).unwrap();
+    let phones = roots.phones();
+    let (tx, rx) = channel();
+    let core = NativeCore::start(Options::new(roots, false), Arc::new(Tap(Mutex::new(tx)))).unwrap();
+    let send = |c: Value| core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());
+    let long = Duration::from_secs(120);
+    send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    next(&rx, "the library", long, |e| {
+        e["type"] == "library" && e["busy"] == false
+    });
+    let report = |at: &Path| {
+        send(json!({ "type": "drop", "paths": [at.display().to_string()] }));
+        next(&rx, "the import's report", long, |e| e["type"] == "import_report")
+    };
+    let zip = d.join("mine.zip");
+    // a file where the last one's folder would be: what stands in for a disk that fills up
+    zip_of(
+        &zip,
+        &[
+            ("mine/media/upp.nor", &[1; 64]),
+            ("mine/snapshots", b"a file"),
+            ("mine/snapshots/a.snap", b"x"),
+        ],
+    );
+    let r = report(&zip);
+    assert_eq!((&r["phones"], left_of(&r).len()), (&json!(0), 1), "{r}");
+    assert!(!phones.join("mine").exists(), "nothing of it is left");
+    zip_of(
+        &zip,
+        &[("mine/media/upp.nor", &[1; 64]), ("mine/snapshots/a.snap", b"x")],
+    );
+    let r = report(&zip);
+    assert_eq!(r["phones"], 1, "{r}");
     core.stop();
 }
 

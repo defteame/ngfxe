@@ -7,12 +7,11 @@
 use ngfxe_content::fixture as synth;
 
 use ngfxe_catalogue::caps;
-use ngfxe_content::media::PictureFormat;
 use ngfxe_content::midlet::{Suite, SuiteError};
 use ngfxe_content::plan::{FsRef, ObexTarget};
 use ngfxe_content::zip::{JAR, Zip, ZipError};
 use ngfxe_content::{
-    Content, InstallPlan, Item, Options, PcOp, Sniffed, gather, no_route, plan, plan_all, routes_for, sniff,
+    Content, InstallPlan, Item, Kind, Options, PcOp, gather, no_route, plan, plan_all, routes_for, sniff,
 };
 use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Transport};
 use ngfxe_phonet::fs::fs_crc16;
@@ -54,20 +53,20 @@ fn the_midlet_class_files_are_well_formed() {
 
 #[test]
 fn kinds_come_from_the_bytes() {
-    let cases: Vec<(Vec<u8>, &str, Sniffed)> = vec![
-        (synth::jar("A", 1, ""), "a.zip", Sniffed::Jar),
-        (synth::jad("A", b"x", "a.jar"), "a.txt", Sniffed::Jad),
-        (synth::midi(&[60]), "tone.bin", Sniffed::Midi),
-        (synth::gif(), "photo.jpg", Sniffed::Picture(PictureFormat::Gif)),
-        (synth::png(4, 3), "p", Sniffed::Picture(PictureFormat::Png)),
-        (synth::bmp(5, 2), "b.gif", Sniffed::Picture(PictureFormat::Bmp)),
-        (synth::jpeg(), "j", Sniffed::Picture(PictureFormat::Jpeg)),
-        (synth::wbmp(9, 3), "w.wbmp", Sniffed::Picture(PictureFormat::Wbmp)),
-        (synth::vcard("Iris", "Tester", "+15550099"), "c.txt", Sniffed::VCard),
-        (synth::vcalendar("x"), "c.ics", Sniffed::VCalendar),
-        (vec![0x02, 0x4A, 0x3A, 0x51, 0, 0], "t", Sniffed::NokiaTone),
-        (b"#!AMR\n\x3c\0".to_vec(), "r.mid", Sniffed::Amr),
-        (b"hello".to_vec(), "x.jar", Sniffed::Unknown),
+    let cases: Vec<(Vec<u8>, &str, Kind)> = vec![
+        (synth::jar("A", 1, ""), "a.zip", Kind::Jar),
+        (synth::jad("A", b"x", "a.jar"), "a.txt", Kind::Jad),
+        (synth::midi(&[60]), "tone.bin", Kind::Midi),
+        (synth::gif(), "photo.jpg", Kind::Gif),
+        (synth::png(4, 3), "p", Kind::Png),
+        (synth::bmp(5, 2), "b.gif", Kind::Bmp),
+        (synth::jpeg(), "j", Kind::Jpeg),
+        (synth::wbmp(9, 3), "w.wbmp", Kind::Wbmp),
+        (synth::vcard("Iris", "Tester", "+15550099"), "c.txt", Kind::VCard),
+        (synth::vcalendar("x"), "c.ics", Kind::VCalendar),
+        (vec![0x02, 0x4A, 0x3A, 0x51, 0, 0], "t", Kind::NokiaTone),
+        (b"#!AMR\n\x3c\0".to_vec(), "r.mid", Kind::Amr),
+        (b"hello".to_vec(), "x.jar", Kind::Unknown),
     ];
     for (b, name, want) in cases {
         assert_eq!(sniff(&b, name), want, "{name}");

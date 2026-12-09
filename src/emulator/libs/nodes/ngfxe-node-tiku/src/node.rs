@@ -14,8 +14,8 @@ use ngfxe_emu_bus::SpaceState;
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::lle::LlePart;
 use ngfxe_emu_core::{
-    AgentId, AgentInfo, DiagEvent, Jump, Node, NodeClock, Place, PowerMode, PowerNote, PowerWake, Processor, ResetKind,
-    ResetNote, ResultCode, RunExit, RunOn, SectionDecl, SectionTable, Sections, StepNode, Time,
+    AgentId, AgentInfo, DiagEvent, Jump, Node, NodeClock, Place, Plain, PowerMode, PowerNote, PowerWake, Processor,
+    ResetKind, ResetNote, ResultCode, RunExit, RunOn, SectionDecl, SectionTable, Sections, StepNode, Time,
 };
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_subsys_lead3::instance::{DspIoSection, DspMemSection};
@@ -36,6 +36,8 @@ enum Sec {
     CtsiPart,
     Latch,
     Pll(u8),
+    /// A PLL's DSP side, LLE mode only: the rate of its last lock, which the DSPs' clock follows.
+    PllLle(u8),
     Cbus,
     Uem,
     Uemek,
@@ -91,6 +93,7 @@ enum Sec {
     RheaLatch(u8),
     SharedPast(u8),
     Mail(u8),
+    DspsMail(u8),
     CtsiDsp,
     Mfi,
     MfiRx,
@@ -98,6 +101,20 @@ enum Sec {
     MfiTx,
     Dbus,
     Scu,
+    Coder,
+    CoderUnit,
+    /// The noise floor the MFI hears with no cell on the air.
+    MfiAir,
+    /// The join between the MFI and the cell's air, with a cell on the air.
+    MfiCell,
+    /// The RF die, where the board fits one.
+    RfHelgo,
+    /// The radio's wires.
+    RfNet,
+    /// One of the network's sections, by its key (`ngfxe_bts::Network::sections`).
+    Net(u8),
+    /// The burst front end, with a cell on the air.
+    NetAir,
 }
 
 /// The instance names the sections use.
@@ -153,6 +170,16 @@ impl TikuNode {
         for (k, p) in self.fab.d.pll.iter().enumerate() {
             add(Sec::Pll(k as u8), Place::instance(p.name), &ngfxe_ip_upp::pll::SECTION);
         }
+        // LLE mode: each PLL's DSP side, so a restored machine clocks its DSPs at the rate of the last lock
+        for (k, p) in self.fab.d.pll.iter().enumerate() {
+            if p.lle.is_some() {
+                add(
+                    Sec::PllLle(k as u8),
+                    Place::instance(p.name),
+                    &ngfxe_ip_upp::pll::LLE_SECTION,
+                );
+            }
+        }
         add(Sec::Cbus, Place::ONLY, &ngfxe_ip_upp::uif::cbus::SECTION);
         add(Sec::Uem, Place::ONLY, &ngfxe_pmic_uem::SECTION);
         add(Sec::Uemek, Place::ONLY, &ngfxe_pmic_uem::uemek::SECTION);
@@ -204,6 +231,27 @@ impl TikuNode {
         add(Sec::Dbus, Place::ONLY, &ngfxe_pmic_uem::dbus::SECTION);
         // SCU, the UPP's model
         add(Sec::Scu, Place::ONLY, &ngfxe_ip_upp::scu::SECTION);
+        // CODER, the UPP's model, and its unit
+        add(Sec::Coder, Place::ONLY, &ngfxe_ip_upp::coder::SECTION);
+        add(Sec::CoderUnit, Place::ONLY, &ngfxe_ip_upp::coder::UNIT_SECTION);
+        // the radio (`crate::radio`): the noise floor, the cell's join, the RF die, the wires
+        add(Sec::MfiAir, Place::ONLY, &ngfxe_subsys_lead3::rx::SECTION);
+        if self.fab.d.radio.cell.is_some() {
+            add(Sec::MfiCell, Place::ONLY, &crate::radio::CELL_SECTION);
+        }
+        if self.fab.d.radio.helgo.is_some() {
+            add(Sec::RfHelgo, Place::ONLY, &ngfxe_part_rf::helgo::SECTION);
+        }
+        add(Sec::RfNet, Place::ONLY, &crate::radio::NET_SECTION);
+        // the network's, in its order: `net`, then each option's when on; with a cell on the air the burst front end
+        let mut net = Vec::new();
+        self.fab.d.net.sections(&mut net);
+        for (key, leaf) in &net {
+            add(Sec::Net(*key), Place::ONLY, leaf);
+        }
+        if self.fab.d.radio.cell.is_some() {
+            add(Sec::NetAir, Place::ONLY, &ngfxe_bts::state::SECTION);
+        }
         add(Sec::Gprscip, Place::ONLY, &ngfxe_ip_tiku::gprscip::SECTION);
         add(Sec::Brain, Place::ONLY, &ngfxe_ip_wd2::brain::SECTION);
         add(Sec::Icv, Place::instance("icv"), &ngfxe_ip_wd2::icv::SECTION);
@@ -250,6 +298,7 @@ impl TikuNode {
             add(Sec::RheaLatch(k), at, &crate::rhea_latch::SECTION);
             add(Sec::SharedPast(k), at, &crate::dsp_bus::PAST_REACH_SECTION);
             add(Sec::Mail(k), at, &crate::mail::SECTION);
+            add(Sec::DspsMail(k), at, &crate::mail::DSPS_SECTION);
             // LLE mode only
             if self.dsps.is_some() {
                 if k == 0 {
@@ -268,12 +317,14 @@ impl TikuNode {
         Ok(())
     }
 
-    /// Updates the agents' info: the MCU's local time to the node's, each DSP sampled again.
+    /// Updates the agents' info: the MCU's gate (`crate::idle`) and local time to the node's, each DSP sampled again
+    /// where an input can have moved (`crate::levers`).
     pub(crate) fn refresh_agents(&mut self) {
+        self.gate_mcu();
         let t = Time(ticks(self.fab.cx.now));
         self.agents[0].local = t;
         if self.dsps.is_some() {
-            self.sample_dsps();
+            self.refresh_dsps();
         } else {
             for a in &mut self.agents[1..] {
                 a.local = t;
@@ -335,6 +386,7 @@ impl Node for TikuNode {
         loop {
             if self.fab.lines_stale {
                 self.sync();
+                self.take_idle_stop();
             }
             if exit != RunExit::Yield || self.fab.stop.is_some() {
                 break;
@@ -396,6 +448,11 @@ impl Node for TikuNode {
             Sec::CtsiPart => f.d.ctsi.part.visit(v),
             Sec::Latch => f.d.latch.visit(v),
             Sec::Pll(k) => f.d.pll[usize::from(k)].visit(v),
+            Sec::PllLle(k) => {
+                if let Some(l) = f.d.pll[usize::from(k)].lle.as_deref_mut() {
+                    l.visit(v);
+                }
+            }
             Sec::Cbus => f.d.uif.cbus.visit(v),
             Sec::Uem => f.d.uem.visit(v),
             Sec::Uemek => {
@@ -443,6 +500,27 @@ impl Node for TikuNode {
             Sec::MfiTx => f.d.mfi.tx.visit(v),
             Sec::Dbus => f.d.dbus.visit(v),
             Sec::Scu => f.d.scu.visit(v),
+            Sec::Coder => f.d.coder.visit(v),
+            Sec::CoderUnit => f.d.coder.unit.visit(v),
+            Sec::MfiAir => f.d.radio.air.visit(v),
+            Sec::MfiCell => {
+                if let Some(c) = f.d.radio.cell.as_deref_mut() {
+                    c.rx.visit(v);
+                    c.tx.visit(v);
+                }
+            }
+            Sec::RfHelgo => {
+                if let Some(h) = f.d.radio.helgo.as_mut() {
+                    h.visit(v);
+                }
+            }
+            Sec::RfNet => f.d.radio.net.visit(v),
+            Sec::Net(key) => f.d.net.visit_section(key, v),
+            Sec::NetAir => {
+                if let Some(c) = f.d.radio.cell.as_deref_mut() {
+                    c.bts.visit(v);
+                }
+            }
             Sec::Gprscip => f.d.gprscip.visit(v),
             Sec::Brain => f.d.brain.visit(v),
             Sec::Icv => f.d.icv.visit(v),
@@ -518,6 +596,7 @@ impl Node for TikuNode {
             Sec::RheaLatch(k) => f.rhea_latch[usize::from(k) & 1].visit(v),
             Sec::SharedPast(k) => f.shared_past[usize::from(k) & 1].visit(v),
             Sec::Mail(k) => f.d.mail[usize::from(k) & 1].visit(v),
+            Sec::DspsMail(k) => f.d.dsps_mail[usize::from(k) & 1].visit(v),
             Sec::CtsiDsp => {
                 if let Some(h) = f.d.ctsi.ctsi.dsp_half_mut() {
                     h.visit(v);
@@ -538,6 +617,7 @@ impl Node for TikuNode {
 
     fn loaded(&mut self) {
         self.fab.quiet_until = 0;
+        self.fab.levers.dsp_stale = true;
         self.fab.sync_flash();
         if let Some(ag) = self.dsps.as_deref_mut() {
             for a in ag.iter_mut() {
@@ -571,20 +651,30 @@ impl StepNode for TikuNode {
         self.fab.quiet_until = 0;
         if lines_stale {
             self.fab.lines_stale = true;
+            self.fab.levers.dsp_stale = true;
         }
     }
 
-    /// The node models no idle gate, so the step agent never sleeps.
+    /// The MCU's plain batch while both DSPs are gated (`crate::plain`).
+    fn run_plain(&mut self, a: AgentId, until_step: u64, events: &[u16]) -> Plain {
+        self.plain_batch(a, until_step, events)
+    }
+
+    /// While the MCU's clock is stopped (`crate::idle`).
     fn may_sleep(&self) -> bool {
-        false
+        self.idle_may_sleep()
     }
 
     fn jump(&mut self, k: u64, why: Jump) {
-        let _ = why;
         let f = &mut self.fab;
         f.cx.steps = f.cx.steps.wrapping_add(k);
         f.cx.now = f.cx.now.wrapping_add(k);
-        self.cpu.set_local(Time(ticks(f.cx.now)));
+        let t = Time(ticks(f.cx.now));
+        if why == Jump::Sleep {
+            self.idle_jump();
+        } else {
+            self.cpu.set_local(t);
+        }
     }
 
     fn powered(&self) -> bool {
@@ -628,6 +718,7 @@ impl StepNode for TikuNode {
 
     fn power_off(&mut self) -> PowerNote {
         self.on = false;
+        self.fab.levers.dsp_stale = true;
         let f = &self.fab;
         PowerNote {
             off_cause: f.d.uem.off_cause_str(),

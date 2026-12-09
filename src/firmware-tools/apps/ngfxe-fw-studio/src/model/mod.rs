@@ -6,7 +6,7 @@
 //! - [`hexpages`]: the hex view's target and its 64 KiB pages;
 //! - [`paths`]: VFS path ancestors, deep links, sizes for people;
 //! - [`log`]: the log's tail;
-//! - [`recent`]: the recent inputs the native host keeps (never a reveal, a key or a byte of firmware).
+//! - [`recent`]: the recent inputs the native host keeps (never a key or a byte of firmware).
 
 pub mod explorer;
 pub mod hexpages;

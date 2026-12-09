@@ -20,10 +20,10 @@ phone's section: a scripted user pressing the phone's keys (`tests/scenarios/sce
 What differs between the web app and the desktop app is the same on every phone, and is in
 [the web app and the desktop app](known-limitations.md#the-web-app-and-the-desktop-app). In short: in the web app,
 pages from the web and a Java app's own connections go through the site's gateway, and on ngfxe.com a Java app's
-`http://` and `socket://` go through but its `datagram://` does not; the cable and infrared work only through
-`ngfxe bridge` (built from source), and are off on ngfxe.com; and the DSP's own code is fast only on a cross-origin
-isolated page. The desktop app uses your computer's own connection, camera and microphone. Each phone's section says
-what is its own.
+`http://` and `socket://` go through but its `datagram://` does not; PC tools reach the cable and infrared through
+[`ngfxe bridge`](../guide/running-ngfxe.md#bridge) on your computer; and the DSP's own code is fast only on a
+cross-origin isolated page. The desktop app uses your computer's own connection, camera and microphone. Each phone's
+section says what is its own.
 
 None of these phones has Bluetooth or a memory card.
 
@@ -59,6 +59,7 @@ None of these phones has Bluetooth or a memory card.
 | FM radio | works | the tuner, a station found by search, heard with a headset plugged in ([FM radio](known-limitations.md#by-feature)) |
 | Infrared | works | a picture sent from Gallery; a card and a picture received; content installed ([Infrared](known-limitations.md#by-feature)) |
 | The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed ([FBUS cable](known-limitations.md#by-feature)) |
+| Phone content | works | its files read from its flash memory, its contacts, messages, calendar and calls over the cable, all saved and exported; files put into its Gallery and deleted ([phone content](../guide/phone-content.md)) |
 | SIM | works | the built-in test SIM, its PIN asked at power-on; contacts in SIM memory ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
 | Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
@@ -107,6 +108,7 @@ None of these phones has Bluetooth or a memory card.
 | FM radio | works | the tuner and a station found by search (03.10); heard with a headset plugged in on every build ([FM radio](known-limitations.md#by-feature)) |
 | Infrared | works | a card and a picture received (the picture into a Gallery folder, as PC Suite sends one); content installed. Sending is untested: Gallery's *Send* makes a multimedia message on this phone ([Infrared](known-limitations.md#by-feature)) |
 | The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed ([FBUS cable](known-limitations.md#by-feature)) |
+| Phone content | works | its files read from its flash memory, its contacts, messages, calendar and calls over the cable, all saved and exported; files put into its Gallery and deleted ([phone content](../guide/phone-content.md)) |
 | SIM | works | the built-in test SIM, its PIN asked at power-on; contacts in SIM memory (03.10) ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
 | Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
@@ -147,6 +149,7 @@ None of these phones has Bluetooth or a memory card.
 | FM radio | not on this phone | |
 | Infrared | not on this phone | |
 | The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed ([FBUS cable](known-limitations.md#by-feature)) |
+| Phone content | works | its files read from its flash memory, its contacts, messages, calendar and calls over the cable, all saved and exported; files put into its Gallery and deleted ([phone content](../guide/phone-content.md)) |
 | SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
 | Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
@@ -188,6 +191,7 @@ None of these phones has Bluetooth or a memory card.
 | FM radio | works | a station found by search, heard with a headset plugged in ([FM radio](known-limitations.md#by-feature)) |
 | Infrared | works | a picture sent from Gallery; a card and a picture received; content installed ([Infrared](known-limitations.md#by-feature)) |
 | The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed ([FBUS cable](known-limitations.md#by-feature)) |
+| Phone content | works | its files read from its flash memory, its contacts, messages, calendar and calls over the cable, all saved and exported; files put into its Gallery and deleted ([phone content](../guide/phone-content.md)) |
 | SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
 | Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
@@ -228,6 +232,7 @@ None of these phones has Bluetooth or a memory card.
 | FM radio | works | a station found by search, heard with a headset plugged in ([FM radio](known-limitations.md#by-feature)) |
 | Infrared | works | a card and a picture received; sending untested ([Infrared](known-limitations.md#by-feature)) |
 | The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages ([FBUS cable](known-limitations.md#by-feature)) |
+| Phone content | works | its files read from its flash memory, its contacts, messages, calendar and calls over the cable, all saved and exported; files put into its Gallery and deleted ([phone content](../guide/phone-content.md)) |
 | SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
 | Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |

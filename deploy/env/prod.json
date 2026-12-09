@@ -3,10 +3,10 @@
   "env": "prod",
   "app": "https://app.ngfxe.com",
   "site": "https://ngfxe.com",
-  "registry": "/images/registry.json",
+  "registry": "https://files.ngfxe.com/registry.json",
   "public": true,
   "overrides": "listed",
   "internet": { "relay": "https://gw.ngfxe.com/api/internet/v1", "wire": 1, "cookie": null },
-  "links": null,
+  "links": "bridge",
   "gate": null
 }

@@ -9,17 +9,27 @@
 //! STATUS  : eight 2-bit fields cleared one at a time (AND-clear); the state is the highest field reading 00
 //! ```
 //!
+//! A record is written again in this order \[C:run: the five phones' flash at every change of their first 11 s, and a 6220's
+//! as it keeps a photo\]: the old copy becomes `FC30`; the new one's header is laid, `FFFC` then `FFF0`, and its payload
+//! written, some 2 ms for a file's object; it becomes `FF30`; the old one becomes `CC30`. So in between no copy is live, and
+//! the one being replaced is the record ([`Scan::in_use`]): a file whose object it is, or a whole folder's, would be gone
+//! for that long. A page is cleaned by writing each record still live in it anew in another page, the old copy marked
+//! `F330` and live all the while; both are until the old page is erased \[C:run: a 6220 going on with a clean-up\].
+//!
 //! [`scan`] walks every mapped page of a device the way the reference PMM reader does and reports the same findings
 //! with the same codes and words (`E-MAGIC`, `E-VERSION`, `E-ENDMARK`, `E-PSTATE`, `E-GEN`, `E-RSTATE`, `E-RID`,
 //! `E-RIDDIR`, `E-TOTAL`, `E-OVERRUN`, `E-CAT`, `E-DUP`, `E-QUOTA`, `E-SCAN` and the warnings `W-SUBIDX`, `W-TAIL`,
-//! `W-NOSPARE`, `W-RESERVE`), so the two readings can be held line for line where the reference reader runs. One rule
-//! differs from it: a live record's id is checked against this build's own directory maximum, where the reference
-//! reader keeps 04.08's validator bound 303 and so flags RH-20 06.34's record 308.
+//! `W-NOSPARE`, `W-RESERVE`), so the two readings can be held line for line where the reference reader runs. Two rules
+//! differ from it. A live record's id is checked against this build's own directory maximum, where the reference
+//! reader keeps 04.08's validator bound 303 and so flags RH-20 06.34's record 308. And `E-DUP` is two live records of
+//! one id, sub-index and fragment link, where the reference reader leaves the link out and so flags every fragmented
+//! file.
 //!
 //! The scan never panics on hostile bytes: every read is bounded, arithmetic is checked, and a page is walked at
-//! most 65,536 records deep (`E-SCAN`).
+//! most 65,536 records deep (`E-SCAN`). A page table may name one page many times, or pages that lie over each other: a
+//! page is read once, so a scan's records are no more than the flash holds, and at most [`MAX_PROBLEMS`] findings are kept.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -44,6 +54,8 @@ pub const FRAG_SIMPLE: u8 = 0xFF;
 pub const FRAG_MASTER: u8 = 0x00;
 /// The deepest a page is walked.
 pub const MAX_RECORDS_PER_PAGE: u32 = 65_536;
+/// The most findings a scan keeps.
+pub const MAX_PROBLEMS: usize = 65_536;
 
 /// The eight status fields, highest first.
 pub const FIELDS: [u16; 8] = [0xC000, 0x3000, 0x0C00, 0x0300, 0x00C0, 0x0030, 0x000C, 0x0003];
@@ -176,7 +188,39 @@ pub struct PageRow {
     pub free: u32,
 }
 
-/// A live record as the scan saw it.
+/// What became of a record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Fate {
+    /// Its space is set aside, or its state is one no scan takes.
+    Reserved,
+    /// Its header is laid and its payload not marked written: the writing stopped there.
+    Unfinished,
+    /// In use.
+    Live,
+    /// Written again elsewhere.
+    Superseded,
+    /// Deleted, never written again: what the phone does with a file a person deletes \[C:run\].
+    Deleted,
+}
+
+/// The status field of a record written again elsewhere.
+const SUPERSEDED: u16 = 0x0300;
+
+/// What the raw status word `word` says became of its record. A superseded record is retired the way a deleted one is, but
+/// keeps the mark of having been superseded.
+#[must_use]
+pub fn fate(word: u16) -> Fate {
+    match record_state_name(decode_state(word)) {
+        Some("live") => Fate::Live,
+        Some("header") => Fate::Unfinished,
+        Some("superseded") => Fate::Superseded,
+        Some("deleted") if word & SUPERSEDED == 0 => Fate::Superseded,
+        Some("deleted") => Fate::Deleted,
+        _ => Fate::Reserved,
+    }
+}
+
+/// A record as the scan saw it: a live one of [`scan`]'s, any other of [`dead`]'s.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RecordRow {
     /// The record id.
@@ -199,13 +243,26 @@ pub struct RecordRow {
     pub reserved: u8,
     /// The raw status word.
     pub status_word: u16,
+    /// It is the copy in use: a live one, or one being replaced whose new copy is not live yet.
+    pub used: bool,
 }
 
 impl RecordRow {
+    /// What tells a record from the others of its store.
+    const fn key(&self) -> (u16, u16, u8) {
+        (self.id, self.sub, self.fraglink)
+    }
+
     /// The payload's address.
     #[must_use]
     pub fn payload_addr(&self) -> u32 {
         self.addr.saturating_add(REC_HDR)
+    }
+
+    /// What became of it: [`Fate::Live`] for the copy in use.
+    #[must_use]
+    pub fn fate(&self) -> Fate {
+        if self.used { Fate::Live } else { fate(self.status_word) }
     }
 
     /// The payload, read out of `space`.
@@ -240,7 +297,7 @@ pub enum Code {
     EOverrun,
     /// A record in a page of another category.
     ECat,
-    /// Two live records with one `(id, sub)`.
+    /// Two live records with one id, sub-index and fragment link.
     EDup,
     /// An id's live records over its quota.
     EQuota,
@@ -305,11 +362,37 @@ pub struct Scan {
     pub pages: Vec<PageRow>,
     /// The live records, in scan order.
     pub records: Vec<RecordRow>,
+    /// The records being replaced, in scan order, each with whether it is still the one in use. None in a store at rest.
+    pub replaced: Vec<RecordRow>,
+    /// The live records there are two of, by id and sub-index: a store taken while the phone moved or rewrote them.
+    pub twice: BTreeSet<(u16, u16)>,
+    /// The records whose writing was not finished: a header laid, the payload not marked written.
+    pub unfinished: usize,
     /// The findings: per page as walked, then duplicates, quotas and spares.
     pub problems: Vec<Problem>,
 }
 
 impl Scan {
+    /// Keeps `p` while there is room.
+    fn note(&mut self, p: Problem) {
+        if self.problems.len() < MAX_PROBLEMS {
+            self.problems.push(p);
+        }
+    }
+
+    /// The records in use: the live ones, and those being replaced whose new copies are not live yet.
+    pub fn in_use(&self) -> impl Iterator<Item = &RecordRow> + '_ {
+        self.records.iter().chain(self.replaced.iter().filter(|r| r.used))
+    }
+
+    /// Marks, of the records being replaced, the one in use of each that has no live copy: the last in scan order.
+    fn mark_used(&mut self) {
+        let mut seen: BTreeSet<(u16, u16, u8)> = self.records.iter().map(RecordRow::key).collect();
+        for r in self.replaced.iter_mut().rev() {
+            r.used = seen.insert(r.key());
+        }
+    }
+
     /// The errors.
     pub fn errors(&self) -> impl Iterator<Item = &Problem> + '_ {
         self.problems.iter().filter(|p| p.code.is_error())
@@ -333,41 +416,79 @@ impl Scan {
     }
 }
 
+/// The pages of device `device` that `space` holds, each once: one named again, or over one named before, is left out.
+fn pages_once(space: &Space<'_>, geom: &Geometry, device: usize) -> Vec<PageSlot> {
+    // the pages taken, which do not overlap: their ends by their starts
+    let mut taken: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut slots = geom.device(device);
+    slots.retain(|s| {
+        let end = s.addr.saturating_add(s.sector);
+        let over = taken.range(..end).next_back().is_some_and(|(_, e)| *e > s.addr);
+        let read = !over && space.mapped(s.addr, s.sector);
+        if read {
+            taken.insert(s.addr, end);
+        }
+        read
+    });
+    slots
+}
+
 fn cat_text(c: Option<u8>) -> String {
     c.map_or_else(|| String::from("None"), |c| format!("{c}"))
+}
+
+/// The records of device `device`'s pages that are not in use, in scan order: those written again, deleted, set aside or not
+/// finished. Their payloads stay until their page is cleaned.
+#[must_use]
+pub fn dead(space: &Space<'_>, geom: &Geometry, device: usize) -> Vec<RecordRow> {
+    let mut dead = Vec::new();
+    let mut live = Scan::default();
+    for slot in &pages_once(space, geom, device) {
+        scan_page(space, geom, slot, geom.max_id(), &mut live, Some(&mut dead));
+    }
+    live.mark_used();
+    let used: BTreeSet<u32> = live.replaced.iter().filter(|r| r.used).map(|r| r.addr).collect();
+    dead.retain(|r| !used.contains(&r.addr));
+    dead
 }
 
 /// Walks device `device`'s pages of `geom` over `space`.
 #[must_use]
 pub fn scan(space: &Space<'_>, geom: &Geometry, device: usize) -> Scan {
-    let slots = geom.device(device);
     let mut out = Scan::default();
     let max_id = geom.max_id();
-    for slot in &slots {
-        scan_page(space, geom, slot, max_id, &mut out);
+    for slot in &pages_once(space, geom, device) {
+        scan_page(space, geom, slot, max_id, &mut out, None);
     }
+    out.mark_used();
     // duplicates, quotas, spares
-    let mut live: BTreeMap<(u16, u16), usize> = BTreeMap::new();
+    let mut live: BTreeMap<(u16, u16, u8), usize> = BTreeMap::new();
     let mut per_id: BTreeMap<u16, u64> = BTreeMap::new();
     for r in &out.records {
-        let n = live.entry((r.id, r.sub)).or_default();
+        let n = live.entry((r.id, r.sub, r.fraglink)).or_default();
         *n = n.saturating_add(1);
         let e = per_id.entry(r.id).or_default();
         *e = e.saturating_add(u64::from(r.len));
     }
-    for ((id, sub), n) in &live {
+    for ((id, sub, frag), n) in &live {
         if *n > 1 {
-            out.problems.push(Problem {
+            let fragment = if *frag == FRAG_SIMPLE {
+                String::new()
+            } else {
+                format!(", fragment {frag}")
+            };
+            out.note(Problem {
                 code: Code::EDup,
-                message: format!("record {id}/{sub} appears live {n} times"),
+                message: format!("record {id}/{sub}{fragment} appears live {n} times"),
             });
+            out.twice.insert((*id, *sub));
         }
     }
     for (id, used) in &per_id {
         if let Some(t) = geom.type_of(*id)
             && *used > u64::from(t.quota)
         {
-            out.problems.push(Problem {
+            out.note(Problem {
                 code: Code::EQuota,
                 message: format!("record {id} uses {used} B of its {} B quota", t.quota),
             });
@@ -382,7 +503,7 @@ pub fn scan(space: &Space<'_>, geom: &Geometry, device: usize) -> Scan {
             .iter()
             .any(|p| p.cat == c && p.records == 0 && !page_active(decode_state(p.status_word)));
         if !spare {
-            out.problems.push(Problem {
+            out.note(Problem {
                 code: Code::WNospare,
                 message: format!("category {} has no formatted spare page", cat_text(c)),
             });
@@ -391,13 +512,17 @@ pub fn scan(space: &Space<'_>, geom: &Geometry, device: usize) -> Scan {
     out
 }
 
-fn scan_page(space: &Space<'_>, geom: &Geometry, slot: &PageSlot, max_id: u16, out: &mut Scan) {
+fn scan_page(
+    space: &Space<'_>,
+    geom: &Geometry,
+    slot: &PageSlot,
+    max_id: u16,
+    out: &mut Scan,
+    mut dead: Option<&mut Vec<RecordRow>>,
+) {
     let (page, base, sector, usable, cat) = (slot.index, slot.addr, slot.sector, slot.usable, slot.category);
     let mut probs: Vec<Problem> = Vec::new();
     let mut bad = |code, message: String| probs.push(Problem { code, message });
-    if !space.mapped(base, sector) {
-        return;
-    }
     let magic = space.u16(base);
     if magic == 0xFFFF && space.u16(base.saturating_add(2)) == 0xFFFF && space.u16(base.saturating_add(6)) == 0xFFFF {
         out.pages.push(PageRow {
@@ -419,7 +544,7 @@ fn scan_page(space: &Space<'_>, geom: &Geometry, slot: &PageSlot, max_id: u16, o
             Code::EMagic,
             format!("page {page} at 0x{base:08X}: magic 0x{magic:04X}"),
         );
-        out.problems.append(&mut probs);
+        probs.into_iter().for_each(|p| out.note(p));
         return;
     }
     let ver = space.u16(base.saturating_add(2));
@@ -492,6 +617,30 @@ fn scan_page(space: &Space<'_>, geom: &Geometry, slot: &PageSlot, max_id: u16, o
             );
             break;
         }
+        if class == "header" {
+            out.unfinished = out.unfinished.saturating_add(1);
+        }
+        let row = RecordRow {
+            id: rid,
+            sub,
+            len: length,
+            total,
+            cat,
+            page,
+            addr: a32,
+            fraglink: frag,
+            reserved: rsv,
+            status_word: st,
+            used: class == "live",
+        };
+        if class == "superseded" {
+            out.replaced.push(row);
+        }
+        if class != "live"
+            && let Some(dead) = dead.as_deref_mut()
+        {
+            dead.push(row);
+        }
         if class == "live" {
             if rid == 0 || rid > max_id {
                 bad(
@@ -523,18 +672,7 @@ fn scan_page(space: &Space<'_>, geom: &Geometry, slot: &PageSlot, max_id: u16, o
                     }
                 }
             }
-            out.records.push(RecordRow {
-                id: rid,
-                sub,
-                len: length,
-                total,
-                cat,
-                page,
-                addr: a32,
-                fraglink: frag,
-                reserved: rsv,
-                status_word: st,
-            });
+            out.records.push(row);
             rows = rows.saturating_add(1);
         }
         addr = addr.saturating_add(u64::from(total));
@@ -555,7 +693,7 @@ fn scan_page(space: &Space<'_>, geom: &Geometry, slot: &PageSlot, max_id: u16, o
             format!("page {page}: only {free} free bytes after the last record"),
         );
     }
-    out.problems.append(&mut probs);
+    probs.into_iter().for_each(|p| out.note(p));
     out.pages.push(PageRow {
         page,
         cat,
@@ -581,7 +719,23 @@ pub fn fragment_index(payload: &[u8]) -> Option<Vec<u32>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Code, Space, decode_state, fragment_index, page_state_name, record_state_name};
+    /// The words measured on phones: live, deleted by a person, written again, and a header whose payload never came.
+    #[test]
+    fn a_record_s_word_says_what_became_of_it() {
+        for (word, want) in [
+            (0xFF30, Fate::Live),
+            (0xCF30, Fate::Deleted),
+            (0xCC30, Fate::Superseded),
+            (0xFC30, Fate::Superseded),
+            (0xFFCC, Fate::Unfinished),
+            (0xFFFC, Fate::Reserved),
+            (0x3F30, Fate::Reserved),
+        ] {
+            assert_eq!(fate(word), want, "{word:04X}");
+        }
+    }
+
+    use super::{Code, Fate, Space, decode_state, fate, fragment_index, page_state_name, record_state_name};
 
     #[test]
     fn status_words_decode_to_their_state() {

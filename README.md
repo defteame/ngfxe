@@ -32,6 +32,8 @@ untested. [The phones' page](docs/reference/phones.md) has what each one support
 - On every one of them: start-up, menus, keys and screen, lights, tones and ringtones, calls with voice, text and
   multimedia messages, the browser and Java apps over GPRS, the camera, PC tools over the cable (FBUS), the SIM,
   charger and accessories, and snapshots.
+- A phone's photos, tones, apps and other files, and its contacts, messages, calendar and calls, can be looked at, saved and
+  exported ([phone content](docs/guide/phone-content.md)).
 - Nokia 6220 (RH-20), builds 04.08 and 06.34: the DSP in full or the faster stand-in (HLE); FM radio, infrared.
 - Nokia 6610i (RM-37), builds 03.10, 04.10, 04.20 and 04.40: the DSP in full or the faster stand-in (HLE); FM radio,
   infrared.
@@ -39,8 +41,8 @@ untested. [The phones' page](docs/reference/phones.md) has what each one support
 - Nokia 5140 (NPL-5), build 03.17: the DSP in full; FM radio, infrared, torch, compass, thermometer, push-to-talk (the
   emulated operator's), the GPS shell (partial: no GPS answers).
 - Nokia 7250i (NHL-4JX), build 05.41: the DSP in full; FM radio, infrared.
-- In the web app, the cable and infrared work only in one you serve yourself, through `ngfxe bridge` (built from
-  source); they are off on ngfxe.com.
+- In the web app, PC tools reach the cable and infrared through `ngfxe bridge`, a program you run on your computer
+  ([how](docs/guide/running-ngfxe.md#bridge)). The desktop app needs nothing more.
 - None of these phones has Bluetooth.
 - The operator's own pages and multimedia messages always work. Pages from the web come through the hosted site's
   gateway in the web app, and through your own connection in the desktop app.
@@ -59,7 +61,7 @@ What each model simplifies is in [the known limitations](docs/reference/known-li
 - On Windows (64-bit): download `ngfxe-windows-x64-portable.zip` from
   [the latest release](https://github.com/defteame/ngfxe/releases/latest), unzip it and run `ngfxe-desktop.exe`.
   Nothing to install: it keeps its data in the folder beside it. Windows may warn before it runs, as the program is not
-  signed. There are no macOS or Linux builds yet; they will come later.
+  signed. `ngfxe.exe`, beside it, is the command line. There are no macOS or Linux builds yet; they will come later.
 
 The release also has the firmware studio, `ngfxe-fw-studio-windows-x64-portable.zip`, which shows what is inside a
 firmware package; it runs no phone.
@@ -97,7 +99,7 @@ modules/   the submodule ngfxe-assets: the skins, the sounds, the device content
 tools/     the developer tools: cargo xtask (the gate, the checks, the generators), test kits, the DSP's reference,
            fuzzing, measurement
 tests/     the trials that span crates, the scenarios and their goldens
-schemas/   the JSON Schemas of the registry and skin formats
+schemas/   the JSON Schemas of the registry and skin formats, and of the files the command line lists
 data/      the licence texts the builds' notices carry
 deploy/    the ways to run a site (Docker Compose, the gateway's Helm chart) and ngfxe's own hosting
 docs/      architecture, guides, formats, reference
@@ -124,6 +126,8 @@ cargo xtask validate    # the gate's fast tier, before every push
 The gate runs on your computer and ends with one line, `validate: N passed, M failed, K skipped in T s …`.
 [The contributor guide](CONTRIBUTING.md) has the rules; [AGENTS.md](AGENTS.md) adds two for coding tools.
 The documentation starts at [`docs/README.md`](docs/README.md); [CHANGELOG.md](CHANGELOG.md) records each release.
+
+Questions and problem reports: [getting help](.github/SUPPORT.md).
 
 ## Acknowledgements
 

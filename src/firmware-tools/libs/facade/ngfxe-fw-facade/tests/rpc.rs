@@ -2,19 +2,21 @@
 
 //! The request dispatcher and the die inspection on a synthesised die (`ngfxe-testkit`'s builders, the static die
 //! of `ngfxe-fw-write`'s tests: an MCU image with its PMM tables and banner, a language pack at `+0x8C`, a virgin PMM):
-//! its map, the die checks as a finished die answers them, the unit data masked at the protocol boundary unless
-//! revealed, the lifecycle rule (one terminal per request, the cancelled one included).
+//! its map, the die checks as a finished die answers them, every byte of a file answered whatever it holds, the lifecycle
+//! rule (one terminal per request, the cancelled one included).
 
 use std::sync::Arc;
 
-use ngfxe_bytes::{Memory, Source};
+use ngfxe_bytes::Memory;
 use ngfxe_fw_core::Error;
 use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_facade::die::{DieSize, DieSpec, McuInput, UnitData, WindowInput, WindowMode};
-use ngfxe_fw_facade::rpc::{Opener, Server};
+use ngfxe_fw_facade::rpc::{Opened, Opener, Server};
 use ngfxe_fw_facade::{Config, HostServices, Session};
 use ngfxe_fw_proto::die::RegionKind;
-use ngfxe_fw_proto::{Answer, Body, Event, OriginKindDto, Page, Request, RootSpec, Status, Terminal, VerdictDto};
+use ngfxe_fw_proto::{
+    Answer, Body, ByteRange, Event, OriginKindDto, Page, PrivacyDto, Request, RootSpec, Status, Terminal, VerdictDto,
+};
 use ngfxe_testkit::synth::die::{MCU_AREAS, PM, PPM_AREAS, RUNS, WINDOW_BASE, mcu, ppm};
 use ngfxe_testkit::synth::mcu::BASE;
 
@@ -57,12 +59,15 @@ fn the_die_is_the_one_the_kit_pins() {
 struct Files(Vec<(String, Arc<Vec<u8>>)>);
 
 impl Opener for Files {
-    fn open(&self, root: &RootSpec) -> Result<(Source, String), Error> {
+    fn open(&self, root: &RootSpec) -> Result<Opened, Error> {
         let RootSpec::HostPath { path } = root else {
             return Err(Error::NotFound);
         };
         let (name, b) = self.0.iter().find(|(n, _)| n == path).ok_or(Error::NotFound)?;
-        Ok((Memory::source(b.to_vec()), name.clone()))
+        Ok(Opened {
+            source: Memory::source(b.to_vec()),
+            name: name.clone(),
+        })
     }
 }
 
@@ -94,8 +99,7 @@ fn ok(a: &Answer) -> &Body {
 fn a_synthetic_die_is_mapped_and_checked_as_a_finished_die() {
     let d = die();
     assert_eq!(d.len(), 0x0100_0000);
-    let i = ngfxe_fw_facade::die::inspect(&d).expect("a DCT-4 die");
-    let r = &i.report;
+    let r = ngfxe_fw_facade::die::inspect(&d).expect("a DCT-4 die");
     assert_eq!((r.kind.as_str(), r.base, r.size), ("die", 0x0100_0000, 0x0100_0000));
     let kinds: Vec<RegionKind> = r.regions.iter().map(|x| x.kind).collect();
     assert_eq!(&kinds[..3], [RegionKind::Mcu, RegionKind::Hole, RegionKind::Erased]);
@@ -133,32 +137,97 @@ fn a_synthetic_die_is_mapped_and_checked_as_a_finished_die() {
     let pmm = r.pmm.as_ref().unwrap();
     assert!(pmm.records > 0 && pmm.used_pages > 0 && pmm.errors == 0, "{pmm:?}");
     assert_eq!(r.window.as_ref().map(|w| w.kind.as_str()), Some("ppm"));
-    // unit data: the PMM's record data, never the live records' headers; the erased hole is not unit data
-    assert!(!i.unit_data.is_empty());
+    // a phone's own data, by its regions
+    let own = r.regions.iter().filter(|x| x.privacy == PrivacyDto::UnitData);
+    assert!(own.clone().count() > 1);
     assert!(
-        i.unit_data.iter().all(|u| u.range.start >= 0xA0_0000),
-        "{:?}",
-        i.unit_data.first()
+        own.clone()
+            .all(|x| matches!(x.kind, RegionKind::Hole | RegionKind::Pmm))
     );
-    // a programmed hole is unit data, and the hole check says so
+    // a programmed hole: the hole check says so
     let mut dumped = d.clone();
     dumped[0x2C..0x3A].copy_from_slice(b"FAID-SYNTHETIC");
     let j = ngfxe_fw_facade::die::inspect(&dumped).unwrap();
-    assert_eq!(j.unit_data.first().map(|u| u.range.clone()), Some(0x2C..0x64));
-    let hole = j.report.checks.iter().find(|c| c.id == "hole").unwrap();
+    let hole = j.checks.iter().find(|c| c.id == "hole").unwrap();
     assert_eq!(hole.verdict, VerdictDto::Fail);
     assert!(!hole.detail.contains("SYNTHETIC"), "a check never quotes unit data");
     // an MCU image alone: the MCU's checks, the die's not applicable
     let m = mcu();
     let k = ngfxe_fw_facade::die::inspect(&m).unwrap();
-    assert_eq!(k.report.kind, "mcu-image");
+    assert_eq!(k.kind, "mcu-image");
+}
+
+/// The whole of the open root `name`, as reads give it.
+fn read_whole(s: &Server, name: &str, len: usize) -> Vec<u8> {
+    (0..len as u64)
+        .step_by(1 << 20)
+        .flat_map(|at| {
+            let r = Request::Read {
+                path: name.into(),
+                range: ByteRange::new(at, at + (1 << 20)),
+            };
+            let (mut a, _) = ask(s, r);
+            assert!(matches!(ok(&a), Body::Read(_)));
+            a.data.remove(0)
+        })
+        .collect()
+}
+
+/// Whatever a file is, its bytes are answered as they are, read and exported: the 3220's sector store, a region of its
+/// own, with a person's pictures; a little-endian phone's whole NOR, and a NAND, whose stores are not read; a list of
+/// phones' codes; a package's header with a password in it.
+#[test]
+fn a_file_s_bytes_are_answered_whole() {
+    use ngfxe_testkit::synth::{cnt, fat, phone, tiku};
+    let gallery = fat::volume(&fat::FatSpec::phone(vec![fat::FatFile::new(
+        "predefphotos/a.jpg",
+        &[0xA7; 3000],
+    )]));
+    let nor = phone::phone(&phone::PhoneSpec {
+        sectors: cnt::store(&cnt::slots_of(&gallery)),
+        ..phone::PhoneSpec::default()
+    })
+    .die;
+    let map = ngfxe_fw_facade::die::inspect(&nor).unwrap();
+    let store = map.regions.iter().find(|r| r.kind == RegionKind::Sectors).unwrap();
+    assert_eq!((store.address, store.range.end), (phone::SECTORS_BASE, 0xA0_0000));
+    assert_eq!(store.privacy, PrivacyDto::UnitData);
+
+    // a TIKU image with a page of the permanent memory behind it
+    let mut tiku = tiku::image(&tiku::TikuSpec::typical(3));
+    tiku.resize(tiku.len().next_multiple_of(0x1_0000) + 0x1_0000, 0xA7);
+    let page = tiku.len() - 0x1_0000;
+    tiku[page..page + 4].copy_from_slice(&[0xF0, 0xF0, 0x02, 0x00]);
+    let mut nand = vec![0xA7; 64 * 528];
+    nand[16 * 528..16 * 528 + 6].copy_from_slice(b"SSR200");
+    let header = b"[Information]\r\nVersion=1.0\r\nMcuVersion=S1.nep\r\nPassword=synthetic-secret\r\n[FlashDevice]\r\n\
+                   SoftwareVersion=01.00.001\r\n[Files]\r\nFlashFile=S1.nep\r\n";
+
+    let media = [
+        ("a.nor", nor),
+        ("b.nor", tiku),
+        ("b.nand", nand),
+        ("units.psw", b"350000000000000;1;12345\r\n".to_vec()),
+        ("Header.txt", header.to_vec()),
+    ];
+    let s = server(media.to_vec());
+    for (name, bytes) in &media {
+        let root = RootSpec::HostPath { path: (*name).into() };
+        ok(&ask(&s, Request::Open { root }).0);
+        assert!(read_whole(&s, name, bytes.len()) == *bytes, "{name}, read");
+        let whole = Request::Export {
+            path: (*name).into(),
+            range: None,
+        };
+        assert!(ask(&s, whole).0.data[0] == *bytes, "{name}, exported");
+    }
 }
 
 #[test]
-fn the_server_opens_lists_reads_identifies_and_exports_masking_unit_data() {
+fn the_server_opens_lists_reads_identifies_and_exports() {
     let d = die();
     let s = server(vec![("synthetic.nor", d.clone())]);
-    // open: the root, interpreted, no children in the VFS graph (a die is a flat image)
+    // open: the root, interpreted, its parts as views
     let (a, _) = ask(
         &s,
         Request::Open {
@@ -171,7 +240,8 @@ fn the_server_opens_lists_reads_identifies_and_exports_masking_unit_data() {
     assert_eq!(root.path, "synthetic.nor");
     assert_eq!(root.size, Some(0x0100_0000));
     let info = root.info.as_ref().unwrap();
-    assert_eq!(info.children, Some(0));
+    assert_eq!(info.format.as_ref().unwrap().id, "phone.dct4-nor");
+    assert_eq!(info.children, Some(4));
     let (a, _) = ask(
         &s,
         Request::Children {
@@ -180,7 +250,8 @@ fn the_server_opens_lists_reads_identifies_and_exports_masking_unit_data() {
         },
     );
     let Body::Listing(l) = ok(&a) else { panic!() };
-    assert_eq!(l.total, 0);
+    let names: Vec<&str> = l.records.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(names, ["@fm", "@pmm", "@window", "@mcu"]);
     // identify: the CLI's record
     let (a, _) = ask(
         &s,
@@ -202,52 +273,28 @@ fn the_server_opens_lists_reads_identifies_and_exports_masking_unit_data() {
     );
     let Body::Die(map) = ok(&a) else { panic!() };
     let pmm = map.regions.iter().find(|r| r.kind == RegionKind::Pmm).unwrap().range;
-    // a read inside the PMM: masked unless revealed, the masked ranges listed, the rest as it is
-    let range = ngfxe_fw_proto::ByteRange::new(pmm.start, pmm.start + 0x1_0000);
-    let read = |reveal| {
-        let (a, _) = ask(
-            &s,
-            Request::Read {
-                path: root.path.clone(),
-                range,
-                reveal,
-            },
-        );
-        let Body::Read(b) = ok(&a).clone() else { panic!() };
-        (b, a.data.into_iter().next().unwrap())
-    };
-    let (masked, bytes) = read(false);
-    assert!(!masked.masked.is_empty());
-    let (open, raw) = read(true);
-    assert!(open.masked.is_empty());
-    let (s0, e0) = (range.start as usize, range.end as usize);
-    assert_eq!(raw, d[s0..e0], "revealed: the die's own bytes");
-    assert_ne!(bytes, raw, "masked: the record data zeroed");
-    for m in &masked.masked {
-        let (a, b) = (
-            (m.range.start - range.start) as usize,
-            (m.range.end - range.start) as usize,
-        );
-        assert!(bytes[a..b].iter().all(|x| *x == 0), "{:?}", m.range);
-    }
-    // outside the masks the bytes are the die's
-    let masked_at = |o: u64| masked.masked.iter().any(|m| m.range.contains(o));
-    for o in (range.start..range.end).step_by(97) {
-        if !masked_at(o) {
-            assert_eq!(bytes[(o - range.start) as usize], d[o as usize]);
-        }
-    }
-    // an export: progress events, then one terminal; masked unless revealed
+    // a read inside the PMM: the die's own bytes
+    let range = ByteRange::new(pmm.start, pmm.start + 0x1_0000);
+    let (a, _) = ask(
+        &s,
+        Request::Read {
+            path: root.path.clone(),
+            range,
+        },
+    );
+    assert!(matches!(ok(&a), Body::Read(b) if b.range == range && b.holes.is_empty()));
+    let part = &d[range.start as usize..range.end as usize];
+    assert_eq!(a.data[0], part);
+    // an export: progress events, then one terminal
     let (a, events) = ask(
         &s,
         Request::Export {
             path: root.path.clone(),
             range: None,
-            reveal: true,
         },
     );
     let Body::Export(x) = ok(&a) else { panic!() };
-    assert_eq!(a.data[0], d, "revealed: the die whole");
+    assert_eq!(a.data[0], d, "the die whole");
     assert_eq!(x.sha256, ngfxe_digest::Hex(&ngfxe_digest::sha256(&d)).to_string());
     assert_eq!(x.name, "synthetic.nor");
     assert!(events.len() >= 2, "progress of a 16 MiB export");
@@ -256,11 +303,9 @@ fn the_server_opens_lists_reads_identifies_and_exports_masking_unit_data() {
         Request::Export {
             path: root.path.clone(),
             range: Some(range),
-            reveal: false,
         },
     );
-    assert!(matches!(ok(&a), Body::Export(x) if !x.masked.is_empty()));
-    assert_eq!(a.data[0], bytes, "an export masks as a read does");
+    assert_eq!(a.data[0], part);
     // a node that is not there, a die request on a non-image: one error terminal each
     let (a, _) = ask(
         &s,
@@ -292,7 +337,7 @@ fn the_server_opens_lists_reads_identifies_and_exports_masking_unit_data() {
 }
 
 #[test]
-fn a_pm_file_is_unit_data_whole() {
+fn a_pm_file_is_labelled_a_phone_s_own_data_and_read_whole() {
     let pm = b"[1]\r\n0=0102\r\n[5]\r\n0=11223344\r\n".to_vec();
     let s = server(vec![("unit.pm", pm.clone())]);
     let (a, _) = ask(
@@ -309,66 +354,17 @@ fn a_pm_file_is_unit_data_whole() {
             .map(|f| f.id.as_str()),
         Some("pm.pm-file")
     );
+    assert_eq!(root.privacy, PrivacyDto::UnitData);
     let (a, _) = ask(
         &s,
         Request::Read {
             path: root.path.clone(),
-            range: ngfxe_fw_proto::ByteRange::new(0, 1 << 20),
-            reveal: false,
+            range: ByteRange::new(0, 1 << 20),
         },
     );
     let Body::Read(b) = ok(&a) else { panic!() };
     assert_eq!(b.range.end, pm.len() as u64, "clamped to the node");
-    assert_eq!(b.masked.len(), 1);
-    assert!(a.data[0].iter().all(|x| *x == 0), "every value masked");
-}
-
-#[test]
-fn credentials_are_masked_even_when_revealed() {
-    let header = b"[Information]\r\nVersion=1.0\r\nMcuVersion=S1.nep\r\nPassword=synthetic-secret\r\n[FlashDevice]\r\n\
-                   SoftwareVersion=01.00.001\r\n[Files]\r\nFlashFile=S1.nep\r\n"
-        .to_vec();
-    let psw = b"350000000000000;1;12345\r\n".to_vec();
-    let s = server(vec![("Header.txt", header.clone()), ("units.psw", psw.clone())]);
-    for (name, reveal) in [("Header.txt", false), ("Header.txt", true), ("units.psw", true)] {
-        let (a, _) = ask(
-            &s,
-            Request::Open {
-                root: RootSpec::HostPath { path: name.into() },
-            },
-        );
-        // the second open of a name answers an error; the root is open either way
-        let _ = a;
-        let (a, _) = ask(
-            &s,
-            Request::Read {
-                path: name.into(),
-                range: ngfxe_fw_proto::ByteRange::new(0, 4096),
-                reveal,
-            },
-        );
-        let Body::Read(b) = ok(&a) else { panic!() };
-        assert!(
-            b.masked.iter().all(|m| m.class == ngfxe_fw_proto::PrivacyDto::Secret),
-            "{name}: {:?}",
-            b.masked
-        );
-        let text = String::from_utf8_lossy(&a.data[0]).into_owned();
-        assert!(
-            !text.contains("synthetic-secret") && !text.contains("12345"),
-            "{name}: {text}"
-        );
-        if name == "Header.txt" {
-            assert!(
-                text.contains("FlashFile=S1.nep"),
-                "the rest of the header stays: {text}"
-            );
-            let v = header.windows(8).position(|w| w == b"Password").unwrap() + 9;
-            assert_eq!(b.masked[0].range.start, v as u64, "the value, not the key");
-        } else {
-            assert!(a.data[0].iter().all(|x| *x == 0), "a .psw list whole");
-        }
-    }
+    assert_eq!(a.data[0], pm);
 }
 
 /// A decoded node names its codec by its id, as the studio's origin line says it (`via deflate`), never by the Rust

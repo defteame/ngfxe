@@ -69,6 +69,10 @@ pub enum Capability {
     /// The host builds flash images from the person's own firmware files: [`Command::FirmwareFiles`],
     /// [`Command::BuildImage`], [`Command::CancelBuild`].
     BuildImages,
+    /// The host reads a phone's own files from its flash and saves them ([`Command::OpenFiles`],
+    /// [`Command::ExportFiles`]), for the phones whose files it can read ([`crate::face::Face::files`],
+    /// [`crate::library::PhoneCard::files`]). In a browser the page adds it where it has its files worker.
+    PhoneFiles,
 }
 
 /// A capability the host lacks, and why, for people (the page shows the option disabled with the reason).
@@ -112,5 +116,6 @@ impl Capability {
         Capability::Internet,
         Capability::Relay,
         Capability::BuildImages,
+        Capability::PhoneFiles,
     ];
 }

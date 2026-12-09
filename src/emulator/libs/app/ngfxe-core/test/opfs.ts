@@ -35,7 +35,8 @@
 // requests it names (a folder or a file looked up, a file's access handle or its `File`, a folder's listing, a
 // move), as a browser whose storage has stopped answering: how a test holds back a stage of the core's work; each
 // request held is in the tally. Given `slow`, a move or a file's access handle is answered only after the time it
-// names (a storage slow to answer).
+// names (a storage slow to answer). Given `unreadable`, a file it names is there and gives neither an access handle nor its
+// bytes, and with `"lookup"` is not even looked up (`NotReadableError`, `UnknownError`: a storage that fails for a moment).
 
 /** What the stand-in saw. */
 export interface OpfsTally {
@@ -73,6 +74,18 @@ let holdRequest: (path: string, what: OpfsRequest) => boolean = () => false;
 /** How long the stand-in waits before it answers a move or an access handle (`installOpfs`'s `slow`), by the path
  *  (a move's, where to), ms. */
 let slowRequest: (path: string, what: "move" | "handle") => number = () => 0;
+
+/** The files that do not read (`installOpfs`'s `unreadable`): by the path from the root, and whether it is the lookup. */
+let unread: (path: string, lookup: boolean) => boolean = () => false;
+
+/** What a file that does not read answers, or its lookup. */
+function checkRead(path: string, lookup: boolean): void {
+  if (unread(path, lookup)) {
+    throw lookup
+      ? new DOMException("An unknown error occurred.", "UnknownError")
+      : new DOMException("The requested file could not be read.", "NotReadableError");
+  }
+}
 
 /** Whether `hold` names this request (then noted in the tally, and never answered). */
 function held(tally: OpfsTally, path: string, what: OpfsRequest): boolean {
@@ -253,6 +266,7 @@ export class FileSystemFileHandle extends FileSystemHandle {
       return never();
     }
     await turn();
+    checkRead(this.path, false);
     if (this.#node.gone) {
       throw new DOMException("A requested file or directory could not be found.", "NotFoundError");
     }
@@ -358,7 +372,10 @@ export class FileSystemFileHandle extends FileSystemHandle {
     const late = slowRequest(this.path, "handle");
     const asked = late > 0 ? new Promise((ok) => setTimeout(ok, late)) : Promise.resolve();
     return asked
-      .then(() => accessHandle(this.#node, this.#tally, this.path, request))
+      .then(() => {
+        checkRead(this.path, false);
+        return accessHandle(this.#node, this.#tally, this.path, request);
+      })
       .finally(() => lost.unregister(request));
   }
 }
@@ -450,6 +467,7 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
       return never();
     }
     await turn();
+    checkRead(this.#child(name), true);
     this.#check();
     let n = this.#node.entries.get(name);
     if (!n) {
@@ -550,8 +568,10 @@ export function installOpfs(
     refuse = () => false,
     hold = () => false,
     slow = () => 0,
+    unreadable = () => false,
     aged = false,
   }: {
+    unreadable?: (path: string, lookup: boolean) => boolean;
     refuse?: (path: string, bytes?: Uint8Array) => boolean;
     hold?: (path: string, what: OpfsRequest) => boolean;
     /** How long a move to the path given, or an access handle of the file there, waits for its answer, ms (a storage
@@ -564,6 +584,7 @@ export function installOpfs(
   refuseWrite = refuse;
   holdRequest = hold;
   slowRequest = slow;
+  unread = unreadable;
   const tally: OpfsTally = {
     opened: 0,
     refused: [],

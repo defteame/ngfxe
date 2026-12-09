@@ -145,9 +145,11 @@ export const HOME: readonly PageRegistration[] = [
           ? [
               {
                 id: `export-${p.key}`,
-                words: `Export ${p.name}`,
+                words: `Export ${p.name}…`,
                 icon: DownloadIcon,
-                run: () => void s.exportPhone(p.key),
+                run: () => {
+                  s.showInstance(p.key);
+                },
               },
             ]
           : []),

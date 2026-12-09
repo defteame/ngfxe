@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+dist
+coverage
+node_modules
+# made by `cargo xtask web` (the module's glue)
+wasm/*.js
+# the Markdown follows the repository's own conventions (cargo xtask check-docs), not Prettier's
+*.md

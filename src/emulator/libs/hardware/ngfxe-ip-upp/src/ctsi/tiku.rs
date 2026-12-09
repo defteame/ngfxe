@@ -458,6 +458,38 @@ impl TikuCtsi {
         }
     }
 
+    /// A row of the held block's DSP half the C-DSP drives (the DSP clock control `CTSIDSPCCSR1/CCCR1/CCSR2/CCCR2`,
+    /// the window control `CTSIRTCSR/RTCCR`): with the half attached, the UPP's LLE row on the held block
+    /// ([`super::dsp::REGS_LLE`]), so the pairs set and clear one word and the timing engine's windows follow `CTSIRTC`
+    /// as on the UPP; a store otherwise \[C:fw: 05.50's C-DSP opens each receive window by setting `CTSIRTC` bit 0 and
+    /// reads the clock control back around its sleep\].
+    fn half_rd(&mut self, a: &Access, fx: &mut Effects) -> u32 {
+        if self.ctsi.lle.is_some() {
+            super::dsp::REGS_LLE.read(&mut self.ctsi, a, fx)
+        } else {
+            self.store_rd(a, fx)
+        }
+    }
+
+    /// A row of the held block's DSP half written ([`TikuCtsi::half_rd`]).
+    fn half_wr(&mut self, a: &Access, fx: &mut Effects, v: u32) {
+        if self.ctsi.lle.is_some() {
+            super::dsp::REGS_LLE.write(&mut self.ctsi, a, v, fx);
+        } else {
+            self.store_wr(a, fx, v);
+        }
+    }
+
+    /// The sleep controller's RET and DSPGPTR written: with the half attached, the UPP's LLE row (a DSP's write
+    /// counted on its side and the timing engine told of RET, `ctsi::dsp`), else the UPP's row ([`REGS`]).
+    fn sleep_wr(&mut self, a: &Access, fx: &mut Effects, v: u32) {
+        if self.ctsi.lle.is_some() {
+            super::dsp::REGS_LLE.write(&mut self.ctsi, a, v, fx);
+        } else {
+            REGS.write(&mut self.ctsi, a, v, fx);
+        }
+    }
+
     /// A row of the UPP's, through [`REGS`] on the held block.
     fn upp_rd(&mut self, a: &Access, fx: &mut Effects) -> u32 {
         REGS.read(&mut self.ctsi, a, fx)
@@ -568,15 +600,15 @@ regs! {
         0x003A CTSISCCLR         L3 off             r(TikuCtsi::upp_rd);
         0x003C CTSIDSPDMAIRSR1   L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
         0x003E CTSIDSPDMAIRSR2   L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
-        0x0040 CTSIRETHR         L2 warn(0xFFFF)    rw(TikuCtsi::upp_rd, TikuCtsi::upp_wr);
-        0x0042 CTSIRETLR         L2 warn(0x000F)    rw(TikuCtsi::upp_rd, TikuCtsi::upp_wr);
+        0x0040 CTSIRETHR         L2 warn(0xFFFF)    rw(TikuCtsi::upp_rd, TikuCtsi::sleep_wr);
+        0x0042 CTSIRETLR         L2 warn(0x000F)    rw(TikuCtsi::upp_rd, TikuCtsi::sleep_wr);
         0x0044 CTSIGUBRSR        L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
         0x0046 CTSIMUBRSR        L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
         0x0048 CTSISCSBFTCR      L0 off             rw(TikuCtsi::timing_rd, TikuCtsi::timing_wr);
-        0x004A CTSIDSPCCSR1      L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
-        0x004C CTSIDSPCCCR1      L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
-        0x004E CTSIDSPCCSR2      L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
-        0x0050 CTSIDSPCCCR2      L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
+        0x004A CTSIDSPCCSR1      L0 off             rw(TikuCtsi::half_rd, TikuCtsi::half_wr);
+        0x004C CTSIDSPCCCR1      L0 off             rw(TikuCtsi::half_rd, TikuCtsi::half_wr);
+        0x004E CTSIDSPCCSR2      L0 off             rw(TikuCtsi::half_rd, TikuCtsi::half_wr);
+        0x0050 CTSIDSPCCCR2      L0 off             rw(TikuCtsi::half_rd, TikuCtsi::half_wr);
         0x0052 CTSIDSPIMSR1      L1 off             rw(TikuCtsi::mask_rd, TikuCtsi::mask_set);
         0x0054 CTSIDSPIMCR1      L1 off             rw(TikuCtsi::mask_rd, TikuCtsi::mask_clr);
         0x0056 CTSIDSPIMSR2      L1 off             rw(TikuCtsi::mask_rd, TikuCtsi::mask_set);
@@ -591,8 +623,8 @@ regs! {
         0x0068 CTSIDSPIMCR6      L1 off             rw(TikuCtsi::mask_rd, TikuCtsi::mask_clr);
         0x006A CTSIDSPIMSR7      L1 off             rw(TikuCtsi::mask_rd, TikuCtsi::mask_set);
         0x006C CTSIDSPIMCR7      L1 off             rw(TikuCtsi::mask_rd, TikuCtsi::mask_clr);
-        0x006E CTSIRTCSR         L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
-        0x0070 CTSIRTCCR         L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
+        0x006E CTSIRTCSR         L0 off             rw(TikuCtsi::half_rd, TikuCtsi::half_wr);
+        0x0070 CTSIRTCCR         L0 off             rw(TikuCtsi::half_rd, TikuCtsi::half_wr);
         0x0072 reserved;
         0x0074 reserved;
         0x0076 reserved;
@@ -663,7 +695,7 @@ regs! {
         0x00F8 CTSIHRFTCLR       L0 off             rw(TikuCtsi::store_rd, TikuCtsi::store_wr);
         0x00FA CTSISETR          L0 off             rw(TikuCtsi::timing_rd, TikuCtsi::timing_wr);
         0x00FC CTSIGIOONTRA      L0 off             rw(TikuCtsi::timing_rd, TikuCtsi::timing_wr);
-        0x00FE CTSIDSPGPTR       L1 off             rw(TikuCtsi::upp_rd, TikuCtsi::upp_wr);
+        0x00FE CTSIDSPGPTR       L1 off             rw(TikuCtsi::upp_rd, TikuCtsi::sleep_wr);
         0x0100 CTSIIIDR3         L2 warn(0xFFFF)    rw(TikuCtsi::upp_rd, TikuCtsi::upp_wr);
         0x0102 CTSIIIDR4         L2 warn(0xFFFF)    rw(TikuCtsi::upp_rd, TikuCtsi::upp_wr);
         0x0104 CTSIIIDR5         L2 warn(0xFFFF)    rw(TikuCtsi::upp_rd, TikuCtsi::upp_wr);

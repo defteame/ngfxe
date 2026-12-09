@@ -12,9 +12,10 @@ use std::time::Duration;
 
 use ngfxe_bytes::endian::be_u32;
 use ngfxe_catalogue::caps;
-use ngfxe_content::{FolderPut, Install, InstallPlan, Item, JobOptions, Next, Options, plan_all};
+use ngfxe_content::{FolderPut, Install, InstallPlan, Item, JobOptions, Next, Options, PutInto, plan_all};
 use ngfxe_desc::content::{ContentCaps, FolderCaps, FsFolder, InstallRecipe, Route, Transport};
 use ngfxe_pc::fbus::decode::PhonebookEntry;
+use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Exchange, Script, ScriptResult, WriteResult};
 use ngfxe_pc::fbus::{Error as FbusError, Memory};
 use ngfxe_pc::irda::session::{FolderPutResult, SendResult, Sent};
@@ -59,6 +60,8 @@ struct Fs {
     handles: BTreeMap<[u8; 6], String>,
     /// Every write by path stored a byte short.
     short: bool,
+    /// The writes by path still taken; the rest are refused.
+    room: Option<usize>,
 }
 
 /// A path's characters from a request: its byte count at `at`, then UCS-2.
@@ -125,6 +128,7 @@ impl Fs {
             files: BTreeMap::new(),
             handles: BTreeMap::new(),
             short: false,
+            room: None,
         }
     }
 
@@ -159,6 +163,12 @@ impl Fs {
                 let h: [u8; 6] = req[4..10].try_into().unwrap();
                 let n = be_u32(req, 10).unwrap() as usize;
                 let mut data = req[14..14 + n].to_vec();
+                if let Some(left) = self.room.as_mut() {
+                    if *left == 0 {
+                        return vec![0x01, 0x3F, 0x00, 0x59, 0x0C, 0x00];
+                    }
+                    *left -= 1;
+                }
                 if self.short {
                     data.pop();
                 }
@@ -166,6 +176,10 @@ impl Fs {
                 vec![0x01, 0x3F, 0x00, 0x59, 0x00, 0x00]
             }
             phonet::CLOSE => vec![0x01, 0x3F, 0x00, 0x75, 0x00, 0x00],
+            phonet::PATH_REMOVE => {
+                let there = self.files.remove(&path_at(req, 5)).is_some();
+                vec![0x01, 0x3F, 0x00, 0x63, if there { 0 } else { phonet::NONE }, 0x00]
+            }
             m => vec![0x01, 0x40, 0x00, phonet::REFUSED, 0x01, m],
         }
     }
@@ -242,7 +256,15 @@ impl Fs {
                 v.extend_from_slice(&fs_crc16(&self.objects[&be_u32(req, 6).unwrap()].bytes).to_be_bytes());
                 v
             }
-            phonet::LIST | phonet::OPEN | phonet::PATH_WRITE | phonet::CLOSE => self.by_path(req),
+            phonet::REMOVE => {
+                let id = be_u32(req, 6).unwrap();
+                let empty = self.under(id).is_empty();
+                if empty {
+                    self.objects.remove(&id);
+                }
+                head(0x1F, if empty { 1 } else { 0x11 })
+            }
+            phonet::LIST | phonet::OPEN | phonet::PATH_WRITE | phonet::CLOSE | phonet::PATH_REMOVE => self.by_path(req),
             m => vec![0x01, 0x40, 0x00, phonet::REFUSED, 0x01, m],
         }
     }
@@ -265,6 +287,37 @@ impl Fs {
         Outcome::Script(ScriptResult { answers })
     }
 
+    /// Files deleted as the phone's engine does (`ngfxe_pc::fbus::files`), each only while it is what `f` says.
+    fn delete(&mut self, files: &[FileRef]) -> Outcome {
+        let done = files.iter().map(|f| {
+            let is = match &f.at {
+                At::Id(id) => self.objects.get(id).is_some_and(|o| {
+                    let folder = o.fs_type == phonet::FOLDER;
+                    let holds = match f.crc {
+                        Some(crc) => fs_crc16(&o.bytes) == crc,
+                        None => o.bytes.is_empty(),
+                    };
+                    (o.name.as_str(), Some(o.parent), Some(o.fs_type)) == (f.name.as_str(), f.parent, f.store_type)
+                        && holds
+                        && (!folder || self.under(*id).is_empty())
+                }),
+                At::Path(p) => self.files.get(p).is_some_and(|b| match f.crc {
+                    Some(crc) => fs_crc16(b) == crc,
+                    None => b.is_empty(),
+                }),
+            };
+            if !is {
+                return FileDone::Changed;
+            }
+            match &f.at {
+                At::Id(id) => drop(self.objects.remove(id)),
+                At::Path(p) => drop(self.files.remove(p)),
+            }
+            FileDone::Deleted
+        });
+        Outcome::Deleted(Deleted { files: done.collect() })
+    }
+
     fn under(&self, parent: u32) -> Vec<&Obj> {
         self.objects.values().filter(|o| o.parent == parent).collect()
     }
@@ -272,10 +325,20 @@ impl Fs {
 
 /// Runs the install's scripts on `fs`: each job's request count, and how it ended.
 fn drive(inst: &mut Install, fs: &mut Fs) -> (Vec<usize>, Next) {
+    drive_with(inst, fs, |_, _| {})
+}
+
+/// [`drive`], with what a person does on the phone before each delete.
+fn drive_with(inst: &mut Install, fs: &mut Fs, person: impl Fn(&mut Fs, &[FileRef])) -> (Vec<usize>, Next) {
     let mut jobs = Vec::new();
     let mut n = inst.start();
     loop {
         match n {
+            Next::Run(Job::FsDelete(files)) => {
+                person(fs, &files);
+                let o = fs.delete(&files);
+                n = inst.next(&Ok(o));
+            }
             Next::Run(Job::Script(s)) => {
                 jobs.push(s.steps.len());
                 let o = fs.run(&s);
@@ -401,6 +464,31 @@ fn what_the_phone_refuses_is_said_in_words_and_ends_the_install() {
         why.contains("the phone's copy of NgTest.jad differs from what was sent"),
         "{why}"
     );
+    // what was written of it is deleted, its folder too, so the next try finds no folder of that name
+    let left = |fs: &Fs| fs.objects.values().any(|o| o.name.starts_with("NgTest"));
+    assert!(!left(&fs));
+    // what took one's place meanwhile is left alone: the person deleted the file on the phone and took a photo, which has
+    // its number; the folder is then not empty, and stays too
+    let mut fs = Fs::of(c);
+    fs.corrupt = true;
+    let photo = |fs: &mut Fs, files: &[FileRef]| {
+        let At::Id(id) = files[0].at else { panic!("{files:?}") };
+        let o = fs.objects.get_mut(&id).unwrap();
+        o.bytes = b"a photo".to_vec();
+    };
+    let (_, end) = drive_with(&mut Install::new(plan(), JobOptions::default()), &mut fs, photo);
+    assert!(matches!(end, Next::Stopped(_)), "{end:?}");
+    assert!(fs.objects.values().any(|o| o.bytes == b"a photo"), "the photo is there");
+    // a phone that stops answering is asked for nothing more
+    let mut fs = Fs::of(c);
+    let mut inst = Install::new(plan(), JobOptions::default());
+    let mut n = inst.start();
+    while !left(&fs) {
+        let Next::Run(Job::Script(s)) = n else { panic!("{n:?}") };
+        n = inst.next(&Ok(fs.run(&s)));
+    }
+    let silent = FbusError::NoAnswer(String::from("no answer of type 6D"));
+    assert!(matches!(inst.next(&Err(JobError::Fbus(silent))), Next::Stopped(_)));
     let mut fs = Fs::of(c);
     fs.free = 100;
     let why = stopped(&mut fs);
@@ -750,4 +838,80 @@ fn a_file_by_path_is_checked_made_written_closed_and_its_entry_read() {
     fs.short = true;
     let why = stopped(&mut fs);
     assert!(why.starts_with("the phone's copy of t.mid holds "), "{why}");
+    assert_eq!(
+        fs.files.len(),
+        1,
+        "a file that holds other bytes than were sent is no proof of whose it is: it stays"
+    );
+    // a phone that refuses the second piece: what it took of the first is deleted, and nothing a person put there
+    let bmp = [Item::new("b.bmp", &synth::bmp(64, 64))];
+    for person in [false, true] {
+        let mut fs = Fs::of(c);
+        fs.room = Some(1);
+        let put = |fs: &mut Fs, files: &[FileRef]| {
+            let At::Path(p) = &files[0].at else { panic!("{files:?}") };
+            if person {
+                fs.files.insert(p.clone(), b"a photo".to_vec());
+            }
+        };
+        let (_, end) = drive_with(
+            &mut Install::new(one(&bmp, c, FBUS), JobOptions::default()),
+            &mut fs,
+            put,
+        );
+        assert!(matches!(end, Next::Stopped(_)), "{end:?}");
+        assert_eq!(fs.files.len(), usize::from(person));
+    }
+}
+
+/// A folder a person chose, one of the phone's own making or theirs: a picture goes into it whatever its kind's own is, by
+/// id or by path, and an app where apps go.
+#[test]
+fn a_file_goes_into_the_folder_a_person_chose() {
+    let gif = synth::gif();
+    let game = synth::jar("NgTest", 1, "Nokia-MIDlet-Category: Game\r\n");
+    for c in caps::all() {
+        let mut fs = Fs::of(c);
+        let path = ["predefgallery", "predefphotos", "Holiday"];
+        let into = PutInto {
+            id: (c.folder(FsFolder::Graphics).and_then(|f| f.id)).map(|_| 0x0001_0069),
+            path: path.map(String::from).to_vec(),
+            words: String::from("Gallery › Images › Holiday"),
+        };
+        let dir = phonet::path(&path, "");
+        fs.dirs.insert(dir.clone(), String::from("Holiday"));
+        let holiday = Obj {
+            name: String::from("Holiday"),
+            fs_type: phonet::FOLDER,
+            parent: 0x0001_0004,
+            bytes: Vec::new(),
+        };
+        fs.objects.insert(0x0001_0069, holiday);
+        let o = Options {
+            transports: FBUS,
+            into: Some(&into),
+            ..Options::default()
+        };
+        let items = [Item::new("p.gif", &gif), Item::new("NgTest.jar", &game)];
+        let mut plans = plan_all(&items, c, &o);
+        let app = plans.remove(1).unwrap_or_else(|r| panic!("{r}"));
+        assert!(!app.lands.contains("Holiday"), "{}: {}", c.id, app.lands);
+        let plan = plans.remove(0).unwrap_or_else(|r| panic!("{r}"));
+        let (_, end) = drive(&mut Install::new(plan, JobOptions::default()), &mut fs);
+        assert_eq!(
+            end,
+            Next::Done(String::from("p.gif: in Gallery › Images › Holiday")),
+            "{}",
+            c.id
+        );
+        let by_id = fs.under(0x0001_0069).iter().any(|o| o.bytes == gif);
+        let by_path = fs.files.get(&format!("{dir}\\p.gif")) == Some(&gif);
+        assert!(by_id || by_path, "{}", c.id);
+        // a folder that is another now
+        fs.dirs.insert(dir, String::from("Work"));
+        fs.objects.get_mut(&0x0001_0069).unwrap().name = String::from("Work");
+        let plan = plan_all(&items[..1], c, &o).remove(0).unwrap_or_else(|r| panic!("{r}"));
+        let (_, end) = drive(&mut Install::new(plan, JobOptions::default()), &mut fs);
+        assert!(matches!(&end, Next::Stopped(w) if w.contains("\"Work\"")), "{end:?}");
+    }
 }

@@ -7,11 +7,13 @@
 //! JAR, a plan's files carry the phone's CRC of their bytes, a plan is the same twice, an install asks at most a job an
 //! answer and ends.
 
-use ngfxe_content::manifest::{Attributes, Grammar};
 use ngfxe_content::midlet::Suite;
 use ngfxe_content::zip::{JAR, Zip};
-use ngfxe_content::{Install, Item, JobOptions, Next, Options, gather, media, plan_all, sniff, versit};
+use ngfxe_content::{Install, Item, JobOptions, Next, Options, gather, plan_all, sniff, versit};
 use ngfxe_desc::content::Transport;
+use ngfxe_media::header;
+use ngfxe_media::manifest::{Attributes, Grammar};
+use ngfxe_pc::fbus::files::Deleted;
 use ngfxe_pc::fbus::seq::{Exchange, ScriptResult};
 use ngfxe_pc::job::{Job, Outcome};
 use ngfxe_phonet::fs as phonet;
@@ -42,7 +44,7 @@ pub fn content(data: &[u8]) {
             let g = if sel & 8 == 0 { Grammar::Manifest } else { Grammar::Jad };
             if let Ok(a) = Attributes::parse(rest, g) {
                 let jad = a.to_jad();
-                if jad.len() <= ngfxe_content::manifest::MAX_TEXT {
+                if jad.len() <= ngfxe_media::manifest::MAX_TEXT {
                     let back = Attributes::parse(&jad, Grammar::Jad).expect("a JAD written from attributes reads back");
                     assert_eq!(back.len(), a.len());
                 }
@@ -55,14 +57,14 @@ pub fn content(data: &[u8]) {
                 && jad.is_none()
             {
                 let made = s.jad_for("s.jar");
-                if made.len() <= ngfxe_content::manifest::MAX_TEXT {
+                if made.len() <= ngfxe_media::manifest::MAX_TEXT {
                     assert!(Suite::check(jar, Some(&made)).is_ok(), "a made JAD checks with its JAR");
                 }
             }
         }
         4 => {
-            let _ = media::picture(rest, "p.wbmp");
-            let _ = media::midi(rest);
+            let _ = header::picture(rest, "p.wbmp");
+            let _ = header::midi(rest);
         }
         5 => {
             let _ = versit::vcard(rest);
@@ -107,7 +109,8 @@ pub const MIDI: &[u8] = b"MThd\x00\x00\x00\x06\x00\x00\x00\x01\x01\xE0MTrk\x00\x
 
 /// [`MIDI`] installed over the cable on 04.08, the phone answering each file-system request with the next piece of
 /// `data` (a length byte, then that many bytes; the pieces again from the start when they run out): whatever the
-/// answers, the install asks for at most one job per answer taken and ends — its operations are three.
+/// answers, the install asks for at most one job per answer taken and ends: its operations are three, and one that stops
+/// half way deletes what it made, which the phone may do or not.
 fn install_against(data: &[u8]) {
     let opts = Options {
         transports: &[Transport::Fbus],
@@ -134,19 +137,22 @@ fn install_against(data: &[u8]) {
     let mut inst = Install::new(plan, JobOptions::default());
     let mut next = inst.start();
     for _ in 0..4 {
-        let Next::Run(Job::Script(s)) = &next else {
-            break;
+        let done = match &next {
+            Next::Run(Job::Script(s)) => Outcome::Script(ScriptResult {
+                answers: s
+                    .steps
+                    .iter()
+                    .map(|_| Exchange {
+                        typ: String::from("6D"),
+                        payload: piece(),
+                        frames: 1,
+                    })
+                    .collect(),
+            }),
+            Next::Run(Job::FsDelete(_)) => Outcome::Deleted(Deleted { files: Vec::new() }),
+            _ => break,
         };
-        let answers = s
-            .steps
-            .iter()
-            .map(|_| Exchange {
-                typ: String::from("6D"),
-                payload: piece(),
-                frames: 1,
-            })
-            .collect();
-        next = inst.next(&Ok(Outcome::Script(ScriptResult { answers })));
+        next = inst.next(&Ok(done));
     }
     assert!(
         inst.ended(),

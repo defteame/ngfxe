@@ -25,11 +25,11 @@ use std::fmt::Write as _;
 use ngfxe_bytes::Memory;
 use ngfxe_digest::sha256_hex;
 use ngfxe_fmt_phoenix::{FlashContent, Phoenix};
-use ngfxe_fmt_pm::filemanager::{Expected, FileManager, compare};
 use ngfxe_fmt_pm::store::page_state_name;
-use ngfxe_fmt_pm::{Geometry, PmFile, Scan, Space, scan};
+use ngfxe_fmt_pm::{FileManager, Geometry, PmFile, Scan, Space, scan};
 use ngfxe_fmt_ppm::{Ppm, fman};
 use ngfxe_fw_core::{Endian, Limits};
+use ngfxe_fw_facade::fm;
 use ngfxe_fw_mcu::pmdir::PmmGeometry;
 use ngfxe_fw_write::pmm::{self, Options, Written};
 use ngfxe_testkit::corpus::{CacheError, dies_root};
@@ -684,8 +684,15 @@ fn listing<'a>(files: impl Iterator<Item = (String, &'a [u8])>) -> String {
     rows.concat()
 }
 
-/// A die's FileManager, its extraction listing, and its objects rendered as the reference tool's JSON listing.
-fn filemanager(die: &[u8]) -> Result<(FileManager, String, String, Vec<String>), Failed> {
+/// A die's files, its extraction listing, its FileManager's objects rendered as the reference tool's JSON listing, and its
+/// bad files.
+fn filemanager(die: &[u8]) -> Result<(usize, String, String, usize), Failed> {
+    let files = fm::media(die).map_err(fail)?;
+    let (good, bad) = fm::extraction(&files);
+    let list = listing(
+        good.iter()
+            .map(|f| (f.path.trim_start_matches('/').to_owned(), &*f.data)),
+    );
     let end = u32::from_be_bytes(die[0xFC..0x100].try_into().unwrap());
     let img = if (0x0100_0000..0x0100_0000 + die.len() as u32).contains(&end) {
         &die[..(end - 0x0100_0000 + 1) as usize]
@@ -694,12 +701,11 @@ fn filemanager(die: &[u8]) -> Result<(FileManager, String, String, Vec<String>),
     };
     let g = Geometry::locate(img).map_err(fail)?;
     let space = Space::flat(0x0100_0000, die);
-    let s = scan(&space, &g, 0);
-    let fm = FileManager::read(&space, &s);
-    let (ex, bad) = fm.extraction();
-    let list = listing(ex.iter().map(|(p, b)| (p.clone(), *b)));
+    let records = FileManager::read(&space, &scan(&space, &g, 0));
     let mut objects = String::new();
-    for (path, o) in fm.listing() {
+    for row in fm::listing(&files) {
+        let o = u16::try_from(row.id).ok().and_then(|id| records.objects.get(&id));
+        let o = o.ok_or_else(|| fail(format!("{}: not an object", row.path)))?;
         let _ = writeln!(
             objects,
             "{} {} {} {} {} {} {} {} {} {:?} {}",
@@ -713,10 +719,10 @@ fn filemanager(die: &[u8]) -> Result<(FileManager, String, String, Vec<String>),
             o.attrs.iter().map(|b| format!("{b:02x}")).collect::<String>(),
             o.time.map_or_else(|| "-".into(), |t| t.to_string()),
             o.children,
-            path
+            row.path
         );
     }
-    Ok((fm, list, objects, bad))
+    Ok((files.entries().len(), list, objects, bad.len()))
 }
 
 fn fm_dies(ck: &mut Checks) -> Result<(), Failed> {
@@ -733,27 +739,14 @@ fn fm_dies(ck: &mut Checks) -> Result<(), Failed> {
             continue;
         }
         let ucp = std::fs::read(cache.join(&b).join("r3/work/ucp.win")).map_err(fail)?;
-        let up = Ppm::parse(&ucp).map_err(fail)?;
-        let entries = fman::entries(&up, &ucp);
-        let expected: Vec<Expected<'_>> = entries
-            .iter()
-            .map(|e| Expected {
-                path: &e.path,
-                name: &e.name,
-                folder: e.is_folder(),
-                data: ucp.get(e.data.clone()).unwrap_or_default(),
-            })
-            .collect();
         for die_rel in ["r3/work/stageA.nor", "r3/final.nor"] {
             let path = cache.join(&b).join(die_rel);
             let die = std::fs::read(&path).map_err(fail)?;
-            let (fm, list, objects, bad) = filemanager(&die)?;
-            let cmp = compare(&fm, &expected);
+            let (files, list, objects, bad) = filemanager(&die)?;
+            let cmp = fm::compare(&die, &ucp).map_err(fail)?;
             let what = format!("{b} {die_rel}");
             let line = format!(
-                "{b}\t{die_rel}\t{}\t{}\t{}\t{}\t{}\t?",
-                fm.files().len(),
-                bad.len(),
+                "{b}\t{die_rel}\t{files}\t{bad}\t{}\t{}\t{}\t?",
                 sha16(list.as_bytes()),
                 sha16(objects.as_bytes()),
                 cmp.summary(),

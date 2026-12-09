@@ -31,17 +31,22 @@ miniz_oxide = { workspace = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ngfxe-sounds = { workspace = true, optional = true, features = ["decode"] }
 
-# thread placement on Linux, Android and macOS (`placement/os.rs`): `sched_*`, QoS classes, Mach affinity tags
-[target.'cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))'.dependencies]
+# thread placement on Linux, Android and macOS (`placement/os.rs`): `sched_*`, QoS classes, Mach affinity tags; the local
+# time (`local.rs`)
+[target.'cfg(unix)'.dependencies]
 libc = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
-# thread placement (`placement/os.rs`): CPU sets, group affinity, the ideal processor, priority
+# thread placement (`placement/os.rs`): CPU sets, group affinity, the ideal processor, priority; the local time and a
+# helper process's job (`local.rs`)
 windows-sys = { workspace = true, features = [
   "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
   "Win32_System_Kernel",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
+  "Win32_System_Time",
 ] }
 windows-core = { workspace = true, optional = true }
 windows = { workspace = true, optional = true, features = [

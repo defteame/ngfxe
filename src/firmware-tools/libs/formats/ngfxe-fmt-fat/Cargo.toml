@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fmt-fat"
+description = "FAT12 and FAT16 volumes as the phones keep them: the files with their long names, times and places, nothing written"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-bytes = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }

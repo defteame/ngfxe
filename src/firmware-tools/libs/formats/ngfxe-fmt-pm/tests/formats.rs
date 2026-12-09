@@ -5,9 +5,8 @@
 //! with every finding the reference PMM reader makes, word for word; the FileManager with folders, children, fragments,
 //! an unrecorded size and duplicates; `.pm` text round trips; hostile bytes.
 
-use ngfxe_fmt_pm::filemanager::{Expected, FileManager, compare};
 use ngfxe_fmt_pm::store::Code;
-use ngfxe_fmt_pm::{Geometry, PmFile, Space, scan};
+use ngfxe_fmt_pm::{FileManager, Geometry, PmFile, Space, scan};
 use ngfxe_fw_core::PrivacyPolicy;
 use ngfxe_testkit::synth::mcu::{McuSpec, image};
 use ngfxe_testkit::synth::pmm::{
@@ -340,6 +339,12 @@ fn filemanager_store() -> (Vec<u8>, Vec<u8>) {
     (flat, joined)
 }
 
+/// The bytes of the object `id`.
+fn data_of<'m>(fm: &'m FileManager<'_>, id: u16) -> Option<&'m [u8]> {
+    let o = fm.objects.get(&id)?;
+    fm.data.get(&(o.data_rec, o.data_sub)).map(AsRef::as_ref)
+}
+
 fn fm_geometry() -> Geometry {
     // ids 157 and 158 in category 2
     let mut spec = TablesSpec::one_device(0);
@@ -351,97 +356,94 @@ fn fm_geometry() -> Geometry {
     Geometry::locate(&img).unwrap()
 }
 
+/// A message's bytes are record 19's and a Java app's record 18's; an index that names one piece twice makes no more of
+/// it than the piece holds; a record whose writing was not finished is counted, not read.
+#[test]
+fn the_filemanager_reads_messages_apps_and_no_piece_twice() {
+    let g = fm_geometry();
+    let file = |id: u16, rec: u16, sub: u16| {
+        let mut o = object("f", 0x1_0001, 0x0001_0001, 0, sub, &[]);
+        o[0xD6..0xD8].copy_from_slice(&rec.to_be_bytes());
+        RecSpec::live(157, id, &o)
+    };
+    let piece = |frag: u8, b: &[u8]| RecSpec {
+        fraglink: frag,
+        ..RecSpec::live(158, 4, b)
+    };
+    let first = 0x01A0_000C;
+    let (flat, addrs) = store(
+        0x01A0_0000,
+        0x2_0000,
+        &[PageSpec::active(
+            0x01A0_0000,
+            0x1_0000,
+            vec![
+                piece(1, b"one!"),
+                piece(0, &fragment_index(&[first, first, first])),
+                file(5, 19, 4),
+                file(6, 18, 4),
+                file(7, 158, 4),
+                RecSpec::live(19, 4, b"message"),
+                RecSpec::live(18, 4, b"app"),
+                RecSpec {
+                    status: 0xFFCC,
+                    ..RecSpec::live(158, 9, b"half")
+                },
+            ],
+        )],
+    );
+    assert_eq!(addrs[0][0], first);
+    let space = Space::flat(0x01A0_0000, &flat);
+    let s = scan(&space, &g, 0);
+    assert_eq!(s.unfinished, 1);
+    let fm = FileManager::read(&space, &s);
+    let data: Vec<Option<&[u8]>> = fm.objects.keys().map(|id| data_of(&fm, *id)).collect();
+    assert_eq!(data, [Some(&b"message"[..]), Some(b"app"), Some(b"one!")]);
+}
+
 #[test]
 fn the_filemanager_reads_folders_files_and_fragments() {
     let g = fm_geometry();
     let (flat, joined) = filemanager_store();
     let space = Space::flat(0x01A0_0000, &flat);
     let s = scan(&space, &g, 0);
+    // object 10 is there twice; the fragmented file's pieces are not
+    assert_eq!(s.twice.iter().copied().collect::<Vec<_>>(), [(157, 10)]);
     let fm = FileManager::read(&space, &s);
     assert_eq!(fm.objects.len(), 7);
-    assert_eq!(fm.data_records, 5);
-    assert_eq!(fm.path(1), "/", "the object under the root is not in the path");
-    assert_eq!(fm.path(3), "/Gallery/Tones");
     assert_eq!(fm.objects[&3].children, [10, 11]);
-    let files = fm.files();
-    let by: std::collections::BTreeMap<&str, &ngfxe_fmt_pm::filemanager::File<'_>> =
-        files.iter().map(|f| (f.path.as_str(), f)).collect();
-    assert_eq!(
-        by["/Gallery/Tones/a.mid"].data,
-        Some(&b"abc"[..]),
-        "the later object with id 10 wins"
-    );
-    assert_eq!(
-        by["/Gallery/Tones/big.jar"].data,
-        Some(&joined[..]),
-        "the index's pieces, by address"
-    );
+    assert_eq!(fm.objects[&10].name, "a.mid", "the later object with id 10 wins");
+    assert_eq!(data_of(&fm, 10), Some(&b"abc"[..]));
+    assert_eq!(data_of(&fm, 11), Some(&joined[..]), "the index's pieces, by address");
+    assert_eq!(fm.objects[&12].size, 0, "none recorded");
+    assert_eq!(data_of(&fm, 12), Some(&b"\xFF\xD8\xFF\xE0jpeg"[..]));
+}
+
+/// A page table that names one page 500 times, and pages over it: the page is read once, for the live records and for the
+/// dead ones, and what is said of it is said once.
+#[test]
+fn a_page_is_read_once_however_often_it_is_named() {
+    use ngfxe_testkit::synth::pmm::{BASE, CROWD_PAGE, CROWD_RECORDS, crowd};
+    let mut img = crowd();
+    let g = Geometry::locate(&img).unwrap();
+    let inside = |s: &&ngfxe_fmt_pm::geometry::PageSlot| s.addr > CROWD_PAGE && s.addr < CROWD_PAGE + 0x1_0000;
+    let slots = g.device(0);
+    let named = slots.iter().filter(|s| s.addr == CROWD_PAGE).count();
+    assert!(named > 450 && slots.iter().filter(inside).count() == 7, "{named}");
+    let s = scan(&Space::flat(BASE, &img), &g, 0);
+    assert_eq!(s.pages.iter().map(|p| p.addr).collect::<Vec<_>>(), [CROWD_PAGE]);
+    assert_eq!(s.records.len(), CROWD_RECORDS);
     assert!(
-        !by["/Gallery/Tones/photo.jpg"].bad(),
-        "size 0: not recorded, never a disagreement"
+        s.twice.is_empty() && s.problems.len() < 4 * CROWD_RECORDS,
+        "{}",
+        s.problems.len()
     );
-    let (ex, bad) = fm.extraction();
-    assert!(bad.is_empty());
-    assert_eq!(
-        ex.keys().map(String::as_str).collect::<Vec<_>>(),
-        [
-            "Gallery/Tones/a.mid",
-            "Gallery/Tones/big.jar",
-            "Gallery/Tones/photo.jpg"
-        ]
-    );
-    let listing = fm.listing();
-    assert_eq!(listing[0].0, "/");
-    assert_eq!(listing.len(), 7);
-    // compare, in the reference reader's words
-    let c = compare(
-        &fm,
-        &[
-            Expected {
-                path: "/Gallery",
-                name: "Tones",
-                folder: true,
-                data: b"",
-            },
-            Expected {
-                path: "/Gallery",
-                name: "Missing",
-                folder: true,
-                data: b"",
-            },
-            Expected {
-                path: "/Gallery/Tones",
-                name: "a.mid",
-                folder: false,
-                data: b"abc",
-            },
-            Expected {
-                path: "/Gallery/Tones",
-                name: "big.jar",
-                folder: false,
-                data: b"no",
-            },
-            Expected {
-                path: "/Gallery/Tones",
-                name: "none.mid",
-                folder: false,
-                data: b"x",
-            },
-        ],
-    );
-    assert_eq!(
-        c.problems,
-        [
-            "MISSING folder /Gallery/Missing",
-            "DIFFERS /Gallery/Tones/big.jar: 317 bytes vs 2 bytes in the UCP",
-            "MISSING /Gallery/Tones/none.mid"
-        ]
-    );
-    assert_eq!((c.identical, c.bytes, c.folders, c.ok()), (1, 3, 2, false));
-    assert_eq!(
-        c.summary(),
-        "-- 1 UCP file(s) byte-identical on the die (3 bytes), 2 UCP folder(s), 3 problem(s)"
-    );
+    // the same records, deleted
+    for r in 0..CROWD_RECORDS {
+        img[(CROWD_PAGE - BASE) as usize + 12 + 16 * r] = 0xCF;
+    }
+    let dead = ngfxe_fmt_pm::store::dead(&Space::flat(BASE, &img), &g, 0);
+    assert_eq!(dead.len(), CROWD_RECORDS);
 }
 
 #[test]

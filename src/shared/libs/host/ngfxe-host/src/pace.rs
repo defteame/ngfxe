@@ -8,11 +8,12 @@
 //! sleeps (a native thread blocks, [`crate::clock::Sleep`]; the web worker awaits a `setTimeout`). So one contract
 //! serves the CLI's host links, the native session thread and the web worker.
 //!
-//! Two rules:
+//! Three rules:
 //!
 //! | Rule | Sleeps when guest time is ahead by more than | Re-anchors when behind by more than |
 //! |---|---|---|
-//! | [`PaceRule::LINK`] | 4 ms (under a scheduler tick, so the phone never waits on a poll) | never |
+//! | [`PaceRule::LINK`] | 4 ms (under a scheduler tick, so the phone never waits on a poll) | 50 ms (a busy host must not make a tool's answer late in the phone's time) |
+//! | [`PaceRule::PEER`] | 4 ms | never: the far side is another machine, and the two keep step |
 //! | [`PaceRule::WINDOW`] | 2 ms | 250 ms (a dialog, a pause, a slow host: start over rather than race) |
 //!
 //! Each sleeps the whole lead off (`guest − wall`). The speed (guest time over wall time, in percent) is measured
@@ -33,8 +34,14 @@ pub struct PaceRule {
 }
 
 impl PaceRule {
-    /// The host links' rule: 4 ms of slack, no re-anchoring.
+    /// A PC tool's rule: 4 ms of slack, re-anchoring 50 ms behind. Catching up runs guest time faster than the wall, and a
+    /// tool that answers in 40 ms of wall is then late by the phone's clock, which sends its frame again.
     pub const LINK: PaceRule = PaceRule {
+        slack_us: 4_000,
+        lag_us: Some(50_000),
+    };
+    /// Another emulated phone's rule: 4 ms of slack, no re-anchoring.
+    pub const PEER: PaceRule = PaceRule {
         slack_us: 4_000,
         lag_us: None,
     };
@@ -183,12 +190,25 @@ mod tests {
         assert_eq!(p.pace(20_000, 21_000), None, "caught up");
         assert_eq!(p.pace(24_000, 21_000), None, "4 ms ahead is inside the slack");
         assert_eq!(p.pace(24_001, 21_000), Some(4_001));
-        // far behind: the link rule never re-anchors, it runs flat out to catch up
-        assert_eq!(p.pace(30_000, 5_000_000), None);
-        assert_eq!(p.pace(5_000_000, 5_000_000), None, "the anchor stayed");
+        // 50 ms behind is inside the lag: made up
+        assert_eq!(p.pace(30_000, 81_000), None);
+        assert_eq!(p.pace(80_000, 81_000), None);
+        // a stall of the host's: guest time goes on from here at the wall's pace, so a tool's answer is never late by the
+        // phone's clock because of it
+        assert_eq!(p.pace(90_000, 5_000_000), None);
+        assert_eq!(
+            p.pace(100_000, 5_000_000),
+            Some(10_000),
+            "anchored at the stall's end: no race"
+        );
         p.stop();
         assert_eq!(p.pace(99_000_000, 5_000_000), None);
-        assert_eq!(p.sleeps().0, 2);
+        assert_eq!(p.sleeps().0, 3);
+        // another phone's link makes up everything: the two keep step
+        let mut peer = Pacer::new(PaceRule::PEER, HZ);
+        peer.anchor(0, 0);
+        assert_eq!(peer.pace(30_000, 5_000_000), None);
+        assert_eq!(peer.pace(5_000_000, 5_000_000), None, "the anchor stayed");
     }
 
     #[test]

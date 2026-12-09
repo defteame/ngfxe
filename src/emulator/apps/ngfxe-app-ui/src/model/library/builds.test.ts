@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DEMO_SUPPORT } from "../../core/mock";
-import { acceptAny, besideOf, buildsOf, keptWords, revisionsText } from "./builds";
+import { acceptAny, besideOf, buildsOf, dieIdOf, keptWords, revisionsText } from "./builds";
 import { formsOf } from "./packageForms";
 import { NOT_TESTED, NOT_TRIALLED } from "./variants";
 import { where } from "./words";
@@ -12,6 +12,16 @@ import { where } from "./words";
 const MODEL = DEMO_SUPPORT.models[0];
 if (!MODEL) throw new Error("the demo's table has no model");
 const HERE = where(false);
+
+describe("the die a build writes", () => {
+  it("is the build's, its variant's, and -bare without a product file where the build takes one", () => {
+    expect(dieIdOf("ab12-0100", null, true)).toBe("ab12-0100");
+    expect(dieIdOf("ab12-0100", null, false)).toBe("ab12-0100-bare");
+    expect(dieIdOf("ab12-0100", "pack-e", false)).toBe("ab12-0100-pack-e-bare");
+    // a build whose row names no product file (the 6230's) is made from its installer under its own id
+    expect(dieIdOf("ab12-0100", null, false, false)).toBe("ab12-0100");
+  });
+});
 
 describe("a build's card's words", () => {
   it("find the model's builds, none for a model the table does not have or no table", () => {

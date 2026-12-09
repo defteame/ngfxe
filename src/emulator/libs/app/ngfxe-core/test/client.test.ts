@@ -16,7 +16,17 @@ import {
 } from "../src/index.ts";
 import { FRAME_MS } from "../src/live.ts";
 import { PCM_HEADER, pcmMessage } from "../src/pcm.ts";
-import type { Capability, ImageOffer, Event, Model, PhoneStatus } from "../src/generated/protocol.ts";
+import type {
+  Capability,
+  ImageOffer,
+  Event,
+  Model,
+  PersonalList,
+  PersonalState,
+  PhoneApp,
+  PhoneFile,
+  PhoneStatus,
+} from "../src/generated/protocol.ts";
 import { MOCK_FACE } from "../src/mock/index.ts";
 import { patternCamera } from "./synthetic.ts";
 
@@ -129,6 +139,10 @@ const STATUS: PhoneStatus = {
   mic_level: 0,
   internet: null,
   not_kept: "",
+  links: {
+    fbus: { state: { is: "off" }, web_requests: 0, tool_stopped: false },
+    ir: { state: { is: "off" }, web_requests: 0, tool_stopped: false },
+  },
   compass: "none",
 };
 
@@ -391,6 +405,66 @@ describe("the ready-made images", () => {
       transfer: { kind: "failed", why: "the image file's SHA-256 is 00; the manifest says 11 (nothing was installed)" },
     });
     await expect(bad).rejects.toThrow(/SHA-256/);
+  });
+
+  it("reads personal data: resolves once every list came, rejects as one fails, stops or the phone does", async () => {
+    const { fake, core } = await started();
+    const none = { contacts: null, messages: null, calendar: null, calls: null };
+    const row = (list: PersonalList, state: PersonalState, why?: string) => ({
+      list,
+      state,
+      done: 0,
+      total: 0,
+      ...(why === undefined ? {} : { why }),
+    });
+    expect(await core.readPersonal([])).toEqual({ found: none, lost: 0 });
+    const p = core.readPersonal(["contacts", "calls"]);
+    expect((await fake.next("read_personal")).command).toEqual({ type: "read_personal", lists: ["contacts", "calls"] });
+    fake.send({ type: "personal_found", list: "messages", found: { ...none, messages: [] }, lost: 9 });
+    fake.send({ type: "personal_found", list: "calls", found: { ...none, calls: [] }, lost: 1 });
+    fake.send({ type: "personal", rows: [row("calls", "ready"), row("contacts", "reading")] });
+    fake.send({ type: "personal_found", list: "contacts", found: { ...none, contacts: [] }, no_sim: "pin", lost: 2 });
+    expect(await p).toEqual({ found: { ...none, contacts: [], calls: [] }, no_sim: "pin", lost: 3 });
+
+    const failed = core.readPersonal(["messages"]);
+    fake.send({ type: "personal", rows: [row("messages", "failed", "The phone didn't answer.")] });
+    await expect(failed).rejects.toThrow("The phone didn't answer.");
+    const stopped = core.readPersonal(["messages"]);
+    core.stopPersonal();
+    await fake.next("stop_personal");
+    fake.send({ type: "personal", rows: [row("messages", "stopped")] });
+    await expect(stopped).rejects.toMatchObject({ name: "AbortError" });
+    const gone = core.readPersonal(["messages"]);
+    fake.send({ type: "state", state: "closed" });
+    await expect(gone).rejects.toThrow("The phone was stopped.");
+  });
+
+  it("deletes files by what the listing says of them, and puts files into a folder", async () => {
+    const { fake, core } = await started();
+    const held = { id: 7, folder: ["Gallery", "Images"], name: "a.jpg", crc: 9 };
+    const file = { group: "photos", folder: held.folder, crc: 9, id: "7-a", kind: "jpeg", kind_by: "magic", size: 1 };
+    const listed = { ...file, marks: [], held } as unknown as PhoneFile;
+    const other = { ...file, marks: [] } as unknown as PhoneFile;
+    expect(await core.deleteFiles([other])).toEqual({ files: 0 });
+    // a Java app is named by its folder, and goes with the files
+    const golf = { id: 11, folder: ["java", "games"], name: "Golf", app: { name: "Golf", files: [held] } };
+    const app = { id: "8-b", name: "Golf", files: ["8-b"], size: 1, marks: [], crc: 9, held: golf } satisfies PhoneApp;
+    const p = core.deleteFiles([listed, other, app]);
+    expect((await fake.next("delete_files")).command).toEqual({ type: "delete_files", files: [held, golf] });
+    fake.send({ type: "files_deleting", done: 0, of: 1 });
+    fake.send({ type: "files_deleted", files: 1 });
+    expect(await p).toEqual({ files: 1 });
+    const gone = core.deleteFiles([listed]);
+    core.stopDelete();
+    await fake.next("stop_delete");
+    fake.send({ type: "state", state: "closed" });
+    expect(await gone).toMatchObject({ files: 0, error: "The phone was stopped." });
+
+    const folder = { path: ["Gallery", "Images"], words: "Gallery › Images" };
+    core.install([{ name: "a.gif", bytes: new Uint8Array([1]) }], { folder: folder.path, held: folder });
+    expect((await fake.next("install")).command).toEqual({ type: "install", names: ["a.gif"], folder });
+    core.pick("content", { folder: folder.path, held: folder });
+    expect((await fake.next("pick")).command).toEqual({ type: "pick", what: "content", folder });
   });
 
   it("cancels a download: the command goes, and the fetch rejects as aborted", async () => {
@@ -706,6 +780,15 @@ describe("the client", () => {
     expect((await pic).size).toBe(3);
   });
 
+  it("tells the host's window the folder of the phone's a drop goes into, and that there is none", async () => {
+    const { fake, core } = await started();
+    const held = { path: ["Gallery", "Music"], words: "Gallery › Music" };
+    core.dropInto({ folder: ["Gallery", "Music"], held });
+    expect((await fake.next("drop_into")).command).toEqual({ type: "drop_into", folder: held });
+    core.dropInto(null);
+    expect((await fake.next("drop_into")).command).toEqual({ type: "drop_into" });
+  });
+
   it("holds the host's window's close and lets it go, and closes the window", async () => {
     const { fake, core } = await started();
     core.holdClose(true);
@@ -965,8 +1048,14 @@ describe("the client", () => {
     const { fake, core } = await started();
     const q = core.exportPhone("images/a.nor");
     const ex = await fake.next("export");
-    const image = core.exportImage("images/x.nor", "x.nor");
+    const image = core.exportImage("phone:x", "x.nor", "phones/x/snapshots/a.snap");
     const im = await fake.next("export_image");
+    expect(im.command).toEqual({
+      type: "export_image",
+      key: "phone:x",
+      name: "x.nor",
+      snapshot: "phones/x/snapshots/a.snap",
+    });
     // an image's export failing meanwhile (its own id), a skin's words, an export's own non-fatal words: not this one's
     fake.answer(im, { type: "failed", message: "Export flash image: images/x.nor is not in this browser's storage" });
     fake.send({ type: "notice", text: "Export skin: the package was not written", error: true });
@@ -1315,6 +1404,8 @@ describe("the client", () => {
       ["skinDuplicate", () => core.skinDuplicate("s", "t", "T")],
       ["skinRename", () => core.skinRename("s", "T")],
       ["catalog", () => core.catalog("https://images.example/")],
+      ["readPersonal", () => core.readPersonal(["contacts"])],
+      ["deleteFiles", () => core.deleteFiles([{ held: { folder: [], name: "a" } } as unknown as PhoneFile])],
       ["fetchImage", () => core.fetchImage("ab12-0100-r3-m2")],
     ];
     const ends = await Promise.all(asks.map(async ([name, ask]) => [name, await ending(ask())] as const));

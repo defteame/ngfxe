@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A die's map and checks (`ngfxe.fw.die-map/1`): the regions a flat DCT-4 image holds (the MCU span, the per-unit
-//! hole, the PPM or UCP window at the header's `+0x8C`, the PMM's pages by category, and what lies between them), as a
+//! hole, the PPM or UCP window at the header's `+0x8C`, the PMM's pages by category, a sector store, and what lies between
+//! them), as a
 //! die splitter reports them without a layout manifest; the die checks as they apply to a finished die; and the
-//! window's, the PMM's and the FileManager's summaries. A die's provenance is unknown, so record payloads and
-//! FileManager names are unit data here and only counts and lengths are carried.
+//! window's, the PMM's and the FileManager's summaries: counts and lengths, the records and files themselves being
+//! [`crate::phone`]'s.
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -29,6 +30,8 @@ pub enum RegionKind {
     Ucp,
     /// The PMM's pages of one category.
     Pmm,
+    /// A sector store: a FAT volume's sectors in flash blocks (the 3220's Gallery).
+    Sectors,
     /// Erased bytes (all `0xFF`) outside every other region.
     Erased,
     /// Programmed bytes outside every other region.
@@ -45,6 +48,7 @@ impl RegionKind {
             RegionKind::Ppm => "PPM window",
             RegionKind::Ucp => "UCP window",
             RegionKind::Pmm => "PMM",
+            RegionKind::Sectors => "sector store",
             RegionKind::Erased => "erased",
             RegionKind::Data => "data",
         }
@@ -113,7 +117,7 @@ pub struct PmmSummary {
     pub slots: u32,
     /// Pages holding records.
     pub used_pages: u32,
-    /// Records (live and superseded).
+    /// Its live records.
     pub records: u32,
     /// Payload bytes of those records.
     pub payload_bytes: u64,

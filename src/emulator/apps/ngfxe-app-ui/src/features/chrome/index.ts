@@ -3,6 +3,7 @@
 // bar.
 
 export { BarCrumb } from "./BarCrumb";
+export { chunk, onChunkFailed } from "./chunk";
 export { Brand } from "./Brand";
 export { HomeBar } from "./HomeBar";
 export { HomeWay } from "./HomeWay";

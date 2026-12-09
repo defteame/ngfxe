@@ -8,15 +8,16 @@
 import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { inflateRawSync } from "node:zlib";
 
 import { openPage, until } from "../../../../../tools/browser/cdp.mjs";
-import { phoneMenu, powerOn, state, stop, zipNames } from "./drive.mjs";
+import { exportCard, powerOn, state, stop, zipNames } from "./drive.mjs";
+import { zipEntries } from "./zip-entries.mjs";
 
 /** A phone folder's kept state, read from the origin's storage directly (`navigator.storage`, no handle asked; files a
  *  worker holds open are read as they stand): the die's size and SHA-256, the journal's files and the sequence numbers
  *  of their whole records, the newest one, and the SHA-256 of the state they commit (the die with the newest whole
- *  record laid over it, in `ngfxe_app_shell::journal`'s format). */
+ *  record laid over it, in `ngfxe_app_shell::journal`'s format), with that of the SIM card and of the clock kept with it:
+ *  the newest record's where it has them, else the folder's own files'. */
 export function committedIn(p, folder) {
   return p.eval(`(async () => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe");
@@ -40,7 +41,7 @@ export function committedIn(p, folder) {
     for (const name of ["die.j0", "die.j1"]) {
       const b = await file(folder + "/" + name);
       files[name] = b === null ? null : b.length;
-      if (b === null || die === null || b.length < 60 || String.fromCharCode(...b.subarray(0, 4)) !== "NGJ1") continue;
+      if (b === null || die === null || b.length < 96 || String.fromCharCode(...b.subarray(0, 4)) !== "NGJ2") continue;
       const body = b.length - 32;
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", b.subarray(0, body)));
       if (!digest.every((x, i) => x === b[body + i])) continue;
@@ -50,15 +51,25 @@ export function committedIn(p, folder) {
       const block = v.getUint32(20, true);
       const count = v.getUint32(24, true);
       if (len !== die.length || block === 0) continue;
-      let at = 28 + 4 * count;
+      // a record for one die alone names its digest
+      const only = [...b.subarray(32, 64)].map((x) => x.toString(16).padStart(2, "0")).join("");
+      if (!/^0+$/.test(only) && only !== (await hex(die))) continue;
+      let at = 64 + 4 * count;
       const blocks = [];
       for (let k = 0; k < count; k++) {
-        const start = v.getUint32(28 + 4 * k, true) * block;
+        const start = v.getUint32(64 + 4 * k, true) * block;
         const n = Math.min(start + block, len) - start;
         blocks.push([start, at, n]);
         at += n;
       }
-      if (at === body) records.push({ seq, b, blocks });
+      const kept = {};
+      for (let k = 0; k < v.getUint32(28, true); k++) {
+        const from = at + 8 + v.getUint32(at, true);
+        const to = from + v.getUint32(at + 4, true);
+        kept[new TextDecoder().decode(b.subarray(at + 8, from))] = b.subarray(from, to);
+        at = to;
+      }
+      if (at === body) records.push({ seq, b, blocks, kept });
     }
     records.sort((x, y) => y.seq - x.seq);
     const newest = records[0] ?? null;
@@ -67,7 +78,13 @@ export function committedIn(p, folder) {
       committed = die.slice();
       for (const [start, at, n] of newest.blocks) committed.set(newest.b.subarray(at, at + n), start);
     }
+    const beside = {};
+    for (const name of ["media/upp.sim", "rtc.txt"]) {
+      const f = newest?.kept[name] ?? (await file(folder + "/" + name));
+      beside[name] = f === null ? null : await hex(f);
+    }
     return {
+      beside,
       die: die === null ? null : { size: die.length, sha256: await hex(die) },
       files,
       records: records.map((r) => r.seq),
@@ -77,33 +94,8 @@ export function committedIn(p, folder) {
   })()`);
 }
 
-/** A zip's entry whose name ends with `suffix`, its bytes (stored or deflated). */
-export function zipEntry(zip, suffix) {
-  let eocd = -1;
-  for (let i = zip.length - 22; i >= Math.max(0, zip.length - 65557); i--) {
-    if (zip.readUInt32LE(i) === 0x06054b50) {
-      eocd = i;
-      break;
-    }
-  }
-  if (eocd < 0) return null;
-  const count = zip.readUInt16LE(eocd + 10);
-  let at = zip.readUInt32LE(eocd + 16);
-  for (let k = 0; k < count && zip.readUInt32LE(at) === 0x02014b50; k++) {
-    const method = zip.readUInt16LE(at + 10);
-    const size = zip.readUInt32LE(at + 20);
-    const [n, x, c] = [zip.readUInt16LE(at + 28), zip.readUInt16LE(at + 30), zip.readUInt16LE(at + 32)];
-    const local = zip.readUInt32LE(at + 42);
-    const name = zip.toString("utf8", at + 46, at + 46 + n);
-    if (name.endsWith(suffix)) {
-      const from = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
-      const data = zip.subarray(from, from + size);
-      return method === 8 ? inflateRawSync(data) : Buffer.from(data);
-    }
-    at += 46 + n + x + c;
-  }
-  return null;
-}
+/** The bytes of a zip's entry whose name ends with `suffix`; null where there is none. */
+export const zipEntry = (zip, suffix) => zipEntries(zip).find((e) => e.name.endsWith(suffix))?.data ?? null;
 
 const sha256 = (b) => createHash("sha256").update(b).digest("hex");
 
@@ -166,7 +158,7 @@ export async function keptCut(h) {
     const pages = targetInfos.filter((t) => t.type === "page" && t.url.startsWith(new URL(h.at).origin)).length;
     // *Export phone instance* from Home: the zip's die is the committed state, with no journal
     const card = home.phones.find((x) => x.key === made.key);
-    await phoneMenu(p, card.name, "Export phone instance");
+    await exportCard(p, card.name);
     const zip = readFileSync(await dl.wait(".zip"));
     mark("exported");
     const names = (zipNames(zip) ?? []).map((e) => e.name);
@@ -184,7 +176,13 @@ export async function keptCut(h) {
       // the reopened folder holds that state (its journal written into the die by the listing, or by the power-on):
       // never older, never a mix
       never_older: after.committed === before.committed,
+      // its card and its clock with it, of the same moment
+      card_and_clock: JSON.stringify(after.beside) === JSON.stringify(before.beside) && !!before.beside["rtc.txt"],
       export_holds_it: zipDie !== null && sha256(zipDie) === after.committed,
+      export_holds_those: Object.entries(after.beside).every(([f, sum]) => {
+        const there = zipEntry(zip, f);
+        return (there === null ? null : sha256(there)) === sum;
+      }),
       export_has_no_journal: names.length > 0 && !names.some((n) => /die\.j[01]$/.test(n)),
       one_page: pages === 1,
       powered_on: again.phone.state === "running",

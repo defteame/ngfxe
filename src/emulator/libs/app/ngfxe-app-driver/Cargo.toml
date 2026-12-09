@@ -16,6 +16,11 @@ publish.workspace = true
 name = "ngfxe-web-core"
 path = "src/main.rs"
 
+# the family being brought up in the app: its die identified, kept and run (with the die, else a loud skip)
+[[test]]
+name = "bringup"
+required-features = ["tiku"]
+
 # No virtual PC feature: a phone's far ends lend the cable to the PC's own module (`ngfxe_hostlink::PcCable`), in the
 # browser and natively. `cargo xtask web` refuses `ngfxe-pc` in the machine module's graph.
 [features]
@@ -24,9 +29,14 @@ path = "src/main.rs"
 # `cargo xtask web` builds the module twice: without it, the machine module every visitor loads, and with it, the LLE
 # module (`ngfxe_web_core_lle`) loaded when the visitor picks the phone's own DSP code. Natively LLE mode is always on.
 dsp-lle = ["ngfxe-emu-session/dsp-lle", "ngfxe-emu-session/xlat-wasm", "ngfxe-emu-session/mcu-xlat-wasm"]
+# The `tiku` family, in bring-up, in no default bundle: its node crate through the session, its images identified by the
+# shell, its models offered marked as early (the desktop's table, the shell's intake) and a die's NAND read beside its
+# NOR and kept beside the phone's. `cargo xtask web` builds the TIKU machine module (`ngfxe_web_machine_tiku`) with it
+# and `dsp-lle`; `ngfxe-desktop`'s `tiku` turns it on. Selects crates and code, never what a UPP phone does.
+tiku = ["ngfxe-emu-session/tiku", "ngfxe-app-shell/tiku", "ngfxe-emu-factory?/tiku"]
 # The native layer (`docs/architecture/apps.md#the-desktop-app`): the same core on the desktop thread, paced by its
 # `Pacer`, over the shell's folders, with cpal's sound and microphone. The desktop app turns it on; with it come
-# cameras, built-in sounds decoded from files, content installs, drops routed by content, the internet through this
+# cameras, built-in sounds decoded from files, content installs, a phone's own files, drops routed by content, the internet through this
 # computer, the factory, and a person's TIFF skin shown as a PNG.
 native = [
   "ngfxe-app-shell/native",
@@ -37,6 +47,7 @@ native = [
   "dep:cpal",
   "dep:rtrb",
   "dep:ngfxe-content",
+  "dep:ngfxe-app-files",
   "dep:ngfxe-host-fetch",
   "dep:ngfxe-emu-factory",
   "dep:ngfxe-app-factory",
@@ -69,6 +80,8 @@ ngfxe-host-fetch = { workspace = true, optional = true }
 serde_json = { workspace = true }
 # `native`: what a dropped file is
 ngfxe-content = { workspace = true, optional = true }
+# `native`: a phone's own files, read in a helper process
+ngfxe-app-files = { workspace = true, optional = true, features = ["native"] }
 # `native`: the factory's table and builds, and its answers in the protocol's types
 ngfxe-emu-factory = { workspace = true, optional = true }
 ngfxe-app-factory = { workspace = true, optional = true }

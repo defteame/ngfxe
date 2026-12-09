@@ -35,7 +35,7 @@ import {
   UploadIcon,
   XIcon,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   AlertDialog,
@@ -82,6 +82,7 @@ import {
   type PackageForm,
 } from "../../model/library/packageForms";
 import { acceptAny, besideOf, buildsOf, dieIdOf, keptWords, revisionsText } from "../../model/library/builds";
+import { running as runningWords } from "../../model/library/buildProgress";
 
 const NONE_FORMS: FormSupport[] = [];
 
@@ -133,29 +134,59 @@ function useLooseTaken(): boolean {
   return forms.some((f) => f.id === "folder-or-flash-files" && f.taken);
 }
 
+/** The time now, again each second: a running build's clock. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(t);
+    };
+  }, []);
+  return now;
+}
+
+/** A running build: its stage, how far it is, how long it has run and what is left, its bar moving with it. The stage
+ *  is announced as it changes; the bar carries the percent; the clock is shown, never announced. */
+function Running({ stage, done, of, since }: { stage: string; done: number; of: number; since: number | null }) {
+  const now = useNow();
+  const r = runningWords(stage, done, of, since === null ? null : now - since);
+  return (
+    <div className="flex flex-col gap-1.5" data-percent={r.percent}>
+      <Progress value={r.percent} aria-label="The build" aria-valuetext={`${r.stage}, ${r.percent}%`} />
+      <span className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-note text-muted-foreground tabular-nums">
+        <span className="text-foreground" role="status">
+          {r.stage}
+        </span>
+        <span aria-hidden="true">
+          {r.percent}%{r.time !== "" ? ` · ${r.time}` : ""}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 function Progressing({
   p,
   from,
   variant,
   trial,
+  since,
 }: {
   p: BuildProgress;
   from: "product_file" | "installer" | undefined;
   /** The variant built where not the reference one: its name. */
   variant?: string;
   trial?: Trial;
+  /** When the build began here (ms since 1970), if known. */
+  since: number | null;
 }) {
   const w = useWhere();
   switch (p.kind) {
     case "running":
-      return (
-        <div className="flex flex-col gap-1.5" role="status">
-          <Progress value={p.of > 0 ? (100 * p.done) / p.of : 0} aria-label="The build" aria-valuetext={p.stage} />
-          <span className="text-note text-muted-foreground tabular-nums">
-            {p.stage} ({p.done + 1} of {p.of})
-          </span>
-        </div>
-      );
+      return <Running stage={p.stage} done={p.done} of={p.of} since={since} />;
     case "done": {
       const [what, memory] = keptWords(w, p.reference, from, variant, trial);
       return (
@@ -197,6 +228,7 @@ function BuildCard({
   // a version no build registers counts its model's product file
   const offered = useMemo(() => offeredFor(b, given, related), [b, given, related]);
   const progress = useApp((s) => s.builds[b.build]);
+  const since = useApp((s) => s.buildsSince[b.build] ?? null);
   const from = useApp((s) => s.builtFrom[b.build]);
   const built = useApp((s) => s.builtVariant[b.build]);
   const listed = useApp((s) => s.variants[b.build]);
@@ -212,7 +244,8 @@ function BuildCard({
   // the image this build writes, where already kept (built, pre-built or a die cache's; never an imported file, which
   // lives apart): Build asks before replacing it
   const pm = files.some((x) => x.file.role === "product_file" && x.state === "added");
-  const die = dieIdOf(b.build, chosen !== undefined && !chosen.reference ? (chosen.slug ?? null) : null, pm);
+  const takesPm = b.files.some((x) => x.role === "product_file");
+  const die = dieIdOf(b.build, chosen !== undefined && !chosen.reference ? (chosen.slug ?? null) : null, pm, takesPm);
   const kept = useApp((s) => s.library?.images.find((i) => i.build === die && i.source !== "file") ?? null);
   const [asking, setAsking] = useState(false);
   const variant = chosen !== undefined && !chosen.reference ? variantName(chosen) : undefined;
@@ -329,6 +362,7 @@ function BuildCard({
       {progress ? (
         <Progressing
           p={progress}
+          since={since}
           from={from}
           {...(built !== undefined ? { variant: built } : {})}
           {...(b.trial !== undefined ? { trial: b.trial } : {})}

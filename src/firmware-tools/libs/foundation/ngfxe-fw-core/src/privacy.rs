@@ -40,7 +40,7 @@ impl fmt::Display for Privacy {
 }
 
 /// Which classified values an operation may reveal. A secret is never revealable; unit data only by an explicit grant
-/// for the whole operation (a surface that reveals one node grants it for that node's request).
+/// for the whole operation.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PrivacyPolicy {
     reveal_unit_data: RevealUnitData,

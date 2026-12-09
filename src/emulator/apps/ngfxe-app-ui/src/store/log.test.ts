@@ -104,9 +104,7 @@ describe("the log's book in the store", () => {
     const { store, print } = await held();
     for (let i = 0; i < 20_010; i++) print([`line ${i}`]);
     const text = store.getState().logText().split("\n");
-    expect(text[0]).toMatch(
-      /^\(11 earlier lines dropped; the full log is session\.log in the exported phone folder\)$/,
-    );
+    expect(text[0]).toMatch(/^\(11 earlier lines dropped; the full log is session\.log in the phone's folder\)$/);
     expect(text[1]).toBe("line 10");
     expect(text.at(-2)).toBe("line 20009");
   });

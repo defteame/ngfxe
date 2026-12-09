@@ -5,8 +5,9 @@
 
 use ngfxe_app_model::content::cable::{Exchanged, PcIdent, Seen};
 use ngfxe_emu_proto::common::LinkId;
+use ngfxe_emu_session::surface::SimHolder;
 use ngfxe_hostlink::frontend::guest_of;
-use ngfxe_hostlink::{Endpoint, PcCable};
+use ngfxe_hostlink::{Opens, PcCable};
 
 use super::Phone;
 use super::host::Host;
@@ -25,6 +26,8 @@ pub struct PcIn {
     pub steps: u64,
     /// FBUS's news since the last exchange, then IrDA's.
     pub links: [Seen; 2],
+    /// There is a SIM card in the phone.
+    pub card: bool,
 }
 
 /// What the PC module answers an exchange: its bytes for the phone, the links whose cable it wants, its step lines, and
@@ -37,12 +40,7 @@ pub struct PcOut {
     pub busy: bool,
 }
 
-impl<E: Endpoint> Phone<E> {
-    /// Whether the PC's own module has a cable: the slices are then a link pump's, unpaced.
-    pub(super) fn pc_active(&self) -> bool {
-        self.links.pc_active()
-    }
-
+impl<E: Opens> Phone<E> {
     /// The running phone as the browser's PC module needs it: its image's identity and the links its board has.
     #[must_use]
     pub fn pc_ident(&self) -> PcIdent {
@@ -76,6 +74,7 @@ impl<E: Endpoint> Phone<E> {
             guest_ns,
             steps: self.s.steps(),
             links: [Seen::default(), Seen::default()],
+            card: self.s.panel().sim == Some(SimHolder::In),
         };
         for (l, id) in x.links.iter_mut().zip(IDS) {
             l.held = self.links.link_ref(id).is_some_and(|link| link.endpoint().pc_holds());

@@ -257,6 +257,8 @@ impl Push {
                     | Answer::Free { result, .. }
                     | Answer::Details { result, .. }
                     | Answer::Listed { result, .. }
+                    | Answer::Read { result, .. }
+                    | Answer::Removed { result }
                     | Answer::Opened { result, .. }
                     | Answer::Path { result, .. } => *result,
                     Answer::Other(m) => *m,

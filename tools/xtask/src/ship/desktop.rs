@@ -26,8 +26,9 @@
 //!   loader linked in, its `README.txt`, the licence, the notice, the third-party notices of what it carries
 //!   (`crate::ship::notices` for the Rust half, then its page's npm packages), and the marker `portable.txt`
 //!   (`ngfxe_host::portable`: a portable copy keeps its data in `data\` beside it). The emulator's also carries the
-//!   built-in sounds in `sounds/` (checked against their manifest, `crate::checks::sounds::shipped`; read by
-//!   `ngfxe_host::sounds`) and `SOUNDS-CREDITS.txt`, so whoever passes a build on passes the credits with the sounds;
+//!   command line, `ngfxe.exe` (PC tools need it: `ngfxe bridge` for a phone in the browser, `ngfxe fbus`, `ngfxe
+//!   irda`), and the built-in sounds in `sounds/` (checked against their manifest, `crate::checks::sounds::shipped`;
+//!   read by `ngfxe_host::sounds`) and `SOUNDS-CREDITS.txt`, so whoever passes a build on passes the credits with the sounds;
 //! - **the Windows installers** ([`Program::setup`]), only where [`INSTALLERS`] or `--installers` says: Tauri's bundler
 //!   (`cargo tauri bundle`, the `tauri-cli` of the `tauri` crate's version: `NGFXE_TAURI_CLI`, the target's tools,
 //!   `PATH`, or installed on demand) makes an NSIS installer of each program: per user (`installMode: currentUser`),
@@ -71,6 +72,8 @@ pub(crate) struct Program {
     folder: &'static str,
     /// Whether it carries the built-in sounds beside it.
     sounds: bool,
+    /// The command line beside it: its package and its program's name.
+    cli: Option<(&'static str, &'static str)>,
 }
 
 impl Program {
@@ -100,6 +103,8 @@ pub(crate) const APP: Program = Program {
     web: "src/emulator/apps/ngfxe-app-ui",
     folder: "ngfxe",
     sounds: true,
+    // `ngfxe bridge`, `ngfxe fbus` and `ngfxe irda`, which a person with PC tools needs beside the app or the site
+    cli: Some(("ngfxe-cli", "ngfxe")),
 };
 
 /// The firmware studio's desktop program.
@@ -112,6 +117,7 @@ pub(crate) const STUDIO: Program = Program {
     web: "src/firmware-tools/apps/ngfxe-fw-studio-ui",
     folder: "ngfxe-fw-studio",
     sounds: false,
+    cli: None,
 };
 
 /// The NSIS installer's own configuration over `tauri.conf.json`'s (which keeps `bundle.active` false: a plain
@@ -215,15 +221,28 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         check_embedded(root, *p, &exe, &site)?;
         built.push((*p, exe));
     }
+    // the command line each package carries beside its program
+    let mut clis = Vec::new();
+    if bundle {
+        for (package, bin) in programs.iter().filter_map(|p| p.cli) {
+            let exe = build_cli(root, package, bin, stamp.as_deref())?;
+            println!("desktop: {} (the command line)", exe.display());
+            clis.push((package, exe));
+        }
+    }
     if release || bundle {
         // the programs before any package packs them, then the packages (`crate::checks::host_paths`)
-        let exes: Vec<PathBuf> = built.iter().map(|(_, e)| e.clone()).collect();
+        let exes: Vec<PathBuf> = built
+            .iter()
+            .map(|(_, e)| e.clone())
+            .chain(clis.iter().map(|(_, e)| e.clone()))
+            .collect();
         if !crate::checks::host_paths::check("desktop", root, &exes)? {
             bail!("desktop: a program keeps the build machine's paths (above): it is not for others");
         }
     }
     if bundle {
-        package(root, &built, version.as_deref(), installers)?;
+        package(root, &built, &clis, version.as_deref(), installers)?;
         let out = crate::util::workspace::target_dir(root)?.join(PACKAGES);
         if !crate::checks::host_paths::check("desktop", root, &[out])? {
             bail!("desktop: a package keeps the build machine's paths (above): it is not for others");
@@ -292,6 +311,26 @@ fn build_program(
     Ok(crate::util::workspace::target_dir(root)?
         .join(if profile == "dev" { "debug" } else { profile })
         .join(program.exe()))
+}
+
+/// The command line `bin` of `package`, built as the programs of a package are, the release's version `stamp` stamped in:
+/// its path.
+fn build_cli(root: &Path, package: &str, bin: &str, stamp: Option<&str>) -> Result<PathBuf> {
+    let mut c = crate::util::process::cargo();
+    c.current_dir(root)
+        .args(["build", "--locked", "-p", package, "--bin", bin, "--profile", "desktop"]);
+    crate::checks::host_paths::remap(&mut c, root, false);
+    match stamp {
+        Some(v) => c.env("NGFXE_RELEASE", v),
+        None => c.env_remove("NGFXE_RELEASE"),
+    };
+    let st = c.status().context("cannot run cargo")?;
+    if !st.success() {
+        bail!("desktop: {package} did not build");
+    }
+    Ok(crate::util::workspace::target_dir(root)?
+        .join("desktop")
+        .join(crate::util::tools::exe(bin)))
 }
 
 /// What `program`'s build script embeds of its page's build `site`, by the script's own rule: each file's path below
@@ -521,12 +560,13 @@ fn installer(root: &Path, cli: &Path, program: Program, exe: &Path, version: &st
     Ok(setup)
 }
 
-/// What a program's portable zip holds, each file's path in the zip and its bytes: the program `exe`
-/// in its folder, the marker, its README, the licence, the notice, its third-party notices `notices`, and the
-/// emulator's built-in `sounds` (the set's files, by their paths below the set's folder) with their credits.
+/// What a program's portable zip holds, each file's path in the zip and its bytes: the programs `exes` in its folder (its
+/// own, then the command line where it carries one), the marker, its README, the licence, the notice, its third-party
+/// notices `notices`, and the emulator's built-in `sounds` (the set's files, by their paths below the set's folder) with
+/// their credits.
 fn portable_entries(
     program: Program,
-    exe: Vec<u8>,
+    exes: Vec<(String, Vec<u8>)>,
     version: &str,
     licence: &[u8],
     notice: &[u8],
@@ -539,8 +579,8 @@ fn portable_entries(
     } else {
         studio_readme(version)
     };
-    let mut v = vec![
-        (at(&program.exe()), exe),
+    let mut v: Vec<_> = exes.into_iter().map(|(name, bytes)| (at(&name), bytes)).collect();
+    v.extend([
         (
             at(ngfxe_host::portable::MARKER),
             ngfxe_host::portable::marker_text(program.folder).into_bytes(),
@@ -549,7 +589,7 @@ fn portable_entries(
         (at("LICENSE.txt"), licence.to_vec()),
         (at("NOTICE.txt"), notice.to_vec()),
         (at("THIRD-PARTY-NOTICES.txt"), notices.as_bytes().to_vec()),
-    ];
+    ]);
     if program.sounds {
         let credits = sounds
             .iter()
@@ -564,7 +604,13 @@ fn portable_entries(
 
 /// The release's downloads, from the programs `built` in `profile.desktop` with their pages embedded, at
 /// `version` (none: the workspace's); the installers too with `installers`.
-fn package(root: &Path, built: &[(Program, PathBuf)], version: Option<&str>, installers: bool) -> Result<()> {
+fn package(
+    root: &Path,
+    built: &[(Program, PathBuf)],
+    clis: &[(&'static str, PathBuf)],
+    version: Option<&str>,
+    installers: bool,
+) -> Result<()> {
     let target = crate::util::workspace::target_dir(root)?;
     let version = match version {
         Some(v) => v.to_owned(),
@@ -588,8 +634,16 @@ fn package(root: &Path, built: &[(Program, PathBuf)], version: Option<&str>, ins
     let size = |p: &Path| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
     for (p, exe) in built {
         let notices = third_party_notices(root, *p)?;
-        let bytes = std::fs::read(exe).with_context(|| format!("cannot read {}", exe.display()))?;
-        let entries = portable_entries(*p, bytes, &version, &licence, &notice, &notices, &sounds);
+        let read = |f: &Path| std::fs::read(f).with_context(|| format!("cannot read {}", f.display()));
+        let mut exes = vec![(p.exe(), read(exe)?)];
+        if let Some((package, bin)) = p.cli {
+            let (_, f) = clis
+                .iter()
+                .find(|(c, _)| *c == package)
+                .with_context(|| format!("desktop: {}'s command line was not built", p.package))?;
+            exes.push((crate::util::tools::exe(bin), read(f)?));
+        }
+        let entries = portable_entries(*p, exes, &version, &licence, &notice, &notices, &sounds);
         let list: Vec<(&str, &[u8])> = entries.iter().map(|(n, b)| (n.as_str(), b.as_slice())).collect();
         // deflated when smaller, UTF-8 names, stamped 1980-01-01: the same files always zip to the same bytes
         let deflated = ngfxe_zip::Options {
@@ -751,6 +805,19 @@ fn app_readme(version: &str) -> String {
          check in the Settings menu turns this off). Update downloads and verifies a newer version and installs it\r\n\
          at the next restart; data\\ and portable.txt are kept.\r\n\
          \r\n\
+         PC tools\r\n\
+         --------\r\n\
+         ngfxe.exe is the command line: ngfxe --help lists its commands. Programs such as gnokii and Gammu talk to a\r\n\
+         phone over the port you turn on in its configuration, under PC tools.\r\n\
+         \r\n\
+         To use PC tools with a phone at app.ngfxe.com, open a terminal in this folder (right-click in it and choose\r\n\
+         Open in Terminal), run\r\n\
+         \r\n\
+         \x20   .\\ngfxe bridge\r\n\
+         \r\n\
+         and leave the window open. The browser asks whether the site may reach other apps on this device: choose\r\n\
+         Allow. The guide: https://github.com/defteame/ngfxe/blob/main/docs/guide/running-ngfxe.md#pc-tools\r\n\
+         \r\n\
          The registries\r\n\
          --------------\r\n\
          ngfxe's registry offers pre-built flash images. It is off, and never contacted, until you turn it on: with\r\n\
@@ -881,15 +948,16 @@ fn npm_walk(lock: &Value, workspace: &str) -> (Vec<String>, Vec<String>) {
 /// page is built from, each file with its notice — one without fails the build (the pages' own notices are made alike:
 /// `@ngfxe/ui-kit`'s `build/notices.ts`).
 fn third_party_notices(root: &Path, program: Program) -> Result<String> {
-    let rust = crate::ship::notices::render(
-        root,
-        &program.exe(),
-        &[crate::ship::notices::LinkTarget::new(
-            program.package,
-            "x86_64-pc-windows-msvc",
-            &[],
-        )],
-    )?;
+    let carried: Vec<_> = [Some(program.package), program.cli.map(|(package, _)| package)]
+        .into_iter()
+        .flatten()
+        .map(|p| crate::ship::notices::LinkTarget::new(p, "x86_64-pc-windows-msvc", &[]))
+        .collect();
+    let heading = match program.cli {
+        Some((_, bin)) => format!("{} and {}", program.exe(), crate::util::tools::exe(bin)),
+        None => program.exe(),
+    };
+    let rust = crate::ship::notices::render(root, &heading, &carried)?;
     let lock: Value = serde_json::from_str(
         &std::fs::read_to_string(root.join(crate::ship::npm::LOCK)).context("cannot read the npm lock")?,
     )
@@ -990,17 +1058,20 @@ mod tests {
             ("sounds.json".to_owned(), b"{}".to_vec()),
             ("radio/a.opus".to_owned(), b"a".to_vec()),
         ];
+        let exe = crate::util::tools::exe;
         let names = |p: Program| -> Vec<String> {
-            portable_entries(p, b"MZ".to_vec(), "1.2.3", b"L", b"N", "T", &sounds)
+            let exes = [Some(p.exe()), p.cli.map(|(_, bin)| exe(bin))];
+            let exes = exes.into_iter().flatten().map(|n| (n, b"MZ".to_vec())).collect();
+            portable_entries(p, exes, "1.2.3", b"L", b"N", "T", &sounds)
                 .into_iter()
                 .map(|(n, _)| n)
                 .collect()
         };
-        let exe = crate::util::tools::exe;
         assert_eq!(
             names(APP),
             [
                 format!("ngfxe/{}", exe("ngfxe-desktop")),
+                format!("ngfxe/{}", exe("ngfxe")),
                 "ngfxe/portable.txt".to_owned(),
                 "ngfxe/README.txt".to_owned(),
                 "ngfxe/LICENSE.txt".to_owned(),
@@ -1039,6 +1110,7 @@ mod tests {
         assert_eq!(STUDIO.portable_zip(), "ngfxe-fw-studio-windows-x64-portable.zip");
         assert_eq!(APP.setup(), "ngfxe-windows-x64-setup.exe");
         assert_eq!(STUDIO.setup(), "ngfxe-fw-studio-windows-x64-setup.exe");
+        assert!(app_readme("1.2.3").contains("\n    .\\ngfxe bridge\r\n"));
         assert!(app_readme("1.2.3").contains("ngfxe 1.2.3") && app_readme("1.2.3").contains("data\\"));
         assert!(studio_readme("1.2.3").contains("firmware studio") && !studio_readme("1.2.3").contains("sounds\\"));
     }

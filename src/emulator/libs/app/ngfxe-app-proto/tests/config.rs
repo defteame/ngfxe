@@ -62,6 +62,14 @@ fn command_of(a: Applies) -> Option<(Command, &'static str)> {
             }),
             r#"{"type":"phone","cmd":"sensor","name":"heading","value":900}"#,
         ),
+        Applies::Links => (
+            Command::Phone(PhoneCommand::Links {
+                fbus: "6000".into(),
+                ir: String::new(),
+                log: false,
+            }),
+            r#"{"type":"phone","cmd":"links","fbus":"6000","ir":"","log":false}"#,
+        ),
         Applies::Sounds => (
             Command::Phone(PhoneCommand::KeepSounds { count: 20 }),
             r#"{"type":"phone","cmd":"keep_sounds","count":20}"#,

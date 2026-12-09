@@ -109,9 +109,8 @@ fn inputs(o: &SessionOptions) -> SessionInputs {
         ..SessionInputs::default()
     };
     for (slot, at) in ngfxe_emu_session::open::media::media_beside(o, &i) {
-        let m = std::fs::read(&at)
-            .map_err(|_| ngfxe_emu_session::InputError::cannot_open(ngfxe_emu_proto::api::BlobKind::Image, &at));
-        i.media.push((slot, m));
+        i.media
+            .push((slot, ngfxe_hostlink::frontend::inputs::file_beside(&at, None)));
     }
     i
 }

@@ -7,14 +7,13 @@
 // while the core starts, and when it cannot.
 
 import { DownloadIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import { MODAL } from "@ngfxe/ui-kit/components/surface";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { inDesktop } from "../core/env";
 import { flagOn, pageEnv, pageFlags } from "../core/flags";
-import { probeGate, wordsOfProbe } from "../core/gate";
 import { ShellProvider } from "../shared/layout/ShellProvider";
 import { installKeys } from "./keyListeners";
 import { KeymapEditor } from "../features/keymap/KeymapEditor";
@@ -23,7 +22,8 @@ import { Home } from "../features/home/Home";
 import { ModelPage } from "../features/home/ModelPage";
 import { Skins } from "../features/skins";
 import { loadSkinEditor } from "../features/skin-editor";
-import { HomeBar } from "../features/chrome";
+import { chunk, HomeBar, onChunkFailed } from "../features/chrome";
+import { loadExportDialog, loadFilesDialog, loadInstanceDialog } from "../features/files";
 import { PhoneScreen } from "../features/phone/PhoneScreen";
 import { TryIt } from "../features/try/TryIt";
 import { CommandPalette } from "./CommandPalette";
@@ -42,24 +42,6 @@ import { browserCounts, watchCounts } from "../store/counts";
 import { countsUrl } from "../model/counts/counts";
 import { StartFailure } from "./StartFailure";
 import { Starting } from "./Starting";
-
-/** Where the page says that a chunk of its own did not load (the app's banner, set while the app is shown). */
-let chunkFailed: ((words: string) => void) | null = null;
-
-/** A chunk of the page, loaded the first time it is shown. If it fails to load, the page says why (on a gated site
- *  after one probe, which tells a changed access code from the rest) and shows nothing in its place, never a blank
- *  page. */
-function chunk(load: () => Promise<() => ReactNode>) {
-  return lazy(async (): Promise<{ default: () => ReactNode }> => {
-    try {
-      return { default: await load() };
-    } catch {
-      const words = pageEnv()?.gate ? wordsOfProbe(await probeGate()) : null;
-      chunkFailed?.(words ?? "Part of the page did not load: reload it.");
-      return { default: () => null };
-    }
-  });
-}
 
 /** Credits and licences: its own chunk, loaded the first time it opens. */
 const CreditsDialog = chunk(() => import("../features/credits/CreditsDialog").then((m) => m.CreditsDialog));
@@ -94,6 +76,12 @@ const SkinEditor = chunk(loadSkinEditor);
 const DiagnosticsDialog = chunk(() =>
   import("../features/diagnostics/DiagnosticsDialog").then((m) => m.DiagnosticsDialog),
 );
+
+/** A stopped phone's files in a window, and *Export all content…*: the files browser's chunk, loaded the first time one
+ *  opens (or the running phone's section shows it). */
+const FilesDialog = chunk(loadFilesDialog);
+const ExportDialog = chunk(loadExportDialog);
+const InstanceDialog = chunk(loadInstanceDialog);
 
 /** The page in its appearance: the theme's provider over the store's mode and hue (the commands, the palette and the
  *  menus read and set them there), with density and theme kept per device. */
@@ -149,6 +137,9 @@ function AppBody() {
   const storageOpen = useOpenedOnce(useApp((s) => s.dialog === "storage"));
   const noticesOpen = useOpenedOnce(useApp((s) => s.dialog === "notices"));
   const diagnosticsOpen = useOpenedOnce(useApp((s) => s.dialog === "diagnostics"));
+  const filesOpen = useOpenedOnce(useApp((s) => s.filesOpen !== null));
+  const exportOpen = useOpenedOnce(useApp((s) => s.exportOpen !== null));
+  const instanceOpen = useOpenedOnce(useApp((s) => s.instanceOpen !== null));
   const privacyOpen = useOpenedOnce(useApp((s) => s.dialog === "privacy"));
   const [warm, setWarm] = useState(false);
   useEffect(() => {
@@ -161,11 +152,11 @@ function AppBody() {
   }, []);
 
   useEffect(() => {
-    chunkFailed = (words) => {
+    onChunkFailed((words) => {
       store.getState().setBanner(words);
-    };
+    });
     return () => {
-      chunkFailed = null;
+      onChunkFailed(null);
     };
   }, [store]);
   useEffect(() => {
@@ -279,6 +270,21 @@ function AppBody() {
       {privacyOpen || warm ? (
         <Suspense fallback={null}>
           <PrivacyNote />
+        </Suspense>
+      ) : null}
+      {filesOpen ? (
+        <Suspense fallback={null}>
+          <FilesDialog />
+        </Suspense>
+      ) : null}
+      {exportOpen ? (
+        <Suspense fallback={null}>
+          <ExportDialog />
+        </Suspense>
+      ) : null}
+      {instanceOpen ? (
+        <Suspense fallback={null}>
+          <InstanceDialog />
         </Suspense>
       ) : null}
       {sourceOpen ? <ImageSourceDialog /> : null}

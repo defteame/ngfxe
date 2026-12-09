@@ -13,6 +13,7 @@ exclude = [
   "src/product-catalog/apps/ngfxe-catalog-browser",
   "src/shared/libs/host/ngfxe-host-web",
   "src/shared/libs/ui/ngfxe-brand",
+  "src/shared/libs/ui/ngfxe-preview",
   "src/shared/libs/ui/ngfxe-theme-default",
   "src/shared/libs/ui/ngfxe-ui-kit",
   "src/shared/libs/ui/ngfxe-ui-tokens",
@@ -21,7 +22,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.3.1"                                # lockstep (`docs/decisions.md#versioning`)
+version = "0.4.0"                                # lockstep (`docs/decisions.md#versioning`)
 edition = "2024"
 rust-version = "1.96"                            # Cranelift 0.136's minimum (the DSP translator's native executor)
 license = "MPL-2.0"                              # `docs/decisions.md#licence`
@@ -36,6 +37,8 @@ ngfxe-bytes = { path = "src/shared/libs/base/ngfxe-bytes" }
 ngfxe-digest = { path = "src/shared/libs/base/ngfxe-digest" }
 ngfxe-catalog-facts = { path = "src/product-catalog/libs/facts/ngfxe-catalog-facts" }
 ngfxe-jpeg = { path = "src/shared/libs/base/ngfxe-jpeg" }
+ngfxe-media = { path = "src/shared/libs/base/ngfxe-media" }
+ngfxe-media-image = { path = "src/shared/libs/base/ngfxe-media-image" }
 ngfxe-signing = { path = "src/shared/libs/base/ngfxe-signing" }
 ngfxe-zip = { path = "src/shared/libs/base/ngfxe-zip" }
 ngfxe-pc = { path = "src/emulator/libs/wire/ngfxe-pc" }
@@ -46,6 +49,8 @@ ngfxe-fw-kb = { path = "src/firmware-tools/libs/foundation/ngfxe-fw-kb" }
 ngfxe-fw-crypt = { path = "src/firmware-tools/libs/foundation/ngfxe-fw-crypt" }
 ngfxe-fmt-installer = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-installer" }
 ngfxe-fmt-archive = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-archive" }
+ngfxe-fmt-cnt = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-cnt" }
+ngfxe-fmt-fat = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-fat" }
 ngfxe-fmt-dp = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-dp" }
 ngfxe-fmt-phoenix = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-phoenix" }
 ngfxe-fmt-ppm = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-ppm" }
@@ -57,6 +62,7 @@ ngfxe-fw-vfs = { path = "src/firmware-tools/libs/facade/ngfxe-fw-vfs" }
 ngfxe-fw-analyze = { path = "src/firmware-tools/libs/image/ngfxe-fw-analyze" }
 ngfxe-fw-census = { path = "src/firmware-tools/libs/image/ngfxe-fw-census" }
 ngfxe-fw-proto = { path = "src/firmware-tools/libs/facade/ngfxe-fw-proto" }
+ngfxe-fw-media = { path = "src/firmware-tools/libs/facade/ngfxe-fw-media" }
 ngfxe-fw-facade = { path = "src/firmware-tools/libs/facade/ngfxe-fw-facade" }
 ngfxe-emu-core = { path = "src/emulator/libs/core/ngfxe-emu-core" }
 ngfxe-emu-bus = { path = "src/emulator/libs/core/ngfxe-emu-bus" }
@@ -139,6 +145,7 @@ ngfxe-skin = { path = "src/emulator/libs/app/ngfxe-skin" }
 ngfxe-cli = { path = "src/emulator/apps/ngfxe-cli" }
 ngfxe-app-shell = { path = "src/emulator/libs/app/ngfxe-app-shell" }
 ngfxe-app-factory = { path = "src/emulator/libs/app/ngfxe-app-factory" }
+ngfxe-app-files = { path = "src/emulator/libs/app/ngfxe-app-files" }
 ngfxe-app-driver = { path = "src/emulator/libs/app/ngfxe-app-driver" }
 ngfxe-fw-cli = { path = "src/firmware-tools/apps/ngfxe-fw-cli" }
 ngfxe-testkit = { path = "tools/testkits/ngfxe-testkit" }
@@ -168,7 +175,7 @@ lzxd = "0.2.7"
 zip = { version = "9.0.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 sevenz-rust2 = { version = "0.23.0", default-features = false }
 serde = { version = "1.0.229", default-features = false, features = ["derive", "alloc"] }
-serde_json = "1.0.151"
+serde_json = "1.0.157"
 ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat", "no-serde-warnings"] }  # the web core's TypeScript types; generator only
 toml = "1.1"
 regex = "1.13.1"                                                                                            # regular expressions for the scenarios' `log` patterns and the checks
@@ -194,6 +201,7 @@ cpal = { version = "0.18.2", default-features = false }
 windows = { version = "0.62.2", default-features = false }                                               # the live camera's DirectShow and the desktop app's monitor DPI; already in the graph (cpal, Tauri)
 windows-core = { version = "0.62.2", default-features = false }                                          # the `interface` macro's paths (qedit.h's ISampleGrabber)
 windows-sys = { version = "0.61.2", default-features = false }                                           # kernel32 calls a crate declares for its own OS calls (thread placement, CPU clocks); already in the graph
+socket2 = "0.6.5"                                                                                        # an unbound socket, which std does not give: the PC tools' ports are asked for exclusively (ngfxe-hostlink); already in the graph (tokio)
 png = "0.18.1"
 zune-jpeg = { version = "0.5.15", default-features = false }                                             # phone photos (ngfxe-skin::picture)
 zune-core = { version = "0.5.3", default-features = false }

@@ -23,24 +23,9 @@ use core::fmt;
 
 use ngfxe_desc::content::JavaPlatform;
 
-use crate::manifest::{AttrError, Attributes, Grammar};
 use crate::zip::{JAR, Zip, ZipError};
-
-/// The manifest's path in a JAR.
-pub const MANIFEST: &str = "META-INF/MANIFEST.MF";
-
-/// One MIDlet of a suite: `MIDlet-<n>: name, icon, class`.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct MidletEntry {
-    /// `<n>`.
-    pub number: u32,
-    /// Its name on the phone's menu.
-    pub name: String,
-    /// Its icon's path in the JAR (may be empty).
-    pub icon: String,
-    /// Its class, dotted.
-    pub class: String,
-}
+use ngfxe_media::manifest::{AttrError, Attributes, Grammar};
+use ngfxe_media::midlet::{MANIFEST, MidletEntry, manifest_in, midlets};
 
 /// Why a suite was refused.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -141,15 +126,6 @@ fn class_path(class: &str) -> String {
     p
 }
 
-/// `MIDlet-<n>` → n.
-fn midlet_number(name: &str) -> Option<u32> {
-    let n = name.strip_prefix("MIDlet-")?;
-    if n.is_empty() || n.len() > 4 || !n.bytes().all(|b| b.is_ascii_digit()) || n.starts_with('0') {
-        return None;
-    }
-    n.parse().ok()
-}
-
 impl Suite {
     /// Checks `jar`, with `jad` when one is given.
     ///
@@ -158,10 +134,7 @@ impl Suite {
     /// A [`SuiteError`] with the first thing the phone would not take.
     pub fn check(jar: &[u8], jad: Option<&[u8]>) -> Result<Suite, SuiteError> {
         let zip = Zip::read(jar, JAR).map_err(SuiteError::Zip)?;
-        let entry = zip
-            .entry(MANIFEST)
-            .or_else(|| zip.entries().iter().find(|e| e.name.eq_ignore_ascii_case(MANIFEST)))
-            .ok_or(SuiteError::NoManifest)?;
+        let entry = manifest_in(zip.entries()).ok_or(SuiteError::NoManifest)?;
         let text = zip.read_entry(entry).map_err(SuiteError::Zip)?;
         let manifest = Attributes::parse(&text, Grammar::Manifest).map_err(SuiteError::Manifest)?;
         let descriptor = match jad {
@@ -194,26 +167,10 @@ impl Suite {
         }
         // either list: the JAD's first
         let either = |a: &str| descriptor.get(a).or_else(|| manifest.get(a));
-        let mut midlets = Vec::new();
-        for list in [&descriptor, &manifest] {
-            for (k, v) in list.iter() {
-                let Some(number) = midlet_number(k) else { continue };
-                if midlets.iter().any(|m: &MidletEntry| m.number == number) {
-                    continue;
-                }
-                let parts: Vec<&str> = v.split(',').map(str::trim).collect();
-                if parts.len() != 3 || parts[0].is_empty() || parts[2].is_empty() {
-                    return Err(SuiteError::BadMidlet(String::from(v)));
-                }
-                midlets.push(MidletEntry {
-                    number,
-                    name: String::from(parts[0]),
-                    icon: String::from(parts[1]),
-                    class: String::from(parts[2]),
-                });
-            }
-        }
-        midlets.sort_by_key(|m| m.number);
+        let midlets = midlets(&[&descriptor, &manifest])
+            .into_iter()
+            .map(|(n, v)| MidletEntry::parse(n, v).ok_or_else(|| SuiteError::BadMidlet(String::from(v))))
+            .collect::<Result<Vec<_>, _>>()?;
         if !midlets.iter().any(|m| m.number == 1) {
             return Err(SuiteError::Missing("MIDlet-1", "the suite (JAD or manifest)"));
         }

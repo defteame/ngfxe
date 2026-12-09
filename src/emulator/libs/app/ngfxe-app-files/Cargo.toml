@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-app-files"
+description = "A phone's own files for the apps: their kinds, when a running phone's file can be taken, saves and Export all content"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# A person's computer: files written to their disk, and the files helper (`src/native/`). The desktop app and the command
+# line turn it on.
+native = ["dep:ngfxe-host", "dep:ngfxe-media-image", "dep:serde", "dep:serde_json", "ngfxe-fw-media/serde"]
+
+# The same in the browser's files worker (`ngfxe-web-files`), the desktop's files helper (`ngfxe-app-driver`) and the
+# command line, so it builds on every target, wasm32 included.
+[dependencies]
+# the listing and a save's answers as the page reads them
+ngfxe-app-proto = { workspace = true }
+# what a file is, whether it is whole, safe names, an app's descriptor
+ngfxe-media = { workspace = true }
+# a save of several files, or an export, as one zip
+ngfxe-zip = { workspace = true }
+# a file's checksum, a path's
+ngfxe-digest = { workspace = true }
+# `native`: the person's own clock; the helper's messages
+ngfxe-host = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+# `native`: a picture the page has no decoder for, decoded in the helper
+ngfxe-media-image = { workspace = true, optional = true }
+# a phone's files out of its flash image
+ngfxe-fw-media = { workspace = true }
+
+[dev-dependencies]
+# the native layer's tests
+ngfxe-app-files = { workspace = true, features = ["native"] }
+# the date a file is given
+ngfxe-host = { workspace = true }
+# synthetic dies, scratch folders
+ngfxe-testkit = { workspace = true }

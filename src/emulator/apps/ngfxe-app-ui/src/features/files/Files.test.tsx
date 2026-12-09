@@ -1,0 +1,841 @@
+// SPDX-License-Identifier: MPL-2.0
+// Phone content on the demo core: beside a running phone and over Home, choosing, saving, previews, and *Export
+// all content…*.
+
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type * as Preview from "@ngfxe/preview";
+import { describe, expect, it, vi } from "vitest";
+
+import { App } from "../../app/App";
+import type { MockOptions } from "../../core/mock";
+import { runningPhone } from "../../test/app";
+import { renderIn, started, type Harness } from "../../test/harness";
+
+const region = () => screen.getByRole("region", { name: "Phone content" });
+
+/** How often a file's row was drawn. */
+const drawn = vi.hoisted(() => ({ rows: 0 }));
+vi.mock("@ngfxe/preview", async (original) => {
+  const all = await original<typeof Preview>();
+  const rowFacts: typeof all.rowFacts = (...a) => {
+    drawn.rows += 1;
+    return all.rowFacts(...a);
+  };
+  return { ...all, rowFacts };
+});
+
+/** The running phone's section open. */
+async function section(mock: MockOptions = {}): Promise<{ h: Harness; user: ReturnType<typeof userEvent.setup> }> {
+  const h = await runningPhone("phone:everyday", { mock: { tickMs: 20, ...mock } });
+  act(() => {
+    h.store.getState().setMenu(true, "files");
+  });
+  return { h, user: userEvent.setup() };
+}
+
+/** Home with a stopped phone's menu used. */
+async function fromHome(item: string, mock: MockOptions = {}) {
+  const h = await started({ tickMs: 20, ...mock });
+  renderIn(h, <App />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Actions for Everyday phone" }));
+  await user.click(await screen.findByRole("menuitem", { name: item }));
+  return { h, user };
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+const open = async (user: User, kind: RegExp) => {
+  await user.click(await screen.findByRole("button", { name: kind }));
+};
+const back = async (user: User) => {
+  await user.click(screen.getByRole("button", { name: /^Back to / }));
+};
+const SHOWN = "Show pre-built content";
+/** An item of the list's *Sort and filter*, chosen. */
+const view = async (user: User, item: string | RegExp) => {
+  await user.click(await screen.findByRole("button", { name: "Sort and filter" }));
+  await user.click(
+    await screen.findByRole(item === SHOWN || item === "Received" ? "menuitemcheckbox" : "menuitemradio", {
+      name: item,
+    }),
+  );
+};
+/** The files' names as they are listed. */
+const listed = () =>
+  within(screen.getByRole("list", { name: "Files" }))
+    .getAllByRole("listitem")
+    .map((x) => x.getAttribute("aria-label"));
+/** The running phone takes files, as the app's hosts do: what it is given to install. */
+const takes = (h: Harness) => {
+  const install = vi.fn<NonNullable<Harness["core"]["install"]>>();
+  h.core.install = install;
+  act(() => {
+    h.store.setState({ content: { ...h.store.getState().content, available: true } });
+  });
+  return install;
+};
+
+describe("Phone content beside a running phone", () => {
+  it("opens on the kinds the phone holds, when they were read under Refresh, and Export all content… at its head", async () => {
+    await section();
+    const kinds = within(await within(region()).findByRole("group", { name: "Kinds" }));
+    await waitFor(() => {
+      expect(kinds.getAllByRole("button").map((b) => b.textContent.replace(/\d.*$/, ""))).toEqual([
+        "Photos and videos",
+        "Pictures",
+        "Sounds",
+        "Apps and games",
+        "Themes",
+        "Contacts",
+        "Messages",
+        "Calendar",
+        "Calls",
+        "All files",
+      ]);
+    });
+    await waitFor(() => {
+      expect(within(region()).getByRole("button", { name: "Refresh" })).toHaveAttribute(
+        "aria-description",
+        expect.stringMatching(/^Last read \d\d:\d\d:\d\d$/),
+      );
+    });
+    expect(within(region()).queryByText(/kept|read/i)).toBeNull();
+    expect(within(region()).getByRole("button", { name: "Export all content…" })).toBeInTheDocument();
+  });
+
+  it("chooses files and saves them as one download, its bar saying how many and how much", async () => {
+    const { h, user } = await section();
+    await open(user, /^Photos and videos/);
+    await user.click(await screen.findByRole("checkbox", { name: "Choose Image001.jpg" }));
+    await user.click(screen.getByRole("checkbox", { name: "Choose Image002.jpg" }));
+    expect(screen.getByText("2 chosen ·")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save 2 files" }));
+    await waitFor(() => {
+      expect(h.deps.saved.map((d) => d.name)).toEqual([expect.stringMatching(/\.zip$/)]);
+    });
+    // ticked, and offered again
+    expect(await screen.findByRole("button", { name: "Save again: Image001.jpg" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear the choice" }));
+    expect(screen.queryByText(/chosen/)).toBeNull();
+  });
+
+  it("saves all that is shown: the kind, less what its filters and its search leave out", async () => {
+    const { h, user } = await section();
+    const saved = vi.spyOn(h.core, "saveFiles");
+    await open(user, /^Sounds/);
+    expect(await screen.findByText(/^8 files · /)).toBeInTheDocument();
+    await view(user, SHOWN);
+    expect(screen.getByText(/^1 file · /)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save all" }));
+    expect(saved).toHaveBeenCalledOnce();
+    expect(saved.mock.calls[0]?.[1]).toHaveLength(1);
+    await back(user);
+    await open(user, /^Photos and videos/);
+    await view(user, "Received");
+    expect(listed()).toHaveLength(3);
+    expect(screen.getByText(/^3 files · /)).toBeInTheDocument();
+    await view(user, "Received");
+    await user.type(screen.getByRole("searchbox", { name: "Find a file" }), "image01");
+    const found = listed();
+    expect(found.every((n) => n?.startsWith("Image01"))).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Save all" }));
+    expect(saved.mock.lastCall?.[1]).toHaveLength(found.length);
+  });
+
+  it("goes through the phone's own folders under All files", async () => {
+    const { user } = await section();
+    await open(user, /^All files/);
+    await user.click(await screen.findByRole("button", { name: /^Gallery/ }));
+    await user.click(await screen.findByRole("button", { name: /^Received files/ }));
+    expect(await screen.findByRole("heading", { name: "Received files" })).toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "Meeting notes.txt" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back to Gallery" }));
+    expect(await screen.findByRole("heading", { name: "Gallery" })).toBeInTheDocument();
+  });
+
+  it("is drawn as its files change, and not with every report of the phone", async () => {
+    const { h, user } = await section();
+    await open(user, /^Pictures/);
+    await screen.findByRole("list", { name: "Files" });
+    const time = () => h.store.getState().phone?.status.guest_ms ?? 0;
+    const [rows, at] = [drawn.rows, time()];
+    expect(rows).toBeGreaterThan(0);
+    // ten reports and more
+    await waitFor(() => {
+      expect(time()).toBeGreaterThan(at + 250);
+    });
+    expect(drawn.rows).toBe(rows);
+  });
+
+  it("is one stop for Tab: the arrows move, Space chooses, Ctrl+A chooses all", async () => {
+    const { user } = await section();
+    await open(user, /^Pictures/);
+    const list = await screen.findByRole("list", { name: "Files" });
+    const rows = [...list.querySelectorAll<HTMLElement>("[data-row]")];
+    expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    act(() => rows[0]?.focus());
+    await user.keyboard("{ArrowDown}");
+    expect(rows[1]).toHaveFocus();
+    await user.keyboard(" ");
+    expect(screen.getByText("1 chosen ·")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.keyboard("{Control>}a{/Control}");
+    expect(screen.getByText(`${String(rows.length)} chosen ·`)).toBeInTheDocument();
+  });
+
+  it("shows a file with no preview by its facts and Save, and goes on to the next", async () => {
+    const { h, user } = await section();
+    await open(user, /^Sounds/);
+    await user.click(await screen.findByRole("button", { name: /^Attraction\.mid/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Attraction.mid" }));
+    expect(dialog.getByText("MIDI tone")).toBeInTheDocument();
+    expect(dialog.getByText("Gallery › Tones")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(h.deps.saved.map((d) => d.name)).toEqual(["Attraction.mid"]);
+    });
+    await user.click(dialog.getByRole("button", { name: "Next file" }));
+    expect(await screen.findByRole("dialog", { name: "Brook.mid" })).toBeInTheDocument();
+  });
+
+  it("shows hex with the developer's lines alone", async () => {
+    const { h, user } = await section();
+    await open(user, /^Sounds/);
+    await user.click(await screen.findByRole("button", { name: /^Brook\.mid/ }));
+    expect(screen.queryByRole("button", { name: "Show as hex" })).toBeNull();
+    act(() => {
+      h.store.getState().setDevDetails(true);
+    });
+    await user.click(await screen.findByRole("button", { name: "Show as hex" }));
+    await waitFor(() => {
+      expect(document.querySelector("[data-file-hex]")).toHaveTextContent(/^0000 00 00/);
+    });
+  });
+
+  it("says what a save waits for while the phone writes, and stops it", async () => {
+    const { h, user } = await section({ phoneFiles: "writing" });
+    await open(user, /^Photos and videos/);
+    const row = within(await screen.findByRole("listitem", { name: "Image013.jpg" }));
+    expect(row.getByText("Being written")).toBeInTheDocument();
+    await user.click(row.getByRole("button", { name: "Save: Image013.jpg" }));
+    expect(await screen.findByText("Image013.jpg is being written. It is saved at the next keep.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => {
+      expect(screen.queryByText(/is being written/)).toBeNull();
+    });
+    expect(h.deps.saved).toEqual([]);
+  });
+
+  it("has no filter of what came with the phone where that is not known, and its export says so", async () => {
+    const { user } = await section({ phoneFiles: "unknown" });
+    await screen.findByRole("button", { name: /^Pictures ?\d/ });
+    expect(screen.queryByRole("switch")).toBeNull();
+    await open(user, /^Pictures/);
+    await user.click(await screen.findByRole("button", { name: "Sort and filter" }));
+    expect(await screen.findByRole("menuitemradio", { name: "Size" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
+    await user.keyboard("{Escape}");
+    await back(user);
+    await user.click(screen.getByRole("button", { name: "Export all content…" }));
+    expect(await screen.findByText("Pre-built files can't be told apart on this phone.")).toBeInTheDocument();
+  });
+
+  it("says why the files could not be read, and tries again", async () => {
+    const { h, user } = await section({ phoneFiles: "failed" });
+    const again = vi.spyOn(h.core, "refreshFiles");
+    expect(await screen.findByText("Its file system could not be found in its memory.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(again).toHaveBeenCalledWith("");
+  });
+
+  it("is open in the core only while it is shown", async () => {
+    const { h } = await section();
+    await screen.findByRole("group", { name: "Kinds" });
+    const closed = vi.spyOn(h.core, "closeFiles");
+    act(() => {
+      h.store.getState().setMenu(true, "status");
+    });
+    expect(closed).toHaveBeenCalledWith("");
+  });
+
+  it("is no section of a phone whose files cannot be read: the menu shows Actions, with Install alone", async () => {
+    const h = await runningPhone("phone:extra-keys", { mock: { tickMs: 20, queue: true } });
+    act(() => {
+      h.store.getState().setMenu(true, "files");
+    });
+    expect(h.store.getState().menu.section).toBe("actions");
+    expect(screen.queryByRole("button", { name: "Phone content" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Install" })).toBeInTheDocument();
+  });
+});
+
+describe("Phone content of a stopped phone", () => {
+  it("open in a window over Home, as the phone was last kept", async () => {
+    const { h, user } = await fromHome("Phone content…");
+    const dialog = within(await screen.findByRole("dialog", { name: "Content of Everyday phone" }));
+    await dialog.findByRole("button", { name: /^Photos and videos ?\d/ });
+    expect(dialog.getByRole("button", { name: "Refresh" })).toHaveAttribute(
+      "aria-description",
+      expect.stringMatching(/^Last kept \d+ [A-Z][a-z]{2} /),
+    );
+    // files go in over the running phone's cable: it has no button, and says so once
+    expect(dialog.queryByRole("button", { name: "Add files…" })).toBeNull();
+    await user.click(dialog.getByRole("button", { name: /^All files/ }));
+    expect(await dialog.findByText("Files can be added while the phone runs.")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Back to Phone content" }));
+    await user.click(dialog.getByRole("button", { name: /^Photos and videos/ }));
+    expect(await dialog.findByText("May be cut short")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(h.store.getState().phoneFiles).toEqual({});
+    });
+  });
+
+  it("are offered nowhere where the host reads none", async () => {
+    const h = await started({ tickMs: 20, phoneFiles: "off" });
+    renderIn(h, <App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Actions for Everyday phone" }));
+    await screen.findByRole("menuitem", { name: "Snapshots…" });
+    expect(screen.queryByRole("menuitem", { name: "Phone content…" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Export all content…" })).toBeNull();
+  });
+});
+
+it("each place opens at its top, and the one gone back to stands as it was left", async () => {
+  const { user } = await section();
+  const scroller = region().querySelector<HTMLElement>("[data-menu-scroll]");
+  if (scroller === null) throw new Error("nothing scrolls the section");
+  const to = (top: number) => {
+    scroller.scrollTop = top;
+    scroller.dispatchEvent(new Event("scroll"));
+  };
+  await screen.findByRole("button", { name: /^Photos and videos ?\d/ });
+  to(120);
+  await open(user, /^Photos and videos/);
+  expect(scroller.scrollTop).toBe(0);
+  to(400);
+  await user.click(await screen.findByRole("button", { name: "Back to Phone content" }));
+  expect(scroller.scrollTop).toBe(120);
+  await open(user, /^Photos and videos/);
+  expect(scroller.scrollTop).toBe(0);
+});
+
+describe("Show pre-built content", () => {
+  const filter = () => screen.getByRole("switch", { name: SHOWN });
+  const kind = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) }).textContent;
+
+  it("is one choice for the kinds' figures, the lists and the folders, and on again as the browser opens", async () => {
+    const { h, user } = await section();
+    await screen.findByRole("button", { name: /^Sounds ?8/ });
+    const all = kind("All files");
+    expect(filter()).toBeChecked();
+    await user.click(filter());
+    expect(kind("Sounds")).toMatch(/^Sounds1 · /);
+    expect(kind("Themes")).toBe("ThemesNone");
+    expect(kind("All files")).not.toBe(all);
+    await open(user, /^Sounds/);
+    expect(listed()).toHaveLength(1);
+    await back(user);
+    await open(user, /^All files/);
+    await user.click(await screen.findByRole("button", { name: /^Gallery/ }));
+    await user.click(await screen.findByRole("button", { name: /^Recordings/ }));
+    expect(within(screen.getByRole("list", { name: "Files" })).queryByText("Pre-built")).toBeNull();
+    act(() => {
+      h.store.getState().setMenu(true, "status");
+    });
+    act(() => {
+      h.store.getState().setMenu(true, "files");
+      h.store.getState().goFiles("", { at: "kinds" });
+    });
+    await screen.findByRole("button", { name: /^Sounds ?8/ });
+    expect(filter()).toBeChecked();
+    expect(kind("All files")).toBe(all);
+  });
+
+  it("leaves a list that has nothing else with the way to show it", async () => {
+    const { user } = await section();
+    await screen.findByRole("button", { name: /^Themes ?\d/ });
+    await user.click(filter());
+    await open(user, /^Themes/);
+    expect(await screen.findByText("Only pre-built content is here.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save all" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show it" }));
+    expect(listed().length).toBeGreaterThan(0);
+  });
+
+  it("ends the choice of the files it hides, and keeps that of the others", async () => {
+    const { user } = await section();
+    await open(user, /^Sounds/);
+    await user.click(await screen.findByRole("checkbox", { name: "Select all" }));
+    expect(screen.getByText("8 chosen ·")).toBeInTheDocument();
+    await view(user, SHOWN);
+    expect(screen.getByText("1 chosen ·")).toBeInTheDocument();
+    await view(user, SHOWN);
+    expect(screen.getByText("1 chosen ·")).toBeInTheDocument();
+  });
+
+  it("is not what an export takes: that has its own switch, on", async () => {
+    const { user } = await section();
+    await screen.findByRole("button", { name: /^Sounds ?8/ });
+    await user.click(filter());
+    await user.click(screen.getByRole("button", { name: "Export all content…" }));
+    expect(await screen.findByRole("switch", { name: "Include pre-built content" })).toBeChecked();
+  });
+});
+
+describe("the search and the order of a list of files", () => {
+  const search = () => screen.getByRole("searchbox", { name: "Find a file" });
+
+  it("finds through everything below the place, each result with its folder, and says where there is none", async () => {
+    const { user } = await section();
+    await open(user, /^All files/);
+    await user.type(search(), "notes meeting");
+    expect(listed()).toEqual(["Meeting notes.txt"]);
+    expect(screen.getByRole("listitem", { name: "Meeting notes.txt" })).toHaveTextContent("Gallery › Received files");
+    await user.clear(search());
+    await user.type(search(), "no such file");
+    expect(screen.getByText("Nothing found.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save all" })).toBeNull();
+    await user.click(screen.getAllByRole("button", { name: "Clear the search" }).at(-1) ?? document.body);
+    expect(search()).toHaveValue("");
+    expect(await screen.findByRole("button", { name: /^Gallery/ })).toBeInTheDocument();
+  });
+
+  it("ends the choice of what a search leaves out, and Select all takes what it found", async () => {
+    const { user } = await section();
+    await open(user, /^Photos and videos/);
+    await user.click(await screen.findByRole("checkbox", { name: "Choose Image001.jpg" }));
+    await user.click(screen.getByRole("checkbox", { name: "Choose Image010.jpg" }));
+    await user.type(search(), "e01");
+    expect(screen.getByText("1 chosen ·")).toBeInTheDocument();
+    const found = listed();
+    expect(found).toContain("Image010.jpg");
+    expect(found.length).toBeGreaterThan(1);
+    await user.click(screen.getByRole("checkbox", { name: "Select all" }));
+    await user.clear(search());
+    expect(listed().length).toBeGreaterThan(found.length);
+    expect(screen.getByText(`${String(found.length)} chosen ·`)).toBeInTheDocument();
+  });
+
+  it("goes as it is chosen, round where it is chosen again, through every list, and back to the list's own", async () => {
+    const { h, user } = await section();
+    await open(user, /^Photos and videos/);
+    await screen.findByRole("list", { name: "Files" });
+    const own = listed();
+    await view(user, "Name");
+    const byName = listed();
+    expect(byName.indexOf("Image001.jpg")).toBeLessThan(byName.indexOf("Image002.jpg"));
+    await view(user, /^Name/);
+    expect(listed().indexOf("Image001.jpg")).toBeGreaterThan(listed().indexOf("Image002.jpg"));
+    expect(screen.getByRole("button", { name: "Sort and filter" })).toHaveAttribute("aria-description", "Name: z to a");
+    // a preview's arrows go as the list does
+    const [first = "", second = ""] = listed();
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${first?.replaceAll(".", "\\.")}`) }));
+    await user.click(await screen.findByRole("button", { name: "Next file" }));
+    expect(await screen.findByRole("dialog", { name: second ?? "" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await back(user);
+    await open(user, /^Sounds/);
+    await screen.findByRole("list", { name: "Files" });
+    expect(screen.getByRole("button", { name: "Sort and filter" })).toHaveAttribute("aria-description", "Name: z to a");
+    await back(user);
+    await open(user, /^Photos and videos/);
+    await view(user, "Default");
+    expect(listed()).toEqual(own);
+    // nothing of it is kept
+    await view(user, "Size");
+    act(() => {
+      h.store.getState().setMenu(true, "status");
+    });
+    act(() => {
+      h.store.getState().setMenu(true, "files");
+    });
+    await waitFor(() => {
+      expect(listed()).toEqual(own);
+    });
+    expect(JSON.stringify(Object.entries(localStorage))).not.toContain('"size"');
+  });
+
+  it("offers Kind where files of every kind stand together", async () => {
+    const { user } = await section();
+    const offered = async () => {
+      await user.click(await screen.findByRole("button", { name: "Sort and filter" }));
+      const items = (await screen.findAllByRole("menuitemradio")).map((x) => x.textContent);
+      await user.keyboard("{Escape}");
+      return items;
+    };
+    await open(user, /^Photos and videos/);
+    expect(await offered()).toEqual(["Default", "Name", "Date", "Size"]);
+    await back(user);
+    await open(user, /^All files/);
+    expect(await offered()).toEqual(["Default", "Name", "Date", "Size", "Kind"]);
+  });
+});
+
+describe("Delete…", () => {
+  it("stands in the rows it can delete, asks first, and leaves the keyboard on the next row", async () => {
+    const { h, user } = await section();
+    vi.spyOn(h.core, "deleteFiles").mockResolvedValue({ files: 1 });
+    await open(user, /^Photos and videos/);
+    await screen.findByRole("list", { name: "Files" });
+    const [, second = "", third = ""] = listed();
+    await user.click(screen.getByRole("button", { name: `Delete…: ${second ?? ""}` }));
+    await user.click(
+      within(await screen.findByRole("alertdialog", { name: `Delete ${second ?? ""} from the phone?` })).getByRole(
+        "button",
+        { name: "Delete" },
+      ),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("listitem", { name: second ?? "" })).toBeNull();
+    });
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole("listitem", { name: third ?? "" }))
+          .getAllByRole("button")
+          .find((b) => b.hasAttribute("data-row")),
+      ).toHaveFocus();
+    });
+  });
+
+  it("asks first, says how far it is, and takes the rows away before the listing follows", async () => {
+    const { h, user } = await section();
+    await open(user, /^Photos and videos/);
+    await user.click(await screen.findByRole("checkbox", { name: "Choose Image001.jpg" }));
+    await user.click(screen.getByRole("checkbox", { name: "Choose Image002.jpg" }));
+    let done: () => void = () => undefined;
+    const asked = vi.spyOn(h.core, "deleteFiles").mockImplementation(
+      () =>
+        new Promise((ok) => {
+          done = () => {
+            ok({ files: 2 });
+          };
+        }),
+    );
+    await user.click(screen.getByRole("button", { name: "Delete…" }));
+    const ask = within(
+      await screen.findByRole("alertdialog", { name: "Delete Image002.jpg and Image001.jpg from the phone?" }),
+    );
+    expect(ask.getByText(/^Snapshots taken before keep them, and they can still be recovered/)).toBeInTheDocument();
+    await user.click(ask.getByRole("button", { name: "Cancel" }));
+    expect(asked).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Delete…" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(asked.mock.calls[0]?.[0].map((f) => f.name)).toEqual(["Image002.jpg", "Image001.jpg"]);
+    expect(await screen.findByText("Deleting 1 of 2 files")).toBeInTheDocument();
+    act(() => {
+      done();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("checkbox", { name: "Choose Image001.jpg" })).toBeNull();
+    });
+    expect(h.store.getState().phoneFiles[""]?.view?.files.some((f) => f.name === "Image001.jpg")).toBe(true);
+    expect(screen.getByRole("checkbox", { name: "Choose Image003.jpg" })).not.toBeChecked();
+  });
+
+  it("ends the choice as it is confirmed, whatever became of the files", async () => {
+    const { h, user } = await section();
+    await open(user, /^Photos and videos/);
+    const box = (name: string) => screen.findByRole("checkbox", { name: `Choose ${name}` });
+    await user.click(await box("Image001.jpg"));
+    await user.click(await box("Image002.jpg"));
+    vi.spyOn(h.core, "deleteFiles").mockResolvedValue({ files: 0, error: "The phone didn't answer. It may be busy." });
+    await user.click(screen.getByRole("button", { name: "Delete…" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(h.store.getState().phoneFiles[""]?.busy).toBeNull();
+    });
+    expect(await box("Image001.jpg")).not.toBeChecked();
+    expect(await box("Image002.jpg")).not.toBeChecked();
+    expect(screen.queryByText(/chosen/)).toBeNull();
+  });
+
+  it("chooses no file that comes in the place of a chosen one, its name and number the same", async () => {
+    const { h, user } = await section();
+    await open(user, /^Photos and videos/);
+    const box = () => screen.findByRole("checkbox", { name: "Choose Image001.jpg" });
+    await user.click(await box());
+    expect(await box()).toBeChecked();
+    act(() => {
+      const all = h.store.getState().phoneFiles;
+      const now = all[""];
+      if (!now?.view) throw new Error("no listing");
+      const files = now.view.files.map((f) => (f.name === "Image001.jpg" ? { ...f, crc: f.crc + 1 } : f));
+      h.store.setState({ phoneFiles: { ...all, "": { ...now, view: { ...now.view, files } } } });
+    });
+    expect(await box()).not.toBeChecked();
+  });
+
+  it("remembers nothing of it once the listing has the files no more", async () => {
+    const { h, user } = await section();
+    await open(user, /^Photos and videos/);
+    await user.click(await screen.findByRole("checkbox", { name: "Choose Image001.jpg" }));
+    await user.click(screen.getByRole("button", { name: "Delete…" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(
+      () => {
+        const now = h.store.getState().phoneFiles[""];
+        expect(now?.view?.files.some((f) => f.name === "Image001.jpg")).toBe(false);
+        expect(now?.gone.size).toBe(0);
+      },
+      { timeout: 10_000 },
+    );
+    expect(screen.queryByRole("checkbox", { name: "Choose Image001.jpg" })).toBeNull();
+  });
+
+  it("says what is left and why, the file back in its place", async () => {
+    const { h, user } = await section();
+    await open(user, /^Photos and videos/);
+    vi.spyOn(h.core, "deleteFiles").mockResolvedValue({
+      files: 0,
+      left_out: [{ name: "Image001.jpg", why: "another file is in its place now" }],
+    });
+    await user.click(await screen.findByRole("button", { name: /^Image001\.jpg/ }));
+    const preview = within(await screen.findByRole("dialog", { name: "Image001.jpg" }));
+    await user.click(preview.getByRole("button", { name: "Delete…" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(h.store.getState().filesSaid).toMatchObject({ text: "Image001.jpg was not deleted", left: true });
+    });
+    expect(h.store.getState().phoneFiles[""]?.gone.size).toBe(0);
+  });
+
+  it("is not there for a phone that does not run", async () => {
+    const { user } = await fromHome("Phone content…");
+    await open(user, /^Photos and videos/);
+    await user.click(await screen.findByRole("checkbox", { name: "Choose Image001.jpg" }));
+    expect(screen.queryByRole("button", { name: "Delete…" })).toBeNull();
+  });
+});
+
+describe("Apps and games", () => {
+  const apps = async () => within(await screen.findByRole("list", { name: "Apps" }));
+
+  it("lists apps, a person's own first, each with its maker, its version and its size, and counts them", async () => {
+    const { user } = await section();
+    await user.click(await screen.findByRole("button", { name: /^Apps and games ?6 · / }));
+    const list = await apps();
+    expect(list.getAllByRole("listitem").map((x) => x.getAttribute("aria-label"))).toEqual([
+      "Расписание пригородных поездов и автобусов с пересадками",
+      "Chess Puzzle",
+      "game(2).jar",
+      "Converter",
+      "E-mail",
+      "Harbour Rapids",
+    ]);
+    const chess = list.getByRole("listitem", { name: "Chess Puzzle" });
+    expect(chess).toHaveTextContent(/Anna's Workshop · 2\.3 · 41\.1 KB/);
+    expect(screen.getByText(/^6 apps · /)).toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox", { name: "Find an app" }), "workshop");
+    expect(list.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText(/^1 app · /)).toBeInTheDocument();
+    // the files are in All files, as they are
+    await back(user);
+    await open(user, /^All files/);
+    await user.type(screen.getByRole("searchbox", { name: "Find a file" }), "chess");
+    expect(listed()).toEqual(["Chess.jad", "Chess.jar"]);
+  });
+
+  it("saves an app with all its files, from its row, its opened view and a choice", async () => {
+    const { h, user } = await section();
+    const save = vi.spyOn(h.core, "saveFiles");
+    await open(user, /^Apps and games/);
+    await user.click((await apps()).getByRole("button", { name: "Save: Harbour Rapids" }));
+    expect(save.mock.lastCall?.[1]).toHaveLength(3);
+    expect(await (await apps()).findByRole("button", { name: "Save again: Harbour Rapids" })).toBeInTheDocument();
+    await user.click((await apps()).getByRole("button", { name: /^Chess Puzzle/ }));
+    const view = within(await screen.findByRole("dialog", { name: "Chess Puzzle" }));
+    for (const words of ["Anna's Workshop", "2.3", "Java game", "41.1 KB in 2 files", "20 Nov 2004 20:14"])
+      expect(view.getByText(words)).toBeInTheDocument();
+    expect(view.queryByText("Delete it in the phone's own menu.")).toBeNull();
+    await user.click(view.getByRole("button", { name: "Save" }));
+    expect(save.mock.lastCall?.[1]).toHaveLength(2);
+    await waitFor(() => {
+      expect(view.getByRole("button", { name: "Save again" })).toBeEnabled();
+    });
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("checkbox", { name: "Choose Converter" }));
+    await user.click(screen.getByRole("checkbox", { name: "Choose Chess Puzzle" }));
+    await user.click(screen.getByRole("button", { name: "Save 2 apps" }));
+    expect(save.mock.lastCall?.[1]).toHaveLength(4);
+  });
+
+  it("deletes an app whole where the phone can, says that what it saved goes too, and takes its files away", async () => {
+    const { h, user } = await section();
+    const asked = vi.spyOn(h.core, "deleteFiles");
+    await open(user, /^Apps and games/);
+    const list = await apps();
+    // not the e-mail program, nor one that lies in the Gallery: Save alone
+    for (const name of ["E-mail", "game(2).jar"])
+      expect(list.queryByRole("button", { name: `Delete…: ${name}` })).toBeNull();
+    await user.click(list.getByRole("button", { name: "Delete…: Chess Puzzle" }));
+    const ask = within(await screen.findByRole("alertdialog", { name: "Delete Chess Puzzle from the phone?" }));
+    expect(ask.getByText(/^What it saved goes too, scores for example\. Snapshots taken before/)).toBeInTheDocument();
+    await user.click(ask.getByRole("button", { name: "Delete" }));
+    expect(asked.mock.calls[0]?.[0].map((x) => [x.name, "files" in x])).toEqual([["Chess Puzzle", true]]);
+    await waitFor(() => {
+      expect(list.queryByRole("listitem", { name: "Chess Puzzle" })).toBeNull();
+    });
+    await back(user);
+    expect(await screen.findByRole("button", { name: /^Apps and games ?5 · / })).toBeInTheDocument();
+    await open(user, /^All files/);
+    await user.type(screen.getByRole("searchbox", { name: "Find a file" }), "chess");
+    expect(screen.getByText("Nothing found.")).toBeInTheDocument();
+  });
+
+  it("says where only the phone's own menu deletes its apps", async () => {
+    const { user } = await section({ phoneFiles: "applist" });
+    await open(user, /^Apps and games/);
+    const list = await apps();
+    expect(list.queryByRole("button", { name: /^Delete…/ })).toBeNull();
+    await user.click(list.getByRole("button", { name: /^Chess Puzzle/ }));
+    const view = within(await screen.findByRole("dialog", { name: "Chess Puzzle" }));
+    expect(view.getByText("Delete it in the phone's own menu.")).toBeInTheDocument();
+    expect(view.queryByRole("button", { name: "Delete…" })).toBeNull();
+    // nor does that menu delete its e-mail program
+    await user.keyboard("{Escape}");
+    await user.click(list.getByRole("button", { name: /^E-mail/ }));
+    const mail = within(await screen.findByRole("dialog", { name: "E-mail" }));
+    expect(mail.queryByText("Delete it in the phone's own menu.")).toBeNull();
+  });
+});
+
+describe("Add files…", () => {
+  const song = new File(["x"], "Song.mid", { type: "audio/midi" });
+  // the install queue beside it has one too
+  const add = () => within(region()).queryByRole("button", { name: "Add files…" });
+  const drop = (h: Harness) => {
+    act(() => {
+      h.store.getState().dropFiles({ content: [song], firmware: [], skins: [] });
+    });
+  };
+
+  it("is at the kinds and at the head of each, and sends files where the phone keeps their kind, as a drop does", async () => {
+    const { h, user } = await section();
+    expect(add()).toBeNull();
+    const install = takes(h);
+    await screen.findByRole("button", { name: /^Sounds ?\d/ });
+    const places = [null, /^Photos and videos/, /^Pictures/, /^Sounds/, /^Apps and games/, /^Themes/];
+    for (const [i, kind] of places.entries()) {
+      if (kind !== null) await open(user, kind);
+      expect(add()).toBeInTheDocument();
+      await user.upload(screen.getByLabelText("Files for the phone"), song);
+      expect(install).toHaveBeenLastCalledWith([song], undefined);
+      drop(h);
+      expect(install).toHaveBeenLastCalledWith([song], undefined);
+      expect(install).toHaveBeenCalledTimes(2 * (i + 1));
+      if (kind !== null) await back(user);
+    }
+    for (const list of [/^Contacts/, /^Messages/, /^All files/]) {
+      await open(user, list);
+      expect(add()).toBeNull();
+      await back(user);
+    }
+  });
+
+  it("in a folder of the Gallery, an empty one too, sends them into it, as a drop does", async () => {
+    const { h, user } = await section();
+    const install = takes(h);
+    await open(user, /^All files/);
+    await user.click(await screen.findByRole("button", { name: /^Gallery/ }));
+    await user.click(await screen.findByRole("button", { name: /^Music/ }));
+    expect(await screen.findByText("No files here yet.")).toBeInTheDocument();
+    expect(add()).toBeInTheDocument();
+    await user.upload(screen.getByLabelText("Files for Gallery › Music"), song);
+    expect(install).toHaveBeenLastCalledWith([song], expect.objectContaining({ folder: ["Gallery", "Music"] }));
+    drop(h);
+    expect(install).toHaveBeenCalledTimes(2);
+    expect(install.mock.lastCall?.[1]).toMatchObject({ held: { words: "Gallery › Music" } });
+  });
+
+  it("asks with the host's own dialog where it has one, and tells it the folder a drop goes into", async () => {
+    const h = await runningPhone("phone:everyday", { mock: { tickMs: 20, desktop: true } });
+    const [pick, into] = [vi.fn(), vi.fn()];
+    h.core.pick = pick;
+    h.core.dropInto = into;
+    act(() => {
+      h.store.getState().setMenu(true, "files");
+    });
+    takes(h);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Add files…" }));
+    expect(pick).toHaveBeenLastCalledWith("content", undefined);
+    await open(user, /^All files/);
+    await user.click(await screen.findByRole("button", { name: /^Gallery/ }));
+    await user.click(await screen.findByRole("button", { name: /^Tones/ }));
+    await user.click(await screen.findByRole("button", { name: "Add files…" }));
+    const tones = expect.objectContaining({ folder: ["Gallery", "Tones"] }) as unknown;
+    expect(pick).toHaveBeenLastCalledWith("content", tones);
+    expect(into).toHaveBeenLastCalledWith(tones);
+    await back(user);
+    expect(into).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("Export all content…", () => {
+  it("lists every kind ticked, exports what is left ticked, and says what it wrote and what it leaves out", async () => {
+    const { h, user } = await fromHome("Export all content…");
+    const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
+    const boxes = await dialog.findAllByRole("checkbox");
+    // a phone that does not run has the files and its multimedia messages; the rest only the phone can tell
+    expect(boxes.map((b) => b.getAttribute("aria-checked"))).toEqual([
+      ...Array<string>(7).fill("true"),
+      ...Array<string>(4).fill("false"),
+    ]);
+    expect(dialog.getByRole("checkbox", { name: "Contacts" })).toBeDisabled();
+    expect(dialog.getByText("Start the phone to include them.")).toBeInTheDocument();
+    expect(
+      dialog.getByText(/^This holds other people's names and numbers\. Settings and profiles/),
+    ).toBeInTheDocument();
+    const asked = vi.spyOn(h.core, "exportFiles");
+    await user.click(dialog.getByRole("checkbox", { name: "Apps and games" }));
+    await user.click(dialog.getByRole("switch", { name: "Include pre-built content" }));
+    // themes are the phone's own alone: nothing of them left to take
+    expect(dialog.getByRole("checkbox", { name: "Themes" })).toBeDisabled();
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(asked).toHaveBeenCalledWith("phone:everyday", {
+      groups: ["photos", "pictures", "sounds", "other", "messages"],
+      prebuilt: false,
+    });
+    expect(await dialog.findByText(/^Exported \d+ files · /)).toBeInTheDocument();
+    expect(h.deps.saved).toHaveLength(1);
+    await user.click(dialog.getAllByRole("button", { name: "Close" })[0] ?? document.body);
+    expect(h.store.getState().exportOpen).toBeNull();
+  });
+
+  it("goes on while it is closed, and opens again at how far it has come", async () => {
+    const { h, user } = await fromHome("Export all content…", { saveHeld: true });
+    const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
+    await waitFor(() => {
+      expect(dialog.getByRole("button", { name: "Export" })).toBeEnabled();
+    });
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(await dialog.findByText(/^Saving \d+ of \d+ files$/)).toBeInTheDocument();
+    act(() => {
+      h.store.getState().showExport(null);
+    });
+    act(() => {
+      h.store.getState().showExport("phone:everyday");
+    });
+    expect(await screen.findByText(/^Saving \d+ of \d+ files$/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
+    });
+    expect(h.deps.saved).toEqual([]);
+  });
+
+  it("asks where first on a host with its own dialogs, a zip on request, and says where it went", async () => {
+    const { h, user } = await fromHome("Export all content…", { desktop: true });
+    const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
+    await user.click(await dialog.findByRole("checkbox", { name: "As one zip file" }));
+    const asked = vi.spyOn(h.core, "exportFiles");
+    await user.click(dialog.getByRole("button", { name: "Export…" }));
+    expect(asked.mock.calls[0]?.[1]).toMatchObject({ zip: true, prebuilt: true });
+    expect(await dialog.findByText(/^Exported /)).toBeInTheDocument();
+    expect(h.deps.saved).toEqual([]);
+  });
+});

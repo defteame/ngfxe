@@ -117,7 +117,7 @@ function TreeRow({
       ) : null}
       <span className="min-w-0 truncate">{row.label}</span>
       {row.detail ? (
-        <span className="min-w-0 shrink truncate text-note text-muted-foreground tabular-nums">{row.detail}</span>
+        <span className="min-w-0 flex-1 truncate text-note text-muted-foreground tabular-nums">{row.detail}</span>
       ) : null}
       <span className="ml-auto flex shrink-0 items-center gap-1 pl-2">
         {row.badges.map((b, k) => (

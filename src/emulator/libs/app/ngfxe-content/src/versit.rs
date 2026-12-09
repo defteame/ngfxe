@@ -123,28 +123,6 @@ fn text(b: &[u8]) -> Result<&str, VersitError> {
     Ok(t.strip_prefix('\u{FEFF}').unwrap_or(t))
 }
 
-fn is_begin(b: &[u8], what: &str) -> bool {
-    let mut s = b.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(b);
-    while let Some((&c, rest)) = s.split_first() {
-        if !c.is_ascii_whitespace() {
-            break;
-        }
-        s = rest;
-    }
-    let n = 6 + what.len();
-    s.len() >= n && s[..6].eq_ignore_ascii_case(b"BEGIN:") && s[6..n].eq_ignore_ascii_case(what.as_bytes())
-}
-
-/// Whether `b` starts as a vCard.
-pub fn is_vcard(b: &[u8]) -> bool {
-    is_begin(b, "VCARD")
-}
-
-/// Whether `b` starts as a vCalendar.
-pub fn is_vcalendar(b: &[u8]) -> bool {
-    is_begin(b, "VCALENDAR")
-}
-
 /// A vCard, read.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct VCard {
@@ -290,7 +268,6 @@ mod tests {
     #[test]
     fn a_vcard_s_name_and_numbers() {
         let c = b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Tester;Iris\r\nTEL;CELL:+15550099\r\nTEL;HOME:\r\n +15550100\r\nEND:VCARD\r\n";
-        assert!(is_vcard(c));
         let v = vcard(c).unwrap();
         assert_eq!(v.name, "Iris Tester");
         assert_eq!(v.numbers.len(), 2);
@@ -310,7 +287,6 @@ mod tests {
     #[test]
     fn a_vcalendar_s_entries() {
         let c = b"BEGIN:VCALENDAR\r\nVERSION:1.0\r\nBEGIN:VEVENT\r\nSUMMARY:x\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
-        assert!(is_vcalendar(c));
         let v = vcalendar(c).unwrap();
         assert_eq!((v.events, v.todos, v.summary.as_str()), (1, 0, "x"));
         assert_eq!(

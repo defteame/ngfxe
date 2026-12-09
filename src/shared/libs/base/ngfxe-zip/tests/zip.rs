@@ -3,7 +3,9 @@
 //! The reader on both forms and both name rules, and the writer: what each takes and refuses, the order a refusal is
 //! met in, and the bytes written.
 
-use ngfxe_zip::{DosTime, Error, Form, Limits, Method, Names, Options, Rules, WriteError, Writer, Zip, members, write};
+use ngfxe_zip::{
+    DosTime, Error, Form, Limits, Method, Names, Options, Rules, StreamWriter, WriteError, Writer, Zip, members, write,
+};
 
 const STORED: Options = Options {
     method: Method::Stored,
@@ -138,6 +140,52 @@ fn the_writer_stamps_flags_and_keeps_its_order() {
         Writer::new(true).add(&long, b"", DosTime::EARLIEST),
         Err(WriteError::NameTooLong(long.clone()))
     );
+}
+
+#[test]
+fn an_archive_given_out_is_the_one_written_whole() {
+    let at = DosTime { time: 3, date: 0x21 };
+    let files: [(&str, Vec<u8>); 3] = [
+        ("a/one.bin", noise(700)),
+        ("empty", Vec::new()),
+        ("\u{E9}.txt", b"hello".to_vec()),
+    ];
+    let mut whole = Writer::new(true);
+    let mut stream = StreamWriter::new(true);
+    let mut given = Vec::new();
+    for (n, b) in &files {
+        whole.add(n, b, at).unwrap();
+        given.extend(stream.file(n, b, at).unwrap());
+        given.extend_from_slice(b);
+    }
+    given.extend(stream.finish().unwrap());
+    assert_eq!(given, whole.finish().unwrap());
+
+    // in parts, the sizes after the data: the same files read back, on both forms
+    let mut stream = StreamWriter::new(true);
+    let mut given = Vec::new();
+    for (n, b) in &files {
+        let mut part = stream.begin(n, at).unwrap();
+        given.extend_from_slice(part.header());
+        for piece in b.chunks(300) {
+            part.add(piece).unwrap();
+            given.extend_from_slice(piece);
+        }
+        given.extend(part.end());
+    }
+    given.extend(stream.finish().unwrap());
+    let want: Vec<(String, Vec<u8>)> = files.iter().map(|(n, b)| ((*n).to_owned(), b.clone())).collect();
+    assert_eq!(all(&given, &STRICT).unwrap(), want);
+    assert_eq!(all(&given, &LOOSE).unwrap(), want);
+
+    let mut stream = StreamWriter::new(true);
+    let long = "n".repeat(0x1_0000);
+    assert!(matches!(
+        stream.begin(&long, at).err(),
+        Some(WriteError::NameTooLong(_))
+    ));
+    assert!(matches!(stream.file(&long, b"", at), Err(WriteError::NameTooLong(_))));
+    assert_eq!(stream.finish().unwrap().len(), 22, "nothing was added");
 }
 
 #[test]

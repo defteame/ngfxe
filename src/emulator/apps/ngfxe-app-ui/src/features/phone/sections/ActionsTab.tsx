@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The menu's Actions section: the emulator's commands, power, the connectors (the Pop-Port one choice:
-// `../../configuration/PopPortChoice.tsx`) and the keys the face has no place for, the files, the network's commands,
-// what the phone can reach on the network (`./ServicesGroup.tsx`) and installing.
+// `../../configuration/PopPortChoice.tsx`) and the keys the face has no place for, what is saved and exported of the
+// emulated phone, the network's commands, what the phone can reach on the network (`./ServicesGroup.tsx`), and the
+// phone's own files, off it and onto it.
 
 import {
   BatteryChargingIcon,
@@ -10,6 +11,8 @@ import {
   ChevronRightIcon,
   CloudDownloadIcon,
   DownloadIcon,
+  FolderDownIcon,
+  FolderIcon,
   FolderSearchIcon,
   HeadphonesIcon,
   HeadsetIcon,
@@ -35,8 +38,9 @@ import { RowButton, Rows } from "@ngfxe/ui-kit/components/list";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { StatusDot } from "@ngfxe/ui-kit/components/status";
 import type { Face, PhoneStatus, WindowCommand } from "../../../core/types";
+import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
 import { SEND as SEND_SETTINGS, settingsOffered } from "../../../model/options/internet";
-import { hostCan } from "../../../store/can";
+import { hostCan, runningFiles } from "../../../store/can";
 import { useApp, useAppStore, useCan, useCore } from "../../../store/context";
 import { CONTENT_INSTALLABLE } from "../../../store/content";
 import { type PhoneSession } from "../../../store/store";
@@ -188,6 +192,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
   const installs = useApp((s) => s.content.available);
   const exports = useCan("export");
   const hostFiles = useApp((s) => hostCan(s, "host_files"));
+  const files = useApp(runningFiles);
   const mms = useApp((s) => s.mmsSent.length);
   const act = store.getState;
   const run = (c: WindowCommand) => () => {
@@ -260,7 +265,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
           </Rows>
         </Group>
       )}
-      <Group title="Files" name="files">
+      <Group title="Save and export" name="save">
         <Rows>
           <ActionButton icon={<CameraIcon />} onClick={run("screenshot")}>
             Screenshot
@@ -277,8 +282,13 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
             Snapshots
           </ActionButton>
           {exports ? (
-            <ActionButton icon={<DownloadIcon />} onClick={() => void act().exportPhone("")}>
-              {hostFiles ? "Export phone instance…" : "Export phone instance"}
+            <ActionButton
+              icon={<DownloadIcon />}
+              onClick={() => {
+                act().showInstance("");
+              }}
+            >
+              {EXPORT_INSTANCE}…
             </ActionButton>
           ) : null}
           {hostFiles ? (
@@ -294,6 +304,51 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
           ) : null}
         </Rows>
       </Group>
+      {/* the phone's own files: onto it, then off it; a phone whose files cannot be read has the first alone */}
+      {files || installs ? (
+        <Group title={files ? FILES_TITLE : "Install"} name={files ? "phone-files" : "install"}>
+          <div className="flex flex-col gap-2">
+            {installs ? (
+              <>
+                <Rows>
+                  <ActionButton icon={<PackagePlusIcon />} onClick={() => act().pick("content")}>
+                    Install content…
+                  </ActionButton>
+                  <ActionButton icon={<ListIcon />} onClick={() => act().showContent(true)}>
+                    Install queue
+                  </ActionButton>
+                </Rows>
+                <p className="text-note text-muted-foreground" data-installable="">
+                  {CONTENT_INSTALLABLE}. Drop them on the page or choose them here.
+                </p>
+              </>
+            ) : null}
+            {files ? (
+              <Rows>
+                <ActionButton
+                  icon={<FolderDownIcon />}
+                  onClick={() => {
+                    act().showExport("");
+                  }}
+                  data-export-files=""
+                >
+                  {EXPORT_ALL}
+                </ActionButton>
+                <ActionButton
+                  icon={<FolderIcon />}
+                  aside={<ChevronRightIcon aria-hidden="true" className="size-icon-xs" />}
+                  onClick={() => {
+                    act().setMenu(true, "files");
+                  }}
+                  data-goes="files"
+                >
+                  {FILES_TITLE}
+                </ActionButton>
+              </Rows>
+            ) : null}
+          </div>
+        </Group>
+      ) : null}
       <Group title="Network" name="network">
         <Rows>
           <ActionButton icon={<MessageSquareIcon />} onClick={run("sms")}>
@@ -335,23 +390,6 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
       </Group>
       {/* beside the network's commands: what the phone itself can call and message, and what answers */}
       <ServicesGroup phone={phone} />
-      {installs ? (
-        <Group title="Install" name="install">
-          <div className="flex flex-col gap-2">
-            <p className="text-note text-muted-foreground" data-installable="">
-              {CONTENT_INSTALLABLE}. Drop them on the page or choose them here.
-            </p>
-            <Rows>
-              <ActionButton icon={<PackagePlusIcon />} onClick={() => act().pick("content")}>
-                Install content…
-              </ActionButton>
-              <ActionButton icon={<ListIcon />} onClick={() => act().showContent(true)}>
-                Install queue
-              </ActionButton>
-            </Rows>
-          </div>
-        </Group>
-      ) : null}
     </div>
   );
 }

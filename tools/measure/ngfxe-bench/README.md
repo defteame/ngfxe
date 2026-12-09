@@ -22,7 +22,13 @@ program's own commands (`ngfxe-bench` prints their usage):
 | `tiku IMAGE --build B --steps N` | the 6230's machine timed (feature `tiku`) |
 
 A class runs from a held state, a snapshot made once with a built `ngfxe` (`--ngfxe EXE`) by the trials' build
-table's maker (`ngfxe_trial_builds::held`) and kept in the cache, never in git. After its `speed` lines, `run` prints a
+table's maker (`ngfxe_trial_builds::held`) and kept in the cache, never in git.
+
+The 6230's classes (the TIKU family, being brought up) are in [`classes-tiku.toml`](classes-tiku.toml), apart, so a
+bench without the family runs the others as before. A bench built with the feature `tiku` runs a TIKU die in `run`, and
+`classes --classes tools/measure/ngfxe-bench/classes-tiku.toml --ngfxe EXE` runs them against an `ngfxe` built with it.
+The family's run takes no scripted user yet, so its held states are reached by presses to a step, in one `ngfxe run`
+checked by a second. After its `speed` lines, `run` prints a
 deterministic proxy (steps by kind, sleep skips, bus accesses, device phases), which native and wasm runs of a class
 must agree on. A change meant to leave a hot path alone is proven with `cargo xtask code-diff` rather than timed.
 

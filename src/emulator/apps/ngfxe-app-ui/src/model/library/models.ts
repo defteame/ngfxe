@@ -5,6 +5,7 @@
 
 import type { ImageOffer, DieSupport, Library, PhoneCard, RevisionSupport, Support, DspMode } from "../../core/types";
 import { firmwareCount } from "./readyMade";
+import { isEarly } from "./families";
 
 /** A model as Home's gallery and its page show it. */
 export interface ModelOffer {
@@ -23,6 +24,8 @@ export interface ModelOffer {
   images: number;
   /** Its phone instances. */
   phones: number;
+  /** Still being brought up (a family the page offers apart, `./families.ts`): marked *Early*. */
+  early: boolean;
 }
 
 /** The marketing name in a card's `Nokia 6220 (RH-20)`. */
@@ -43,7 +46,7 @@ export function modelsOf(s: ModelSources): ModelOffer[] {
   const one = (product: string, model: string, skin = ""): ModelOffer => {
     let o = out.get(product);
     if (!o) {
-      o = { product, model, skin, revisions: [], ready: 0, builds: 0, images: 0, phones: 0 };
+      o = { product, model, skin, revisions: [], ready: 0, builds: 0, images: 0, phones: 0, early: isEarly(product) };
       out.set(product, o);
     }
     if (o.skin === "" && skin !== "") o.skin = skin;
@@ -96,12 +99,19 @@ export function runs(o: ModelOffer): boolean {
 /** A chip on a model's card: its words, tone, and on *Not supported yet* why (its tooltip). */
 export interface ModelChip {
   text: string;
-  tone: "ready" | "build" | "saved" | "not";
+  tone: "ready" | "build" | "saved" | "not" | "early";
   tip?: string;
 }
 
-/** A model card's chips under *Start new*: `2 from the registry` · `Build your own` · `3 phone instances`; a model none
- *  of whose revisions runs gets `Not supported yet`, why in its tooltip. */
+/** What *Early* says of a model still being brought up: its chip's tooltip. */
+export const EARLY_TIP = "Some things don't work yet, and it runs slower than real time.";
+
+/** The same on the model's page, under its name. */
+export const EARLY_NOTE = "Early: some things don't work yet, and it runs slower than real time.";
+
+/** A model card's chips under *Start new*: `Early` for a model still being brought up (its tooltip says what that
+ *  means), then `2 from the registry` · `Build your own` · `3 phone instances`; a model none of whose revisions runs
+ *  gets `Not supported yet`, why in its tooltip. */
 function modelChips(o: ModelOffer): ModelChip[] {
   if (!runs(o))
     return [
@@ -112,6 +122,7 @@ function modelChips(o: ModelOffer): ModelChip[] {
       },
     ];
   const chips: ModelChip[] = [];
+  if (o.early) chips.push({ text: "Early", tone: "early", tip: EARLY_TIP });
   if (o.ready > 0) chips.push({ text: `${o.ready} from the registry`, tone: "ready" });
   if (o.builds > 0) chips.push({ text: "Build your own", tone: "build" });
   if (o.phones > 0) chips.push({ text: n(o.phones, "phone instance"), tone: "saved" });

@@ -20,7 +20,7 @@ pub use ngfxe_fw_write::layout::{Area, ContainerAreas, DieLayout, LayoutBasis, L
 
 mod inspect;
 
-pub use inspect::{Inspection, P2Range, check_dto, inspect, verify};
+pub use inspect::{check_dto, inspect, verify};
 
 /// Lays `spec` on `nor` as `ngfxe run` does (`--steps 0 --nor-out`'s die): the image at the base, the PMM at its base,
 /// the PPM window erased and the window image laid. `board` names the board in the refusal of an image larger than the

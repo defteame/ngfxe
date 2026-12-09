@@ -15,11 +15,14 @@ workspace = true
 [features]
 # TypeScript declarations of the protocol's types (`cargo xtask gen ts`, through `ngfxe-app-proto`'s `ts`). Off in every
 # shipped build.
-ts = ["dep:ts-rs"]
+ts = ["dep:ts-rs", "ngfxe-media/ts"]
 # The install flow (`content::flow`): dropped files planned on the build's content caps and run as the virtual PC's
 # jobs, and the PC module's work over it (`content::module`). Native frontends turn it on; in the browser the flow runs
 # in the PC's own module (`ngfxe-web-pc`). The view types (`content`) are in every build.
 content = ["dep:ngfxe-content", "dep:ngfxe-desc", "dep:ngfxe-pc", "dep:ngfxe-catalogue"]
+# The `tiku` family, in bring-up: a die's other media (the 6230's NAND) taken in beside its NOR when a die cache
+# is imported (`store::layout::classify`). Selects code, never behaviour of today's phones.
+tiku = []
 
 # Host-free data and rules on every target (the desktop's core, the web core, the PC's module): of the workspace only
 # the session protocol's types, the host services' calendar and URL splitter (no clock, no network), Base64 and the
@@ -28,7 +31,11 @@ content = ["dep:ngfxe-content", "dep:ngfxe-desc", "dep:ngfxe-pc", "dep:ngfxe-cat
 # Base64 for files carried on the page's protocol (`data_url`)
 ngfxe-bytes = { workspace = true }
 ngfxe-emu-proto = { workspace = true }
+# a phone's personal data, as the page is given it (`personal`)
+ngfxe-media = { workspace = true, features = ["serde"] }
 ngfxe-host = { workspace = true }
+# `ngfxe bridge`'s ports, which an environment's `links` stand for
+ngfxe-site-policy = { workspace = true }
 # ngfxe's public registry address, the page's default (`env`)
 ngfxe-signing = { workspace = true }
 keyboard-types = { workspace = true }
@@ -46,6 +53,10 @@ ngfxe-catalogue = { workspace = true, optional = true, features = ["upp"] }
 # the PC module's own work, with the flow
 [[test]]
 name = "content_module"
+required-features = ["content"]
+
+[[test]]
+name = "cable_tasks"
 required-features = ["content"]
 
 [dev-dependencies]

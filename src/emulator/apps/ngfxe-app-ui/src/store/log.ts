@@ -41,7 +41,7 @@ export function logSlice(
       const head =
         lost > 0
           ? [
-              `(${lost.toLocaleString("en-US")} earlier lines dropped; the full log is session.log in the exported phone folder)`,
+              `(${lost.toLocaleString("en-US")} earlier lines dropped; the full log is session.log in the phone's folder)`,
             ]
           : [];
       return [...head, ...lines].join("\n") + (lines.length > 0 ? "\n" : "");

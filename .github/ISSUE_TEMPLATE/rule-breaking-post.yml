@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pointing out a post that breaks the code of conduct (.github/CODE_OF_CONDUCT.md): a short issue titled Moderation,
+# with a link to the post and nothing else, so the post is not repeated.
+name: Rule-breaking post
+description: A post here breaks the code of conduct. A link to it is all that's needed.
+title: Moderation
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Give only a link to the post: don't quote it, and don't repeat anything it shows.
+  - type: input
+    id: link
+    attributes:
+      label: Link to the post
+      description: In the post's menu, choose Copy link.
+    validations:
+      required: true

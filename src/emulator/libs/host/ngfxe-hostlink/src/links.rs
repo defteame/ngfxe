@@ -9,9 +9,9 @@
 //! 2. After each slice of guest time: [`Links::before_events`], then [`Links::event`] for each of the session's link
 //!    events in order, then [`Links::after_events`] and [`Links::pace`]. The pump polls before it writes, so a client
 //!    that has gone is reported before the traffic after it, and the phone's bytes after the close are dropped.
-//! 3. While a link is open the slices are at most [`PUMP`] of guest time: the socket is polled every 1 ms whether a
-//!    client is connected or not, so a client that comes or goes is seen within 1 ms of guest time. While a client is
-//!    connected the slices are paced to the wall; otherwise they run flat out.
+//! 3. How long a slice is, and whether one runs at all, is decided here for every frontend: [`Links::plan`] before a
+//!    slice, and [`Links::hold`], which waits for a tool's late acknowledgement ([`crate::hold`]). While a tool is
+//!    connected the slices are 1 ms of guest time and paced to the wall, at full speed too.
 //! 4. At the end (`HostPoint::LinksEnd`), [`Links::end`] gives the report lines ([`Links::reports`]) and closes the
 //!    endpoints.
 //!
@@ -67,6 +67,26 @@ pub const fn pump_steps(hz: u64) -> u64 {
     if n == 0 { 1 } else { n }
 }
 
+/// What a frontend asks [`Links::plan`] about.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct SliceAsk {
+    /// ngfxe's own PC has work the links do not know of yet (an install about to queue its jobs).
+    pub pc_work: bool,
+    /// The frontend paces nothing by itself (`ngfxe run`): guest time may run far ahead of the wall between two polls, so
+    /// an open port is looked at every millisecond of it.
+    pub unpaced: bool,
+}
+
+/// How a frontend runs its next slice.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct SlicePlan {
+    /// A link pump's slice ([`PUMP`]); else the frontend's own.
+    pub pump: bool,
+    /// The slice after it may follow at once, without a turn of the frontend's event loop: nothing a link needs comes
+    /// through it. ngfxe's own PC is called between slices; a tool's bytes come through the loop in a browser.
+    pub run_on: bool,
+}
+
 /// The lines' labels and the log kinds, FBUS then IrDA.
 pub(crate) const KINDS: [(&str, LogKind); 2] = [("FBUS", LogKind::Fbus), ("IR", LogKind::Sir)];
 
@@ -88,7 +108,7 @@ impl Links<TcpEndpoint> {
                     eps[i] = Some(ep);
                     Ok(addr)
                 }
-                Err(why) => Err(why),
+                Err(no) => Err(no.words),
             });
         }
         (eps, listening)
@@ -112,6 +132,17 @@ impl<E: Endpoint> Links<E> {
             log,
             quiet,
             hz,
+        }
+    }
+
+    /// Logs the links' frames from now on, those of a link opened later too, or no more.
+    pub fn set_log(&mut self, on: bool) {
+        self.log = on;
+        let hz = self.hz;
+        for (l, (_, kind)) in self.links.iter_mut().zip(KINDS) {
+            if let Some(l) = l {
+                l.set_log(on.then_some(kind), hz);
+            }
         }
     }
 
@@ -260,6 +291,16 @@ impl<E: Endpoint> Links<E> {
             }
         }
         cmds
+    }
+
+    /// Whether the next slice waits for a tool's late acknowledgement ([`HostLink::hold`]): how long until the frontend
+    /// looks again, polling the links meanwhile and running no slice.
+    pub fn hold(&mut self, steps: u64, tick: u64, wall_us: u64, allowed: bool, out: &mut Vec<String>) -> Option<u64> {
+        self.links
+            .iter_mut()
+            .flatten()
+            .filter_map(|l| l.hold(steps, tick, wall_us, allowed, out))
+            .max()
     }
 
     /// The sleep the first link that asks for one needs at guest tick `tick`, wall `wall_us` (FBUS first), or `None`.

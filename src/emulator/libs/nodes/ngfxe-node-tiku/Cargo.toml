@@ -45,6 +45,14 @@ ngfxe-part-power = { workspace = true }
 ngfxe-part-wireless = { workspace = true }
 # the A-DSP's sound to the host
 ngfxe-part-audio = { workspace = true }
+# the radio (src/radio.rs): the network the node is handed and the burst front end, the RF die on SCU's bus, the samples
+# and their formats, the cell's carrier in its band
+ngfxe-bts = { workspace = true }
+ngfxe-part-rf = { workspace = true }
+ngfxe-um = { workspace = true }
+ngfxe-gsm = { workspace = true }
+# the built-in sounds the call's far end plays: their identities (src/sounds.rs)
+ngfxe-sounds = { workspace = true }
 
 [features]
 # LLE mode's half: the DSP cores. Without it the node builds with both cores held in reset.

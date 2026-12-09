@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! `ngfxe snapshot info|sections|diff|schema`: D4SN files as `ngfxe-emu-state` frames them (`d4sn::File`, read through
+//! `ngfxe snapshot info|sections|diff|media|schema`: D4SN files as `ngfxe-emu-state` frames them (`d4sn::File`, read through
 //! the session's `snapshot` module).
+//!
+//! `media` writes the phone's memory as the snapshot holds it, each medium a file of its slot's name (`upp.nor`), which
+//! every tool that reads a flash image reads. A snapshot has only what differs from the flash image its run started from,
+//! so that image is needed: the one `--flash` names, else the one of the phone instance's folder the snapshot lies in.
 //!
 //! A schema names the fields (`schema`): the file beside the snapshot (`FILE.schema.tsv`, as `ngfxe snapshot schema`
 //! writes it) or the one `--schema` names; else, when the machine is given after `--` (`ngfxe run`'s arguments), the
@@ -13,14 +17,17 @@
 //! that refuses it.
 
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
+use ngfxe_app_files::native::disk;
+use ngfxe_app_model::folder::{MEDIA_DIR, NOR_FILE, REPLAYS_DIR, START_DIE};
+use ngfxe_app_shell::{launch, startdie};
 use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_session::Session;
-use ngfxe_emu_session::snapshot::d4sn;
 use ngfxe_emu_session::snapshot::diff::{self, DiffOptions, Difference};
 use ngfxe_emu_session::snapshot::schema::{self, Schema};
+use ngfxe_emu_session::snapshot::{self, d4sn};
 use ngfxe_host::clock::{HostTime, Native as NativeTime};
 use ngfxe_host::console::{Console, To};
 use ngfxe_host::files;
@@ -81,6 +88,18 @@ pub(crate) enum Cmd {
         /// Rust machine writes for A (else B)
         #[arg(last = true, value_name = "RUN_ARGS")]
         run: Vec<OsString>,
+    },
+    /// The phone's memory as the snapshot holds it: its flash image, and what other media it has
+    Media {
+        /// The snapshot
+        #[arg(value_name = "FILE")]
+        file: PathBuf,
+        /// The folder its files go into (made if missing; never inside a git work tree; nothing is written over)
+        #[arg(short, long, value_name = "DIR")]
+        out: PathBuf,
+        /// The flash image the snapshot was taken on (default: the one in the phone instance's folder it lies in)
+        #[arg(long, value_name = "IMAGE")]
+        flash: Option<PathBuf>,
     },
     /// The schema of a snapshot: what each byte is -- the section, the primitive that saved it, its field's name -- in
     /// the schema file's format, by the machine that took it
@@ -259,6 +278,53 @@ fn frame<'a>(bytes: &'a [u8], path: &str) -> Result<d4sn::File<'a>, String> {
     d4sn::File::parse(bytes, path).map_err(|e| e.why)
 }
 
+/// The die `file` was taken on among those its phone instance's folder keeps, as the apps find it.
+fn started_on(file: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let at = std::path::absolute(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let phone = at.parent().and_then(Path::parent).unwrap_or(&at);
+    let replays = phone.join(REPLAYS_DIR);
+    let numbers = std::fs::read_dir(&replays).into_iter().flatten().flatten();
+    let numbers = launch::replay_numbers(numbers.map(|e| e.file_name().to_string_lossy().into_owned()));
+    let start = |n: u64| replays.join(n.to_string()).join(START_DIE);
+    let kept = startdie::candidates(numbers, start, phone.join(MEDIA_DIR).join(NOR_FILE));
+    snapshot::die_of(bytes.get(..snapshot::HEAD).unwrap_or(bytes))
+        .and_then(|die| startdie::find(kept, die, |c| std::fs::read(c).ok()))
+        .map(|(_, b)| b)
+        .ok_or_else(|| {
+            format!(
+                "{}: the flash image it was taken on is not beside it: name it with --flash",
+                file.display()
+            )
+        })
+}
+
+fn media(con: &mut Console, file: &Path, out: &Path, flash: Option<&PathBuf>) -> Result<u8, String> {
+    if files::inside_git_tree(out) {
+        return Err(format!(
+            "refusing to write {}: it is inside a git work tree (a phone's memory is Nokia's, or a person's own)",
+            out.display()
+        ));
+    }
+    let name = file.display().to_string();
+    let bytes = read(&name)?;
+    frame(&bytes, &name)?;
+    let laid = match flash {
+        Some(p) => read(&p.display().to_string())?,
+        None => started_on(file, &bytes)?,
+    };
+    let media = snapshot::media(&bytes, &laid).map_err(|e| format!("{name}: {e}"))?;
+    std::fs::create_dir_all(out).map_err(|e| format!("cannot make {}: {e}", out.display()))?;
+    for m in media {
+        let to = out.join(&m.slot);
+        let at = disk::write_new(&to, &m.bytes, None).map_err(|e| format!("cannot write {}: {e}", to.display()))?;
+        con.line(
+            To::Out,
+            &format!("{}, {} bytes: {}", m.slot, m.bytes.len(), at.display()),
+        );
+    }
+    Ok(exit::OK)
+}
+
 /// The command.
 pub(crate) fn main(cmd: &Cmd, con: &mut Console) -> u8 {
     let r = match cmd {
@@ -278,6 +344,7 @@ pub(crate) fn main(cmd: &Cmd, con: &mut Console) -> u8 {
             json,
             run,
         } => diff(con, (a, b), *fields, schema.as_ref(), *json, run),
+        Cmd::Media { file, out, flash } => media(con, file, out, flash.as_ref()),
         Cmd::Schema { file, out, run } => schema_cmd(con, file, out.as_ref(), run),
     };
     r.unwrap_or_else(|why| refuse(con, &why))

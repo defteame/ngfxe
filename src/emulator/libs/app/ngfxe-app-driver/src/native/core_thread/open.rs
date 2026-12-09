@@ -2,15 +2,15 @@
 
 //! A phone started over the desktop's folders: the plan both hosts make (`ngfxe_app_shell::launch`, through the shell's
 //! `native::launch`), the snapshot a restart takes and the die it restores onto, the folder's files, the session's
-//! inputs (`native::inputs`), the links listening, and the session opened on the core's thread.
+//! inputs (`native::inputs`), and the session opened on the core's thread.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::native::inputs;
 use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::content::Via;
 use ngfxe_app_model::folder;
-use ngfxe_app_model::options::{KEEP_SOUNDS_DESKTOP, PhoneOptions};
+use ngfxe_app_model::options::{KEEP_SOUNDS_DESKTOP, PhoneOptions, SimChoice};
 use ngfxe_app_proto::library::RestartFrom;
 use ngfxe_app_proto::protocol::{DspMode, Event};
 use ngfxe_app_shell::cards::RowKey;
@@ -19,14 +19,13 @@ use ngfxe_app_shell::native::library;
 use ngfxe_emu_proto::api::BlobKind;
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::ImageSource;
-use ngfxe_hostlink::Links;
 use ngfxe_hostlink::frontend::inputs::refused;
 
 use super::phones;
 use super::{Core, KEEPER_WAIT, Pace, slash};
 use crate::driver;
 use crate::dsp;
-use crate::native::keeper::Work;
+use crate::kept::CARD_UNREAD;
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::launch as plan;
 use ngfxe_app_shell::native::launch;
@@ -83,6 +82,26 @@ fn kept_suites(dir: &PhoneDir) -> Vec<driver::KeptSuite> {
         .collect()
 }
 
+/// The card's file beside the kept die `die` made sure of before a start: nothing to say, or that it held no card and was
+/// moved aside.
+///
+/// # Errors
+/// What the start is refused with: it is there and does not read, or does not move.
+fn card_ready(die: &Path) -> Result<Option<Notice>, String> {
+    use ngfxe_emu_session::open::media::{SIM, beside, card};
+    use ngfxe_host::files::{ReadError, read_again, set_aside};
+    let at = beside(&die.display().to_string(), SIM);
+    match read_again(&at, None) {
+        Err(ReadError::Missing) => return Ok(None),
+        Ok(b) if card(&b).is_ok() => return Ok(None),
+        Ok(_) => {}
+        Err(_) => return Err(CARD_UNREAD.to_owned()),
+    }
+    let aside = set_aside(Path::new(&at)).map_err(|_| CARD_UNREAD.to_owned())?;
+    let name = aside.file_name().unwrap_or_default().to_string_lossy();
+    Ok(Some(crate::kept::card_is_new(&name)))
+}
+
 impl Core {
     /// Starts a row's phone (the web core's `library::power_on` over the desktop's folders, by the shell's rules:
     /// `ngfxe_app_shell::native::launch`).
@@ -116,6 +135,12 @@ impl Core {
         let Some((img, dir)) = row else {
             return self.refuse(vec!["That flash image is no longer in the list".to_owned()]);
         };
+        // a write of its kept state that was cut short finished first, so no phone starts from two moments
+        if let Err(why) = dir.finish() {
+            return self.refuse(vec![format!(
+                "This phone's kept state cannot be read now ({why}): try again in a moment"
+            )]);
+        }
         let mut o = options;
         // a phone whose die is the only copy of its firmware keeps it (a phone made from an image keeps its memory as
         // its options say)
@@ -126,6 +151,21 @@ impl Core {
         // starts the clock fresh rather than refuse the file, as an empty die is no memory (`PhoneDir::has_die`)
         if o.keep_state && std::fs::metadata(dir.rtc()).is_ok_and(|m| m.is_file() && m.len() == 0) {
             let _ = std::fs::remove_file(dir.rtc());
+        }
+        // no memory of its own only where the system says there is no such file: else the phone would start from its image,
+        // over it
+        let none = |e: std::io::Error| e.kind() == std::io::ErrorKind::NotFound;
+        if o.keep_state && std::fs::metadata(dir.die()).is_err_and(|e| !none(e)) {
+            return self.refuse(vec![crate::kept::MEMORY_UNREAD.to_owned()]);
+        }
+        // the card's file is written with each kept state: one that holds no card is moved aside first, and one that is
+        // there and does not read is no new card (a phone with no card in it never writes the file)
+        if o.keep_state && o.sim != SimChoice::None {
+            match card_ready(&dir.die()) {
+                Ok(None) => {}
+                Ok(Some(n)) => self.notice(n),
+                Err(why) => return self.refuse(vec![why]),
+            }
         }
         let mut l = match launch::plan(&img, &o, &dir) {
             Ok(l) => l,
@@ -185,14 +225,10 @@ impl Core {
         if !is_phone {
             let _ = std::fs::create_dir_all(&dir.path);
         }
-        if let Err(e) = dir.save_options(&o) {
-            self.notice(Notice::error(e));
-        }
-        if !is_phone
-            && o.keep_state
-            && let Err(e) = dir.save_stamp(&img.stamp())
-        {
-            self.notice(Notice::error(e));
+        // refused here is refused with the phone's state: said once, by the phone (`Phone::look_kept`)
+        let mut unwritten = dir.save_options(&o).err();
+        if !is_phone && o.keep_state {
+            unwritten = unwritten.or(dir.save_stamp(&img.stamp()).err());
         }
         self.recent.defaults = o.clone();
         if !is_phone && !img.from_cache {
@@ -214,6 +250,8 @@ impl Core {
         // translator's is kept again in the first two
         let xlat = inputs::xlat_profiles(&options, &dir, &self.roots, &img.path, &bytes);
         let mut inputs = Box::new(inputs::host_inputs(&options, bytes));
+        // the SIM card and a die's other media from beside the die it starts from, where it opens from a copy of it
+        inputs::media_from(&mut inputs, &options, &l.from);
         if let Some(s) = &snap {
             options.snapshots.restore = Some(HostPath(s.display().to_string()));
             inputs.restore = Some(
@@ -222,8 +260,8 @@ impl Core {
         }
         let xlat_profiles: Vec<(String, u32)> = xlat.kept.iter().map(|(p, n)| (slash(p), *n)).collect();
         inputs.dsp_xlat_profile = xlat.warm;
-        // the host links listen before the build (the session says where, or refuses)
-        let (endpoints, listening) = Links::listen(&options);
+        // the PC tools' links open once the phone runs
+        let ports = driver::Ports::take(&mut options, Vec::new());
         // the face, with the installed skin packages that fit its board listed too (both hosts' rule)
         let face = ngfxe_app_shell::library::face_with_installed(&img, &self.skins.packages);
         // its board: its skins fitted again when the library changes while it runs
@@ -240,6 +278,7 @@ impl Core {
             map,
             dir: slash(&dir.path),
             keep: o.keep_state.then(|| (slash(&dir.die()), slash(&dir.rtc()))),
+            as_kept: l.from_kept_die && snap.is_none(),
             replay: Some(slash(&replay_dir.join(folder::REPLAY_LOG))),
             snapshots,
             sound: o.sound,
@@ -251,8 +290,9 @@ impl Core {
             takes,
             sounds_kept: o.sounds_kept_at(KEEP_SOUNDS_DESKTOP),
             ota: kept_suites(&dir),
+            ports,
         };
-        self.services.keeper.send(Work::Session);
+        self.services.keeper.session(unwritten);
         self.post(&Event::Opened {
             face: Box::new(face.clone()),
             folder: dir.path.display().to_string(),
@@ -265,7 +305,7 @@ impl Core {
         // before `open` returns, and the close is taken after it
         self.running.store(true, std::sync::atomic::Ordering::Relaxed);
         // the host's camera, microphone and virtual PC are the phone's once it runs (`live_open`)
-        let opened = self.services.open(launch, endpoints, listening);
+        let opened = self.services.open(launch);
         match opened {
             Ok(p) => {
                 // its kept state is written under its machine's behaviour from now on (the web core's rule)
@@ -294,6 +334,7 @@ impl Core {
                 // the host's camera and microphone chosen before start: the phone sees and hears them from the
                 // beginning
                 self.live_open();
+                self.files_reopened();
                 self.pace = Pace::Run;
             }
             Err(lines) => {
@@ -302,5 +343,42 @@ impl Core {
                 self.refuse(lines);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ngfxe_testkit::scratch::TempDir;
+
+    /// A card's file before a start: none is a new card; one that holds a card is left; one that does not is moved aside,
+    /// over none moved before, and said; one that is there and does not read refuses the start and stays as it is.
+    #[test]
+    fn a_card_s_file_is_never_taken_for_none() {
+        let scratch = TempDir::new("native-card").unwrap();
+        let die = scratch.path().join("die.nor");
+        let at = scratch.path().join("die.sim");
+        assert!(card_ready(&die).unwrap().is_none());
+        ngfxe_host::files::write(&at.display().to_string(), b"NGSC\x01").unwrap();
+        assert!(card_ready(&die).unwrap().is_none() && at.exists());
+        // of a later ngfxe, then damaged
+        for (n, (bytes, name)) in [(&b"NGSC\x02abc"[..], "die.sim.bad"), (b"", "die.sim.bad2")]
+            .into_iter()
+            .enumerate()
+        {
+            ngfxe_host::files::write(&at.display().to_string(), bytes).unwrap();
+            let said = card_ready(&die).unwrap().expect("said");
+            assert!(
+                said.error && said.text.ends_with(&format!("as {name}.")),
+                "{n}: {}",
+                said.text
+            );
+            assert!(!at.exists());
+            assert_eq!(std::fs::read(scratch.path().join(name)).unwrap(), bytes);
+        }
+        // a folder there stands for a file no program opens
+        std::fs::create_dir(&at).unwrap();
+        assert_eq!(card_ready(&die).unwrap_err(), CARD_UNREAD);
+        assert!(at.is_dir());
     }
 }

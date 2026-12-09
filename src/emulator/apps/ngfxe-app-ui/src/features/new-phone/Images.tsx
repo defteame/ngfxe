@@ -45,7 +45,7 @@ import { trialWords } from "../../model/library/variants";
 import { registryWords, updateWords } from "../../model/library/readyMadeWords";
 import { refusalWords } from "../../model/library/words";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
-import { hostCan } from "../../store/can";
+import { exportImageWords } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { revisionsOf } from "../../store/phones";
 import { useReadyMade } from "./useReadyMade";
@@ -87,8 +87,7 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
   const making = useApp((s) => s.flow.busy && !s.flow.configuring);
   const startingThis = useApp((s) => s.flow.busy && !s.flow.configuring && e.key !== null && s.flow.image === e.key);
   const coarse = useShellLayout().coarse;
-  // the host's picker asks where the file goes: its words say so
-  const exportWords = useApp((s) => hostCan(s, "host_files")) ? "Export flash image…" : "Export flash image";
+  const exportWords = useApp(exportImageWords);
   const running = t?.kind === "running";
   const pct = running && t.total > 0 ? Math.min(100, Math.floor((100 * t.done) / t.total)) : 0;
   // a failure's words until the next try (a cancel puts the row back as it was)

@@ -19,8 +19,10 @@ fixture = ["dep:miniz_oxide", "dep:ngfxe-digest"]
 [dependencies]
 # the build's content caps: the routes, folders and limits a plan follows
 ngfxe-desc = { workspace = true }
-# picture and MIDI header fields
+# bytes in a message, as hexadecimal
 ngfxe-bytes = { workspace = true }
+# the kinds, the headers, the manifest and JAD reader
+ngfxe-media = { workspace = true }
 # JARs read on a JAR's limits, strict names and exact form
 ngfxe-zip = { workspace = true }
 # the Phonet file system's messages a plan's jobs send

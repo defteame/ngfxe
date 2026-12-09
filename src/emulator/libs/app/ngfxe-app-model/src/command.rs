@@ -121,6 +121,14 @@ pub enum PhoneCmd {
     RunFor(u32),
     /// As fast as it goes (`true`) or real time.
     FullSpeed(bool),
+    /// The PC tools' links as the person has set them: FBUS's and IrDA's `PORT` or `ADDR:PORT` (empty: off), and
+    /// whether their frames are logged.
+    Links {
+        /// FBUS's, then IrDA's.
+        listen: [String; 2],
+        /// Their frames logged.
+        log: bool,
+    },
     /// Save the whole machine into the phone's `snapshots/`.
     SaveSnapshot,
     /// Load a saved machine: a file, or the newest in `snapshots/`.
@@ -150,6 +158,11 @@ pub enum PhoneState {
     Refused(Vec<String>),
     /// The run is over (a model stopped it): why.
     Ended(String),
+    /// The firmware reset the phone by itself: its memory is kept, and the page starts it again.
+    Reset {
+        /// A PC had just told it something (a tool, or ngfxe's own PC).
+        tool: bool,
+    },
     /// A load failed and its undo too: the machine is not to be trusted; nothing is written back.
     Broken(String),
     /// The session thread panicked: the message.
@@ -260,7 +273,7 @@ mod tests {
         assert_eq!(plain, r#"{"text":"A phone runs already","error":true}"#);
         let read: Notice = serde_json::from_str(r#"{"text":"Saved","error":false}"#).unwrap();
         assert_eq!(read, Notice::info("Saved"));
-        let n = Notice::options_not_kept("phone:a", "ngfxe/phones/a/options.toml NOT written: full");
+        let n = Notice::options_not_kept("phone:a", "the disk is full");
         assert_eq!(n.options_not_kept.as_deref(), Some("phone:a"));
         assert!(n.error);
         let back: Notice = serde_json::from_str(&serde_json::to_string(&n).unwrap()).unwrap();

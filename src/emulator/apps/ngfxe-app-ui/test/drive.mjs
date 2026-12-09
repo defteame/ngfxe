@@ -892,10 +892,13 @@ export function changedShape(a, b) {
   return !!s && !!t && (s.length !== t.length || s.some((v, i) => v !== t[i]));
 }
 
-/** The running phone's menu at its section `id` (`actions`, `config`, `keyboard`, `snapshots`, `status`, `logs`),
+/** The sections a phone's sheet may keep under its ⋯ rather than as tabs, by the ⋯'s item. */
+const UNDER_MORE = { keyboard: "Keyboard map", logs: "Logs", developer: "Developer" };
+
+/** The running phone's menu at its section `id` (`actions`, `files`, `config`, `keyboard`, `snapshots`, `status`, `logs`),
  *  as a person opens it: on the desktop its icon on the rail (the panel then shows it — over a narrower window in a
  *  sheet), the top bar's toggle first where the window has no rail; on a phone's window the controls' Menu (the
- *  menu's sheet), then its tab. Clicked again where a click did not open it. */
+ *  menu's sheet), then its tab, or its item under the sheet's ⋯. Clicked again where a click did not open it. */
 export async function menuSection(p, id) {
   const open = () =>
     p.eval(
@@ -909,7 +912,11 @@ export async function menuSection(p, id) {
       if (document.querySelector('[data-menu="rail"]')) return "rail";
       return "bar";
     })()`);
-    if (shape === "sheet") await click(p, `[data-menu="sheet"] [role="tab"][data-section="${id}"]`, "");
+    const tab = `[data-menu="sheet"] [role="tab"][data-section="${id}"]`;
+    if (shape === "sheet" && UNDER_MORE[id] && !(await p.eval(`!!document.querySelector(${JSON.stringify(tab)})`))) {
+      await click(p, "[data-sheet-more]", "");
+      await click(p, '[role="menuitem"]', UNDER_MORE[id]);
+    } else if (shape === "sheet") await click(p, tab, "");
     else if (shape === "controls") await click(p, '[data-menu-toggle="controls"]', "");
     else if (shape === "rail") await click(p, `[data-menu="rail"] [data-section="${id}"]`, "");
     else await click(p, '[data-menu-toggle="bar"]', "");
@@ -1588,6 +1595,34 @@ export async function phoneMenu(p, name, item, { done = null } = {}) {
   }
 }
 
+/** The last session's log of the phone `key`, stopped, read from the origin's storage: no export holds it. */
+export function sessionLog(p, key) {
+  const folder = `phones/${key.slice("phone:".length)}`;
+  return p.eval(`(async () => {
+    let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe");
+    for (const x of ${JSON.stringify(folder)}.split("/")) d = await d.getDirectoryHandle(x);
+    return (await (await d.getFileHandle("session.log")).getFile()).text();
+  })()`);
+}
+
+/** *Export phone instance…*'s dialog answered: the phone exported whole (`history: false`: without its snapshots,
+ *  replays, screenshots, captured sounds and sent messages). */
+export async function answerExport(p, { history = true } = {}) {
+  await until(
+    () => p.eval(`!!document.querySelector("[data-export-instance]") || null`),
+    10000,
+    "Export phone instance's dialog",
+  );
+  if (!history) await clickSettled(p, "[data-without-history]", "");
+  await clickSettled(p, "[data-export-instance-run]", "");
+}
+
+/** A phone card's *Export phone instance…*, answered. */
+export async function exportCard(p, name, options = {}) {
+  await phoneMenu(p, name, "Export phone instance", { done: `!!document.querySelector("[data-export-instance]")` });
+  await answerExport(p, options);
+}
+
 /** A phone's Configure sheet open (the options are a phone's configuration), known by its Look row: a select where the
  *  phone has looks to choose, else the one look's words. */
 export async function configure(p, name = current) {
@@ -1647,6 +1682,16 @@ export async function typeInto(p, name, text) {
   await clickSettled(p, `input[name="${name}"]`, "");
   await p.eval(`document.querySelector('input[name="${name}"]').select()`);
   await p.send("Input.insertText", { text });
+}
+
+/** The PC tools' `link` (`fbus`, `ir`) turned on at `port` in the configuration: its switch, then its port, which the
+ *  form takes as the field is left. */
+export async function linkOn(p, link, port) {
+  const at = `[data-link-switch="${link}"]`;
+  await reveal(p, at);
+  await clickSettled(p, at, "");
+  await typeInto(p, `${link}_tcp`, String(port));
+  await p.eval(`document.querySelector('input[name="${link}_tcp"]').blur()`);
 }
 
 /** The names in a zip's central directory. */

@@ -145,7 +145,11 @@ fn circular_stage<B: C55xBus, const P: bool>(
     let signed = |w: u16| i32::from(w as i16);
     // under the Lead3 a bit-reversed pointer is no circular pointer, its BSAxx only added (L3-REV-CIRC)
     let rev = lead3 && matches!(m, Modifier::PostAddT0B | Modifier::PostSubT0B);
-    if !rev {
+    // a pointer used and not moved in a buffer of zero words: the bus's core says whether it is linear
+    // (`crate::facts::CircularZero`)
+    let unmoved_zero =
+        bk == 0 && matches!(m, Modifier::None) && matches!(B::CORE.circular_zero, crate::facts::CircularZero::Linear);
+    if !rev && !unmoved_zero {
         // the pointer is in its buffer whatever the operand does with it
         circ_check(v, 0, bk, false)?;
     }

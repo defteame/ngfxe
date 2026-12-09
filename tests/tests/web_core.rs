@@ -706,9 +706,9 @@ fn an_lle_call_translated_in_the_browser_comes_to_the_native_end() {
 }
 
 /// Under storage stress the core never asks for a second handle on a file (`opfs-race.ts`, with `--expose-gc`: a
-/// request is lost, as in Chrome, if its file handle is collected first). A phone runs at full speed writing its log
+/// request is lost, as in Chrome, if its file handle is collected first). A phone runs at full speed writing its logs
 /// while, for twelve rounds, a snapshot is saved, the library listed and the phone exported: no handle refused or lost,
-/// no file unwritten or unread, every zip with the log and the die, every snapshot's download come.
+/// no file unwritten or unread, every zip with the replay log and the die, every snapshot's download come.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn the_core_never_asks_opfs_for_a_second_handle_on_a_file() {
@@ -762,8 +762,9 @@ fn the_core_never_asks_opfs_for_a_second_handle_on_a_file() {
     let zips = r["zips"].as_array().expect("the zips");
     assert_eq!(zips.len(), 12, "{test}: every round's export: {r}");
     assert!(
-        zips.iter().all(|z| z["log"] == true && z["die"] == true),
-        "{test}: a zip without the session's log or its die: {r}"
+        zips.iter()
+            .all(|z| z["replay"] == true && z["die"] == true && z["log"] == false),
+        "{test}: a zip without the session's replay log or its die, or with its lines: {r}"
     );
     assert!(
         r["snapshots"]
@@ -771,6 +772,178 @@ fn the_core_never_asks_opfs_for_a_second_handle_on_a_file() {
             .is_some_and(|s| s.iter().all(|s| s["download_ms"].is_u64())),
         "{test}: a snapshot's download did not come: {r}"
     );
+    assert_eq!(r["ok"], true, "{test}: {r}");
+}
+
+/// A kept phone's SIM card file that cannot be read (`opfs-card.ts`): one that does not read, or is not looked up, refuses
+/// the start and stays as it was, and the phone starts with its text once it reads; one this ngfxe does not know is kept
+/// under a name of its own, and the phone starts with a new card and says so.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_card_that_cannot_be_read_is_never_replaced() {
+    let test = "web_core::a_card_that_cannot_be_read_is_never_replaced";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let parts = ["ngfxe_web_core_bg.wasm", "ngfxe_web_pc_bg.wasm"];
+    let Some(dist) = dist_or_skip(test, &parts, "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    for at in ["read", "lookup", "damaged"] {
+        let out = Command::new(&node)
+            .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-card.ts"))
+            .arg("--wasm")
+            .arg(&dist)
+            .arg("--image")
+            .arg(&die)
+            .args(["--at", at])
+            .output()
+            .expect("node runs");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+            panic!(
+                "{test}: {at}: no answer from opfs-card.ts: {text} {}",
+                String::from_utf8_lossy(&out.stderr)
+            )
+        });
+        let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {at}: {r}");
+    }
+}
+
+/// A running phone's cable in the web core (`node-personal.ts`): a text from the network read with the phone's other
+/// lists, a picture put into the photos' folder and deleted by the listing of the flash, an export with the messages, and
+/// the text still unread on the SIM card after the phone was stopped and started again.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_s_personal_data_and_files_over_its_cable() {
+    let test = "web_core::a_phone_s_personal_data_and_files_over_its_cable";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let parts = [
+        "ngfxe_web_core_bg.wasm",
+        "ngfxe_web_pc_bg.wasm",
+        "ngfxe_web_files_bg.wasm",
+    ];
+    let Some(dist) = dist_or_skip(test, &parts, "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/node-personal.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--die")
+        .arg(&die)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from node-personal.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
+    assert_eq!(r["ok"], true, "{test}: {r}");
+}
+
+/// A phone's files in the browser's core (`node-files.ts`): read by the files module in a worker of its own while the phone
+/// runs and once it is stopped, and everything exported as the zip a browser downloads, each file of it the one
+/// `ngfxe files export` makes of the same flash image.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_s_files_in_the_browser_are_the_native_reader_s() {
+    let test = "web_core::a_phone_s_files_in_the_browser_are_the_native_reader_s";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0634") else {
+        return;
+    };
+    let modules = ["app/index.html", "ngfxe_web_core_bg.wasm", "ngfxe_web_files_bg.wasm"];
+    let Some(dist) = dist_or_skip(test, &modules, "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let scratch = TempDir::new("web-files").expect("a scratch directory");
+    let zip = scratch.path().join("web.zip");
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/node-files.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--die")
+        .arg(&die)
+        .arg("--zip")
+        .arg(&zip)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from node-files.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
+    assert_eq!(r["ok"], true, "{test}: {r}");
+    let args = ["files", "export", "--zip", "--out"].map(String::from);
+    let args = [
+        &args[..],
+        &[scratch.path().display().to_string(), die.display().to_string()],
+    ]
+    .concat();
+    let (code, said, err) = ngfxe_tests::session::in_process(&args);
+    assert_eq!(code, 0, "{test}: {said}{err}");
+    let own = said
+        .rsplit_once(" bytes: ")
+        .map(|(_, p)| p.trim().to_owned())
+        .expect("where");
+    // the files alone: the README has the phone instance's name
+    let members = |p: &Path| -> std::collections::BTreeMap<String, Vec<u8>> {
+        let b = std::fs::read(p).expect("an archive");
+        let all = ngfxe_app_shell::zip::read(&b).unwrap_or_else(|e| panic!("{test}: {}: {e}", p.display()));
+        all.into_iter().filter(|(n, _)| !n.ends_with("README.txt")).collect()
+    };
+    let (web, native) = (members(&zip), members(Path::new(&own)));
+    assert!(web.len() > 50, "{test}: {} files", web.len());
+    assert!(web == native, "{test}: {:?} and {:?}", web.keys(), native.keys());
+}
+
+/// A phone taken in to the browser's storage (`opfs-import.ts`), as a zip whose options are spelled another way and as a
+/// folder with none, over defaults with the links to PC tools, the camera and the microphone on: its links are off and it
+/// asks for the camera and the microphone again. One whose flash image the storage refuses leaves nothing, and can be tried
+/// again.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_taken_in_by_the_browser_brings_nothing_on() {
+    let test = "web_core::a_phone_taken_in_by_the_browser_brings_nothing_on";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-import.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--image")
+        .arg(&die)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from opfs-import.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 
@@ -1117,8 +1290,8 @@ fn a_phone_left_in_its_first_second_starts_again() {
 /// A phone's options the storage refuses (`QuotaExceededError`) while a Save keeps them (`opfs-options.ts`), at each
 /// step of their whole-file write. The move over the file refused: the new options are written in place, the Save kept,
 /// nothing said. The temporary's write refused, or the move and the write in place (a full storage): reported with the
-/// phone (`options_not_kept`) and the file, which is as it was, never empty. Every write at the file refused, the old
-/// bytes back included: reported, the file said to be lost, and the next start puts the new options in its place.
+/// phone (`options_not_kept`) in plain words, the file as it was, never empty. Every write at the file refused, the old
+/// bytes back included: reported, the options before said to be lost, and the next start puts the new ones in their place.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_phone_s_options_the_storage_refuses_are_said_with_the_phone() {
@@ -1320,8 +1493,8 @@ fn a_saved_snapshot_is_said_and_listed_once_it_is_kept() {
 }
 
 /// Options the storage refuses while a phone starts (`opfs-start-options.ts`): the move over the file refused, they are
-/// written in place and nothing is said; the temporary's write refused, a plain error naming the file (no
-/// `options_not_kept`). The file stays whole, and the phone runs all the same.
+/// written in place and nothing is said; the temporary's write refused, the phone says once that its state could not be
+/// kept (no `options_not_kept`). The file stays whole, and the phone runs all the same.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_phone_s_start_whose_options_the_storage_refuses_is_said() {
@@ -1360,7 +1533,7 @@ fn a_phone_s_start_whose_options_the_storage_refuses_is_said() {
         );
         assert_eq!(
             checks["said"], true,
-            "{test} ({at}): written in place yet said, or the temporary refused and not said, naming the file: {r}"
+            "{test} ({at}): written in place yet said, or the temporary refused and not said once: {r}"
         );
         assert_eq!(
             checks["plain"], true,

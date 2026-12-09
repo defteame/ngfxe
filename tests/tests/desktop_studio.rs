@@ -15,6 +15,7 @@ use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
 
 use ngfxe_testkit::corpus::repo_root;
+use ngfxe_testkit::synth::album;
 use ngfxe_tests::synth_die;
 use ngfxe_tests::web::exe_or_skip;
 use ngfxe_tests::web::node_or_skip;
@@ -22,8 +23,9 @@ use ngfxe_tests::web::webview2_or_skip;
 
 /// The studio program explores and exports: a deep link selects the installer's `mcu.bin`; the window's title and
 /// themes follow the page, minimum 640 × 560; a die opens by *Open…* and by a drop; *Dies* lists a scratch cache; an
-/// export goes through the save dialog (masked, the die's length) and one inside the work tree is refused; after
-/// Quit, a second program over the same `--data` reopens the die from *Open recent*.
+/// export goes through the save dialog, byte for byte, and one inside the work tree is refused; a phone's files are listed,
+/// a picture of them drawn and saved, then all of them; after Quit, a second program over the same `--data` reopens the die
+/// from *Open recent*.
 #[test]
 #[ignore = "gate: the studio program and WebView2 (cargo xtask validate --tier default)"]
 fn the_studio_program_explores_and_exports_on_the_desktop() {
@@ -39,6 +41,8 @@ fn the_studio_program_explores_and_exports_on_the_desktop() {
     let installer = tmp
         .write("synthetic.exe", &ngfxe_testkit::synth::die::installer())
         .expect("the installer written");
+    let phone = tmp.write("phone.nor", &album::album()).expect("the phone written");
+    let picture = tmp.write("sunset.png", &album::sunset()).expect("its picture written");
     // the die cache as `ngfxe factory build` leaves one: `dies/<build>/r<N>/final.nor`
     let cache = tmp.path().join("cache");
     let rev = cache.join("dies").join("synth").join("r1");
@@ -56,6 +60,10 @@ fn the_studio_program_explores_and_exports_on_the_desktop() {
         .arg(&die)
         .arg("--installer")
         .arg(&installer)
+        .arg("--phone")
+        .arg(&phone)
+        .arg("--picture")
+        .arg(&picture)
         .arg("--cache")
         .arg(&cache)
         .arg("--out")
@@ -84,7 +92,9 @@ fn the_studio_program_explores_and_exports_on_the_desktop() {
         .collect();
     assert_eq!(
         names,
-        ["start", "window", "open", "drop", "cache", "export", "quit", "recent"],
+        [
+            "start", "window", "open", "drop", "cache", "export", "phone", "quit", "recent"
+        ],
         "every step ran"
     );
     assert!(

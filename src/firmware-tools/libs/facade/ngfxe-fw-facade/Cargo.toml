@@ -13,6 +13,12 @@ publish.workspace = true
 default = ["sevenz"]
 # archive.7z (the Care-era 7z archive.dpc); without it, 7z archives answer Unsupported{missing_feature}
 sevenz = ["ngfxe-fmt-archive/sevenz"]
+# the firmware studio's: the request dispatcher, a phone's flash image opened to its files, records and structure, and the
+# deleted files in it; never an app's
+studio = ["dep:ngfxe-fmt-fat", "dep:ngfxe-media", "dep:ngfxe-zip", "ngfxe-fw-media/analysis"]
+
+# a phone's files as the command line prints them
+listing = ["ngfxe-fw-media/serde"]
 
 [lints]
 workspace = true
@@ -20,6 +26,9 @@ workspace = true
 [dependencies]
 ngfxe-bytes = { workspace = true }
 ngfxe-fmt-archive = { workspace = true }
+# the sector store's blocks, counted, and the volume in it
+ngfxe-fmt-cnt = { workspace = true }
+ngfxe-fmt-fat = { workspace = true, optional = true }
 ngfxe-fmt-dp = { workspace = true }
 ngfxe-fmt-installer = { workspace = true }
 ngfxe-fmt-phoenix = { workspace = true }
@@ -30,15 +39,22 @@ ngfxe-fw-core = { workspace = true }
 # the flash ciphers' ladders (DCT-4, TIKU, WD2) with the image facts as oracles; the PMM and die writers
 ngfxe-fw-crypt = { workspace = true }
 ngfxe-fw-kb = { workspace = true }
+# a phone's files and the places of its stores
+ngfxe-fw-media = { workspace = true }
 ngfxe-fw-mcu = { workspace = true }
 ngfxe-fw-vfs = { workspace = true }
 ngfxe-fw-write = { workspace = true }
 # the request dispatcher speaks the protocol's forms; identify's and export's SHA-256s
 ngfxe-fw-proto = { workspace = true }
 ngfxe-digest = { workspace = true }
+# a phone's files: their kinds, the names they are saved under, the archive of all of them
+ngfxe-media = { workspace = true, optional = true }
+ngfxe-zip = { workspace = true, optional = true }
 # the library census: records and probes over a plaintext image
 ngfxe-fw-census = { workspace = true }
 
 [dev-dependencies]
+# the dispatcher's and the phones' tests
+ngfxe-fw-facade = { workspace = true, features = ["studio"] }
 # synthesised dies for the dispatcher and die inspection tests
 ngfxe-testkit = { workspace = true }

@@ -80,6 +80,8 @@ pub enum Applies {
     LiveCamera,
     /// This computer's microphone (`live_mic`).
     LiveMic,
+    /// The PC tools' links (`phone.links`): opened, moved or closed while the phone runs.
+    Links,
     /// The key map (`write_config` of `keymap.ini`).
     Keymap,
     /// What the running phone's camera sees of its own (`camera_source`: its test card, a picture): a field the session
@@ -260,9 +262,9 @@ pub const ITEMS: &[Item] = &[
         "This computer's microphone for the phone",
         Applies::View,
     ),
-    field("fbus_tcp", Group::PcTools, "FBUS cable", Kind::OnRestart),
-    field("ir_tcp", Group::PcTools, "Infrared (IrDA)", Kind::OnRestart),
-    field("link_log", Group::PcTools, "Log their traffic", Kind::OnRestart),
+    live_field("fbus_tcp", Group::PcTools, "FBUS cable", Applies::Links),
+    live_field("ir_tcp", Group::PcTools, "Infrared (IrDA)", Applies::Links),
+    live_field("link_log", Group::PcTools, "Log their traffic", Applies::Links),
     // the install queue's own choice, in its head: no session reads it
     live_field("send_by", Group::PcTools, "Send by", Applies::View),
     view("look", "Look"),
@@ -457,7 +459,7 @@ mod tests {
                     i.id
                 ),
                 // read at the start and changed by a command while the phone runs, or the page's own view
-                Kind::Live if i.applies == Some(Applies::CameraSource) => assert!(
+                Kind::Live if matches!(i.applies, Some(Applies::CameraSource | Applies::Links)) => assert!(
                     read_at_open,
                     "{}: Live by a running phone's command, but the session does not read it when it opens",
                     i.id

@@ -5,17 +5,21 @@
 //! The emulator puts the phone's FBUS UART on a link: a TCP port (`--fbus-tcp`) or the virtual PC. This module is the
 //! PC: FBUS v2 framing for a DKU-5 or Pop-Port cable ([`frame`]), a session with the tools' sequence numbers and ACKs
 //! ([`link`]), the requests of gnokii 0.6.31 (`nk6510.c`) and Gammu 1.42 (`n6510.c`, `dct4func.c`) byte for byte, the
-//! Level 0–1 probes and caller scripts ([`seq`]), and the answers' decoders ([`decode`]). The scripted PC end that an
+//! Level 0–1 probes and caller scripts ([`seq`]), the answers' decoders ([`decode`]), and what a person takes off a phone:
+//! its personal data ([`personal`]) and its files ([`files`]). The scripted PC end that an
 //! FBUS script drives lives with the script (`ngfxe_emu_script::fbus::pc`): the browser's factory runs FBUS scripts
 //! without this crate.
 //!
 //! **Each run is a new session, as with the tools.** gnokii sets bit 0x20 in its first frame's sequence byte
 //! ("initialise the sequence counter in the phone"); Gammu does not. RH-20 06.34 ACKs a frame with an unexpected
 //! sequence with bit 7 set and does not act on it, so a Gammu session straight after another can go unanswered.
+//! Every session here ends with a frame that prevents it ([`link::closing_frame`]).
 
 pub mod decode;
+pub mod files;
 pub mod frame;
 pub mod link;
+pub mod personal;
 pub mod seq;
 
 use alloc::string::String;

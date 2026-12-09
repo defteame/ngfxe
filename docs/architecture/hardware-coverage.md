@@ -845,7 +845,6 @@ The designed crates — what the plans name and the workspace does not hold yet 
 | `ngfxe-factory-dct3` | the DCT-3 generation's lay | design:architecture; at the family's start | — |
 | `ngfxe-factory-dct4` | the DCT-4 generation's lay procedures, a module per lay | design:architecture; design:factory | — |
 | `ngfxe-factory-dct4-ape` | the lay of a DCT-4 application node: loader-driven, the DiskOnChip | design:architecture; design:factory, design:factory-inputs | — |
-| `ngfxe-fmt-fat` | the FAT file system of a card or a user disk | design:architecture; design:factory-inputs | — |
 | `ngfxe-fmt-nand` | the translation layer of a NAND user disk | design:architecture; design:factory-inputs | — |
 | `ngfxe-fmt-xsr` | the XSR translation layer of BB5's NAND and MuxOneNAND | design:architecture; design:factory-inputs | — |
 | `ngfxe-ip-mad` | the MAD's system logic, modules by their measured names (CTSI, MCUIF, DSPIF, MFI, CODER, AccIF, SCU, UIF, SIMI, PUP, BUSC) | design:architecture; at the family's start | 1 family, 1 node, 3 items |

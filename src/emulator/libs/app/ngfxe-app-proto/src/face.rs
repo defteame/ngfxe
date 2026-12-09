@@ -127,6 +127,10 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<SendWay>>", optional))]
     pub send_ways: Vec<SendWay>,
+    /// Its own files can be read from its flash (*Phone content*, *Export all content…*).
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub files: bool,
 }
 
 /// A setting of the phone's world ([`Face::sensors`]): its name, the session's sensor id, its unit and its range.

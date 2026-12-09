@@ -8,6 +8,7 @@
 use ngfxe_emu_proto::payload::{NetAnswer, NetRequest};
 
 use super::PageEvent;
+use super::files::FilesFeed;
 use super::pc::{PcIn, PcOut};
 
 /// A frame of the LCD as a phone hands it to its host ([`Host::frame`]), beside its RGB888 pixels: `width × height`,
@@ -53,13 +54,30 @@ pub trait Host {
     fn pcm(&mut self, first: u64, samples: &[i16]);
     /// The output's queued sound dropped (a pause, a restore: stale sound is latency).
     fn audio_flush(&mut self);
-    /// The kept state now: the die's changed `blocks` (64 KiB each) and `rtc.txt`'s text. In the browser the die's
-    /// blocks are written in place at once and the clock handed to the keeper; natively both go to the keeper, the
-    /// whole die when a block changed.
+    /// The kept state now, all of it or none: the die (its changed blocks, 64 KiB each, or whole) with the SIM card's
+    /// contents, the clock and the die's other media. Whatever stops it, the folder holds the last state kept, whole, and
+    /// the phone starts from that. In the browser's OPFS the die's blocks, the card and the clock are one record of the
+    /// journal, written at once; in IndexedDB all are one transaction, and natively one write together by the keeper,
+    /// both answered later ([`Host::kept_late`]).
     ///
     /// # Errors
-    /// Why a file was not written.
-    fn persist(&mut self, p: &Persist<'_>) -> Result<(), String>;
+    /// Why it was not kept, in a person's words.
+    fn persist(&mut self, p: &Persist<'_>) -> Result<Given, String>;
+    /// What became of a state given before ([`Given::Later`]), once: when it was given ([`Persist::unix`]), or why it was
+    /// not kept, in a person's words.
+    fn kept_late(&mut self) -> Option<Result<i64, String>> {
+        None
+    }
+    /// Why another of the phone's files (its log, a sound) is refused now, or was since this was last asked, in a person's
+    /// words. A log is tried again at each [`Host::persist`].
+    fn refusal(&mut self) -> Option<String> {
+        None
+    }
+    /// The running phone's flash for the reader of its files, while they are open: in the browser posted to the page's
+    /// files worker, natively given to the desktop's files helper. Nothing by default.
+    fn files(&mut self, f: &FilesFeed<'_>) {
+        let _ = f;
+    }
     /// A file for the phone's folder, written when the host's keeper is free (snapshots, screenshots, logs, the replay
     /// log).
     fn job(&mut self, job: Job);
@@ -170,16 +188,40 @@ pub trait Host {
 
 /// The kept state at a moment ([`Host::persist`]).
 pub struct Persist<'a> {
+    /// The phone's folder.
+    pub dir: &'a str,
     /// The die's path in storage.
     pub die_path: &'a str,
     /// The whole die.
     pub die: &'a [u8],
-    /// The 64 KiB blocks that changed since the last write (all of them the first time).
+    /// The file holds another die than these blocks are told against: it is to be written whole.
+    pub whole: bool,
+    /// The 64 KiB blocks that changed since the last write (all of them with `whole`).
     pub blocks: &'a [usize],
-    /// The backup domain's path.
-    pub rtc_path: &'a str,
-    /// Its text (`ngfxe_host::rtc::format`).
-    pub rtc: Vec<u8>,
+    /// What is small and kept with it, whole each time: the SIM card's contents and the clock
+    /// (`ngfxe_host::rtc::format`), each by its path in storage.
+    pub with: &'a [(String, Vec<u8>)],
+    /// The die's other media that changed, each whole by its path in storage.
+    pub media: &'a [(String, Vec<u8>)],
+    /// The time, seconds since 1970.
+    pub unix: i64,
+}
+
+impl Persist<'_> {
+    /// `path`'s place in the phone's folder.
+    #[must_use]
+    pub fn within<'p>(&self, path: &'p str) -> &'p str {
+        path.strip_prefix(self.dir).map_or(path, |p| p.trim_start_matches('/'))
+    }
+}
+
+/// How a state was taken ([`Host::persist`]).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Given {
+    /// It is kept.
+    Kept,
+    /// [`Host::kept_late`] says once it is, or why it is not.
+    Later,
 }
 
 /// A file job ([`Host::job`]).

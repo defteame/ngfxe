@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-08): `--link-log` and *Log their traffic* show the frames of ngfxe's own PC (an install, a read)
+# by type, sequence and length, never their payload, which holds the person's contacts, messages and files. A PC tool's
+# frames are shown whole, as before. In the apps the frames are no longer hidden behind *Developer lines*: they come only
+# when the person asked for them.
+#
+# Held by ngfxe-hostlink's `the_pc_s_own_frames_are_logged_without_their_payload` and
+# `the_pc_s_bytes_stay_private_when_a_tool_takes_the_cable`, and the app's lines.test.ts. The machine, its replay and its
+# snapshots do not move, and no A/B leg logs a link.

@@ -161,6 +161,8 @@ pub enum TikuPoint {
     RfBus {
         /// The pin on the RF die's reset input.
         reset: Fact<TikuPin>,
+        /// The pin on the power amplifier's mode input (its EDGE mode), beside the RF die.
+        pa_mode: Fact<TikuPin>,
     },
     /// A target of the CBUS master beside the power chip.
     Cbus {
@@ -269,9 +271,10 @@ impl DigestRecord for TikuPoint {
                 w.variant("usb");
                 w.field("control", control);
             }
-            TikuPoint::RfBus { reset } => {
+            TikuPoint::RfBus { reset, pa_mode } => {
                 w.variant("rf-bus");
                 w.field("reset", reset);
+                w.field("pa-mode", pa_mode);
             }
             TikuPoint::Cbus { device } => {
                 w.variant("cbus");

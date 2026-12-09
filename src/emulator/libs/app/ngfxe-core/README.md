@@ -23,13 +23,16 @@ core.on("status", (s) => render(s)); // every event is typed; `on` returns its u
   (`src/desktop-transport.ts`, over `@ngfxe/host-web`'s Tauri transport), else the core's worker, or
   `options.endpoint` (a `MessagePort` under Node). `ready()` reports what the host can do.
   `createCore({ dsp: "lle" })` starts the core's LLE module, so every phone runs its own DSP code.
+  `createCore({ family: "tiku" })` starts the 6230's family's module, which runs every phone, and `families` lists
+  the families a page offers apart: their models added to `firmware()`, their packages built by their own factory
+  module (`src/families.ts`).
 - `NgfxeCore` (`src/api.ts`): the interface, each member documented.
 - `@ngfxe/core/mock`: `MockCore`, a fake phone with no WebAssembly, for tests and the app's `?core=mock`.
 - `@ngfxe/core/desktop`: what only the emulator's desktop shell answers (the monitor's DPI, where the program keeps its
   data).
 - The worker's layers, in TypeScript beside the module: the pre-built images (`src/images/`, twins of `ngfxe-images`'
-  and `ngfxe-registry`'s rules), content installs through the PC's own module (`src/content/`), the built-in sounds
-  (`src/sounds/`) and the flash image builds (`src/factory/`).
+  and `ngfxe-registry`'s rules), content installs and personal data through the PC's own module (`src/content/`), the
+  built-in sounds (`src/sounds/`) and the flash image builds (`src/factory/`).
 - `src/generated/`: the protocol's types and the cases that hold the page's twins to the Rust, written by
   `cargo xtask gen ts` (`--check` fails when they are stale); never edit them by hand.
 
@@ -44,6 +47,9 @@ log-taking tool keeps them (`ngfxe run --log`; the live trial, through `keepLive
 (`status.live_camera`, `live_mic`), and call `getUserMedia` from a click on a secure page. Ask for the microphone
 without the browser's processing: the phone's own sound path is what counts, and noise suppression takes a steady tone
 for noise.
+
+What `readPersonal` gives (other people's names, numbers and messages) is the page's alone: the core keeps no copy. Never
+store or log it, and drop it when the phone stops or goes back to a snapshot.
 
 ## Building and testing
 

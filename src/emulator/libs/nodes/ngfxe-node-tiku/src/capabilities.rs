@@ -30,9 +30,8 @@ pub const COMPANION_MODEL: &str = ngfxe_pmic_uem::Backend::Uemek.model_key();
 /// The current gauge's register model.
 pub const GAUGE_MODEL: &str = ngfxe_part_power::zocus::MODEL_KEY;
 
-/// The models a board of the family names that the node does not compose: `ngfxe-part-rf`'s HELGO radio, its key
-/// written here as the node links no radio crate. No picker offers the family's boards.
-pub const NOT_COMPOSED: &[&str] = &["helgo"];
+/// The RF die's register model (`ngfxe-part-rf`'s HELGO), on SCU's RF bus (`crate::radio`).
+pub const RF_MODEL: &str = ngfxe_part_rf::helgo::MODEL_KEY;
 
 /// Whether this crate has a revision row for the die `id`.
 #[must_use]
@@ -40,12 +39,11 @@ pub fn has_revision(id: &str) -> bool {
     REVISIONS.contains(&id)
 }
 
-/// The part models the family's boards name, the composed ones first.
+/// The part models the family's boards name.
 pub fn model_keys() -> impl Iterator<Item = &'static str> {
-    [COMPANION_MODEL, GAUGE_MODEL]
+    [COMPANION_MODEL, GAUGE_MODEL, RF_MODEL]
         .into_iter()
         .chain(PARALLEL_PANELS.iter().map(|p| p.name))
-        .chain(NOT_COMPOSED.iter().copied())
 }
 
 #[cfg(test)]

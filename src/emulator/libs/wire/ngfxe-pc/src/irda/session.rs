@@ -38,6 +38,7 @@ use serde::Serialize;
 use super::lap::Slots;
 use super::lmp::{IAS_GETVALUEBYCLASS, IAS_LSAP, LM_CONNECT, LM_DISC, OBEX_LSAP, OUR_CLIENT_LSAP, TTP_CONNECT, pdu};
 use super::obex::{self, ObexStream, Value};
+use super::stream::Framing;
 use super::{Error, Event, Peer, repr, timed_out};
 use crate::io::secs;
 use ngfxe_bytes::hex::HexSpaced;
@@ -346,18 +347,9 @@ impl Session {
     }
 }
 
-/// Finds the phone, connects IrLAP, asks its IAS for the OBEX server, connects Tiny TP to it and sends OBEX CONNECT.
-async fn open(p: &mut Peer, timeout: Duration) -> Result<Session, Error> {
-    open_to(p, timeout, None).await
-}
-
-/// [`open`] with a CONNECT to the service `target` (folder browsing), else to the inbox.
-async fn open_to(p: &mut Peer, timeout: Duration, target: Option<&[u8; 16]>) -> Result<Session, Error> {
-    let found = discover(p, timeout).await?;
-    if !p.connect(secs(20.0)).await? {
-        return Err(timed_out("the phone did not answer SNRM"));
-    }
-    // IAS: where is the phone's OBEX server?
+/// Asks the phone's IAS, over the connected link `p`, where the first of `classes` it knows is: the service's LSAP, or
+/// `None` when it knows none of them.
+pub(super) async fn service(p: &mut Peer, classes: &[&str]) -> Result<Option<u8>, Error> {
     p.new_conn(OUR_CLIENT_LSAP, IAS_LSAP, false);
     p.send_ctrl(IAS_LSAP, OUR_CLIENT_LSAP, LM_CONNECT, 0, &[]);
     p.pump(
@@ -368,8 +360,8 @@ async fn open_to(p: &mut Peer, timeout: Duration, target: Option<&[u8; 16]>) -> 
         secs(60.0),
     )
     .await?;
-    let mut obex_lsap = None;
-    for class in ["OBEX", "OBEX:IrXfer"] {
+    let mut at = None;
+    for &class in classes {
         let attr = "IrDA:TinyTP:LsapSel";
         let mut q = vec![0x80 | IAS_GETVALUEBYCLASS, class.len() as u8];
         q.extend_from_slice(class.as_bytes());
@@ -403,15 +395,31 @@ async fn open_to(p: &mut Peer, timeout: Duration, target: Option<&[u8; 16]>) -> 
         p.log_info(&line);
         if a.len() >= 10 && a[1] == 0x00 && a[6] == 0x01 {
             let v = obex::be(&a[7..a.len().min(11)]);
-            obex_lsap =
-                Some(u8::try_from(v).map_err(|_| Error::Protocol(format!("the phone's IAS names LSAP {v:#x}")))?);
+            at = Some(u8::try_from(v).map_err(|_| Error::Protocol(format!("the phone's IAS names LSAP {v:#x}")))?);
             break;
         }
     }
-    let Some(obex_lsap) = obex_lsap else {
+    if at.is_some() {
+        p.send_ctrl(IAS_LSAP, OUR_CLIENT_LSAP, LM_DISC, 0x01, &[]);
+    }
+    Ok(at)
+}
+
+/// Finds the phone, connects IrLAP, asks its IAS for the OBEX server, connects Tiny TP to it and sends OBEX CONNECT.
+async fn open(p: &mut Peer, timeout: Duration) -> Result<Session, Error> {
+    open_to(p, timeout, None).await
+}
+
+/// [`open`] with a CONNECT to the service `target` (folder browsing), else to the inbox.
+async fn open_to(p: &mut Peer, timeout: Duration, target: Option<&[u8; 16]>) -> Result<Session, Error> {
+    let found = discover(p, timeout).await?;
+    if !p.connect(secs(20.0)).await? {
+        return Err(timed_out("the phone did not answer SNRM"));
+    }
+    // IAS: where is the phone's OBEX server?
+    let Some(obex_lsap) = service(p, Framing::Obex.classes()).await? else {
         return Err(timed_out("the phone's IAS names no OBEX server"));
     };
-    p.send_ctrl(IAS_LSAP, OUR_CLIENT_LSAP, LM_DISC, 0x01, &[]);
     // Tiny TP to the phone's OBEX
     let lsap = OUR_CLIENT_LSAP + 1;
     p.new_conn(lsap, obex_lsap, true).recv_credit = 14;
@@ -484,7 +492,7 @@ enum PutStyle<'a> {
     /// To the inbox: Name, Type (`mime`, else from the name's extension) and Length; a refusal is an
     /// [`Error::Timeout`] with its message.
     Inbox(Option<&'a str>),
-    /// By folder browsing: Connection-Id, Name and Length, no Type; a refusal is [`Error::Refused`].
+    /// By folder browsing: Connection-Id, Name and Length, no Type.
     Folder,
 }
 
@@ -538,12 +546,9 @@ async fn put(
         let r = obex_request(p, s.lsap, pkt, &mut s.answers, &mut s.stream).await?;
         let want = if k + 1 == n { obex::SUCCESS } else { obex::CONTINUE };
         if r[0] != want {
-            return Err(match style {
-                PutStyle::Inbox(_) => timed_out(&format!("OBEX PUT answered {:#x} (wanted {want:#x})", r[0])),
-                PutStyle::Folder => Error::Refused {
-                    what: format!("PUT {}", repr(name)),
-                    code: r[0],
-                },
+            return Err(Error::Refused {
+                what: format!("PUT {}", repr(name)),
+                code: r[0],
             });
         }
         done += *carries as u64;
@@ -613,8 +618,8 @@ async fn close(p: &mut Peer, s: &mut Session) -> Result<(), Error> {
 ///
 /// # Errors
 ///
-/// [`Error::Timeout`] when no device answered the discovery, the phone did not answer SNRM, its IAS names no OBEX
-/// server, or OBEX refused; the air's.
+/// [`Error::Timeout`] when no device answered the discovery, the phone did not answer SNRM or its IAS names no OBEX
+/// server; [`Error::Refused`] when the phone refused the object; the air's.
 pub async fn send(
     p: &mut Peer,
     data: &[u8],

@@ -22,6 +22,11 @@
 //!   larger.
 //! - **The sounds module** (`ngfxe-web-sounds`): the built-in sounds' Opus decoder (`ngfxe_sounds::opus`), loaded the
 //!   first time the machine asks for a decoding. The machine modules hold no decoder.
+//! - **The files module** (`ngfxe-web-files`): the readers of a phone's own files, run in a worker of its own for each
+//!   phone whose files a page opens. No other of the emulator's modules holds a reader, and it holds nothing that reads a
+//!   deleted file (`ngfxe-fw-media`'s `analysis`, the firmware studio's).
+//! - **The preview module** (`ngfxe-web-preview`, `profile.wasm-ui`, `-Oz`): the decoders of the pictures a browser has
+//!   none for, over base crates alone, left in `src/shared/libs/ui/ngfxe-preview/wasm/` for that package's worker.
 //! - **The firmware studio's modules** (`docs/architecture/apps.md#the-firmware-tools-and-their-studio`): its core
 //!   (`ngfxe_fw_studio`, `profile.wasm-ui`, `-Oz`; of the workspace the protocol alone) and its engine
 //!   (`ngfxe_fw_studio_worker`, `profile.wasm-machine`; the tools track alone), left in

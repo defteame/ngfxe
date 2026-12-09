@@ -30,7 +30,8 @@ Where to start. Each crate's `README.md` and its rustdoc (`cargo doc --open`) ho
 
 ## Guides
 
-- [Running ngfxe](guide/running-ngfxe.md) · [Hosting ngfxe yourself](guide/self-hosting.md) ·
+- [Running ngfxe](guide/running-ngfxe.md) · [Phone content](guide/phone-content.md) ·
+  [Hosting ngfxe yourself](guide/self-hosting.md) ·
   [Adding a phone](guide/adding-a-phone.md) · [Adding a processor](guide/adding-a-processor.md) ·
   [Adding a skin](guide/adding-a-skin.md) · [The skin editor](guide/skin-editor.md) ·
   [Releasing ngfxe](guide/releasing.md)

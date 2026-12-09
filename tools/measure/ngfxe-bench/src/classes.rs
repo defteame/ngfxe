@@ -593,14 +593,15 @@ pub(crate) fn classes(ask: &Ask) -> Result<bool, String> {
         // the option a base's `run` refused making the state: no A side
         let mut no_base: Option<String> = None;
         if let Some(h) = &c.held {
-            let state = &all.held[h];
-            let snap = prep::held_snapshot(state, &die, &cache, &scene, ask.ngfxe.as_deref(), |l| println!("  {l}"))?;
-            let bytes = std::fs::read(&snap).map_err(|e| format!("{}: {e}", snap.display()))?;
+            let s = prep::start(&all, h, &die, &cache, &scene, ask.ngfxe.as_deref(), |l| {
+                println!("  {l}")
+            })?;
+            let bytes = std::fs::read(&s.snap).map_err(|e| format!("{}: {e}", s.snap.display()))?;
             let info = ngfxe_emu_state::d4sn::read_header(&bytes, "the held snapshot")
-                .map_err(|e| format!("{}: {}", snap.display(), e.why))?;
-            args.extend(held::expand(&state.args, &scene));
-            made_with = [held::expand(&state.args, &scene), held::expand(&state.prep, &scene)].concat();
-            start = Some((snap, info.steps));
+                .map_err(|e| format!("{}: {}", s.snap.display(), e.why))?;
+            args.extend(s.args);
+            made_with = s.made_with;
+            start = Some((s.snap, info.steps));
         }
         let args = held::expand(&args, &scene);
         let keys = c.keys_spec(start.as_ref().map_or(0, |s| s.1));

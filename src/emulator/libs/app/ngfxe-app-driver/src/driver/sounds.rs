@@ -5,12 +5,12 @@
 //! the session at a slice's top. A request the host cannot answer is silence, reported once.
 
 use ngfxe_emu_proto::api::Command;
-use ngfxe_hostlink::Endpoint;
+use ngfxe_hostlink::Opens;
 
 use super::Phone;
 use super::host::Host;
 
-impl<E: Endpoint> Phone<E> {
+impl<E: Opens> Phone<E> {
     /// The machine wants the built-in sound `sha256`: the host is asked.
     pub(super) fn sound_ask<H: Host>(&mut self, h: &mut H, sha256: [u8; 32]) {
         if let Err(why) = h.sound(sha256)

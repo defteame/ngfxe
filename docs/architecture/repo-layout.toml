@@ -53,6 +53,7 @@ beside them the studio's client (`ngfxe-fw-studio-client/`, npm `@ngfxe/fw-studi
 "src/firmware-tools/libs/image" = "An image's facts and writers, their analysis and the library census."
 "src/hosting/apps" = "The gateway (`ngfxe-gateway`), the relay the web phone's internet goes through."
 "src/product-catalog/libs/facts" = "The product catalog's library: its facts read, held to their schema and written back, with the pages' tables."
+"src/shared/apps" = "What both products' pages run: the preview module, the decoders of the pictures a browser has none for."
 "src/shared/libs/base" = """
 Leaf libraries every product uses: bytes, digests, signatures, ZIP archives and the JPEG encoders' tables (layer \
 `base`, which every layer may reach)."""
@@ -82,8 +83,9 @@ trials' build table, which the A/B, the bench and the radare2 comparator share."
 the workflows: check; dev (each build of main to dev); release (a `v*` tag to prod, with the GitHub Release); images \
 (the registry's images); bump (a submodule's push taken onto main); each action pinned by commit, every job off \
 unless `vars.NGFXE_ACTIONS == 'on'` (a publishing one also `vars.NGFXE_PUBLISH`); their composite actions and \
-scripts; `cargo xtask deploy check` holds them; the takedown request form (`ISSUE_TEMPLATE/takedown.yml`) for the \
-hosted site's registry of firmware images"""
+scripts; `cargo xtask deploy check` holds them; the issue forms (`ISSUE_TEMPLATE/`: a problem report, a \
+rule-breaking post, and the takedown request for the hosted site's registry of firmware images); the support and \
+conduct notes (`SUPPORT.md`, `CODE_OF_CONDUCT.md`)"""
 ".githooks/" = """
 the pre-commit hook (the guard, SPDX, size and citations over the staged files, Prettier over the staged web files; \
 fmt) and the pre-push hook (the guard over the commits pushed); `cargo xtask hooks` installs them"""
@@ -123,7 +125,7 @@ client, the UI kit with its tokens, themes and brand, the landing site, the cata
 "rustfmt.toml" = "rustfmt's settings (`cargo xtask fmt`)"
 "schemas/" = """
 the JSON Schemas of what ngfxe publishes for others to read: a registry's index (`ngfxe.registry/1`), with an \
-example, and a skin package's manifest (`ngfxe.skin/5`)"""
+example, a skin package's manifest (`ngfxe.skin/5`), and a phone's file as the command lines print it (`ngfxe.files.entry/1`)"""
 "src/" = "the source code by product (below)"
 "tests/" = "`ngfxe-tests`: the trials across crates or with firmware, the goldens, the scenarios (below)"
 "tools/" = "the developer kits, never shipped, and `cargo xtask` (below)"
@@ -135,7 +137,7 @@ example, and a skin package's manifest (`ngfxe.skin/5`)"""
 "architecture/" = "the architecture: the overview, the deep pages, this map"
 "decisions.md" = "the decisions in force, with the rules the checks name"
 "formats/" = "the file formats others read or write"
-"guide/" = "running ngfxe, hosting it, adding a phone, a processor or a skin, releasing it"
+"guide/" = "running ngfxe, a phone's files, hosting it, adding a phone, a processor or a skin, releasing it"
 "images/" = "the pictures the pages show"
 "reference/" = "the phones, the known limitations, the generated flag references and the gate's environment"
 
@@ -238,9 +240,8 @@ the release's app guard (`dev-build.mjs`): the run of dev's that built and deplo
 kept, or the release stops at its plan and says the way through; its tests over fixtures in the API's shape"""
 "workers/" = """
 the Cloudflare Workers that serve the app and the site: the pinned deploy tool (`wrangler`), each Worker's \
-configuration (`app/`, `site/`), the app's script (`app/worker.mjs`: the registry's images at `/images/`, reached as \
-the page is -- behind a gated environment's access code -- unless `env.json` names their own host) and the site's \
-headers"""
+configuration (`app/`, `site/`), the app's script (`app/worker.mjs`: the registry's images at `/images/`, for a page \
+from before both environments read them from files.ngfxe.com) and the site's headers"""
 "tools.toml" = """
 the tools `cargo xtask deploy check` runs (helm, kubeconform, actionlint, shellcheck) by SHA-256, each at least 7 days old; below \
 them, the pins other files spell out (`[binaryen]`, the web build's; `[gate]`, the gate's own tools), each file held \

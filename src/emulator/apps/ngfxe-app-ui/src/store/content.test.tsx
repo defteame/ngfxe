@@ -40,6 +40,26 @@ describe("the install queue", () => {
     await until(() => h.store.getState().content.view?.items.length === 0);
   });
 
+  it("is not covered: a menu that is a sheet over the page goes as the queue opens", async () => {
+    const h = await started(undefined, ngMock());
+    await h.store.getState().powerOn();
+    const { menu } = h.store.getState();
+    for (const open of [
+      () => {
+        h.store.getState().installFiles([jar()]);
+      },
+      () => {
+        h.store.getState().showContent(true);
+      },
+    ]) {
+      h.store.getState().showContent(false);
+      h.store.setState({ menu: { ...menu, at: "sheet", sheetOpen: true } });
+      open();
+      expect(h.store.getState().menu.sheetOpen).toBe(false);
+      expect(h.store.getState().content.open).toBe(true);
+    }
+  });
+
   it("sends nothing without a running phone, and says why", async () => {
     const h = await started(undefined, ngMock());
     h.store.getState().installFiles([jar()]);
