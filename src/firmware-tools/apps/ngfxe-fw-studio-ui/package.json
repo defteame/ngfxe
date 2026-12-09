@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/fw-studio-ui",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "The firmware studio's page: the explorer, the Details, Contents, Preview, Hex, Die and Compare views, the jobs and the log, in a browser or on the desktop",
   "license": "MPL-2.0",
@@ -20,13 +20,13 @@
     "check": "npm run typecheck && npm run static && npm run test"
   },
   "dependencies": {
-    "@ngfxe/brand": "0.4.0",
-    "@ngfxe/fw-studio-client": "0.4.0",
-    "@ngfxe/host-web": "0.4.0",
-    "@ngfxe/preview": "0.4.0",
-    "@ngfxe/theme-default": "0.4.0",
-    "@ngfxe/ui-kit": "0.4.0",
-    "@ngfxe/ui-tokens": "0.4.0",
+    "@ngfxe/brand": "0.4.1",
+    "@ngfxe/fw-studio-client": "0.4.1",
+    "@ngfxe/host-web": "0.4.1",
+    "@ngfxe/preview": "0.4.1",
+    "@ngfxe/theme-default": "0.4.1",
+    "@ngfxe/ui-kit": "0.4.1",
+    "@ngfxe/ui-tokens": "0.4.1",
     "lucide-react": "1.48.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

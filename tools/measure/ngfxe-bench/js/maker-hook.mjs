@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 // The hook the module's executor finds on the global scope when blocks are made on workers beside the machine's (the
-// web core's src/emulator/libs/app/ngfxe-core/src/maker.ts, the same contract): `ngfxeXlatMaker` — `post(id, job, tag)`
-// hands a making's job to the maker worker holding the fewest (whether one took it), `take(tag)` gives an answer back
-// (`[id, bytes]`, bytes null for a making a maker can no longer answer) or `undefined` — each guest's makings apart
-// (`tag` the guest's, the ids each executor's own; a `take()` with no tag takes any answer) —, `alive` whether a maker
-// still works, `ring` whether the answers come through shared memory, `waiting` how many makings they hold, `busy()`
-// how many wait on the loop (handed over since it was last asked, or held), `warmAhead` (when given) how many of a warm
-// start's makings may be in flight ahead, `rounds` whether a making may ask for a further round (off: one round a
-// making). Answers come in as the makers' messages — so the thread that runs the machine must yield now and then
-// (between calls) to take them — or, where this scope may share memory (a cross-origin isolated page, Bun), through a
-// ring each (./maker-ring.mjs), read within a call; a maker that fails answers every making it held as lost.
+// web core's src/emulator/libs/app/ngfxe-core/src/maker.ts, the same contract): `ngfxeXlatMaker` — `open(tag)` gives an
+// executor a channel of its own (its guest's tag in the low byte, never given twice) and `close(channel)` drops it as
+// the executor goes, `post(id, job, channel)` hands a making's job to the maker worker holding the fewest (whether one
+// took it), `take(channel)` gives an answer back (`[id, bytes]`, bytes null for a making a maker can no longer answer)
+// or `undefined` — each executor's makings apart (the ids each executor's own; a `take()` with no channel takes any
+// answer) —, `alive` whether a maker still works, `ring` whether the answers come through shared memory, `waiting` how
+// many makings they hold, `busy()` how many wait on the loop (handed over since it was last asked, or held),
+// `warmAhead` (when given) how many of a warm start's makings may be in flight ahead, `rounds` whether a making may ask
+// for a further round (off: one round a making). Answers come in as the makers' messages — so the thread that runs the
+// machine must yield now and then (between calls) to take them — or, where this scope may share memory (a cross-origin
+// isolated page, Bun), through a ring each (./maker-ring.mjs), read within a call; a maker that fails answers every
+// making it held as lost.
 //
 // A variant of the core's `useMaker`, not a copy: its switches are positional (`rounds`, `ring`, `warmAhead`); it
 // counts the jobs each guest posted (`jobs`, `jobsBy`), where the core counts the answers and the makers' busy and
@@ -22,17 +24,18 @@ import { ringBuffer, ringReader } from "./maker-ring.mjs";
 /** Leaves the hook for `workers` (./maker.mjs each, already sent its first message) on this scope; the hook. The
  *  answers come through rings where this scope may share memory, unless `ring` is false. */
 export function useMaker(workers, rounds = false, ring = true, warmAhead = undefined) {
-  // each guest's answers not yet taken (`[id, bytes]`), and the makings in flight by the hook's own number
+  // each channel's answers not yet taken (`[id, bytes]`), and the makings in flight by the hook's own number
   const answers = new Map();
   const makings = new Map();
   let seq = 0;
   let posted = 0;
+  let opened = 0;
   const deliver = (n, out) => {
     const k = makings.get(n);
     if (!k) return;
     makings.delete(n);
-    if (!answers.has(k.tag)) answers.set(k.tag, []);
-    answers.get(k.tag).push([k.id, out]);
+    if (!answers.has(k.channel)) answers.set(k.channel, []);
+    answers.get(k.channel).push([k.id, out]);
   };
   const shared = ring && typeof SharedArrayBuffer === "function" && globalThis.crossOriginIsolated !== false;
   const makers = workers.map((worker) => {
@@ -56,7 +59,7 @@ export function useMaker(workers, rounds = false, ring = true, warmAhead = undef
     rounds,
     ...(warmAhead === undefined ? {} : { warmAhead }),
     jobs: 0,
-    // the jobs by their guest's tag (which translators made away)
+    // the jobs by their guest's tag, the channel's low byte (which translators made away)
     jobsBy: {},
     // answers through a ring are read within a call: nothing waits on the loop for those
     get waiting() {
@@ -68,35 +71,45 @@ export function useMaker(workers, rounds = false, ring = true, warmAhead = undef
       posted = 0;
       return n;
     },
-    post(id, job, tag = -1) {
+    open(tag = 0) {
+      // above the low byte, a number no other channel had: never a bare tag, never one given before
+      opened += 1;
+      return opened * 0x100 + (tag & 0xff);
+    },
+    close(channel) {
+      answers.delete(channel);
+      for (const [n, k] of makings) if (k.channel === channel) makings.delete(n);
+    },
+    post(id, job, channel = -1) {
       let best = null;
       for (const m of makers) if (m.alive && (best === null || m.held.size < best.held.size)) best = m;
       if (best === null) return false;
       seq = (seq % 0xffffffff) + 1;
-      makings.set(seq, { tag, id });
+      makings.set(seq, { channel, id });
       best.held.add(seq);
       posted += 1;
       hook.jobs += 1;
+      const tag = channel & 0xff;
       hook.jobsBy[tag] = (hook.jobsBy[tag] ?? 0) + 1;
       best.worker.postMessage({ id: seq, job }, [job.buffer]);
       return true;
     },
-    take(tag) {
-      // the rings first, as they come: an answer for another guest waits for its own take
+    take(channel) {
+      // the rings first, as they come: an answer for another channel waits for its own take
       for (const m of makers) {
         for (let r = m.read ? m.read() : undefined; r; r = m.read()) {
           m.held.delete(r[0]);
           const k = makings.get(r[0]);
           if (!k) continue;
-          if (tag === undefined || k.tag === tag) {
+          if (channel === undefined || k.channel === channel) {
             makings.delete(r[0]);
             return [k.id, r[1]];
           }
           deliver(r[0], r[1]);
         }
       }
-      for (const [t, q] of answers) {
-        if (tag !== undefined && t !== tag) continue;
+      for (const [c, q] of answers) {
+        if (channel !== undefined && c !== channel) continue;
         const a = q.shift();
         if (a) return a;
       }

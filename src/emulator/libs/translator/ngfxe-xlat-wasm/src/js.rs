@@ -21,8 +21,9 @@
 //! and the trampolines are called only by the block, during the call.
 //!
 //! **The maker on a second worker** (`crate::maker_hook`, the global scope's `ngfxeXlatMaker`): when the worker's
-//! script has started one, the host offers it to the executor ([`Host::maker`]) and hands it its guest's makings
-//! ([`Guest::TAG`]); without one, blocks are made in this worker.
+//! script has started one, the host offers it to the executor ([`Host::maker`]) and hands it its makings on a channel
+//! of its own (its guest's tag, [`Guest::TAG`], beside a number the hook gives no other host); without one, blocks are
+//! made in this worker.
 
 #![allow(unsafe_code)] // repo-policy.toml [unsafe]: a generated block called through the table, its trampolines' context
 
@@ -98,13 +99,17 @@ pub struct JsHost<G: Guest> {
     /// The table's ranges this host filled: emptied when it goes, so the engine can free their modules (a table entry
     /// keeps its instance alive).
     filled: Vec<(u32, u32)>,
-    /// The maker on a second worker, when the worker's script started one.
+    /// The maker on a second worker, when the worker's script started one, and this host's channel on it.
     maker: Option<MakerHook>,
     guest: PhantomData<G>,
 }
 
 impl<G: Guest> Drop for JsHost<G> {
     fn drop(&mut self) {
+        // the makings still with the maker answered to no one: its channel closed
+        if let Some(m) = &self.maker {
+            m.close();
+        }
         let Ok(set) = Reflect::get(&self.table, &"set".into()).and_then(JsCast::dyn_into::<Function>) else {
             return;
         };
@@ -155,7 +160,7 @@ impl<G: Guest> JsHost<G> {
             imports,
             now,
             filled: Vec::new(),
-            maker: MakerHook::find(),
+            maker: MakerHook::find(G::TAG.id),
             guest: PhantomData,
         })
     }
@@ -245,10 +250,10 @@ impl<G: Guest> Host<G> for JsHost<G> {
     }
 
     fn make(&mut self, id: u64, job: Vec<u8>) -> bool {
-        self.maker.as_ref().is_some_and(|m| m.post(id, &job, G::TAG.id))
+        self.maker.as_ref().is_some_and(|m| m.post(id, &job))
     }
 
     fn made(&mut self) -> Option<(u64, Vec<u8>)> {
-        self.maker.as_ref()?.take(G::TAG.id)
+        self.maker.as_ref()?.take()
     }
 }

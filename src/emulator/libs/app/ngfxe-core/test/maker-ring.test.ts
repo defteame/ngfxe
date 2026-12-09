@@ -2,9 +2,10 @@
 // The maker's ring (src/maker-ring.ts): answers written by one side come out of the other whole and in order, across
 // the ring's end; a ring with no room refuses an answer rather than overwrite one not read. And when the pool shares a
 // ring with its makers (src/maker.ts): only where the scope is cross-origin isolated, and not when asked not to
-// (`?xlatring=off`); and the makers' time making, summed as each last reported it. And each guest's makings apart: the
-// same id in flight for two guests, each answer — through the ring, as a message, or lost — taken by its own guest's
-// `take` alone.
+// (`?xlatring=off`); and the makers' time making, summed as each last reported it. And each channel's makings apart:
+// the same id in flight on two channels, each answer — through the ring, as a message, or lost — taken by its own
+// channel's `take` alone; a channel opened for every executor, two of one guest included, and never given twice; and
+// an executor made again on the worker (a phone restarted) taking none of its predecessor's answers, closed with it.
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -152,7 +153,7 @@ describe("the pool's answers: through the ring or as messages", () => {
     expect(hook.take()).toBeUndefined();
   });
 
-  it("keeps each guest's makings apart: the same id for two guests, each answer to its own guest's take", () => {
+  it("keeps each channel's makings apart: the same id on two channels, each answer to its own channel's take", () => {
     const DSP = 1;
     const MCU = 0x41;
     for (const isolated of [true, false]) {
@@ -208,6 +209,92 @@ describe("the pool's answers: through the ring or as messages", () => {
       const p = w?.posted.find((x) => (x as { job?: Uint8Array }).job?.[0] === 30) as { id: number };
       w?.onmessage?.({ data: { id: p.id, out: new Uint8Array([3]) } } as MessageEvent);
       expect(hook.take()).toEqual([3, new Uint8Array([3])]);
+    }
+  });
+
+  it("opens a channel of its own for each executor, two of one guest too: neither takes the other's answers", () => {
+    // two DSPs of one kind: one guest (tag 2), each dispatcher numbering its makings from 0
+    const DSP = 2;
+    for (const isolated of [true, false]) {
+      g.crossOriginIsolated = isolated;
+      const w = new FakeWorker();
+      const hook = useMaker([w as unknown as Worker]);
+      const write = isolated ? ringWriter((w.posted[0] as { ring: SharedArrayBuffer }).ring) : undefined;
+      const c = hook.open(DSP);
+      const a = hook.open(DSP);
+      // apart from each other and from any bare tag, the guest's tag in the low byte; never given twice
+      expect(c).not.toBe(a);
+      expect([c & 0xff, a & 0xff]).toEqual([DSP, DSP]);
+      expect(Math.min(c, a)).toBeGreaterThan(0xff);
+      const more = Array.from({ length: 50 }, () => hook.open(DSP));
+      expect(new Set([c, a, ...more]).size).toBe(52);
+      // making 0 of each, other code at the same pc: the A-DSP's answered first
+      expect(hook.post(0, new Uint8Array([0xc0]), c)).toBe(true);
+      expect(hook.post(0, new Uint8Array([0xa0]), a)).toBe(true);
+      const sent = w.posted.filter(
+        (x): x is { id: number; job: Uint8Array } => (x as { job?: unknown }).job !== undefined,
+      );
+      const by = (first: number) => {
+        const p = sent.find((x) => x.job[0] === first);
+        if (!p) throw new Error("no such job");
+        return p.id;
+      };
+      const answer = (n: number, out: number[]) => {
+        const bytes = new Uint8Array(out);
+        if (write) expect(write(n, bytes)).toBe(true);
+        else w.onmessage?.({ data: { id: n, out: bytes } } as MessageEvent);
+      };
+      answer(by(0xa0), [0xa1]);
+      expect(hook.take(c)).toBeUndefined();
+      answer(by(0xc0), [0xc1]);
+      expect(hook.take(c)).toEqual([0, new Uint8Array([0xc1])]);
+      expect(hook.take(c)).toBeUndefined();
+      expect(hook.take(a)).toEqual([0, new Uint8Array([0xa1])]);
+      expect(hook.take(a)).toBeUndefined();
+      // the guest's bare tag is no channel: it takes nothing of theirs
+      expect(hook.post(1, new Uint8Array([0xc2]), c)).toBe(true);
+      const n = w.posted.filter((x) => (x as { job?: unknown }).job !== undefined).length;
+      const last = w.posted.filter((x): x is { id: number } => (x as { job?: unknown }).job !== undefined)[n - 1];
+      answer(last?.id ?? -1, [0xc3]);
+      expect(hook.take(DSP)).toBeUndefined();
+      expect(hook.take(c)).toEqual([1, new Uint8Array([0xc3])]);
+    }
+  });
+
+  it("takes none of an executor's answers for the one made after it: those still to come dropped as it closed", () => {
+    const DSP = 1;
+    for (const isolated of [true, false]) {
+      g.crossOriginIsolated = isolated;
+      const w = new FakeWorker();
+      const hook = useMaker([w as unknown as Worker]);
+      const write = isolated ? ringWriter((w.posted[0] as { ring: SharedArrayBuffer }).ring) : undefined;
+      const answer = (n: number, out: number[]) => {
+        const bytes = new Uint8Array(out);
+        if (write) expect(write(n, bytes)).toBe(true);
+        else w.onmessage?.({ data: { id: n, out: bytes } } as MessageEvent);
+      };
+      // the phone before: its makings 0 to 2 with the maker as it closes (restarted, a snapshot restored)
+      const before = hook.open(DSP);
+      for (let i = 0; i < 3; i++) expect(hook.post(i, new Uint8Array([0xb0 + i]), before)).toBe(true);
+      hook.close(before);
+      // the phone after: its makings numbered from 0 again, other code at the same places
+      const after = hook.open(DSP);
+      expect(after).not.toBe(before);
+      expect(hook.post(0, new Uint8Array([0xa0]), after)).toBe(true);
+      expect(hook.post(1, new Uint8Array([0xa1]), after)).toBe(true);
+      // the maker answers in its order, the phone before's first
+      const sent = w.posted.filter(
+        (x): x is { id: number; job: Uint8Array } => (x as { job?: unknown }).job !== undefined,
+      );
+      expect(sent).toHaveLength(5);
+      for (const p of sent) answer(p.id, [(p.job[0] ?? 0) + 1]);
+      // the phone after takes its own answers alone; the ones before are dropped, not kept for any take
+      expect(hook.take(after)).toEqual([0, new Uint8Array([0xa1])]);
+      expect(hook.take(after)).toEqual([1, new Uint8Array([0xa2])]);
+      expect(hook.take(after)).toBeUndefined();
+      expect(hook.take(before)).toBeUndefined();
+      expect(hook.take()).toBeUndefined();
+      expect(hook.waiting).toBe(0);
     }
   });
 });

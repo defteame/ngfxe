@@ -2,15 +2,20 @@
 
 //! **The maker on a second worker, as this worker reaches it** (wasm32-unknown-unknown only; what crosses is
 //! [`crate::maker`]'s). A worker script that started one leaves a hook on the global scope, `ngfxeXlatMaker`:
-//! `post(id, job, tag)` hands a job over (whether it was taken), `take(tag)` gives an answer back (`[id, bytes]`,
-//! `bytes` null for a making it can no longer answer) or `undefined`, `alive` says whether the maker still works, and
-//! the optional `rounds` and `warmAhead` override whether a making may ask for a further round and how many of a warm
+//! `open(tag)` gives an executor a channel of its own and `close(channel)` drops it as the executor goes; `post(id,
+//! job, channel)` hands a job over (whether it was taken), `take(channel)` gives an answer back (`[id, bytes]`, `bytes`
+//! null for a making it can no longer answer) or `undefined`; `alive` says whether the maker still works, and the
+//! optional `rounds` and `warmAhead` override whether a making may ask for a further round and how many of a warm
 //! start's makings may be in flight ahead. The host then offers the maker to the executor
 //! ([`Host::maker`](crate::exec::Host::maker)); without one, blocks are made in this worker.
 //!
-//! **One hook for every guest** (the DSP's and the MCU's executors share the makers): a host names its guest's tag
-//! ([`Guest::TAG`](ngfxe_xlat::guest::Guest::TAG)) in both calls, and the hook keeps each guest's makings and answers
-//! apart (each dispatcher has its own ids, so one id may be in flight for two guests).
+//! **A channel for each executor** (all the worker's translators share the makers): a host opens one as it is made, its
+//! guest's tag ([`Guest::TAG`](ngfxe_xlat::guest::Guest::TAG)) beside a number the hook gives no other, names it in
+//! both calls and closes it as it goes; the hook keeps each channel's makings and answers apart. A tag alone would not
+//! do: an answer is paired with a making by its id alone, and each dispatcher numbers its makings from 0, so an
+//! executor made again on the worker (a phone restarted, a snapshot restored, another phone started) would take its
+//! predecessor's answers still in flight, as two executors of one guest would take each other's, and run a block made
+//! from other code at the pc of its own making.
 //!
 //! Calls into JavaScript alone: nothing here is part of the argument `js`'s `unsafe` rests on.
 
@@ -19,16 +24,20 @@ use alloc::vec::Vec;
 use js_sys::{Array, Function, Object, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue};
 
-/// The second worker's hook `ngfxeXlatMaker`: the object, its `post` and `take`.
+/// The second worker's hook `ngfxeXlatMaker`: the object, its `post`, `take` and `close`, and the channel it opened for
+/// this host.
 pub(crate) struct MakerHook {
     obj: Object,
     post: Function,
     take: Function,
+    close: Option<Function>,
+    channel: JsValue,
 }
 
 impl MakerHook {
-    /// The global scope's `ngfxeXlatMaker`, when it is one.
-    pub(crate) fn find() -> Option<MakerHook> {
+    /// The global scope's `ngfxeXlatMaker`, when it is one, with a channel opened on it for an executor of the guest
+    /// of tag `tag` (`open`). A hook that opens none is not used: blocks are then made in this worker.
+    pub(crate) fn find(tag: u8) -> Option<MakerHook> {
         let obj: Object = Reflect::get(&js_sys::global(), &"ngfxeXlatMaker".into())
             .ok()
             .filter(JsValue::is_object)?
@@ -38,11 +47,24 @@ impl MakerHook {
                 .ok()
                 .and_then(|f| f.dyn_into::<Function>().ok())
         };
+        let channel = f("open")?
+            .call1(&obj, &JsValue::from(tag))
+            .ok()
+            .filter(|c| c.as_f64().is_some())?;
         Some(MakerHook {
             post: f("post")?,
             take: f("take")?,
+            close: f("close"),
             obj,
+            channel,
         })
+    }
+
+    /// The host gone (`close`): the hook drops its channel's answers, those still to come too.
+    pub(crate) fn close(&self) {
+        if let Some(c) = &self.close {
+            let _ = c.call1(&self.obj, &self.channel);
+        }
     }
 
     /// Whether the maker still works (`alive`).
@@ -72,19 +94,19 @@ impl MakerHook {
         let _ = Reflect::set(&self.obj, &key, &JsValue::from_f64(was + ms));
     }
 
-    /// Making `id`'s `job` handed over for the guest of tag `tag` (`post`): whether the maker took it.
-    pub(crate) fn post(&self, id: u64, job: &[u8], tag: u8) -> bool {
+    /// Making `id`'s `job` handed over on this host's channel (`post`): whether the maker took it.
+    pub(crate) fn post(&self, id: u64, job: &[u8]) -> bool {
         // an id is below 2^53, so a JavaScript number holds it exactly
         let bytes = Uint8Array::from(job);
         self.post
-            .call3(&self.obj, &JsValue::from_f64(id as f64), &bytes, &JsValue::from(tag))
+            .call3(&self.obj, &JsValue::from_f64(id as f64), &bytes, &self.channel)
             .is_ok_and(|v| v.is_truthy())
     }
 
-    /// An answer for the guest of tag `tag` (`take`): a making's id and its bytes (none for a making the maker can no
+    /// An answer on this host's channel (`take`): a making's id and its bytes (none for a making the maker can no
     /// longer answer), or none yet.
-    pub(crate) fn take(&self, tag: u8) -> Option<(u64, Vec<u8>)> {
-        let got = self.take.call1(&self.obj, &JsValue::from(tag)).ok()?;
+    pub(crate) fn take(&self) -> Option<(u64, Vec<u8>)> {
+        let got = self.take.call1(&self.obj, &self.channel).ok()?;
         if !Array::is_array(&got) {
             return None;
         }

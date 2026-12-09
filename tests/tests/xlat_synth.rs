@@ -191,12 +191,12 @@ thread_local! {
 
 /// Runs `steps` bundles on both cores, `b` through the translator, comparing them after every block and step; returns
 /// the bundles blocks ran.
-fn lockstep<R: Geometry>(
+fn lockstep<R: Geometry, E: Executor<C55x<R>>>(
     a: &mut Lead3<SynthBus>,
     b: &mut Lead3<SynthBus>,
     ba: &mut SynthBus,
     bb: &mut SynthBus,
-    xl: &mut Dispatcher<Safe, R>,
+    xl: &mut Dispatcher<E, R>,
     steps: u64,
 ) -> Result<u64, String> {
     let mut i = 0;

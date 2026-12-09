@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Tests of blocks made off the machine's thread, warm starts and profiles, and links into closed resume points.
+//! Tests of blocks made off the machine's thread (one maker shared by several translators, as the browser's is), warm
+//! starts and profiles, and links into closed resume points.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use ngfxe_xlat::guest::Guest;
+use ngfxe_xlat_wasm::exec::{Host, WasmExec, WasmOptions};
 
 use super::*;
 
@@ -310,5 +317,209 @@ fn a_link_into_a_closed_resume_point_finds_its_successor_again() {
     assert!(
         l1 > l0 && f1 < f0,
         "with the option the loop's links followed, fewer chains begun: {seen:?}"
+    );
+}
+
+/// The browser's maker hook as the executors on a worker share it (`@ngfxe/core`'s `maker.ts`), natively: each host
+/// opens a channel; a making is made at once by the second worker's own code (`ngfxe_xlat_wasm::maker::Maker` over the
+/// C55x's wire) and its answer comes back at the next [`Hook::tick`] (another executor's turn), taken only on the
+/// channel that posted it; a host gone closes its channel and its answers are dropped. Not `keyed`, every channel is
+/// the guest's tag and none closes: the hook as it was before channels, the tests' control.
+struct Hook {
+    maker: ngfxe_xlat_wasm::maker::Maker<C55x, Maker<SynthBus>>,
+    keyed: bool,
+    opened: u32,
+    /// The answers in the order posted: channel, making id, bytes, and whether back yet.
+    answers: Vec<(u32, u64, Vec<u8>, bool)>,
+}
+
+impl Hook {
+    fn new(keyed: bool) -> Rc<RefCell<Hook>> {
+        Rc::new(RefCell::new(Hook {
+            maker: ngfxe_xlat_wasm::maker::Maker::new(),
+            keyed,
+            opened: 0,
+            answers: Vec::new(),
+        }))
+    }
+
+    fn open(&mut self, tag: u8) -> u32 {
+        self.opened += 1;
+        if self.keyed {
+            self.opened << 8 | u32::from(tag)
+        } else {
+            u32::from(tag)
+        }
+    }
+
+    fn close(&mut self, channel: u32) {
+        if self.keyed {
+            self.answers.retain(|a| a.0 != channel);
+        }
+    }
+
+    fn post(&mut self, channel: u32, id: u64, job: &[u8]) {
+        let out = self.maker.make(job);
+        self.answers.push((channel, id, out, false));
+    }
+
+    fn take(&mut self, channel: u32) -> Option<(u64, Vec<u8>)> {
+        let i = self.answers.iter().position(|a| a.0 == channel && a.3)?;
+        let (_, id, out, _) = self.answers.remove(i);
+        Some((id, out))
+    }
+
+    /// Another executor's turn: every answer posted so far is back.
+    fn tick(&mut self) {
+        for a in &mut self.answers {
+            a.3 = true;
+        }
+    }
+}
+
+/// A host of the browser's executor over a [`Hook`], with no engine: every module is refused, so each block runs on the
+/// safe executor, from the code its making came back with.
+struct HookHost {
+    hook: Rc<RefCell<Hook>>,
+    channel: u32,
+}
+
+impl Drop for HookHost {
+    fn drop(&mut self) {
+        self.hook.borrow_mut().close(self.channel);
+    }
+}
+
+impl Host<C55x> for HookHost {
+    fn instantiate(&mut self, _: &[u8], _: u32) -> Result<u32, &'static str> {
+        Err("no engine here: the safe executor runs the block")
+    }
+
+    fn call(&mut self, _: u32, _: u32, _: &mut ngfxe_xlat::exec::Ctx<'_, C55x>) -> i64 {
+        // no module is placed, so no block is called here; site 0 leaves the bundles to the interpreter
+        0
+    }
+
+    fn maker(&self) -> bool {
+        true
+    }
+
+    fn make(&mut self, id: u64, job: Vec<u8>) -> bool {
+        self.hook.borrow_mut().post(self.channel, id, &job);
+        true
+    }
+
+    fn made(&mut self) -> Option<(u64, Vec<u8>)> {
+        self.hook.borrow_mut().take(self.channel)
+    }
+}
+
+type HookTranslator = Dispatcher<WasmExec<C55x, HookHost>>;
+
+/// A translator over the browser's executor whose makings go to `hook`, on a channel opened for it, made at a block's
+/// first meeting.
+fn hook_translator(hook: &Rc<RefCell<Hook>>) -> HookTranslator {
+    let channel = hook.borrow_mut().open(<C55x>::TAG.id);
+    let host = HookHost {
+        hook: Rc::clone(hook),
+        channel,
+    };
+    Dispatcher::new(
+        WasmExec::new(host, WasmOptions::default()),
+        DispatchOptions {
+            hot: 1,
+            away: true,
+            ..DispatchOptions::default()
+        },
+    )
+}
+
+/// Two translators of one guest share the maker, as two DSPs of one kind on a worker would: the same pc, other code
+/// (`loop_case`'s `ADD #1` and `ADD #2`), each dispatcher numbering its makings from 0, each answer back while the
+/// other runs. On channels of their own each takes only its own block and both run as their interpreters; keyed by the
+/// guest's tag alone (the control) one takes the other's block, made from the other code, and runs it.
+#[test]
+fn two_translators_on_one_maker_take_only_their_own_blocks() {
+    let run = |keyed: bool| {
+        let hook = Hook::new(keyed);
+        let mut cases = [loop_case(1), loop_case(2)];
+        let mut xls = [hook_translator(&hook), hook_translator(&hook)];
+        let mut ends = [Ok(0), Ok(0)];
+        for _ in 0..6 {
+            for (k, ((a, b, ba, bb), xl)) in cases.iter_mut().zip(&mut xls).enumerate() {
+                if ends[k].is_ok() {
+                    ends[k] = lockstep(a, b, ba, bb, xl, 200);
+                }
+                hook.borrow_mut().tick();
+            }
+        }
+        (ends, xls.map(|x| x.stats.made_away))
+    };
+    let (apart, made) = run(true);
+    assert!(
+        apart.iter().all(Result::is_ok),
+        "on channels of their own a translator left its interpreter: {apart:?}"
+    );
+    assert!(
+        made.iter().all(|&n| n > 0),
+        "each translator ran a block made by the maker: {made:?}"
+    );
+    let (one, _) = run(false);
+    println!(
+        "xlat_synth one maker, two translators: on channels of their own {apart:?}; keyed by the tag alone {one:?}"
+    );
+    assert!(
+        one.iter().any(Result::is_err),
+        "keyed by the tag alone neither took the other's block: the test would not see the fault ({one:?})"
+    );
+}
+
+/// A translator made again while its predecessor's makings are still with the maker (a phone restarted, a snapshot
+/// restored, another phone started on the worker): the same pc, other code, its makings numbered from 0 again, the
+/// predecessor's answers back first. On a channel of its own it takes none of them (dropped as the predecessor's host
+/// closed) and runs as its interpreter; keyed by the guest's tag alone (the control) it takes the block made from the
+/// code before and runs it.
+#[test]
+fn a_translator_made_again_takes_none_of_its_predecessors_blocks() {
+    let run = |keyed: bool| {
+        let hook = Hook::new(keyed);
+        {
+            let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+            let mut xl = hook_translator(&hook);
+            lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 200).expect("the translator before runs exactly");
+            assert!(xl.stats.jobs > 0, "the translator before handed makings to the maker");
+            assert_eq!(xl.stats.made_away, 0, "none came back before it went");
+        }
+        let kept = hook.borrow().answers.len();
+        hook.borrow_mut().tick();
+        let (mut a, mut b, mut ba, mut bb) = loop_case(2);
+        let mut xl = hook_translator(&hook);
+        let mut end = Ok(0);
+        for _ in 0..6 {
+            if end.is_ok() {
+                end = lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 200);
+            }
+            hook.borrow_mut().tick();
+        }
+        (end, xl.stats.made_away, kept)
+    };
+    let (end, made, kept) = run(true);
+    assert!(
+        end.is_ok(),
+        "on a channel of its own the translator made again left its interpreter: {end:?}"
+    );
+    assert!(made > 0, "it ran a block the maker made for it");
+    assert_eq!(
+        kept, 0,
+        "the hook kept answers to a closed channel, which no one will take"
+    );
+    let (control, _, _) = run(false);
+    println!(
+        "xlat_synth one maker, a translator made again: on a channel of its own {end:?}; keyed by the tag alone {control:?}"
+    );
+    assert!(
+        control.is_err(),
+        "keyed by the tag alone the translator made again took none of the blocks before: the test would not see the \
+         fault"
     );
 }

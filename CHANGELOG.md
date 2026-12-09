@@ -4,6 +4,12 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## 0.4.1 — 2026-12-09
+
+- Web app: a phone that was restarted, restored from a snapshot or started right after another was stopped could,
+  in its first seconds, run a piece of translated code made for the phone before it, and then stop or misbehave.
+  Each phone's translated code is now kept apart.
+
 ## 0.4.0 — 2026-12-09
 
 Your phone's files, contacts and messages can be looked at and taken off it, PC tools work on ngfxe.com too, and the

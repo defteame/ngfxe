@@ -144,6 +144,8 @@ ngfxe-xlat-c55x.workspace = true
 ngfxe-xlat-testkit = { workspace = true, features = ["lsd1"] }
 # the desktop executor under the same checks
 ngfxe-xlat-native.workspace = true
+# the browser's executor and maker natively: translators sharing one maker (`xlat_synth`'s `away`)
+ngfxe-xlat-wasm.workspace = true
 
 # the PDA generation's counters, checked against the 6230's timer table
 ngfxe-ip-wd2.workspace = true

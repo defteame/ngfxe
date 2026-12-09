@@ -5,12 +5,16 @@
 // holding the fewest. The module's executor (`ngfxe-xlat-wasm`'s `JsHost`) finds the hook this file leaves on the
 // worker's global scope, `ngfxeXlatMaker`:
 //
-// - `post(id, job, tag)` hands a job over (returns whether it was taken); `take(tag)` returns an answer (`[id, bytes]`,
+// - `open(tag)` gives an executor a channel of its own (`tag` its guest's, kept in the channel's low byte); `post(id,
+//   job, channel)` hands a job over (returns whether it was taken); `take(channel)` returns an answer (`[id, bytes]`,
 //   bytes null for a making the maker can no longer answer) or `undefined`; `alive` says whether a maker still works
-//   and `ring` whether answers come through shared memory (read within a slice). **Each guest's makings are kept
-//   apart**: the DSP's and the MCU's executors share the makers, `tag` is the translator's guest tag, and ids are per
-//   executor (one id may be in flight for two guests), so the hook numbers each making itself toward the workers and
-//   hands an answer only to its guest's `take`; a `take()` with no tag takes any answer (a single-guest caller);
+//   and `ring` whether answers come through shared memory (read within a slice). **Each executor's makings are kept
+//   apart**: every translator on the worker shares the makers (the DSP's and the MCU's; two of one guest too), and ids
+//   are per executor (one id may be in flight for several), so the hook numbers each making itself toward the workers
+//   and hands an answer only to the `take` of the channel that posted it. A channel is never given twice, so an
+//   executor made again (a phone restarted, a snapshot restored, another phone started on this worker) does not take
+//   its predecessor's answers, and `close(channel)` (an executor gone) drops the channel's answers, those still to come
+//   too. A `take()` with no channel takes any answer (a single-executor caller);
 // - `waiting` is how many makings the makers hold, and `busy()` how many wait on the event loop (handed over since the
 //   last ask, or held); while any do, the core's slices are short, since answers come between slices;
 // - `rounds` (whether a making may ask for another round; off: one round, since the core takes answers only between
@@ -42,21 +46,23 @@ export interface XlatMaker {
    *  timeline reads it). */
   compileMs: number;
   busy(): number;
-  post(id: number, job: Uint8Array, tag?: number): boolean;
-  take(tag?: number): [number, Uint8Array | null] | undefined;
+  open(tag?: number): number;
+  close(channel: number): void;
+  post(id: number, job: Uint8Array, channel?: number): boolean;
+  take(channel?: number): [number, Uint8Array | null] | undefined;
 }
 
-/** A making's guest and its executor's id (module head), keyed by the hook's own number toward the workers. */
+/** A making's channel and its executor's id (module head), keyed by the hook's own number toward the workers. */
 interface Making {
-  tag: number;
+  channel: number;
   id: number;
 }
 
-/** An answer waiting for its guest's `take`: the executor's id, its bytes, and whether it came through the ring. */
+/** An answer waiting for its channel's `take`: the executor's id, its bytes, and whether it came through the ring. */
 type Waiting = [number, Uint8Array | null, boolean];
 
-/** The guest of a making posted with no tag. */
-const NO_TAG = -1;
+/** The channel of a making posted with none. */
+const NO_CHANNEL = -1;
 
 /** What a maker posts back: a making's answer (`out` null when it could not make it), that it stopped, or its time
  *  spent making so far (`busy`, ms) and its count of makings (`made`). */
@@ -97,25 +103,26 @@ interface Maker {
 /** Leaves the hook (module head) on this scope for `workers`, maker workers just started, with a measurement's
  *  `switches`. */
 export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatMaker {
-  // each guest's answers not yet taken, in the order they came
+  // each channel's answers not yet taken, in the order they came
   const answers = new Map<number, Waiting[]>();
   // the makings in flight by the hook's own number (the ring's id is 32 bits)
   const makings = new Map<number, Making>();
   let seq = 0;
   let posted = 0;
-  /** The answer to the hook's making `n` (`out` null: lost), queued for its guest. */
+  let opened = 0;
+  /** The answer to the hook's making `n` (`out` null: lost), queued for its channel. */
   const deliver = (n: number, out: Uint8Array | null, ring: boolean): void => {
     const k = makings.get(n);
     if (!k) return;
     makings.delete(n);
-    let q = answers.get(k.tag);
-    if (!q) answers.set(k.tag, (q = []));
+    let q = answers.get(k.channel);
+    if (!q) answers.set(k.channel, (q = []));
     q.push([k.id, out, ring]);
   };
-  /** The next answer for `tag` (any guest's for none) waiting, counted by its path. */
-  const queued = (tag: number | undefined): [number, Uint8Array | null] | undefined => {
-    for (const [t, q] of answers) {
-      if (tag !== undefined && t !== tag) continue;
+  /** The next answer for `channel` (any channel's for none) waiting, counted by its path. */
+  const queued = (channel: number | undefined): [number, Uint8Array | null] | undefined => {
+    for (const [c, q] of answers) {
+      if (channel !== undefined && c !== channel) continue;
       const a = q.shift();
       if (!a) continue;
       if (a[2]) hook.answers.ring += 1;
@@ -161,25 +168,35 @@ export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatM
       posted = 0;
       return n;
     },
-    post(id, job, tag = NO_TAG) {
+    open(tag = 0) {
+      // above the low byte, a number no other channel had: never a bare tag, never one given before
+      opened += 1;
+      return opened * 0x100 + (tag & 0xff);
+    },
+    close(channel) {
+      // its answers not taken are dropped, and those still to come find no making (their makers still count them)
+      answers.delete(channel);
+      for (const [n, k] of makings) if (k.channel === channel) makings.delete(n);
+    },
+    post(id, job, channel = NO_CHANNEL) {
       let best: Maker | null = null;
       for (const m of makers) if (m.alive && (best === null || m.held.size < best.held.size)) best = m;
       if (best === null) return false;
       seq = (seq % 0xffff_ffff) + 1;
-      makings.set(seq, { tag, id });
+      makings.set(seq, { channel, id });
       best.held.add(seq);
       posted += 1;
       best.worker.postMessage({ id: seq, job }, [job.buffer]);
       return true;
     },
-    take(tag) {
-      // the rings first, as they come: an answer for another guest waits for its own take
+    take(channel) {
+      // the rings first, as they come: an answer for another channel waits for its own take
       for (const m of makers) {
         for (let r = m.read?.(); r; r = m.read?.()) {
           m.held.delete(r[0]);
           const k = makings.get(r[0]);
           if (!k) continue;
-          if (tag === undefined || k.tag === tag) {
+          if (channel === undefined || k.channel === channel) {
             makings.delete(r[0]);
             hook.answers.ring += 1;
             return [k.id, r[1]];
@@ -187,7 +204,7 @@ export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatM
           deliver(r[0], r[1], true);
         }
       }
-      return queued(tag);
+      return queued(channel);
     },
   };
   for (const m of makers) {
