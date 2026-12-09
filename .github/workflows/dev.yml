@@ -187,8 +187,8 @@ jobs:
     needs: plan
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.outputs.app == 'true'
     runs-on: ubuntu-24.04
-    # three web builds take about an hour
-    timeout-minutes: 75
+    # three web builds take about an hour and a half
+    timeout-minutes: 150
     steps:
       - name: room on the runner's disk -- the image's .NET, Android, Haskell and CodeQL, which no step here uses, removed
         # the three builds need more than the image's free space; the development shape's output is deleted once checked
