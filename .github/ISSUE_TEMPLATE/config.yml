@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# The issue chooser: blank issues are off, and three links show above the forms.
+blank_issues_enabled: false
+contact_links:
+  - name: Vote for the next phone
+    url: https://strawpoll.com/r/ow8f868A
+    about: Pick up to five phones you'd most like to see in ngfxe.
+  - name: Report a security problem
+    url: https://github.com/defteame/ngfxe/security/advisories/new
+    about: Privately, so it isn't public before it's fixed.
+  - name: Read the guides
+    url: https://github.com/defteame/ngfxe/blob/main/docs/README.md
+    about: How to run ngfxe, what works, and the firmware it reads.

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+# The issue form for a phone that isn't in the vote. A phone joins the vote once its firmware is found.
+name: Ask for a phone
+description: A phone you'd like in ngfxe that isn't in the vote.
+labels: ["phone"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please write in English. If the phone is in [the vote](https://strawpoll.com/r/ow8f868A), vote for it there instead. A phone joins the vote once its firmware is found.
+
+        ngfxe runs Nokia's DCT-4 phones and later. For DCT-3 phones such as the 3310, have a look at [nokia-dct3-emulator](https://github.com/djr-747/nokia-dct3-emulator).
+
+        Don't attach or link firmware: posts that share it are removed.
+  - type: input
+    id: phone
+    attributes:
+      label: Phone
+      description: The model, and its type code if you know it. It's on the label under the battery.
+      placeholder: Nokia 6230 (RH-12)
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Optional. Why this phone, or what you'd most like to try on it.

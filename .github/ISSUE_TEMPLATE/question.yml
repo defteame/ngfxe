@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+# The issue form for a question. It's closed once answered.
+name: Ask a question
+description: Something you'd like to know about ngfxe.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please write in English. [The guides](https://github.com/defteame/ngfxe/blob/main/docs/README.md) may answer it already.
+
+        Don't attach or link firmware, a flash image, an exported phone instance, an export of a phone's files, contacts or messages, a snapshot or a replay log. Everything here is public.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: Optional.

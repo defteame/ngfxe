@@ -54,6 +54,16 @@ untested. [The phones' page](docs/reference/phones.md) has what each one support
 
 What each model simplifies is in [the known limitations](docs/reference/known-limitations.md).
 
+## Roadmap and voting
+
+What's being worked on and what comes next is on [the roadmap board](https://github.com/users/defteame/projects/2). The
+Nokia 6230 is in progress, and the Nokia 7610 comes after it. After that, phones are chosen by votes, by how much new
+work each needs, and by personal interest: [vote for the next phone](https://strawpoll.com/r/ow8f868A). Votes guide the
+order; they don't decide it.
+
+Found a problem or have an idea? [Open an issue](https://github.com/defteame/ngfxe/issues/new/choose), in English
+please.
+
 ## Run it
 
 - In a browser: open [ngfxe.com](https://ngfxe.com) and choose *Web app*. It needs a current browser: Chrome or

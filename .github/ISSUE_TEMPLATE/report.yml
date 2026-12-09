@@ -3,11 +3,12 @@
 # (takedown.yml). Each new phone joins the Phone list at its release.
 name: Report a problem
 description: Something doesn't work, or you tried a firmware version and want to say how it went.
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        One problem per report. In the title, name the phone and what goes wrong.
+        Please write in English. One problem per report. In the title, name the phone and what goes wrong.
 
         A firmware version that works but isn't on [the phones page](https://github.com/defteame/ngfxe/blob/main/docs/reference/phones.md) is worth reporting too.
 

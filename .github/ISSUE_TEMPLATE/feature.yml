@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+# The issue form for an idea: what ngfxe could do, and why it would help.
+name: Suggest a feature
+description: An idea for something ngfxe could do.
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please write in English. One idea per issue, and search the issues first in case it's there already.
+
+        Don't attach or link firmware, a flash image, an exported phone instance, an export of a phone's files, contacts or messages, a snapshot or a replay log. Everything here is public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like ngfxe to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help you?
+      description: Optional.
