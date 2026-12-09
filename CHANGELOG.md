@@ -4,7 +4,7 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
-## Unreleased
+## 0.4.0 — 2026-12-09
 
 Your phone's files, contacts and messages can be looked at and taken off it, PC tools work on ngfxe.com too, and the
 firmware studio opens a phone's flash image.
