@@ -11,6 +11,9 @@
 //   tag). That page's service worker (`sw.js`) may then differ in its build description's `version` alone, a digest of
 //   the bundle's files: masked in both, every other byte the same.
 //
+// The size report `cargo xtask web` (its build, then `size`) writes beside the pages, `sizes.json`, is no page's file
+// and is left out.
+//
 // Exit 0 when that holds, 1 with each difference listed.
 //
 //   node test/shapes.mjs RELEASE_DIR DEVELOPMENT_DIR      (two builds' folders: `cargo xtask web build --themes …`'s
@@ -60,8 +63,15 @@ function tree(dir) {
   return out;
 }
 
+/** What a build's folder holds that is no page's file: `cargo xtask web`'s size report. */
+const REPORTS = ["sizes.json"];
+
 const a = tree(release);
 const b = tree(dev);
+for (const r of REPORTS) {
+  a.delete(r);
+  b.delete(r);
+}
 const wrong = [];
 const themed = new Set();
 /** The pages whose service worker differs from the release's in its version alone (the collector's pages). */

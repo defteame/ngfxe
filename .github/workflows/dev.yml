@@ -5,17 +5,20 @@
 # to their dev Workers; dev's images offer.
 # Builds and deploys run in separate jobs: a build holds nothing to deploy with, a deploy runs no build tool. Package
 # writes only in `gateway publish`, past deploy/publish/guard.mjs (a build of main only from main's run); a Worker's
-# token only in `dev` jobs. xtask is built once, by `tools`, which holds no secret; every job holding a token or key
-# runs that build and compiles nothing (`deploy check` enforces it). Never started by a pull request; off until
-# vars.NGFXE_ACTIONS and vars.NGFXE_PUBLISH are both `on`.
+# token only in `dev` jobs. xtask is built once, by `tools`, which holds no secret; every other job runs that build,
+# each step first holding it to the SHA-256 `tools` gives as an output, and a job holding a token or key compiles
+# nothing; whatever a job takes from another, it holds first to the SHA-256 that job gave as an output (`deploy check`
+# enforces each). Never started by a pull request; off until vars.NGFXE_ACTIONS and vars.NGFXE_PUBLISH are both `on`.
 # Dispatched by hand on main (the first build, a rebuild): `app: rebuild` builds and deploys main's app even if
 # unchanged (dev never rolls back), which a release needs when dev's build of its app has expired or was never made
 # (deploy/release/dev-build.mjs). `gateway landed` waits up to ten minutes for dev's Argo CD to run the published build
 # (the chart at this version, the image by its digest, synced and healthy), with a token that reads that one
 # application, and prints only the version, the digest, the states and the time (deploy/argocd/wait.mjs).
-# The app is built three ways from one commit: the release's build (`--themes default`, `app-build`); the development
-# shape (`--themes all`), checked to differ only by the themes, then dropped; and dev's site, the release's build with
-# its diagnostics collector (`--themes default --diag`).
+# The app is built once from one commit, the release's build (`--themes default`, `app-build`), and its modules are
+# taken twice more by pages-only builds (`web pages`, each module file held to the build's manifest by its SHA-256): the
+# development shape (`--themes all`), checked to differ only by the themes, then dropped; and dev's site, the release's
+# build with its diagnostics collector (`--themes default --diag`), whose deployed modules are held to the release
+# build's by SHA-256 (`web same-modules`). The modules are compiled and optimised once.
 name: dev
 
 on:
@@ -38,6 +41,13 @@ concurrency:
   group: dev
   cancel-in-progress: false
 
+# cargo's dev-profile builds here (xtask, and what gen ts builds) run once on a fresh runner: no incremental data, and
+# line tables alone, enough for a panic's place. No profile that ships reads either (wasm-ui, wasm-machine and desktop
+# inherit release, which is not incremental).
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
 jobs:
   tools:
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && github.ref == 'refs/heads/main'
@@ -45,6 +55,9 @@ jobs:
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
+      # xtask's SHA-256: each step that runs this build checks it first (any job of the run can replace an artifact,
+      # none can change another job's outputs)
+      xtask: ${{ steps.xtask.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,11 +66,15 @@ jobs:
       - uses: ./.github/actions/satellites
         with:
           assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
-      - name: xtask, built here -- a job that holds a token or a key runs it and compiles nothing
+      - name: xtask, built here -- a job that holds a token or a key runs it, checked by its SHA-256, and compiles nothing
+        id: xtask
         run: |
           cargo build --locked --quiet -p xtask
           mkdir -p "$RUNNER_TEMP/xtask"
           cp target/debug/xtask "$RUNNER_TEMP/xtask/xtask"
+          sum=$(sha256sum < "$RUNNER_TEMP/xtask/xtask" | cut -d' ' -f1)
+          echo "xtask's SHA-256: $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - name: the version of this build of main
         id: version
         run: echo "version=$("$RUNNER_TEMP/xtask/xtask" release version)" >> "$GITHUB_OUTPUT"
@@ -65,7 +82,8 @@ jobs:
         with:
           name: xtask
           path: ${{ runner.temp }}/xtask/xtask
-          retention-days: 1
+          # a week: a job that runs it can be run again for that long
+          retention-days: 7
 
   plan:
     needs: tools
@@ -96,7 +114,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APP: ${{ inputs.app }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           chmod +x "$RUNNER_TEMP/xtask/xtask"
           for d in "gateway:gateway publish" "app:app deploy" "site:site deploy"; do
             name=${d%%:*}
@@ -110,10 +130,13 @@ jobs:
           done
 
   gateway:
-    needs: plan
+    needs: [tools, plan]
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.outputs.gateway == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      # the image's archive's SHA-256: the publish job holds its download to it first
+      image: ${{ steps.image.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,10 +144,28 @@ jobs:
       - uses: ./.github/actions/satellites
         with:
           assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
-      - name: the gateway's image, built and its tests
-        run: cargo xtask gateway image --port 18801 --tag ngfxe-gateway:build
-      - name: the image as an archive, for the publish job
-        run: docker save ngfxe-gateway:build -o "$RUNNER_TEMP/gateway.tar"
+      - name: the toolchain rust-toolchain.toml pins, installed as that file asks, and named for every cargo the xtask of `tools` starts (started directly, it inherits none)
+        run: |
+          cargo --version
+          echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - name: the gateway's image, built and its tests (the xtask `tools` built)
+        env:
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+        run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" gateway image --port 18801 --tag ngfxe-gateway:build
+      - name: the image as an archive, for the publish job, and its SHA-256, this job's output
+        id: image
+        run: |
+          docker save ngfxe-gateway:build -o "$RUNNER_TEMP/gateway.tar"
+          sum=$(sha256sum < "$RUNNER_TEMP/gateway.tar" | cut -d' ' -f1)
+          echo "the image's archive: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gateway-image
@@ -150,14 +191,17 @@ jobs:
         with:
           name: gateway-image
           path: ${{ runner.temp }}/in
-      - name: the image and its chart, past the publish guard
+      - name: the image and its chart, past the publish guard -- the archive held first to the SHA-256 the gateway job gave
         id: publish
         env:
           VERSION: ${{ needs.tools.outputs.version }}
           OWNER: ${{ github.repository_owner }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: deploy/publish/gateway.sh build "$RUNNER_TEMP/in/gateway.tar"
+          IMAGE_SHA256: ${{ needs.gateway.outputs.image }}
+        run: |
+          echo "$IMAGE_SHA256  $RUNNER_TEMP/in/gateway.tar" | sha256sum --strict -c -
+          deploy/publish/gateway.sh build "$RUNNER_TEMP/in/gateway.tar"
 
   gateway-landed:
     name: gateway landed
@@ -184,18 +228,27 @@ jobs:
         run: node deploy/argocd/wait.mjs
 
   app-build:
-    needs: plan
+    needs: [tools, plan]
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.outputs.app == 'true'
     runs-on: ubuntu-24.04
-    # three web builds take about an hour and a half
+    # one web build and two pages-only builds over its modules; the limit is lowered once three runs give the time
     timeout-minutes: 150
+    outputs:
+      # dev's site's SHA-256 (.github/scripts/tree-sha256.sh): the deploy job holds its download to it first
+      app-dev: ${{ steps.stage.outputs.sha256 }}
     steps:
-      - name: room on the runner's disk -- the image's .NET, Android, Haskell and CodeQL, which no step here uses, removed
-        # the three builds need more than the image's free space; the development shape's output is deleted once checked
+      - name: room on the runner's disk, made only when it is short -- the image's .NET, Android, Haskell and CodeQL, which no step here uses, removed
+        # the runners seen had 85-88 GB free and the builds here peak at about 12 GB, but GitHub promises 14 GB: the room
+        # is made below 40 GB free, three times the peak (a wrong guess fails loudly: no space left on the device)
         run: |
           df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
-          df -h /
+          avail=$(df --output=avail -BG "$GITHUB_WORKSPACE" | tail -1 | tr -dc 0-9)
+          if [ -z "$avail" ] || [ "$avail" -lt 40 ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+            df -h /
+          else
+            echo "${avail} GB free: room enough, nothing removed"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -203,27 +256,56 @@ jobs:
         with:
           assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
       - uses: ./.github/actions/web-tools
-      - name: the app, built once (the app, its skins and sounds within, and the studio) -- the build a release ships
+      - name: the toolchain rust-toolchain.toml pins, installed as that file asks, and named for every cargo the xtask of `tools` starts (started directly, it inherits none)
         run: |
-          cargo xtask web build --themes default --out "$RUNNER_TEMP/web"
+          cargo --version
+          echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - name: the app, built once (the app, its skins and sounds within, and the studio) -- the build a release ships (the xtask `tools` built)
+        env:
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+        run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" web build --themes default --out "$RUNNER_TEMP/web"
           df -h /
+      - name: the build's files, by one SHA-256 in this job's own log -- a release takes this artifact only while it is still what this job made
+        run: |
+          echo "app-build: the build's files, SHA-256 $(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/web")"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-build
           path: ${{ runner.temp }}/web
           retention-days: 90
-      - name: the same build in the development shape -- every UI theme beside each page -- and the two shapes held to differ by those themes alone; no site runs it
+      - name: the development shape from the same modules -- every UI theme beside each page -- and the two shapes held to differ by those themes alone; no site runs it
+        env:
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
-          cargo xtask web build --themes all --out "$RUNNER_TEMP/web-all"
-          df -h /
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          "$RUNNER_TEMP/xtask/xtask" web pages --from "$RUNNER_TEMP/web" --themes all --out "$RUNNER_TEMP/web-all"
           node src/shared/libs/ui/ngfxe-ui-tokens/test/shapes.mjs "$RUNNER_TEMP/web" "$RUNNER_TEMP/web-all"
           rm -rf "$RUNNER_TEMP/web-all"
-      - name: the same build with the diagnostics collector beside the app's page (--diag) -- dev's, in the release's look alone
+      - name: dev's build from the same modules, with the diagnostics collector beside the app's page (--diag), in the release's look alone; its deployed modules held to the release build's by SHA-256
+        env:
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
-          cargo xtask web build --themes default --diag --out "$RUNNER_TEMP/web-dev"
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          "$RUNNER_TEMP/xtask/xtask" web pages --from "$RUNNER_TEMP/web" --themes default --diag --out "$RUNNER_TEMP/web-dev"
+          "$RUNNER_TEMP/xtask/xtask" web same-modules "$RUNNER_TEMP/web" "$RUNNER_TEMP/web-dev"
           df -h /
-      - name: dev's site -- that build's app at the root, its studio at /studio/, dev's environment's files over them
-        run: cargo xtask app stage --env dev --from "$RUNNER_TEMP/web-dev" --out "$RUNNER_TEMP/app"
+      - name: dev's site -- that build's app at the root, its studio at /studio/, dev's environment's files over them -- and its SHA-256, this job's output
+        id: stage
+        env:
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+        run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          "$RUNNER_TEMP/xtask/xtask" app stage --env dev --from "$RUNNER_TEMP/web-dev" --out "$RUNNER_TEMP/app"
+          sum=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/app")
+          echo "dev's site: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-dev
@@ -245,6 +327,10 @@ jobs:
         with:
           name: app-dev
           path: ${{ runner.temp }}/app
+      - name: dev's site as app-build staged it (its SHA-256, that job's output)
+        env:
+          APP_SHA256: ${{ needs.app-build.outputs.app-dev }}
+        run: .github/scripts/tree-sha256.sh "$RUNNER_TEMP/app" "$APP_SHA256"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
@@ -284,7 +370,9 @@ jobs:
           NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
           # signs the registry's index (never printed): ngfxe's current signing key, this environment's secret
           NGFXE_REGISTRY_KEY: ${{ secrets.NGFXE_REGISTRY_KEY }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           chmod +x "$RUNNER_TEMP/xtask/xtask"
           "$RUNNER_TEMP/xtask/xtask" images catalogue --env dev \
             --files "https://$ACCOUNT.r2.cloudflarestorage.com/ngfxe-files" \
@@ -295,6 +383,9 @@ jobs:
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.outputs.site == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      # the site's SHA-256 (.github/scripts/tree-sha256.sh): the deploy job holds its download to it first
+      site: ${{ steps.site.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -302,7 +393,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-      - name: the site, built for dev (its buttons from deploy/env/dev.json), in the release's look alone
+      - name: the site, built for dev (its buttons from deploy/env/dev.json), in the release's look alone, and its SHA-256, this job's output
+        id: site
         env:
           NGFXE_ENV: dev
           NGFXE_UI_THEMES: default
@@ -313,6 +405,9 @@ jobs:
           cp -R src/site/apps/ngfxe-site/dist "$RUNNER_TEMP/site/site"
           cp deploy/workers/site/_headers "$RUNNER_TEMP/site/site/_headers"
           cp deploy/workers/site/wrangler.jsonc "$RUNNER_TEMP/site/"
+          sum=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/site")
+          echo "the landing site: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site-dev
@@ -334,6 +429,10 @@ jobs:
         with:
           name: site-dev
           path: ${{ runner.temp }}/site
+      - name: the site as site-build made it (its SHA-256, that job's output)
+        env:
+          SITE_SHA256: ${{ needs.site-build.outputs.site }}
+        run: .github/scripts/tree-sha256.sh "$RUNNER_TEMP/site" "$SITE_SHA256"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version

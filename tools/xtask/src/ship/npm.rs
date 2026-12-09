@@ -214,7 +214,7 @@ pub(crate) fn ci(root: &Path) -> Result<()> {
         return Ok(());
     }
     println!("npm: npm ci --ignore-scripts in {}", root.display());
-    let status = Command::new(npm())
+    let status = crate::util::process::with_hands(&mut Command::new(npm()))
         .args(["ci", "--ignore-scripts", "--no-audit", "--no-fund"])
         .current_dir(root)
         .status()
@@ -228,7 +228,7 @@ pub(crate) fn ci(root: &Path) -> Result<()> {
 /// npm with `args` at the root, these variables set for it (over the shell's): whether it passed, and its output
 /// (stdout and stderr merged).
 pub(crate) fn run(root: &Path, args: &[&str], vars: &[(&str, &str)]) -> Result<(bool, String)> {
-    let out = Command::new(npm())
+    let out = crate::util::process::with_hands(&mut Command::new(npm()))
         .args(args)
         .envs(vars.iter().copied())
         .current_dir(root)
@@ -277,6 +277,59 @@ pub(crate) fn members(root: &Path) -> Result<BTreeMap<String, (String, Vec<Strin
     Ok(out)
 }
 
+/// The variable that stretches the web tests' own timers on a loaded host (the xlat-web browser trials' wait and the
+/// driver's slack), set from [`time_scale`] by the npm check as the browser part starts.
+pub(crate) const TIME_SCALE: &str = "NGFXE_TEST_TIME_SCALE";
+
+/// Vitest's per-test limit on a host with a core to spare: the app's own.
+const VITEST_LIMIT_MS: f64 = 120_000.0;
+
+/// The stretch on a loaded host: Vitest's 120 s to 15 min.
+const LOADED_SCALE: f64 = 7.5;
+
+/// The share of a core under which a host counts as loaded (a quiet host's probe reads 0.96 to 1).
+const LOADED_BELOW: f64 = 0.95;
+
+/// How many times longer the web tests' time limits run on this host now: [`LOADED_SCALE`] where a thread gets less
+/// than [`LOADED_BELOW`] of a core here (`share`, a short spin: `crate::util::load::core_share`), 1 where it gets more
+/// or the share is not known. A limit catches a hang, it does not measure speed: on a host other runs load, a test
+/// takes longer, and so may its limit. All or nothing, not one over the share: the load moves within a run (0.45 as
+/// one started, 0.12 thirteen minutes on), and Chrome's trials slow more than a thread's share says (four times where
+/// it read 0.87). A hang on a loaded host is found later, at the longer limit. The checks that measure speed (frame
+/// times, real-time ratios) are not stretched: they want a quiet host.
+fn time_scale(share: Option<f64>) -> f64 {
+    match share {
+        Some(s) if s < LOADED_BELOW => LOADED_SCALE,
+        _ => 1.0,
+    }
+}
+
+/// The share of a core a thread gets here now (a 2 s spin) and the stretch it makes ([`time_scale`]): read as each of
+/// the check's test runs starts, as the host's load moves in the minutes between them.
+fn load_now() -> (Option<f64>, f64) {
+    let share = crate::util::load::core_share(std::time::Duration::from_secs(2));
+    (share, time_scale(share))
+}
+
+/// The line a test run's log starts with: the share it read and the limits it took from it, Vitest's (`vitest`) or the
+/// browser trials' own timers.
+fn stretch_said(share: Option<f64>, scale: f64, vitest: bool) -> String {
+    let read = share.map_or_else(
+        || String::from("the share of a core a thread gets here is not known"),
+        |s| format!("a thread gets {s:.2} of a core here (a 2 s spin)"),
+    );
+    if scale > 1.0 {
+        let how = if vitest {
+            format!("Vitest's --testTimeout {:.0} s", VITEST_LIMIT_MS * scale / 1000.0)
+        } else {
+            format!("{TIME_SCALE}={scale:.2}")
+        };
+        format!("npm check: {read}: the tests' limits {scale:.2} times their own ({how})")
+    } else {
+        format!("npm check: {read}: the tests' own limits")
+    }
+}
+
 /// Vitest's summary lines (`Tests  29 passed (29)`), for a report's note.
 fn vitest_summary(text: &str) -> Vec<String> {
     text.lines()
@@ -301,7 +354,25 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
     let log_dir = validate_dir(root);
     let _ = std::fs::create_dir_all(&log_dir);
     for script in ["typecheck", "test"] {
-        let (ok, text) = run_script(root, script)?;
+        let (ok, text) = if script == "test" {
+            // the tests' time limits stretched by the host's load as they start: a slow host makes slow tests, not
+            // failed ones
+            let (share, scale) = load_now();
+            let said = stretch_said(share, scale, true);
+            let limit = format!("--testTimeout={:.0}", VITEST_LIMIT_MS * scale);
+            let (ok, text) = if scale > 1.0 {
+                run(
+                    root,
+                    &["run", script, "--workspaces", "--if-present", "--", limit.as_str()],
+                    &[],
+                )?
+            } else {
+                run_script(root, script)?
+            };
+            (ok, format!("{said}\n{text}"))
+        } else {
+            run_script(root, script)?
+        };
         let _ = std::fs::write(log_dir.join(format!("npm-{script}.log")), &text);
         if ok {
             for s in vitest_summary(&text) {
@@ -315,8 +386,17 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
         }
     }
     // the root's own node:test suites (the drivers' helpers, the editor and matrix checks; Chrome's cases skip
-    // without Chrome)
-    let (ok, text) = run(root, &["run", "test:browser"], &[])?;
+    // without Chrome), the browser trials' own timers stretched by the load as they start, read again
+    let (share, scale) = load_now();
+    let said = stretch_said(share, scale, false);
+    let scale_s = format!("{scale:.2}");
+    let stretch: Vec<(&str, &str)> = if scale > 1.0 {
+        vec![(TIME_SCALE, scale_s.as_str())]
+    } else {
+        Vec::new()
+    };
+    let (ok, text) = run(root, &["run", "test:browser"], &stretch)?;
+    let text = format!("{said}\n{text}");
     let _ = std::fs::write(log_dir.join("npm-test-browser.log"), &text);
     match (ok, node_test_summary(&text)) {
         (true, Ok(s)) => r.note(s),
@@ -356,6 +436,36 @@ fn node_test_summary(text: &str) -> Result<String, &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The limits stretch 7.5 times where a thread gets less than 0.95 of a core; not where it gets more, nor where the
+    /// share is not known; the logs' line says the share and the limits.
+    #[test]
+    fn a_loaded_host_stretches_the_web_tests_limits() {
+        assert_eq!(time_scale(None), 1.0);
+        assert_eq!(time_scale(Some(1.0)), 1.0);
+        assert_eq!(time_scale(Some(0.95)), 1.0);
+        assert_eq!(time_scale(Some(0.94)), 7.5);
+        assert_eq!(time_scale(Some(0.25)), 7.5);
+        assert_eq!(time_scale(Some(0.0)), 7.5);
+        assert_eq!(
+            stretch_said(Some(0.25), 7.5, true),
+            "npm check: a thread gets 0.25 of a core here (a 2 s spin): the tests' limits 7.50 times their own \
+             (Vitest's --testTimeout 900 s)"
+        );
+        assert_eq!(
+            stretch_said(Some(0.5), 7.5, false),
+            "npm check: a thread gets 0.50 of a core here (a 2 s spin): the tests' limits 7.50 times their own \
+             (NGFXE_TEST_TIME_SCALE=7.50)"
+        );
+        assert_eq!(
+            stretch_said(Some(0.97), 1.0, true),
+            "npm check: a thread gets 0.97 of a core here (a 2 s spin): the tests' own limits"
+        );
+        assert_eq!(
+            stretch_said(None, 1.0, false),
+            "npm check: the share of a core a thread gets here is not known: the tests' own limits"
+        );
+    }
 
     /// node:test's summary read as one note; none, or one of no test, refused.
     #[test]

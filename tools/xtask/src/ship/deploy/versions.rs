@@ -37,7 +37,8 @@ pub(crate) struct Versions {
 }
 
 /// binaryen's release, which the web modules' size budgets were measured with: its tag and its Linux release files'
-/// SHA-256s (`binaryen-<version>-<arch>-linux.tar.gz`), which the web-tools action and the local stack's image check.
+/// SHA-256s (`binaryen-<version>-<arch>-linux.tar.gz`), which the web-tools action and the local stack's image check,
+/// and wasm-opt's own, which the web build holds the program it finds to.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Binaryen {
@@ -47,6 +48,47 @@ pub(crate) struct Binaryen {
     pub(crate) linux_x86_64: String,
     #[serde(rename = "linux-aarch64")]
     pub(crate) linux_aarch64: String,
+    /// wasm-opt itself in each platform's release file.
+    #[serde(rename = "wasm-opt")]
+    pub(crate) wasm_opt: WasmOptPins,
+}
+
+/// wasm-opt's own SHA-256 in each platform's release file of [`Binaryen`]'s release (`bin/wasm-opt`, Windows'
+/// `bin/wasm-opt.exe`): `ship::web::wasm_build` holds the program it finds to this platform's.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WasmOptPins {
+    #[serde(rename = "windows-x86_64")]
+    pub(crate) windows_x86_64: String,
+    #[serde(rename = "linux-x86_64")]
+    pub(crate) linux_x86_64: String,
+    #[serde(rename = "linux-aarch64")]
+    pub(crate) linux_aarch64: String,
+}
+
+impl WasmOptPins {
+    /// Every pin, by its platform's name.
+    pub(crate) fn all(&self) -> [(&'static str, &str); 3] {
+        [
+            ("windows-x86_64", &self.windows_x86_64),
+            ("linux-x86_64", &self.linux_x86_64),
+            ("linux-aarch64", &self.linux_aarch64),
+        ]
+    }
+
+    /// This machine's platform and its pin; `None` where binaryen's release is not pinned (another OS or CPU).
+    pub(crate) fn here(&self) -> Option<(&'static str, &str)> {
+        let here = if cfg!(all(windows, target_arch = "x86_64")) {
+            "windows-x86_64"
+        } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+            "linux-x86_64"
+        } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+            "linux-aarch64"
+        } else {
+            return None;
+        };
+        self.all().into_iter().find(|(p, _)| *p == here)
+    }
 }
 
 /// The gate's tools: each program and the crate it is installed from (the key of `[gate]`).
@@ -181,6 +223,11 @@ impl Versions {
                 r.fail(format!("{FILE}: binaryen.{arch} is not 64 hex digits"));
             }
         }
+        for (platform, sum) in self.binaryen.wasm_opt.all() {
+            if !is_sha256(sum) {
+                r.fail(format!("{FILE}: binaryen.wasm-opt.{platform} is not 64 hex digits"));
+            }
+        }
         let crates: Vec<&str> = self.gate.keys().map(String::as_str).collect();
         let mut named: Vec<&str> = GATE.iter().map(|(_, c)| *c).collect();
         named.sort_unstable();
@@ -270,6 +317,7 @@ mod tests {
                 "[kubernetes]\nversion = \"v1\"\nreleased = {released}\n{usable}\n[tools]\n\
                  [schemas]\nkubernetes = \"k\"\ncommitted = 2026-10-25\n\
                  [binaryen]\nversion = \"version_1\"\nlinux-x86_64 = \"{sum}\"\nlinux-aarch64 = \"{sum}\"\n\
+                 [binaryen.wasm-opt]\nwindows-x86_64 = \"{sum}\"\nlinux-x86_64 = \"{sum}\"\nlinux-aarch64 = \"{sum}\"\n\
                  [gate]\ncargo-nextest = \"1\"\ncargo-deny = \"1\"\ntypos-cli = \"1\"\ntaplo-cli = \"1\"\n"
             )
         };
@@ -288,6 +336,36 @@ mod tests {
             .unwrap()
             .check(today);
         assert!(!short.ok(), "usable from before a week");
+        // wasm-opt's own pins: each 64 hex digits, each platform named, none other
+        let odd = text("2026-09-29", "").replacen(
+            &format!("windows-x86_64 = \"{}\"", "0".repeat(64)),
+            "windows-x86_64 = \"0\"",
+            1,
+        );
+        let r = Versions::parse(&odd).unwrap().check(today);
+        assert!(
+            r.failures
+                .iter()
+                .any(|f| f.contains("binaryen.wasm-opt.windows-x86_64")),
+            "{:?}",
+            r.failures
+        );
+        let more = text("2026-09-29", "").replace(
+            "[binaryen.wasm-opt]\n",
+            &format!("[binaryen.wasm-opt]\nmacos-arm64 = \"{}\"\n", "0".repeat(64)),
+        );
+        assert!(
+            Versions::parse(&more).is_err(),
+            "a platform the web build does not read"
+        );
+        let none = text("2026-09-29", "").replace(
+            &format!(
+                "[binaryen.wasm-opt]\nwindows-x86_64 = \"{0}\"\nlinux-x86_64 = \"{0}\"\nlinux-aarch64 = \"{0}\"\n",
+                "0".repeat(64)
+            ),
+            "",
+        );
+        assert!(Versions::parse(&none).is_err(), "no pin of wasm-opt itself");
     }
 
     #[test]
@@ -392,6 +470,18 @@ mod tests {
                     .any(|l| l.starts_with(arch) && l.contains(&format!("sum={sum} "))),
                 "deploy/local/Dockerfile: its {arch} line's sum is not [binaryen]'s"
             );
+        }
+        // wasm-opt itself is pinned for each platform a web build runs on: this PC's Windows, the runners' and the
+        // local stack's Linux
+        assert!(b.wasm_opt.all().iter().all(|(_, s)| is_sha256(s)), "{:?}", b.wasm_opt);
+        if cfg!(any(
+            all(windows, target_arch = "x86_64"),
+            all(
+                target_os = "linux",
+                any(target_arch = "x86_64", target_arch = "aarch64")
+            )
+        )) {
+            assert!(b.wasm_opt.here().is_some(), "no wasm-opt pin for this platform");
         }
     }
 

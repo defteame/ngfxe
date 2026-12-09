@@ -17,6 +17,8 @@ pub(crate) const ALLOW_SKIPS: &str = "NGFXE_ALLOW_SKIPS";
 pub(crate) const DOCKER_BUILDER: &str = "NGFXE_DOCKER_BUILDER";
 /// The fuzz smoke's seconds a target.
 pub(crate) const FUZZ_SECS: &str = "NGFXE_FUZZ_SECS";
+/// The gate's temporary folder (`crate::util::space::gate_tmp`).
+pub(crate) const GATE_TMP: &str = "NGFXE_GATE_TMP";
 /// The toolchain cargo-fuzz runs on natively.
 pub(crate) const FUZZ_TOOLCHAIN: &str = "NGFXE_FUZZ_TOOLCHAIN";
 /// The apps' end-to-end suites whatever `gui-path` says (`always`).
@@ -99,7 +101,7 @@ const fn s(
 
 /// The table: first what xtask reads ([`v`], and the slot's mark, which xtask alone sets), then what it sets for the
 /// programs it starts ([`s`]).
-pub(crate) const VARS: [Var; 55] = [
+pub(crate) const VARS: [Var; 58] = [
     // ---- read by xtask
     v(
         AB_CACHE_GB,
@@ -130,6 +132,12 @@ pub(crate) const VARS: [Var; 55] = [
         "xtask: fuzz",
         "nightly",
         "the toolchain cargo-fuzz runs on natively",
+    ),
+    v(
+        GATE_TMP,
+        "xtask: validate",
+        "beside the target directory (`<target>-tmp`), or `tmp` in it where it is in the checkout",
+        "the temporary folder of every program validate starts (`TMP`, `TEMP`, `TMPDIR`, `NGFXE_TEST_TMP`)",
     ),
     v(
         GUI_PATH,
@@ -273,6 +281,21 @@ pub(crate) const VARS: [Var; 55] = [
         "`desktop --version`",
         "a developer's build, which never updates itself",
         "the release's version the program knows itself by",
+    ),
+    s(
+        "NGFXE_TEST_TIME_SCALE",
+        "the xlat-web browser trials (their own wait, the driver's slack)",
+        "npm check, from the host's load",
+        "1: their own timers",
+        "how many times longer the web tests' own timers run on a host other runs load: 7.5 where a thread gets less \
+         than 0.95 of a core there",
+    ),
+    s(
+        "NGFXE_TEST_TMP",
+        "the end-to-end suites' and the web tests' scripts",
+        "validate: its temporary folder",
+        "the system's temporary folder",
+        "where the scripts make their downloads, browser profiles and scratch files",
     ),
     s(
         "NGFXE_BUILDS",

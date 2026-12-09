@@ -17,8 +17,13 @@ import { fileURLToPath } from "node:url";
 import { findChrome, killTree } from "../../../browser/cdp.mjs";
 
 const BROWSER = fileURLToPath(new URL("../js/browser.mjs", import.meta.url));
-/// How long the test waits for the driver at most, its own timer: far past the bound it sets.
-const TEST_MS = 30_000;
+/// How many times longer the test's own limits run: the gate's NGFXE_TEST_TIME_SCALE on a host other runs load, else 1.
+const SCALE = ((s) => (Number.isFinite(s) && s >= 1 ? s : 1))(Number(process.env.NGFXE_TEST_TIME_SCALE));
+/// How long the test waits for the driver at most, its own timer: far past the bound it sets, in whole seconds.
+const TEST_MS = Math.round(30 * SCALE) * 1000;
+/// How long past a stalled world's bound the driver may take in all: the browser's start and close, the page's load
+/// and the worlds before it, which a loaded host slows like the rest, in whole seconds.
+const DRIVER_SLACK_MS = Math.round(15 * SCALE) * 1000;
 /// The world's bound the test gives the driver.
 const BOUND_MS = 3_000;
 
@@ -197,7 +202,7 @@ test(
       assert.ok(Array.isArray(over.log), "the page's log (its console and exceptions)");
       const summary = r.lines.find((l) => l.kind === "gate-summary");
       assert.equal(summary.failed, 2, "the world in flight and the one after it");
-      assert.ok(r.ms < BOUND_MS + 15_000, `the driver's time: ${String(r.ms)} ms`);
+      assert.ok(r.ms < BOUND_MS + DRIVER_SLACK_MS, `the driver's time: ${String(r.ms)} ms`);
     } finally {
       hang.close();
     }

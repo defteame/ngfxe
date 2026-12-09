@@ -12,8 +12,12 @@
 # landed` saw prod's Argo CD run this gateway (ten minutes at most; its token reads that one application), from a job
 # with `contents: write` that runs no build tool. The desktop programs keep fixed names (each portable zip, and an
 # installer where xtask's `desktop::INSTALLERS` says).
-# xtask is built once, by `tools`, which holds no secret; every job holding a token or key runs that build and
-# compiles nothing. Off until vars.NGFXE_ACTIONS and vars.NGFXE_PUBLISH are both `on`.
+# xtask is built once, by `tools`, which holds no secret; every other job runs that build, each step first holding it to
+# the SHA-256 `tools` gives as an output, and a job holding a token or key compiles nothing; on Windows, the desktop job
+# runs the build of `tools on windows`, held the same way. Whatever a job takes from another, it holds first to the
+# SHA-256 that job gave as an output (the desktop files the update manifest signs among them), and dev's app build is
+# taken only as dev's app-build job made it (its SHA-256, in that job's own log). Off until vars.NGFXE_ACTIONS and
+# vars.NGFXE_PUBLISH are both `on`.
 name: release
 
 on:
@@ -28,6 +32,13 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# cargo's dev-profile builds here (xtask, and what gen ts builds) run once on a fresh runner: no incremental data, and
+# line tables alone, enough for a panic's place. No profile that ships reads either (wasm-ui, wasm-machine and desktop
+# inherit release, which is not incremental).
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
 jobs:
   tools:
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
@@ -37,6 +48,9 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       previous: ${{ steps.version.outputs.previous }}
       downloads: ${{ steps.version.outputs.downloads }}
+      # xtask's SHA-256: each step that runs this build checks it first (any job of the run can replace an artifact,
+      # none can change another job's outputs)
+      xtask: ${{ steps.xtask.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,11 +59,15 @@ jobs:
       - uses: ./.github/actions/satellites
         with:
           assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
-      - name: xtask, built here -- a job that holds a token or a key runs it and compiles nothing
+      - name: xtask, built here -- a job that holds a token or a key runs it, checked by its SHA-256, and compiles nothing
+        id: xtask
         run: |
           cargo build --locked --quiet -p xtask
           mkdir -p "$RUNNER_TEMP/xtask"
           cp target/debug/xtask "$RUNNER_TEMP/xtask/xtask"
+          sum=$(sha256sum < "$RUNNER_TEMP/xtask/xtask" | cut -d' ' -f1)
+          echo "xtask's SHA-256: $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - name: the release's version, the release it compares with, and the files it attaches
         id: version
         run: |
@@ -63,7 +81,42 @@ jobs:
         with:
           name: xtask
           path: ${{ runner.temp }}/xtask/xtask
-          retention-days: 1
+          # a week: a job that runs it can be run again for that long
+          retention-days: 7
+
+  # xtask for Windows, built once beside the Linux one: the desktop job runs it and compiles only the programs
+  tools-windows:
+    name: tools on windows
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    outputs:
+      # xtask.exe's SHA-256: the desktop job checks it first (any job of the run can replace an artifact, none can
+      # change another job's outputs)
+      xtask: ${{ steps.xtask.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: xtask for Windows, built here -- the desktop job runs it, checked by its SHA-256
+        id: xtask
+        shell: bash
+        run: |
+          cargo build --locked --quiet -p xtask
+          mkdir -p "$RUNNER_TEMP/xtask-windows"
+          cp target/debug/xtask.exe "$RUNNER_TEMP/xtask-windows/xtask.exe"
+          sum=$(sha256sum < "$RUNNER_TEMP/xtask-windows/xtask.exe" | cut -d' ' -f1)
+          echo "xtask.exe's SHA-256: $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xtask-windows
+          path: ${{ runner.temp }}/xtask-windows/xtask.exe
+          # a week: the desktop job can be run again for that long
+          retention-days: 7
 
   plan:
     needs: tools
@@ -79,6 +132,9 @@ jobs:
       site: ${{ steps.affected.outputs.site }}
       desktop: ${{ steps.desktop.outputs.desktop }}
       app-run: ${{ steps.dev.outputs.run }}
+      app-sha256: ${{ steps.app.outputs.sha256 }}
+      # the release's notes' SHA-256 (.github/scripts/tree-sha256.sh): the GitHub Release's job holds its download to it
+      notes: ${{ steps.notes.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,7 +151,9 @@ jobs:
         id: affected
         env:
           PREVIOUS: ${{ needs.tools.outputs.previous }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           chmod +x "$RUNNER_TEMP/xtask/xtask"
           "$RUNNER_TEMP/xtask/xtask" affected --base "${PREVIOUS:-none}" --outputs >> "$GITHUB_OUTPUT"
       - name: the desktop programs built anew where the release below lacks a file this one attaches
@@ -122,7 +180,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NEEDED: ${{ steps.affected.outputs.app == 'true' || steps.desktop.outputs.desktop == 'true' }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           dir="$RUNNER_TEMP/dev-runs"
           mkdir -p "$dir"
           if [ "$NEEDED" = true ]; then
@@ -147,14 +207,35 @@ jobs:
             done
           fi
           node deploy/release/dev-build.mjs choose --dir "$dir" --sha "$GITHUB_SHA" --needed "$NEEDED" --output "$GITHUB_OUTPUT"
-      - name: the release's notes
+      - name: the SHA-256 of that build's files, as its app-build job gave it in its own log (an artifact names its run, not its job; any job of that run could have replaced it)
+        id: app
+        if: steps.dev.outputs.run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.dev.outputs.run }}
+        run: |
+          job=$(jq -r '[.jobs[] | select(.name == "app-build")] | if length == 1 then .[0].id else empty end' \
+            "$RUNNER_TEMP/dev-runs/jobs-$RUN.json")
+          [ -n "$job" ] || { echo "dev's run $RUN has no single app-build job"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" | tr -d '\r' > "$RUNNER_TEMP/app-build.log"
+          sums=$(grep -oE "app-build: the build's files, SHA-256 [0-9a-f]{64}$" "$RUNNER_TEMP/app-build.log" | cut -d' ' -f6 || true)
+          [ "$(printf '%s' "$sums" | grep -c .)" = 1 ] || {
+            echo "dev's app-build job $job gave no single SHA-256 of its build in its log: dispatch dev with app: rebuild"
+            exit 1
+          }
+          echo "dev's app-build job $job: the build's files, SHA-256 $sums"
+          echo "sha256=$sums" >> "$GITHUB_OUTPUT"
+      - name: the release's notes, and their SHA-256, this job's output
+        id: notes
         env:
           VERSION: ${{ needs.tools.outputs.version }}
           PREVIOUS: ${{ needs.tools.outputs.previous }}
           TOUCHED: >-
             gateway=${{ steps.affected.outputs.gateway }} app=${{ steps.affected.outputs.app }}
             site=${{ steps.affected.outputs.site }} desktop=${{ steps.desktop.outputs.desktop }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           built=""; kept=""
           for t in $TOUCHED; do
             case "$t" in
@@ -167,6 +248,7 @@ jobs:
             --kept "$kept" \
             > "$RUNNER_TEMP/notes/notes.md"
           cat "$RUNNER_TEMP/notes/notes.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "sha256=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/notes")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notes
@@ -174,10 +256,13 @@ jobs:
           retention-days: 7
 
   gateway:
-    needs: plan
+    needs: [tools, plan]
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.outputs.gateway == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      # the image's archive's SHA-256: the publish job holds its download to it first
+      image: ${{ steps.image.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -185,10 +270,28 @@ jobs:
       - uses: ./.github/actions/satellites
         with:
           assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
-      - name: the gateway's image, built from the tag and its tests
-        run: cargo xtask gateway image --port 18801 --tag ngfxe-gateway:build
-      - name: the image as an archive, for the publish job
-        run: docker save ngfxe-gateway:build -o "$RUNNER_TEMP/gateway.tar"
+      - name: the toolchain rust-toolchain.toml pins, installed as that file asks, and named for every cargo the xtask of `tools` starts (started directly, it inherits none)
+        run: |
+          cargo --version
+          echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - name: the gateway's image, built from the tag and its tests (the xtask `tools` built)
+        env:
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+        run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" gateway image --port 18801 --tag ngfxe-gateway:build
+      - name: the image as an archive, for the publish job, and its SHA-256, this job's output
+        id: image
+        run: |
+          docker save ngfxe-gateway:build -o "$RUNNER_TEMP/gateway.tar"
+          sum=$(sha256sum < "$RUNNER_TEMP/gateway.tar" | cut -d' ' -f1)
+          echo "the image's archive: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gateway-image
@@ -224,8 +327,10 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_SHA256: ${{ needs.gateway.outputs.image }}
         run: |
           if [ "$BUILT" = success ]; then
+            echo "$IMAGE_SHA256  $RUNNER_TEMP/in/gateway.tar" | sha256sum --strict -c -
             deploy/publish/gateway.sh build "$RUNNER_TEMP/in/gateway.tar"
           else
             deploy/publish/gateway.sh relabel "${PREVIOUS#v}"
@@ -264,7 +369,14 @@ jobs:
     permissions:
       contents: read
       actions: read
+    outputs:
+      # the build's SHA-256, dev's app-build job's own: the jobs that take this run's copy hold their downloads to it
+      app-build: ${{ steps.dev-build.outputs.sha256 }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
       - name: dev's build of this commit (prod gets what dev ran)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -272,6 +384,13 @@ jobs:
           path: ${{ runner.temp }}/web
           run-id: ${{ needs.plan.outputs.app-run }}
           github-token: ${{ github.token }}
+      - name: the build as dev's app-build job made it -- its files' SHA-256 the one that job gave in its own log -- and that SHA-256, this job's output
+        id: dev-build
+        env:
+          WANT: ${{ needs.plan.outputs.app-sha256 }}
+        run: |
+          .github/scripts/tree-sha256.sh "$RUNNER_TEMP/web" "$WANT"
+          echo "sha256=$WANT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-build
@@ -280,10 +399,13 @@ jobs:
 
   app-site:
     name: app site
-    needs: [plan, app-from-dev]
+    needs: [tools, plan, app-from-dev]
     if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && needs.plan.outputs.app == 'true' && needs.app-from-dev.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      # prod's site's SHA-256 (.github/scripts/tree-sha256.sh): the deploy job holds its download to it first
+      app-prod: ${{ steps.stage.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -291,12 +413,31 @@ jobs:
       - uses: ./.github/actions/satellites
         with:
           assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: the toolchain rust-toolchain.toml pins, installed as that file asks, and named for every cargo the xtask of `tools` starts (started directly, it inherits none)
+        run: |
+          cargo --version
+          echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app-build
           path: ${{ runner.temp }}/web
-      - name: prod's site -- the app at the root, the studio at /studio/, prod's environment's files over them
-        run: cargo xtask app stage --env prod --from "$RUNNER_TEMP/web" --out "$RUNNER_TEMP/app"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - name: prod's site -- the app at the root, the studio at /studio/, prod's environment's files over them (the xtask `tools` built) -- and its SHA-256, this job's output
+        id: stage
+        env:
+          APP_SHA256: ${{ needs.app-from-dev.outputs.app-build }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+        run: |
+          .github/scripts/tree-sha256.sh "$RUNNER_TEMP/web" "$APP_SHA256"
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" app stage --env prod --from "$RUNNER_TEMP/web" --out "$RUNNER_TEMP/app"
+          sum=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/app")
+          echo "prod's site: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-prod
@@ -318,6 +459,10 @@ jobs:
         with:
           name: app-prod
           path: ${{ runner.temp }}/app
+      - name: prod's site as app site staged it (its SHA-256, that job's output)
+        env:
+          APP_SHA256: ${{ needs.app-site.outputs.app-prod }}
+        run: .github/scripts/tree-sha256.sh "$RUNNER_TEMP/app" "$APP_SHA256"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
@@ -357,7 +502,9 @@ jobs:
           NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
           # signs the registry's index (never printed): ngfxe's current signing key, this environment's secret
           NGFXE_REGISTRY_KEY: ${{ secrets.NGFXE_REGISTRY_KEY }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           chmod +x "$RUNNER_TEMP/xtask/xtask"
           "$RUNNER_TEMP/xtask/xtask" images catalogue --env prod \
             --files "https://$ACCOUNT.r2.cloudflarestorage.com/ngfxe-files" \
@@ -368,6 +515,9 @@ jobs:
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.outputs.site == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      # the site's SHA-256 (.github/scripts/tree-sha256.sh): the deploy job holds its download to it first
+      site: ${{ steps.site.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -375,7 +525,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-      - name: the site, built from the tag for prod (its buttons from deploy/env/prod.json), the default UI theme alone
+      - name: the site, built from the tag for prod (its buttons from deploy/env/prod.json), the default UI theme alone, and its SHA-256, this job's output
+        id: site
         env:
           NGFXE_ENV: prod
           NGFXE_UI_THEMES: default
@@ -386,6 +537,9 @@ jobs:
           cp -R src/site/apps/ngfxe-site/dist "$RUNNER_TEMP/site/site"
           cp deploy/workers/site/_headers "$RUNNER_TEMP/site/site/_headers"
           cp deploy/workers/site/wrangler.jsonc "$RUNNER_TEMP/site/"
+          sum=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/site")
+          echo "the landing site: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site-prod
@@ -407,6 +561,10 @@ jobs:
         with:
           name: site-prod
           path: ${{ runner.temp }}/site
+      - name: the site as site-build made it (its SHA-256, that job's output)
+        env:
+          SITE_SHA256: ${{ needs.site-build.outputs.site }}
+        run: .github/scripts/tree-sha256.sh "$RUNNER_TEMP/site" "$SITE_SHA256"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
@@ -420,10 +578,14 @@ jobs:
         run: deploy/workers/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/site/wrangler.jsonc" --name "$WORKER"
 
   desktop:
-    needs: [tools, plan, app-from-dev]
-    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && needs.plan.outputs.desktop == 'true' && needs.app-from-dev.result == 'success'
+    needs: [tools, tools-windows, plan, app-from-dev]
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && needs.plan.outputs.desktop == 'true' && needs.app-from-dev.result == 'success' && needs.tools-windows.result == 'success'
     runs-on: windows-2025
     timeout-minutes: 120
+    outputs:
+      # the files' SHA-256 (.github/scripts/tree-sha256.sh): the update manifest is made over these files alone, and the
+      # GitHub Release attaches them, each job holding its download to it first
+      sha256: ${{ steps.downloads.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -436,17 +598,32 @@ jobs:
           node-version-file: .node-version
       - name: the web workspace's packages (their licences, for the programs' notices)
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: the toolchain rust-toolchain.toml pins, installed as that file asks, and named for every cargo the xtask of `tools on windows` starts (started directly, it inherits none)
+        shell: bash
+        run: |
+          cargo --version
+          echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
       - name: the app build the release ships, where the programs embed it from (no hidden file -- an artifact keeps none -- and the programs need none)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app-build
           path: target/web
-      - name: the desktop programs, each checked to carry its page, and their downloads at the release's version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask-windows
+          path: ${{ runner.temp }}/xtask-windows
+      - name: the desktop programs, each checked to carry its page, and their downloads at the release's version (the app build and the xtask of `tools on windows`, each held first to its job's SHA-256)
         env:
           VERSION: ${{ needs.tools.outputs.version }}
+          APP_SHA256: ${{ needs.app-from-dev.outputs.app-build }}
+          XTASK_SHA256: ${{ needs.tools-windows.outputs.xtask }}
         shell: bash
-        run: cargo xtask desktop --bundle --no-web --version "$VERSION"
-      - name: the release's downloads, each `release downloads` names (one missing fails the job)
+        run: |
+          .github/scripts/tree-sha256.sh "target/web" "$APP_SHA256"
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask-windows/xtask.exe" | sha256sum --strict -c -
+          "$RUNNER_TEMP/xtask-windows/xtask.exe" desktop --bundle --no-web --version "$VERSION"
+      - name: the release's downloads, each `release downloads` names (one missing fails the job), each file's SHA-256 here and theirs together, this job's output
+        id: downloads
         env:
           DOWNLOADS: ${{ needs.tools.outputs.downloads }}
         shell: bash
@@ -455,6 +632,10 @@ jobs:
           for f in $DOWNLOADS; do
             cp "target/desktop-packages/$f" "$RUNNER_TEMP/downloads/"
           done
+          (cd "$RUNNER_TEMP/downloads" && sha256sum -b -- *)
+          sum=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/downloads")
+          echo "the release's downloads: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop
@@ -469,6 +650,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: release
+    outputs:
+      # the update manifest's SHA-256 (.github/scripts/tree-sha256.sh): the GitHub Release's job holds its download to it
+      update-manifest: ${{ steps.manifest.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -485,7 +669,8 @@ jobs:
         with:
           name: desktop
           path: ${{ runner.temp }}/desktop
-      - name: the desktop files' update manifest (each file's name, size and SHA-256, the release's version), signed (the xtask `tools` built)
+      - name: the desktop files' update manifest (each file's name, size and SHA-256, the release's version), signed (the xtask `tools` built), and its SHA-256, this job's output
+        id: manifest
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.tools.outputs.version }}
@@ -494,7 +679,14 @@ jobs:
           DOWNLOADS: ${{ needs.tools.outputs.downloads }}
           # signs the update manifest (never printed): ngfxe's current signing key, this environment's secret
           NGFXE_REGISTRY_KEY: ${{ secrets.NGFXE_REGISTRY_KEY }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+          DESKTOP_SHA256: ${{ needs.desktop.outputs.sha256 }}
         run: |
+          # the desktop job's files as it made them, each and no other (their SHA-256, its output)
+          if [ "$DESKTOP" = success ]; then
+            .github/scripts/tree-sha256.sh "$RUNNER_TEMP/desktop" "$DESKTOP_SHA256"
+          fi
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           # the files the release attaches: built here, or the previous release's attached again
           if [ "$DESKTOP" != success ]; then
             mkdir -p "$RUNNER_TEMP/desktop"
@@ -506,6 +698,7 @@ jobs:
           "$RUNNER_TEMP/xtask/xtask" release update-manifest --version "$VERSION" --dir "$RUNNER_TEMP/desktop"
           mkdir -p "$RUNNER_TEMP/update-manifest"
           cp "$RUNNER_TEMP/desktop/ngfxe-update.json" "$RUNNER_TEMP/desktop/ngfxe-update.json.sig" "$RUNNER_TEMP/update-manifest/"
+          echo "sha256=$(.github/scripts/tree-sha256.sh "$RUNNER_TEMP/update-manifest")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-manifest
@@ -541,6 +734,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: notes
@@ -555,15 +752,26 @@ jobs:
         with:
           name: update-manifest
           path: ${{ runner.temp }}/update-manifest
-      - name: the release (made, or the one its tag has edited), its notes, and the desktop programs (built, or the previous release's attached again), with their signed update manifest
+      - name: the release (made, or the one its tag has edited), its notes, and the desktop programs (built, or the previous release's attached again), with their signed update manifest -- each download held first to its job's SHA-256
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.tools.outputs.version }}
           PREVIOUS: ${{ needs.tools.outputs.previous }}
           DESKTOP: ${{ needs.desktop.result }}
+          MANIFEST: ${{ needs.update-manifest.result }}
           DOWNLOADS: ${{ needs.tools.outputs.downloads }}
+          NOTES_SHA256: ${{ needs.plan.outputs.notes }}
+          DESKTOP_SHA256: ${{ needs.desktop.outputs.sha256 }}
+          MANIFEST_SHA256: ${{ needs.update-manifest.outputs.update-manifest }}
         run: |
+          .github/scripts/tree-sha256.sh "$RUNNER_TEMP/notes" "$NOTES_SHA256"
+          if [ "$DESKTOP" = success ]; then
+            .github/scripts/tree-sha256.sh "$RUNNER_TEMP/desktop" "$DESKTOP_SHA256"
+          fi
+          if [ "$MANIFEST" = success ]; then
+            .github/scripts/tree-sha256.sh "$RUNNER_TEMP/update-manifest" "$MANIFEST_SHA256"
+          fi
           notes="$RUNNER_TEMP/notes/notes.md"
           # The tag's release may exist already: made with the tag on GitHub's page, or by a run of this tag before
           # (a rerun after a failure). It is edited then, never made twice; a draft is published; none is ever made.

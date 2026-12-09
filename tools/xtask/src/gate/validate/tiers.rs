@@ -37,7 +37,7 @@ pub(super) fn walk(r: &mut Runner<'_>, tier: &str) -> Result<()> {
         "validate: unknown tier `{tier}` ({})",
         TIERS.join(", ")
     );
-    for row in &STEPS {
+    for row in STEPS {
         if row.tier.runs_in(tier) {
             r.row(row);
         }
@@ -52,10 +52,17 @@ pub(super) fn run_row(root: &Path, row: &Row, builds: Option<&str>) -> (Outcome,
     match row.run {
         Run::Check(f) => report_step(f(root)),
         Run::SelfTest(f) => report_step(Ok(f())),
-        Run::Feature(args, failure) => match cargo_step(root, row.key, &s(args)) {
-            (Outcome::Fail(see), text) => (Outcome::Fail(format!("{failure}; {see}")), text),
-            other => other,
-        },
+        Run::Feature(args, failure) => {
+            let res = if row.at_once {
+                feature_at_once(root, row.key, args)
+            } else {
+                cargo_step(root, row.key, &s(args))
+            };
+            match res {
+                (Outcome::Fail(see), text) => (Outcome::Fail(format!("{failure}; {see}")), text),
+                other => other,
+            }
+        }
         Run::Tool(program, args) => tool_step(root, row.key, program, args),
         Run::Trial(t) if row.gui => skips_judged(run_trial(root, row.key, &t, builds), &allowed_skips()),
         Run::Trial(t) => run_trial(root, row.key, &t, builds),
@@ -82,14 +89,98 @@ pub(super) fn clippy_step(root: &Path) -> (Outcome, String) {
     )
 }
 
+/// A feature bundle's `cargo test` (`args`, naming its programs with `--test`) with its programs run at once
+/// ([`super::steps::Row::at_once`]): one `cargo test --no-run` builds them all; then each runs in a `cargo test` of its
+/// own (the build found fresh, cargo's run-time variables and working folder its own), all started together; their
+/// output in the row's log `log` in the table's order, after the build's. It passes only if every program passes, its
+/// note each program's time against their sum; a build that fails runs none.
+pub(super) fn feature_at_once(root: &Path, log: &str, args: &[&str]) -> (Outcome, String) {
+    let programs: Vec<&str> = args.windows(2).filter(|w| w[0] == "--test").map(|w| w[1]).collect();
+    let mut build = s(args);
+    build.insert(1, String::from("--no-run"));
+    let (built, mut text) = cargo_step(root, log, &build);
+    if !matches!(built, Outcome::Pass) {
+        return (built, text);
+    }
+    let ran: Vec<(&str, std::io::Result<std::process::Output>, f64)> = std::thread::scope(|sc| {
+        let runs: Vec<_> = programs
+            .iter()
+            .map(|p| {
+                let a = alone(args, p);
+                sc.spawn(move || {
+                    let t = std::time::Instant::now();
+                    let out = cargo().args(&a).current_dir(root).output();
+                    (*p, out, t.elapsed().as_secs_f64())
+                })
+            })
+            .collect();
+        runs.into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| ("?", Err(std::io::Error::other("its thread failed")), 0.0))
+            })
+            .collect()
+    });
+    let (mut failed, mut times) = (Vec::new(), Vec::new());
+    for (p, out, secs) in &ran {
+        text.push_str(&format!("\n---- {p} ({secs:.1} s) ----\n"));
+        match out {
+            Ok(o) => {
+                text.push_str(&crate::util::process::merged(o));
+                if !o.status.success() {
+                    failed.push(format!("{p} ({})", o.status));
+                }
+            }
+            Err(e) => {
+                text.push_str(&format!("cannot run cargo: {e}\n"));
+                failed.push(format!("{p} (cannot run cargo: {e})"));
+            }
+        }
+        times.push(format!("{p} {secs:.1} s"));
+    }
+    let path = validate_dir(root).join(format!("{log}.log"));
+    let _ = std::fs::write(&path, &text);
+    if !failed.is_empty() {
+        return (
+            Outcome::Fail(format!("{} failed; see {}", failed.join(", "), path.display())),
+            text,
+        );
+    }
+    let sum: f64 = ran.iter().map(|(.., secs)| secs).sum();
+    (
+        Outcome::Noted(format!(
+            "{} programs at once: {} (their sum {sum:.0} s)",
+            ran.len(),
+            times.join(", ")
+        )),
+        text,
+    )
+}
+
+/// A feature bundle's command line `args` for its one program `program`: the others' `--test` taken out.
+fn alone(args: &[&str], program: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if *a == "--test" {
+            if let Some(p) = it.next().filter(|p| **p == program) {
+                out.extend(s(&["--test", p]));
+            }
+        } else {
+            out.push((*a).to_owned());
+        }
+    }
+    out
+}
+
 /// The unit and device tests: every trial but the firmware trials (the default tier's).
 pub(super) fn tests_step(root: &Path) -> (Outcome, String) {
-    nextest_step(
-        root,
-        "tests",
-        "default",
-        &["--workspace", "-E", &format!("not ({FIRMWARE_TRIALS})")],
-    )
+    nextest_step(root, "tests", "default", &["--workspace", "-E", &tests_filter()])
+}
+
+/// The `tests` row's filter: every test but the firmware trials.
+fn tests_filter() -> String {
+    format!("not ({FIRMWARE_TRIALS})")
 }
 
 /// The crates with a tier's host of their own: every workspace member that declares the feature `test-host` (a desktop
@@ -149,24 +240,12 @@ pub(super) fn doctests_step(root: &Path) -> (Outcome, String) {
     cargo_step(root, "doctests", &s(&["test", "--doc", "--workspace", "--locked"]))
 }
 
-/// The workspace for `wasm32-unknown-unknown`, but the crates `repo-policy.toml` keeps native (`[wasm].native_only`).
-pub(super) fn wasm32_step(root: &Path) -> (Outcome, String) {
-    let pol = match policy::load(root) {
-        Ok(p) => p,
-        Err(e) => return (Outcome::Fail(format!("{e:#}")), String::new()),
-    };
-    let mut a = s(&["check", "--locked", "--target", "wasm32-unknown-unknown", "--workspace"]);
-    for p in &pol.wasm.native_only {
-        a.push("--exclude".to_owned());
-        a.push(p.clone());
-    }
-    cargo_step(root, "wasm32", &a)
-}
-
 /// clippy for `wasm32-unknown-unknown`, `-D warnings`, over the workspace but the crates kept native
 /// (`[wasm].native_only`): what a wasm32 build alone compiles (`#[cfg(target_arch = "wasm32")]`: the web core, the
 /// browser's endpoints) linted, which the native clippy rows never see. The libraries and binaries; the tests are
-/// native.
+/// native. It is also the workspace's wasm32 check (the wasm rule): clippy runs every check rustc does on the same
+/// packages and targets, and no code builds otherwise under clippy (`cfg(clippy)` is refused, check-homes'
+/// `cfg-clippy`).
 pub(super) fn wasm32_clippy_step(root: &Path) -> (Outcome, String) {
     let pol = match policy::load(root) {
         Ok(p) => p,
@@ -507,6 +586,22 @@ fn archive_filter() -> String {
     format!("({FIRMWARE_TRIALS}) - binary_id(/::(golden_trials|snapshot_plans|factory)$/) - test(/^\\[NGFXE_CACHE\\]/)")
 }
 
+/// The filters validate gives nextest, each with the row that gives it: `check-scopes` holds every program each names to
+/// the workspace's test programs (`crate::gate::filters`), so a renamed program cannot leave a row selecting less.
+pub(crate) fn nextest_filters() -> [(&'static str, String); 3] {
+    [
+        (
+            "validate's tests row (every test but the firmware trials)",
+            tests_filter(),
+        ),
+        (
+            "validate's firmware trials (FIRMWARE_TRIALS)",
+            FIRMWARE_TRIALS.to_owned(),
+        ),
+        ("validate's archive tier", archive_filter()),
+    ]
+}
+
 /// The test binaries [`FIRMWARE_TRIALS`] names (its `binary_id` alternatives, as globs over a binary's name):
 /// `check-scopes` holds each to a test target, so a renamed trial cannot leave the default tier's step unnoticed.
 pub(crate) const FIRMWARE_TRIAL_BINARIES: [&str; 4] =
@@ -741,7 +836,7 @@ pub(crate) fn trial_binaries() -> BTreeSet<&'static str> {
 /// targets among them).
 pub(crate) fn test_targets() -> BTreeSet<&'static str> {
     let mut out = trial_binaries();
-    for row in &STEPS {
+    for row in STEPS {
         if let Run::Feature(args, _) = row.run {
             out.extend(args.windows(2).filter(|w| w[0] == "--test").map(|w| w[1]));
         }
@@ -831,7 +926,7 @@ mod tests {
     use std::path::Path;
 
     use super::{
-        FIRMWARE_TRIAL_BINARIES, FIRMWARE_TRIALS, ON_DEMAND, Runner, TIERS, archive_filter, covers,
+        FIRMWARE_TRIAL_BINARIES, FIRMWARE_TRIALS, ON_DEMAND, Runner, TIERS, alone, archive_filter, covers,
         feature_gated_clippy_lints, selects, test_host_crates, trial_args, trials, walk,
     };
     use crate::gate::validate::steps::{Harness, In, Run, STEPS};
@@ -955,6 +1050,294 @@ mod tests {
                 .iter()
                 .all(|r| !matches!(r.run, Run::Trial(_)) || r.tier != In::Fast)
         );
+    }
+
+    /// Every row of the table in order, a line each: its key, the tiers it runs in (its `In`: `fast`, `default`,
+    /// `default-only`, `long-twin`, `long`, `archive`, `parity`) and its family where it has one. A change that adds,
+    /// moves or drops a row, or gives one another tier or family, changes this list too, a line a row, so two changes
+    /// that add rows at different places merge as text.
+    const ROWS: &str = "
+fmt fast
+clippy fast
+clippy-wasm32 fast
+clippy-alone fast
+tests fast
+tests-test-host fast
+rustdoc fast
+doctests fast
+no_std fast
+features-all fast
+features-catalogue fast
+features-assembly-without-lle fast
+features-assembly-with-tiku fast
+features-tiku-trials fast
+features-model-names-with-tiku fast
+features-chip-names-with-tiku fast
+features-skins-with-tiku fast
+features-desktop-test-host-clippy fast
+check-layers-self-test fast
+check-layers fast
+check-unused-deps-self-test fast
+check-unused-deps fast
+check-compositions-self-test fast
+check-compositions fast
+check-copies-self-test fast
+check-copies fast
+check-errors-self-test fast
+check-errors fast
+check-homes-self-test fast
+check-homes fast
+check-fuzz-or-lint-self-test fast
+check-fuzz-or-lint fast
+check-twins-self-test fast
+check-twins fast
+check-scopes-self-test fast
+check-scopes fast
+check-no-model-names-self-test fast
+check-no-model-names fast
+check-no-chip-names-self-test fast
+check-no-chip-names fast
+check-reexports-self-test fast
+check-reexports fast
+check-no-globals-self-test fast
+check-no-globals fast
+check-unsafe-self-test fast
+check-unsafe fast
+check-view-orders-self-test fast
+check-view-orders fast
+check-flags-self-test fast
+check-flags fast
+check-listings fast
+check-registry fast
+check-skin-schema fast
+check-headless-self-test fast
+check-headless fast
+check-residue-self-test fast
+check-residue fast
+check-citations-self-test fast
+check-citations fast
+check-send-self-test fast
+check-send fast
+check-debt-self-test fast
+check-debt fast
+check-facts-self-test fast
+check-facts fast
+metrics-self-test fast
+gen-products fast
+gen-signatures fast
+gen-census fast
+gen-ts fast
+gen-flag-map fast
+gen-crates fast
+gen-env fast
+catalog-check fast
+gen-emulation fast
+npm-licences fast
+npm-check fast
+notices-check fast
+check-spdx fast
+check-size fast
+guard-self-test fast
+guard fast
+check-docs fast
+skins-check fast
+sounds-check fast
+assets-attribution fast
+clippy-conf fast
+parity-path fast
+gui-path fast
+web-static fast
+typos fast
+taplo fast
+deny fast
+fuzz-lock fast
+features-assembly-no-family default
+features-toy-family default
+features-family-no-node default upp
+features-tiku-alone default tiku
+features-tiku-boot default tiku
+features-driver-alone default
+firmware-trials default
+golden-trials default upp
+scenarios-default default upp
+midlets default
+phone-media default upp
+internet default upp
+parity-ab default-only
+parity-ab-long long-twin
+replay-trial default upp
+live-media default upp
+xlat-lockstep default upp
+xlat-web default upp
+hostlink-fbus default upp
+session-links default upp
+virtual-pc default upp
+content-install default upp
+sim-kept default upp
+personal-data default upp
+phone-files default upp
+cover default upp
+coverage default upp
+accessory default upp
+headset default upp
+web-dsp default upp
+desktop-core default upp
+desktop-trials default upp
+linux-leg default
+deploy-check default
+web-build default
+web-themes default
+web-core default upp
+web-sounds default
+web-app-size default
+studio-size default
+web-app-browser default upp
+web-studio-browser default
+web-catalog-browser default
+desktop-app default upp
+desktop-studio default
+web-live default upp
+metrics default
+audit-sampled default upp
+scenarios-long long upp
+scenarios-bare long upp
+scenarios-bare-long long upp
+internet-replay long upp
+poc-link long upp
+scenarios-starts long upp
+snapshot-plans long upp
+factory-build long upp
+desktop-core-factory long upp
+web-app-unlisted long upp
+hostlink-irda long upp
+phonetools long upp
+singlestep-all long
+audit-full long upp
+bench long
+bench-browser long
+radare2-compare long
+c55x-replay-boots long upp
+lle-liveness-determinism long upp
+lle-soaks long upp
+lle-sound long upp
+dsp-amr long upp
+lle-ladder long upp
+lle-gprs long upp
+long-sounds-variants long
+long-lle-codecs long upp
+long-lle-shadow long upp
+long-lle-batch long upp
+long-lle-interleave long upp
+long-lle-rf long upp
+long-lle-speech long upp
+long-hle-speech long upp
+long-hle-audio long upp
+differential-heavy long
+fuzz-smoke long
+guard-history long
+archive archive
+parity-tier-ab parity
+";
+
+    /// The rows of [`ROWS`]: key, tiers, family.
+    fn listed() -> Vec<(&'static str, &'static str, Option<&'static str>)> {
+        ROWS.lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| {
+                let mut w = l.split_whitespace();
+                (w.next().unwrap_or_default(), w.next().unwrap_or_default(), w.next())
+            })
+            .collect()
+    }
+
+    /// The table is [`ROWS`], row for row; on a difference the test prints the list to put in its place.
+    #[test]
+    fn the_table_is_the_listed_rows() {
+        let now: Vec<String> = STEPS
+            .iter()
+            .map(|r| {
+                let tiers = match r.tier {
+                    In::Fast => "fast",
+                    In::Default => "default",
+                    In::DefaultOnly => "default-only",
+                    In::LongTwin => "long-twin",
+                    In::Long => "long",
+                    In::Archive => "archive",
+                    In::Parity => "parity",
+                };
+                match r.family {
+                    Some(f) => format!("{} {tiers} {f}", r.key),
+                    None => format!("{} {tiers}", r.key),
+                }
+            })
+            .collect();
+        let want: Vec<String> = ROWS
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(str::to_owned)
+            .collect();
+        assert!(
+            now == want,
+            "the table is not ROWS; ROWS as the table is:\n{}",
+            now.join("\n")
+        );
+    }
+
+    /// Each tier walks the rows [`ROWS`] lists for it, in order, and the default tier with a family the rows of that
+    /// family and of none: a fast row runs in the fast, default and long tiers, a default row in the default and
+    /// long, the A/B's default row in the default tier and its twin in the long, a long row in the long tier.
+    #[test]
+    fn each_tier_walks_the_listed_rows() {
+        let runs_in = |tiers: &str, tier: &str| match tiers {
+            "fast" => matches!(tier, "fast" | "default" | "long"),
+            "default" => matches!(tier, "default" | "long"),
+            "default-only" => tier == "default",
+            "long-twin" | "long" => tier == "long",
+            "archive" => tier == "archive",
+            "parity" => tier == "parity",
+            other => panic!("`{other}` names no tiers"),
+        };
+        let rows = listed();
+        let repo = crate::util::tree::repo_root();
+        for (tier, family) in [
+            ("fast", None),
+            ("default", None),
+            ("default", Some("upp")),
+            ("default", Some("tiku")),
+            ("long", None),
+            ("archive", None),
+            ("parity", None),
+        ] {
+            let want: Vec<&str> = rows
+                .iter()
+                .filter(|(_, tiers, f)| runs_in(tiers, tier) && (family.is_none() || f.is_none() || *f == family))
+                .map(|(k, ..)| *k)
+                .collect();
+            let got = super::super::tier_keys(&repo, tier, family).unwrap();
+            assert_eq!(got, want, "tier `{tier}`, family {family:?}");
+        }
+    }
+
+    /// The tiku boot row alone runs its programs at once: a feature bundle of several programs that gives them no
+    /// thread count; each program's `cargo test` is the row's with the other programs' `--test` taken out.
+    #[test]
+    fn the_tiku_boot_rows_programs_run_at_once_each_its_own_cargo_test() {
+        let at_once: Vec<&str> = STEPS.iter().filter(|r| r.at_once).map(|r| r.key).collect();
+        assert_eq!(at_once, ["features-tiku-boot"]);
+        let row = STEPS.iter().find(|r| r.at_once).unwrap();
+        let Run::Feature(args, _) = row.run else {
+            panic!("not a feature bundle")
+        };
+        assert!(!args.iter().any(|a| a.starts_with("--test-threads")), "{args:?}");
+        let alone_of = |p: &str| alone(args, p).join(" ");
+        assert_eq!(
+            alone_of("tiku_bringup"),
+            "test --profile gate -p ngfxe-tests --features tiku --test tiku_bringup --locked"
+        );
+        for p in ["tiku_boot", "tiku_first_boot"] {
+            assert_eq!(alone_of(p).matches("--test ").count(), 1, "{p}");
+            assert!(alone_of(p).contains(&format!("--test {p} ")), "{p}");
+        }
     }
 
     /// Four rows' command lines, the thread count given.

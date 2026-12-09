@@ -285,7 +285,8 @@ Every page's Vite configuration lists `@ngfxe/ui-tokens`'s plugin (`src/vite.ts`
 matrix and compare.mjs can ask it of their own dev servers).
 `cargo xtask web build --themes default|all` sets it for the pages' builds (`default` unless asked). The plugin
 writes the development shape's files after the page's bundle, so every other file is the release's byte for byte;
-`@ngfxe/ui-tokens`'s `test/shapes.mjs` holds two builds to that, and dev's workflow builds both and runs it.
+`@ngfxe/ui-tokens`'s `test/shapes.mjs` holds two builds to that: the gate's `web-themes` row before landing, where
+the UI's closure moved, and dev's workflow after a push.
 
 The app's diagnostics collector (`build/diag.ts`) has a switch of its own, `NGFXE_UI_DIAG`: `on`
 (`cargo xtask web build --diag`) puts it beside the app's page in either shape; unset, the development server and the
@@ -298,9 +299,10 @@ unasked) is not a development build, and its Settings menu offers no density. Th
 release's.
 
 A release never builds the app itself: it ships the `--themes default` build (`app-build`) that dev's workflow made
-for that app (`deploy/release/dev-build.mjs`). Beside it dev's workflow builds the development shape, which the
-shapes check holds to it and nothing deploys, and dev's site's build: the same in the release's theme with the
-diagnostics collector (`--themes default --diag`).
+for that app (`deploy/release/dev-build.mjs`). Over that build's modules (`cargo xtask web pages`, each module held to
+the build's manifest by its SHA-256) dev's workflow makes the development shape, which the shapes check holds to it
+and nothing deploys, and dev's site's build: the same in the release's theme with the diagnostics collector
+(`--themes default --diag`), its deployed modules the release build's byte for byte (`cargo xtask web same-modules`).
 
 ## The type
 

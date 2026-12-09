@@ -6,12 +6,16 @@
 //! a temporary sibling written, synced and renamed over it), so a cut leaves the last whole record, never half of one. It
 //! says the run — its tier, family and builds, its run key with HEAD and the hash of the tree's changes beside it, when
 //! it started, when it was last written (`written_unix`), whether it ran to its end (`complete`), the steps it was
-//! asked for (`selection`: `--from`, `--only`) — and per step its key, name, outcome and clocks, the run key it ran
-//! under, when it ended (`ended_unix`) and whether this run took it from the record (`from_record`).
+//! asked for (`selection`: `--from`, `--only`), why it stopped short (`stopped`) and why its tree is not its key's
+//! (`tree_moved`: the tree changed during the run) — and per step its key, name, outcome and clocks, the run key it ran
+//! under, when it ended (`ended_unix`), whether this run took it from the record (`from_record`) and the tests it ran
+//! (`tests`; `tests_fell_from`, the row's last count, where it ran fewer).
 //!
 //! **`--resume`** takes from the record each step it holds as a pass under this run's key ([`read`]): not run, its line
 //! and the run's last line saying so. A failure, a skip of any kind and a pass under another key run again; a record
-//! cut mid-write, empty, of another schema or of another tier is no record, and the run says so in one line.
+//! cut mid-write, empty, of another schema or of another tier is no record, and the run says so in one line; and so is
+//! the record of a run whose tree changed while it ran (HEAD or its changes, read again when the heavy-gate slot is
+//! taken and at the run's end): its passes vouch for no one tree.
 //!
 //! **The run key** ([`run_key`]) is a SHA-256 over what can change a step's verdict:
 //! 1. HEAD;
@@ -33,13 +37,21 @@
 //! the `NGFXE_` rule, which is wider on purpose — a step starts cargo and test binaries that inherit the whole
 //! environment and read more than these:
 //! - validate itself: `NGFXE_ALLOW_SKIPS`, `NGFXE_GUI_PATH`, `NGFXE_PARITY_AB`, `NGFXE_PARITY_BASE`,
-//!   `NGFXE_PARITY_MOVES`, `NGFXE_PARITY_SCENARIO_MODE`, `NGFXE_REQUIRE_CORPUS` (the firmware profile), and
-//!   `NGFXE_BUILDS`, which it sets for the per-build rows from `--builds`;
+//!   `NGFXE_PARITY_MOVES`, `NGFXE_PARITY_SCENARIO_MODE`, `NGFXE_REQUIRE_CORPUS` (the firmware profile), `NGFXE_GATE_TMP`
+//!   (its temporary folder, handed to what it starts), and `NGFXE_BUILDS`, which it sets for the per-build rows from
+//!   `--builds`;
 //! - the steps' rows: `NGFXE_JOBS`, `NGFXE_CACHE`, `NGFXE_FIRMWARES`, `NGFXE_BB5_FIRMWARES`, `NGFXE_DCT3_FIRMWARES`,
 //!   `NGFXE_CORPUS`, `NGFXE_LIBRARY`, `NGFXE_CHROME`, `NGFXE_FIREFOX`, `NGFXE_WEB_DIST`, `NGFXE_GATEWAY_EXE`,
 //!   `NGFXE_DESKTOP_EXE`, `NGFXE_STUDIO_EXE`, `NGFXE_DESKTOP_APP`, `NGFXE_GOLDEN_TRIALS`, `NGFXE_XLAT_LOCKSTEP`,
 //!   `NGFXE_AUDIT_STEPS`, `NGFXE_AUDIT_FULL_STEPS`, `NGFXE_SINGLESTEP_MAX`, `NGFXE_SNAPSHOT_PLANS`, `NGFXE_POC_LINK`,
 //!   `NGFXE_ORACLE_AMR`, `NGFXE_DIFF_SCALE`, `NGFXE_BB5_FULL`.
+//!
+//! **The tests each row ran** (`tests` in the record, where its output says them: nextest's summary, else libtest's
+//! result lines, [`super::runner::tests_counted`]) are also kept apart, a row's last count in `counts.json` beside the
+//! record ([`Count`]), whatever later runs select. A row that runs fewer tests than its last count under the same
+//! conditions says so in a loud line (`FEWER`), and the run's end names it again: a test removed, or one a change to
+//! what selects the row's tests no longer reaches (a renamed program, a filter, a row split into processes). It is a
+//! line, not a failure: a change that removes tests on purpose is seen once, and the count it leaves is the next run's.
 //!
 //! **A step taken from the record vouches for its verdict, never for its outputs.** A cut can zero output files
 //! written up to about two minutes before it, also outside the step in flight, and a zero-filled file compresses to
@@ -68,6 +80,66 @@ pub(super) const RECENT_S: u64 = 180;
 /// The record's path in the checkout at `root`.
 pub(super) fn path(root: &Path) -> PathBuf {
     validate_dir(root).join("steps.json")
+}
+
+/// The schema of the rows' last counts ([`counts_path`]).
+pub(super) const COUNTS_SCHEMA: &str = "ngfxe.validate.counts/1";
+
+/// The rows' last counts of tests in the checkout at `root`: `counts.json` beside the record.
+pub(super) fn counts_path(root: &Path) -> PathBuf {
+    validate_dir(root).join("counts.json")
+}
+
+/// A row's last count of the tests it ran.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Count {
+    /// The tests it ran.
+    pub(super) tests: u64,
+    /// What the count depends on beyond the tree: the builds a per-build row ran on and whether the firmware profile
+    /// was on. Two counts compare only under the same.
+    pub(super) under: String,
+    /// HEAD when it ran.
+    pub(super) head: String,
+}
+
+/// The rows' last counts the text of `counts.json` holds, by row key; none where it is no such file (cut, empty, of
+/// another schema).
+pub(super) fn read_counts(text: &str) -> BTreeMap<String, Count> {
+    let Ok(doc) = serde_json::from_str::<serde_json::Value>(text) else {
+        return BTreeMap::new();
+    };
+    if doc["schema"].as_str() != Some(COUNTS_SCHEMA) {
+        return BTreeMap::new();
+    }
+    doc["rows"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(k, v)| {
+            Some((
+                k.clone(),
+                Count {
+                    tests: v["tests"].as_u64()?,
+                    under: v["under"].as_str()?.to_owned(),
+                    head: v["head"].as_str().unwrap_or_default().to_owned(),
+                },
+            ))
+        })
+        .collect()
+}
+
+/// `counts.json`'s document for `counts`.
+pub(super) fn counts_doc(counts: &BTreeMap<String, Count>) -> serde_json::Value {
+    let rows: serde_json::Map<String, serde_json::Value> = counts
+        .iter()
+        .map(|(k, c)| {
+            (
+                k.clone(),
+                serde_json::json!({ "tests": c.tests, "under": c.under, "head": c.head }),
+            )
+        })
+        .collect();
+    serde_json::json!({ "schema": COUNTS_SCHEMA, "rows": rows })
 }
 
 /// Writes `doc` as the whole record at `path` (`steps.json.tmp` written and synced, then renamed over it): the record
@@ -288,6 +360,8 @@ pub(super) struct Kept {
     pub(super) load: Option<f64>,
     /// When it ended (seconds since 1970).
     pub(super) ended: Option<u64>,
+    /// The tests it ran, where its output said them.
+    pub(super) tests: Option<u64>,
 }
 
 /// `n` and `one`, plural (`many`) unless `n` is 1.
@@ -315,6 +389,11 @@ pub(super) fn read(text: &str, tier: &str, key: &Key) -> (BTreeMap<String, Kept>
     let of = doc["tier"].as_str().unwrap_or("none");
     if of != tier {
         return none(format!("it is tier `{of}`'s, not `{tier}`'s"));
+    }
+    if let Some(why) = doc["tree_moved"].as_str() {
+        return none(format!(
+            "the tree changed while that run ran ({why}): its passes vouch for no one tree"
+        ));
     }
     if doc["run_key"].as_str() != Some(key.key.as_str()) {
         let short = |s: &str| s.chars().take(12).collect::<String>();
@@ -355,6 +434,7 @@ pub(super) fn read(text: &str, tier: &str, key: &Key) -> (BTreeMap<String, Kept>
                 cpu: s["cpu_s"].as_f64(),
                 load: s["host_busy"].as_f64(),
                 ended,
+                tests: s["tests"].as_u64(),
             },
         );
     }
@@ -584,6 +664,45 @@ pub(super) mod tests {
         let (kept, said) = read(&record(true, &key, ago), "stub", &key);
         assert_eq!(kept.len(), 3, "{said}");
         assert!(said.contains("it ran to its end"), "{said}");
+    }
+
+    /// The rows' last counts are read back as written; a file cut, empty or of another schema holds none, and an entry
+    /// without its count or its conditions is no count.
+    #[test]
+    fn the_rows_last_counts_are_read_back() {
+        use std::collections::BTreeMap;
+
+        use super::{COUNTS_SCHEMA, Count, counts_doc, read_counts};
+
+        let counts: BTreeMap<String, Count> = [
+            ("tests", 5999, "builds all; firmware profile off"),
+            ("features-tiku-boot", 33, "builds all; firmware profile on"),
+        ]
+        .into_iter()
+        .map(|(k, n, under)| {
+            (
+                k.to_owned(),
+                Count {
+                    tests: n,
+                    under: under.to_owned(),
+                    head: "1".repeat(40),
+                },
+            )
+        })
+        .collect();
+        let text = serde_json::to_string_pretty(&counts_doc(&counts)).unwrap();
+        assert_eq!(read_counts(&text), counts);
+        for bad in [
+            &text[..text.len() / 2],
+            "",
+            &text.replace(COUNTS_SCHEMA, "ngfxe.validate.counts/0"),
+        ] {
+            assert!(read_counts(bad).is_empty(), "{bad}");
+        }
+        let partial = format!(
+            "{{\"schema\": \"{COUNTS_SCHEMA}\", \"rows\": {{\"a\": {{\"tests\": 3}}, \"b\": {{\"under\": \"x\"}}}}}}"
+        );
+        assert!(read_counts(&partial).is_empty(), "{partial}");
     }
 
     /// The variables the gate's own sources name are each in this module's list (its docs), the slot's two apart.

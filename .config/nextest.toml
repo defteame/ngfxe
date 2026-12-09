@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MPL-2.0
 # Test profiles. `default`: unit and device tests. `firmware`: tests that need the corpus or the flash images; a skip
 # fails the run there. The long tier's steps run in `cargo test --profile gate`, not nextest.
+
+# Test priorities came in 0.9.91: an older nextest says so (deploy/tools.toml pins the gate's).
+nextest-version = { recommended = "0.9.91" }
+
 [profile.default]
 fail-fast = false
 slow-timeout = { period = "30s", terminate-after = 4 }
@@ -53,3 +57,9 @@ slow-timeout = { period = "60s", terminate-after = 5 }
 [profile.firmware]
 fail-fast = false
 slow-timeout = { period = "120s", terminate-after = 10 }
+
+# The long firmware trials first: nextest starts tests in the order of their programs' names, which puts these last,
+# where they set the run's tail. Only the order moves: each test is a process of its own.
+[[profile.firmware.overrides]]
+filter = "binary_id(ngfxe-tests::xlat_schedules) | binary_id(ngfxe-tests::lle_melodies) | binary_id(ngfxe-tests::lights_situations) | binary_id(ngfxe-tests::c55x_replay) | binary_id(ngfxe-tests::factory)"
+priority = 100

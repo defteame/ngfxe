@@ -72,6 +72,13 @@ pub(crate) fn clean(program: impl AsRef<std::ffi::OsStr>) -> Command {
             c.env_remove(k);
         }
     }
+    with_hands(&mut c);
+    c
+}
+
+/// `c` with the variables handed meanwhile ([`hand`]) set: what [`clean`] gives every program it makes, for a program
+/// made otherwise (npm, Node).
+pub(crate) fn with_hands(c: &mut Command) -> &mut Command {
     // in the order handed: a later hand of a variable sets it over an earlier one
     for (_, var, value) in HANDED.lock().unwrap_or_else(PoisonError::into_inner).iter() {
         c.env(var, value);
@@ -306,9 +313,10 @@ pub(crate) fn runs(cmd: &mut Command) -> bool {
         .is_ok_and(|s| s.success())
 }
 
-/// Whether a program can be started at all (for optional tools: typos, taplo, cargo-deny, cargo-nextest).
+/// Whether a program can be started at all (for optional tools: typos, taplo, cargo-deny, cargo-nextest), with the
+/// variables handed meanwhile ([`with_hands`]): a probe of npm writes Node's compile cache into its temporary folder.
 pub(crate) fn has_program(program: &str, probe: &[&str]) -> bool {
-    runs(Command::new(program).args(probe))
+    runs(with_hands(&mut Command::new(program)).args(probe))
 }
 
 /// The version a tool's `--version` prints: its first line's second word (`typos-cli 1.50.2`, `taplo 0.10.0`).

@@ -7,9 +7,11 @@
 //! (`tools`).
 
 pub(crate) mod args;
+pub(crate) mod disk;
 pub(crate) mod env;
 pub(crate) mod generated;
 pub(crate) mod lex;
+pub(crate) mod load;
 pub(crate) mod policy;
 pub(crate) mod preflight;
 pub(crate) mod process;
@@ -18,6 +20,7 @@ pub(crate) mod report;
 pub(crate) mod repos;
 pub(crate) mod roots;
 pub(crate) mod slot;
+pub(crate) mod space;
 pub(crate) mod time;
 pub(crate) mod tools;
 pub(crate) mod tree;

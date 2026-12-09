@@ -4,10 +4,12 @@
 //!
 //! `web build` makes the web core's module (`ngfxe-app-driver --bin ngfxe-web-core`, `profile.wasm-machine`, out name
 //! `ngfxe_web_core`) through `wasm-bindgen --target web` at the version `Cargo.lock` pins (installed on demand into the
-//! target directory, never globally), then `wasm-opt -O3` when one is found. It first checks each module's package
-//! graph ([`graph`]): no GUI crate in any; LLE mode (its crates, a package's `dsp-lle`), the schema writer's field
-//! names (`schema-names`) and the PC (`ngfxe-pc`, a package's `virtual-pc`) only in the modules they belong to. In the
-//! browser the virtual PC is its own module (`docs/architecture/apps.md#content-install`).
+//! target directory, never globally), then `wasm-opt -O3` when one is found: held to `deploy/tools.toml`'s SHA-256 of
+//! the release's own program for this platform, another or none named (a failure under `NGFXE_REQUIRE_CORPUS`, the
+//! firmware profile: there the gate builds the optimised kind of module that ships). It first checks each module's
+//! package graph ([`graph`]): no GUI crate in any; LLE mode (its crates, a package's `dsp-lle`), the schema writer's
+//! field names (`schema-names`) and the PC (`ngfxe-pc`, a package's `virtual-pc`) only in the modules they belong to.
+//! In the browser the virtual PC is its own module (`docs/architecture/apps.md#content-install`).
 //!
 //! The other modules, each with its own budget (the budget rule below):
 //! - **The LLE module** (`ngfxe_web_core_lle`): the core with `dsp-lle` (the Lead3 core, the megacell's blocks, LLE
@@ -70,6 +72,13 @@
 //! **The wasm pipeline** ([`wasm_build::build_module`]: cargo for `wasm32-unknown-unknown`, wasm-bindgen, wasm-opt)
 //! makes the web modules ([`modules::MODULES`], whose rows `size`, `sizes.json` and the gate's notes read), the bench's
 //! (`crate::bench`) and the translator's harness (`crate::ship::xlat_web`).
+//!
+//! **Two phases** ([`build`]): the modules, then the pages over them. The module phase writes the module manifest
+//! beside the modules ([`manifest`]: each file's SHA-256, the table's rows, the tools and the switches that made them).
+//! `web pages --from DIR --out DIR2` is the pages phase alone over another build's modules, each copy held to that
+//! manifest, in any shape (`--themes`, `--diag`): a build of the same tree, its modules post-processed once
+//! ([`reuse`]). `web same-modules DIR DIR2` holds two builds' deployed modules (the `.wasm` files under `app/` and
+//! `studio/`) to each other by SHA-256.
 
 /// The web modules' packages ([`modules::MODULES`]), each once, by name.
 pub(crate) fn module_packages() -> Vec<&'static str> {
@@ -82,8 +91,10 @@ pub(crate) fn module_packages() -> Vec<&'static str> {
 pub(crate) mod build;
 pub(crate) mod dts;
 pub(crate) mod graph;
+pub(crate) mod manifest;
 pub(crate) mod modules;
 pub(crate) mod pages;
+pub(crate) mod reuse;
 mod size;
 mod staging;
 pub(crate) mod wasm_build;

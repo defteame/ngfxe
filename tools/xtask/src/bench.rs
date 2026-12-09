@@ -180,6 +180,9 @@ const WASM_MODULE: web::wasm_build::Module = web::wasm_build::Module {
 fn build_wasm(root: &Path) -> Result<PathBuf> {
     let target = workspace::target_dir(root)?;
     let tools = web::wasm_build::Tools::find(root, &target, true)?;
+    if let Some(l) = tools.unchecked_wasm_opt() {
+        println!("bench: {l}");
+    }
     let dist = target.join("bench-wasm");
     web::wasm_build::build_module(root, &target, &WASM_MODULE, &dist, &tools)?;
     let version = &tools.version;

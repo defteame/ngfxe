@@ -24,7 +24,7 @@ use super::tiers::{
     DESKTOP_FACTORY_BUILD, DESKTOP_FOLDER_BUILD, DESKTOP_UNLISTED_BUILD, WEB_UNLISTED_BUILD, archive_step,
     bench_browser_step, bench_step, clippy_alone_step, clippy_step, deny_step, doctests_step, firmware_trials_step,
     fuzz_lock_step, gui_path_step, no_std_step, parity_path_step, phonetools_step, rustdoc_step, test_host_tests_step,
-    tests_step, wasm32_clippy_step, wasm32_step, xlat_web_step,
+    tests_step, wasm32_clippy_step, xlat_web_step,
 };
 use crate::r#gen::pairs;
 use crate::util::report::{Check, Report};
@@ -173,6 +173,9 @@ pub(super) struct Row {
     pub(super) per_build: bool,
     /// One of the apps' end-to-end suites: run only where `gui-path` says the change touches what it tests.
     pub(super) gui: bool,
+    /// A feature bundle's test programs (its `--test` targets) run at once, each in a `cargo test` of its own after one
+    /// build of them all (`super::tiers::feature_at_once`); else one `cargo test` runs them one after another.
+    pub(super) at_once: bool,
 }
 
 impl Row {
@@ -186,6 +189,7 @@ impl Row {
             family: None,
             per_build: false,
             gui: false,
+            at_once: false,
         }
     }
 
@@ -224,6 +228,12 @@ impl Row {
         Row { gui: true, ..self }
     }
 
+    /// Its test programs run at once ([`Row::at_once`]): programs that share no state, none paced by the wall clock,
+    /// their row given no thread count to share.
+    const fn at_once(self) -> Row {
+        Row { at_once: true, ..self }
+    }
+
     /// Its name as the tier prints it.
     pub(super) fn name(&self) -> String {
         self.name.replace("{toolchain}", crate::util::workspace::TOOLCHAIN)
@@ -234,11 +244,12 @@ impl Row {
 /// `check-features`) hold three invariants: cargo unifies features across a build, so a feature only adds; a family is
 /// a build feature that selects crates, never behaviour (the family-feature rule), so with a family off the workspace
 /// still builds and refuses its boards in words; and a package's own targets build with the features they name.
-pub(super) static STEPS: [Row; 180] = [
+pub(super) static STEPS: &[Row] = &[
     // ---- the fast tier ----------------------------------------------------------------------------------------
     Row::new("fmt", "fmt", In::Fast, Run::Step(fmt_step)),
     Row::new("clippy", "clippy", In::Fast, Run::Step(clippy_step)),
-    // what a wasm32 build alone compiles, linted (the native rows never see it)
+    // what a wasm32 build alone compiles, linted (the native rows never see it): the workspace's wasm32 check too,
+    // which clippy makes whole (no code builds otherwise under clippy: check-homes' `cfg-clippy`)
     Row::new("clippy-wasm32", "clippy for wasm32 (-D warnings)", In::Fast, Run::Step(wasm32_clippy_step)),
     // each crate whose clippy lint hangs on a feature its tests turn on, linted alone without it ([clippy].alone)
     Row::new(
@@ -258,7 +269,6 @@ pub(super) static STEPS: [Row; 180] = [
     ),
     Row::new("rustdoc", "rustdoc (-D warnings)", In::Fast, Run::Step(rustdoc_step)),
     Row::new("doctests", "doc tests", In::Fast, Run::Step(doctests_step)),
-    Row::new("wasm32", "wasm32 build", In::Fast, Run::Step(wasm32_step)),
     Row::new("no_std", "no_std build", In::Fast, Run::Step(no_std_step)),
     Row::new(
         "features-all",
@@ -626,7 +636,8 @@ pub(super) static STEPS: [Row; 180] = [
              first boot no longer makes its die",
         ),
     )
-    .of("tiku"),
+    .of("tiku")
+    .at_once(),
     // the app driver's tests and examples as `cargo test -p` builds them: the workspace's run turns its `native` on
     // through the desktop, so a target that needs a feature it does not name builds only there
     Row::new(
@@ -1020,6 +1031,15 @@ pub(super) static STEPS: [Row; 180] = [
         Run::Check(crate::ship::deploy::check::check),
     ),
     Row::new("web-build", "wasm build (cargo xtask web)", In::Default, Run::Check(crate::ship::web::build::gate)),
+    // the development shape over the build just made (a pages-only build, every theme), held to differ from it by the
+    // themes alone: the check dev makes after a push, made before landing where the UI's closure moved
+    Row::new(
+        "web-themes",
+        "web: the development shape over the same modules, held to differ by the themes alone (shapes.mjs)",
+        In::Default,
+        Run::Check(crate::ship::web::reuse::themes_gate),
+    )
+    .gui(),
     // on the build just made: the same folds as native under Node and in headless Chrome's worker, @ngfxe/core's demo
     // running a phone, the factory module building a die from an installer alone; the page's checks are web-app's
     Row::new(
@@ -1670,7 +1690,7 @@ mod tests {
     #[test]
     fn every_self_test_row_passes() {
         let mut n = 0;
-        for s in &STEPS {
+        for s in STEPS {
             if let Run::SelfTest(f) = s.run {
                 let r = f();
                 assert!(r.ok(), "{}: {:#?}", s.key, r.failures);

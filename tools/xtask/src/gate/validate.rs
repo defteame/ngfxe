@@ -16,9 +16,10 @@
 //!
 //! A skipped step (no input, switched off, or not due) is reported as skipped with why, never as a pass. **The
 //! firmware profile** (`NGFXE_REQUIRE_CORPUS` set): a step or loud-skip test without its input fails instead. Output
-//! goes to `target/validate/<step>.log`, shown on failure; each step's wall-clock, CPU seconds and the host's busy
-//! share go to the record, `target/validate/steps.json`, written after every step (`runner`, `clock`). The line to read
-//! is the last: `validate: N passed, M failed, K skipped in T s`.
+//! goes to `target/validate/<step>.log`, shown on failure; each step's wall-clock, CPU seconds, the host's busy share
+//! and the tests it ran go to the record, `target/validate/steps.json`, written after every step (`runner`, `clock`);
+//! a row that ran fewer tests than its last count says so loudly (`record`). The line to read is the last: `validate: N
+//! passed, M failed, K skipped in T s`.
 //!
 //! **Resuming** (`record`): `--resume` takes each step the record holds as passed under this run's key (HEAD, the
 //! tree's changes, the base, the options, the environment, this program's build) and runs the rest; the last line counts
@@ -51,7 +52,7 @@ use anyhow::{Context, Result, bail};
 pub(crate) use features::check_features;
 use runner::{Outcome, RunRecord, Runner, Select, StepResult};
 use tiers::walk;
-pub(crate) use tiers::{FIRMWARE_TRIAL_BINARIES, ON_DEMAND, covers, test_targets, walked};
+pub(crate) use tiers::{FIRMWARE_TRIAL_BINARIES, ON_DEMAND, covers, nextest_filters, test_targets, walked};
 
 use crate::util::report::Print as _;
 use crate::{checks::guard, checks::size, checks::spdx};
@@ -62,23 +63,78 @@ fn firmware_profile() -> bool {
     ngfxe_host::roots::require_inputs()
 }
 
-/// Whether `validate --tier <tier>` takes the machine's heavy-gate slot (`crate::util::slot`) for the run's length: the
-/// default and long tiers; the fast tier and the others never wait.
+/// Whether `validate --tier <tier>` takes the machine's heavy-gate slot (`crate::util::slot`): the default and long
+/// tiers, before their first row past the fast tier's and to the run's end ([`runner::LazySlot`]); the fast tier and
+/// the others never wait.
 fn takes_slot(tier: &str) -> bool {
     matches!(tier, "default" | "long")
 }
 
-/// The slot at the tier's entry, taken by `take` (given what the run is) where the tier takes it ([`takes_slot`]);
-/// `--list` and every other tier never wait (`None`).
-fn slot_for(
+/// The slot a run of `tier` takes lazily, by `take` given what the run is, where the tier takes one ([`takes_slot`]);
+/// `None` for `--list` and every other tier. Nothing is taken here.
+fn slot_for<'a>(
     tier: &str,
     list: bool,
-    take: impl FnOnce(&str) -> Result<crate::util::slot::Taken>,
-) -> Result<Option<crate::util::slot::Taken>> {
+    mut take: impl FnMut(&str) -> Result<crate::util::slot::Taken> + 'a,
+) -> Option<runner::LazySlot<'a>> {
     if list || !takes_slot(tier) {
-        return Ok(None);
+        return None;
     }
-    take(&format!("validate --tier {tier}")).map(Some)
+    let what = format!("validate --tier {tier}");
+    Some(runner::LazySlot::new(move || take(&what)))
+}
+
+/// The gate's temporary folder ([`crate::util::space::gate_tmp`]) made and handed to every program the run starts
+/// ([`crate::util::space::TEMP_VARS`]), and said; then a warning for each folder the run fills (the cache, the
+/// temporary folder its programs use) that is on a system drive with little free. The hands, withdrawn when dropped;
+/// none where the folder would be in a git tree or cannot be made (the programs keep the system's, and the line says
+/// why).
+fn temporary_folder(target: &Path) -> Vec<crate::util::process::Handed> {
+    use crate::util::space;
+    let env = &ngfxe_host::roots::process_env;
+    let keep = |why: String| {
+        println!(
+            "validate: the programs it starts keep the system's temporary folder, {}: {why} (set {} to another)",
+            std::env::temp_dir().display(),
+            crate::util::env::GATE_TMP
+        );
+    };
+    let (hands, used) = match space::gate_tmp(env, target) {
+        Err(dir) => {
+            keep(format!("{} would be in a git tree", dir.display()));
+            (Vec::new(), std::env::temp_dir())
+        }
+        Ok(dir) => match std::fs::create_dir_all(&dir) {
+            Err(e) => {
+                keep(format!("{} cannot be made ({e})", dir.display()));
+                (Vec::new(), std::env::temp_dir())
+            }
+            Ok(()) => {
+                println!(
+                    "validate: the temporary folder of every program it starts: {} ({}; {} names another)",
+                    dir.display(),
+                    space::TEMP_VARS.join(", "),
+                    crate::util::env::GATE_TMP
+                );
+                let hands = space::TEMP_VARS
+                    .iter()
+                    .map(|v| crate::util::process::hand(v, dir.display().to_string()))
+                    .collect();
+                (hands, dir)
+            }
+        },
+    };
+    let tmp_low = space::system_drive_low(
+        env,
+        &crate::util::disk::free_bytes,
+        "the temporary folder of the programs it starts",
+        &used,
+        crate::util::env::GATE_TMP,
+    );
+    for w in [space::cache_low(), tmp_low].into_iter().flatten() {
+        println!("validate: warning: {w}");
+    }
+    hands
 }
 
 /// `validate`'s options, as given.
@@ -199,6 +255,11 @@ struct Counts<'a> {
     /// The steps run, and those the selection left out.
     ran: usize,
     left_out: usize,
+    /// The steps a stop left unrun, and why the run stopped.
+    not_run: usize,
+    stopped: Option<&'a str>,
+    /// Whether the tree changed during the run.
+    moved: bool,
 }
 
 /// `n` steps, in words.
@@ -207,7 +268,8 @@ fn steps_word(n: usize) -> String {
 }
 
 /// The run's last line: `validate: N passed, M failed, K skipped in T s (slowest step S s)`; the passes taken from the
-/// record counted and named (`N passed (R from the record: KEY, …)`); what `--from` or `--only` left out after it.
+/// record counted and named (`N passed (R from the record: KEY, …)`); what `--from` or `--only` left out after it; a
+/// stop, with the steps it left unrun and why; and a tree that changed during the run, which makes it no pass.
 fn last_line(c: &Counts<'_>, select: &Select) -> String {
     let record = if c.from_record.is_empty() {
         String::new()
@@ -224,11 +286,19 @@ fn last_line(c: &Counts<'_>, select: &Select) -> String {
         Select::Only(_) => format!(
             "; --only: {} of the tier's {} run",
             c.ran,
-            steps_word(c.ran + c.left_out)
+            steps_word(c.ran + c.left_out + c.not_run)
         ),
     };
+    let stopped = c.stopped.map_or_else(String::new, |why| {
+        format!("; stopped, {} not run: {why}", steps_word(c.not_run))
+    });
+    let moved = if c.moved {
+        "; the tree changed during the run: not a pass"
+    } else {
+        ""
+    };
     format!(
-        "validate: {} passed{record}, {} failed, {} skipped in {:.0} s (slowest step {:.0} s){selected}",
+        "validate: {} passed{record}, {} failed, {} skipped in {:.0} s (slowest step {:.0} s){selected}{stopped}{moved}",
         c.passed, c.failed, c.skipped, c.wall, c.slowest
     )
 }
@@ -275,6 +345,9 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
             ""
         }
     );
+    // the target directory, beside which what the run starts writes its temporary files
+    let target = crate::util::workspace::target_dir(root).unwrap_or_else(|_| root.join("target"));
+    let _temp = if list { Vec::new() } else { temporary_folder(&target) };
     // a tier that waits for the slot checks the data roots the environment names before it joins the line
     // (`crate::util::preflight`): a root set to a folder that does not exist is refused now, not after the wait
     if !list && takes_slot(&tier) {
@@ -284,10 +357,11 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
             bail!("validate --tier {tier}: {}", missing.refusal());
         }
     }
-    let _slot = slot_for(&tier, list, |what| {
-        crate::util::slot::take_machine(root, what, &mut |l| println!("validate: slot: {l}"))
-    })?;
     let mut r = Runner::new(root, list);
+    // the slot, where the tier takes one: before its first row past the fast tier's, the tree then held to the key
+    r.slot = slot_for(&tier, list, |what| {
+        crate::util::slot::take_machine(root, what, &mut |l| println!("validate: slot: {l}"))
+    });
     if !list || builds.is_some() || family.is_some() {
         println!(
             "validate: the per-build trial rows on {said}{}",
@@ -299,6 +373,10 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     r.family = family;
     r.builds = chosen;
     r.select = select;
+    r.strict = strict;
+    if !list {
+        r.timings = Some(target.join("cargo-timings"));
+    }
     if !list {
         // the record, written after every step from now on, under this run's key (with `--resume`: the last run's
         // passes under it taken)
@@ -314,12 +392,24 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         if let Some(said) = r.begin(run, resume) {
             println!("{said}");
         }
+        r.tree = Some(Box::new(|| record::tree(root)));
     }
     walk(&mut r, &tier)?;
     if list {
         println!("validate: tier `{tier}`: {} step(s)", r.steps.len());
         return Ok(true);
     }
+    // the tree held to the run key's once more at the run's end: a run whose tree changed vouches for no one tree
+    if r.moved.is_none()
+        && let Some(why) = r.tree_moved()
+    {
+        println!(
+            "validate: the tree changed during the run ({why}): its passes vouch for no one tree, and its record is not \
+             resumed"
+        );
+        r.moved = Some(format!("at the run's end: {why}"));
+    }
+    r.let_slot_go();
     if strict {
         // the firmware profile: a step skipped for want of an input is a failure
         for st in &mut r.steps {
@@ -358,9 +448,28 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
             failed.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ")
         );
     }
+    if !r.fewer.is_empty() {
+        let said: Vec<String> = r
+            .fewer
+            .iter()
+            .map(|f| {
+                format!(
+                    "{} {} ({} at {})",
+                    f.key,
+                    f.now,
+                    f.then,
+                    f.head.chars().take(12).collect::<String>()
+                )
+            })
+            .collect();
+        println!(
+            "validate: FEWER tests than at the rows' last counts (a test removed, or no longer selected): {}",
+            said.join(", ")
+        );
+    }
     let wall = t0.elapsed().as_secs_f64();
     println!(
-        "validate: each step's wall-clock, CPU time and the host's load in {}",
+        "validate: each step's wall-clock, CPU time, tests and the host's load in {}",
         r.write_steps(wall).display()
     );
     let counts = Counts {
@@ -377,9 +486,12 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         slowest,
         ran: r.steps.len(),
         left_out: r.left_out,
+        not_run: r.not_run,
+        stopped: r.stopped.as_deref(),
+        moved: r.moved.is_some(),
     };
     println!("{}", last_line(&counts, &r.select));
-    Ok(failed.is_empty())
+    Ok(failed.is_empty() && r.stopped.is_none() && r.moved.is_none())
 }
 
 /// The hook's checks: the guard, SPDX, size and citations over the staged files; Prettier over the staged web files,
@@ -408,26 +520,26 @@ pub(crate) fn pre_commit(root: &Path) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
-    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
     use ngfxe_testkit::scratch::TempDir;
 
     use super::{Counts, Options, Select, last_line, options, selection, slot_for, takes_slot};
-    use crate::util::slot::{Holder, Slot, Taken};
+    use crate::util::slot::{Holder, Slot};
 
     fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|a| (*a).to_owned()).collect()
     }
 
-    /// The fast tier (and `--list`, and every tier but default and long) never waits: it does not touch a held slot;
-    /// the default tier would wait for it.
+    /// The fast tier (and `--list`, and every tier but default and long) never takes the slot: it does not touch a
+    /// held one. The default and long tiers take it lazily: nothing is taken when the run begins, and the run's rows
+    /// take it at its first heavy row (`runner::slot_tests`).
     #[test]
     fn the_fast_tier_never_waits() {
         let scratch = TempDir::new("slot-fast").unwrap();
         let slot = Slot::at(scratch.path().to_path_buf(), Duration::from_millis(20));
         let me = |what: &str| Holder::here(what, Path::new("D:/w"));
-        let held = slot.take(&me("parity ab --base main"), None, &mut |_| {}).unwrap();
+        let _held = slot.take(&me("parity ab --base main"), None, &mut |_| {}).unwrap();
         let t0 = Instant::now();
         for (tier, list) in [
             ("fast", false),
@@ -436,34 +548,22 @@ mod tests {
             ("default", true),
             ("long", true),
         ] {
-            let got = slot_for(tier, list, |what| {
-                slot.take(&me(what), None, &mut |_| panic!("{tier} waited"))
-            })
-            .unwrap();
-            assert!(got.is_none(), "{tier} took the slot");
+            let got = slot_for(tier, list, |_| panic!("{tier} takes the slot"));
+            assert!(got.is_none(), "{tier} takes the slot");
+        }
+        for tier in ["default", "long"] {
+            let asked = std::cell::Cell::new(false);
+            let lazy = slot_for(tier, false, |what| {
+                asked.set(true);
+                slot.take(&me(what), None, &mut |_| {})
+            });
+            assert!(
+                lazy.is_some() && !asked.get(),
+                "{tier}: the slot is taken late, not when the run begins"
+            );
         }
         assert!(t0.elapsed() < Duration::from_secs(1));
         assert!(takes_slot("default") && takes_slot("long") && !takes_slot("fast"));
-        // the default tier joins the line behind the holder, as the run it is
-        let (s2, waited) = (slot.clone(), Arc::new(Mutex::new(false)));
-        let w2 = Arc::clone(&waited);
-        let h = std::thread::spawn(move || {
-            let t = slot_for("default", false, |what| {
-                assert_eq!(what, "validate --tier default");
-                s2.take(&me(what), None, &mut |l| {
-                    if l.contains("waiting") {
-                        *w2.lock().unwrap() = true;
-                    }
-                })
-            })
-            .unwrap();
-            assert!(matches!(t, Some(Taken::Held { .. })));
-        });
-        while !*waited.lock().unwrap() {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        drop(held);
-        h.join().unwrap();
     }
 
     #[test]
@@ -564,6 +664,9 @@ mod tests {
             slowest: 4.2,
             ran: 4,
             left_out,
+            not_run: 0,
+            stopped: None,
+            moved: false,
         };
         assert_eq!(
             last_line(&counts(vec![], 0), &Select::All),
@@ -581,6 +684,19 @@ mod tests {
             last_line(&counts(vec!["fmt"], 77), &Select::Only(vec![String::from("x")])),
             "validate: 3 passed (1 from the record: fmt), 1 failed, 0 skipped in 12 s (slowest step 4 s); --only: 4 of \
              the tier's 81 steps run"
+        );
+        // a stop: the steps it left unrun counted in the tier's, and why; a tree that moved: no pass
+        let stopped = Counts {
+            not_run: 2,
+            stopped: Some("the tree changed while the run waited for the heavy-gate slot"),
+            moved: true,
+            ..counts(vec![], 77)
+        };
+        assert_eq!(
+            last_line(&stopped, &Select::Only(vec![String::from("x")])),
+            "validate: 3 passed, 1 failed, 0 skipped in 12 s (slowest step 4 s); --only: 4 of the tier's 83 steps run; \
+             stopped, 2 steps not run: the tree changed while the run waited for the heavy-gate slot; the tree changed \
+             during the run: not a pass"
         );
     }
 }

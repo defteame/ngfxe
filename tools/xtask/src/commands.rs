@@ -1175,19 +1175,37 @@ pub(crate) static COMMANDS: &[Command] = &[
     ),
     Command::new(
         Run::Report(ship::web::build::command),
-        &[Entry::new(
-            Ship,
-            "web [build|size] [--out DIR] [--no-opt] [--themes default|all] [--diag]",
-            Under,
-            &[
-                "build: the wasm modules (wasm-bindgen pinned and installed on demand, wasm-opt), the",
-                "graph check, the pages (app/, core/, studio/, site/), the skin packages and the sounds",
-                "into DIR (default target/web); --themes all: a development build, every UI theme beside",
-                "each page (default: a release build, the default theme alone); --diag: the",
-                "diagnostics collector in any build (a development build has it anyway); size: raw,",
-                "gzip and brotli against each module's budget; neither word: both",
-            ],
-        )],
+        &[
+            Entry::new(
+                Ship,
+                "web [build|size] [--out DIR] [--no-opt] [--themes default|all] [--diag]",
+                Under,
+                &[
+                    "build: the wasm modules (wasm-bindgen pinned and installed on demand, wasm-opt), the",
+                    "graph check, the pages (app/, core/, studio/, site/), the skin packages and the sounds",
+                    "into DIR (default target/web); --themes all: a development build, every UI theme beside",
+                    "each page (default: a release build, the default theme alone); --diag: the",
+                    "diagnostics collector in any build (a development build has it anyway); size: raw,",
+                    "gzip and brotli against each module's budget; neither word: both",
+                ],
+            ),
+            Entry::new(
+                Ship,
+                "web pages --from DIR --out DIR [--themes default|all] [--diag]\n[--allow-unoptimised] [--allow-named]",
+                Under,
+                &[
+                    "the pages alone, in any shape, over another build's modules: each copy held to its",
+                    "module manifest by its SHA-256; refused where its stamp is not this tree's, and for an",
+                    "unoptimised or named build unless allowed",
+                ],
+            ),
+            Entry::new(
+                Ship,
+                "web same-modules DIR DIR",
+                Under,
+                &["two builds' deployed modules (the .wasm files under app/ and studio/) by SHA-256"],
+            ),
+        ],
     ),
     Command::new(
         Run::Report(ship::desktop::command),

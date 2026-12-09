@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! `web size`: each module's raw, gzip -9 and brotli 11 bytes against its budget, the skins and the sounds on
-//! lines of their own, and `sizes.json`.
+//! lines of their own, and `sizes.json`. Each file is compressed once, on a bounded pool of threads ([`measure`]); a
+//! module's sizes before wasm-opt only where `web` built it and wasm-opt then changed it (without wasm-opt they are its
+//! sizes, the same bytes).
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 use anyhow::{Context, Result};
 
@@ -89,15 +93,50 @@ impl Sizes {
     }
 }
 
+/// At most this many compressions at once (one brotli 11 holds 150-200 MB): within the job quota (`NGFXE_JOBS`, else
+/// the host's threads), never more on a machine others share.
+const MOST_AT_ONCE: usize = 6;
+
+/// Each of `inputs` measured ([`Sizes::of`]) on a pool of [`MOST_AT_ONCE`] threads at most, the largest first; the
+/// sizes in `inputs`' order, the same as one by one.
+pub(super) fn measure(inputs: &[&[u8]]) -> Vec<Sizes> {
+    let threads = crate::util::roots::jobs()
+        .unwrap_or(1)
+        .clamp(1, MOST_AT_ONCE)
+        .min(inputs.len().max(1));
+    let mut order: Vec<usize> = (0..inputs.len()).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(inputs[i].len()));
+    let next = AtomicUsize::new(0);
+    let sizes: Vec<Mutex<Option<Sizes>>> = inputs.iter().map(|_| Mutex::new(None)).collect();
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| {
+                while let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let measured = Sizes::of(inputs[i]);
+                    *sizes[i].lock().unwrap_or_else(PoisonError::into_inner) = Some(measured);
+                }
+            });
+        }
+    });
+    sizes
+        .into_iter()
+        .map(|m| {
+            m.into_inner()
+                .unwrap_or_else(PoisonError::into_inner)
+                .expect("every input is measured once the pool has ended")
+        })
+        .collect()
+}
+
 struct Row {
     name: String,
     kind: &'static str,
     sizes: Sizes,
 }
 
-/// The files `build` leaves, by kind.
-fn rows(out: &Path) -> Result<Vec<Row>> {
-    let mut rows = Vec::new();
+/// The files `build` leaves, by kind, with their bytes.
+fn files(out: &Path) -> Result<Vec<(String, &'static str, Vec<u8>)>> {
+    let mut files = Vec::new();
     for m in MODULES.iter().map(|m| &m.module) {
         for (name, kind) in [
             (format!("{}_bg.wasm", m.out_name), m.profile),
@@ -105,25 +144,66 @@ fn rows(out: &Path) -> Result<Vec<Row>> {
         ] {
             let p = out.join(&name);
             let bytes = std::fs::read(&p).with_context(|| format!("cannot read {} (run `web build`)", p.display()))?;
-            rows.push(Row {
-                name,
-                kind,
-                sizes: Sizes::of(&bytes),
-            });
+            files.push((name, kind, bytes));
         }
     }
-    Ok(rows)
+    Ok(files)
+}
+
+/// Each module's sizes before wasm-opt and its cargo `.wasm`'s size, by file, from what `build` kept (`built`) and the
+/// files' own sizes (`rows`): measured from the module as wasm-bindgen left it where wasm-opt ran (`bound`, in
+/// `built`'s order), else the file's own, the same bytes.
+fn before(built: &Built, rows: &[Row], bound: &[Sizes]) -> Vec<(String, Sizes, u64)> {
+    let mut at = 0;
+    built
+        .bound
+        .iter()
+        .map(|(name, kept, cargo_raw)| {
+            let sizes = if built.wasm_opt.is_some() && kept.is_some() {
+                at += 1;
+                bound[at - 1]
+            } else {
+                rows.iter().find(|r| r.name == *name).map_or(
+                    Sizes {
+                        raw: 0,
+                        gzip: 0,
+                        brotli: 0,
+                    },
+                    |r| r.sizes,
+                )
+            };
+            (name.clone(), sizes, *cargo_raw)
+        })
+        .collect()
 }
 
 pub(super) fn size(out: &Path, built: Option<&Built>) -> Result<bool> {
-    let rows = rows(out)?;
+    let files = files(out)?;
+    // one pool for every file and, where wasm-opt changed them, the modules as wasm-bindgen left them
+    let bound: Vec<&[u8]> = built
+        .filter(|b| b.wasm_opt.is_some())
+        .map(|b| b.bound.iter().filter_map(|(_, kept, _)| kept.as_deref()).collect())
+        .unwrap_or_default();
+    let mut inputs: Vec<&[u8]> = files.iter().map(|(_, _, bytes)| bytes.as_slice()).collect();
+    inputs.extend(&bound);
+    let measured = measure(&inputs);
+    let rows: Vec<Row> = files
+        .iter()
+        .zip(&measured)
+        .map(|((name, kind, _), sizes)| Row {
+            name: name.clone(),
+            kind,
+            sizes: *sizes,
+        })
+        .collect();
+    let pre_opt: Option<Vec<(String, Sizes, u64)>> = built.map(|b| before(b, &rows, &measured[files.len()..]));
     println!();
     println!(
         "web: {:<24} {:<13} {:>11} {:>11} {:>11}   before wasm-opt (raw / br)   cargo's .wasm",
         "file", "profile", "raw", "gzip -9", "brotli 11"
     );
     for r in &rows {
-        let before = built.and_then(|b| b.before.iter().find(|(n, _, _)| *n == r.name));
+        let before = pre_opt.as_ref().and_then(|b| b.iter().find(|(n, _, _)| *n == r.name));
         let (b, cargo) = before.map_or((String::new(), String::new()), |(_, s, c)| {
             (
                 if built.is_some_and(|b| b.wasm_opt.is_some()) {
@@ -188,7 +268,7 @@ pub(super) fn size(out: &Path, built: Option<&Built>) -> Result<bool> {
             "raw": r.sizes.raw,
             "gzip9": r.sizes.gzip,
             "brotli11": r.sizes.brotli,
-            "before_wasm_opt": built.and_then(|b| b.before.iter().find(|(n, _, _)| *n == r.name))
+            "before_wasm_opt": pre_opt.as_ref().and_then(|b| b.iter().find(|(n, _, _)| *n == r.name))
                 .map(|(_, s, c)| serde_json::json!({"raw": s.raw, "gzip9": s.gzip, "brotli11": s.brotli, "cargo_wasm_raw": c})),
         })).collect::<Vec<_>>(),
         "budgets": budgets,
@@ -209,7 +289,63 @@ pub(super) fn file_len(p: &Path) -> Result<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::Sizes;
+    use super::*;
+
+    /// The pool measures what one by one measures, in the inputs' order, whatever their sizes.
+    #[test]
+    fn the_pool_measures_as_one_by_one() {
+        let inputs: Vec<Vec<u8>> = (0..9u32)
+            .map(|k| {
+                (0..k * 3_001 + 17)
+                    .map(|i| (i.wrapping_mul(2_654_435_761 ^ k) >> 11) as u8 & 0x7f)
+                    .collect()
+            })
+            .collect();
+        let refs: Vec<&[u8]> = inputs.iter().map(Vec::as_slice).collect();
+        let triple = |s: &Sizes| (s.raw, s.gzip, s.brotli);
+        let alone: Vec<(u64, u64, u64)> = refs.iter().map(|b| triple(&Sizes::of(b))).collect();
+        assert_eq!(measure(&refs).iter().map(triple).collect::<Vec<_>>(), alone);
+        assert!(measure(&[]).is_empty());
+    }
+
+    /// A module's sizes before wasm-opt: where wasm-opt ran, its bytes as wasm-bindgen left them; where none ran, the
+    /// file's own, the same bytes (as `sizes.json` has always said); cargo's `.wasm` beside them either way.
+    #[test]
+    fn the_sizes_before_wasm_opt_are_the_bound_modules_or_the_files_own() {
+        let sizes = |raw, gzip, brotli| Sizes { raw, gzip, brotli };
+        let rows = [
+            Row {
+                name: String::from("a_bg.wasm"),
+                kind: "wasm-machine",
+                sizes: sizes(10, 5, 4),
+            },
+            Row {
+                name: String::from("a.js"),
+                kind: "glue",
+                sizes: sizes(3, 2, 1),
+            },
+        ];
+        let built = |wasm_opt: Option<&str>| Built {
+            bound: vec![(String::from("a_bg.wasm"), Some(vec![0; 20]), 33)],
+            wasm_opt: wasm_opt.map(str::to_owned),
+            graphs_ok: true,
+        };
+        let flat = |v: Vec<(String, Sizes, u64)>| -> Vec<(String, u64, u64, u64, u64)> {
+            v.into_iter().map(|(n, s, c)| (n, s.raw, s.gzip, s.brotli, c)).collect()
+        };
+        assert_eq!(
+            flat(before(&built(None), &rows, &[])),
+            [(String::from("a_bg.wasm"), 10, 5, 4, 33)]
+        );
+        assert_eq!(
+            flat(before(
+                &built(Some("wasm-opt version 133 (version_133)")),
+                &rows,
+                &[sizes(20, 9, 7)]
+            )),
+            [(String::from("a_bg.wasm"), 20, 9, 7, 33)]
+        );
+    }
 
     /// The gzip -9 estimate of a fixed input, as the budgets were measured; the brotli column beside it.
     #[test]

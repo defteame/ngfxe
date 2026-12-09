@@ -179,6 +179,7 @@ serde_json = "1.0.157"
 ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat", "no-serde-warnings"] }  # the web core's TypeScript types; generator only
 toml = "1.1"
 regex = "1.13.1"                                                                                            # regular expressions for the scenarios' `log` patterns and the checks
+memchr = "2.8.3"                                                                                            # xtask's host-path check: memmem, a vectorised substring search (a byte loop took minutes); already in the graph (regex)
 toml-nostd = { package = "toml", version = "1.1", default-features = false, features = ["parse", "serde"] } # the no_std parser (ngfxe-fw-mcu's signature sets)
 postcard = { version = "1.1.3", default-features = false, features = ["alloc"] }
 serde_bytes = { version = "0.11.19", default-features = false, features = ["alloc"] }                       # the protocol's octet fields as byte strings: one copy instead of a call per octet

@@ -3,12 +3,13 @@
 # write on ngfxe only), or by a maintainer. `regen` checks the submodule out at the asked commit, refuses one not on
 # its main, moves the pointer and runs the checks its content touches; it holds only the submodule's read key, writes
 # nothing and hands the change over as a patch.
-# `commit` holds the write (its own token: contents and actions) and runs no build tool. deploy/bump/commit.mjs
-# checks the patch is only a bump (that submodule's pointer at that commit; no workflow, hook or deployment touched; no
-# other gitlink moved), commits "modules: <submodule> at <id>" to main and pushes it fast-forward. If main moved
-# meanwhile, it asks for the bump again (three attempts in all) and this run fails. It then starts `dev`, since a push
-# with this token starts no workflow. One bump at a time, the newest waiting. A bump to the commit ngfxe already points
-# at (pushed with ngfxe) ends green at once. Off until vars.NGFXE_ACTIONS is `on`.
+# `commit` holds the write (its own token: contents and actions), runs no build tool and holds the patch first to the
+# SHA-256 `regen` gave as an output. deploy/bump/commit.mjs checks the patch is only a bump (that submodule's pointer at
+# that commit; no workflow, hook or deployment touched; no other gitlink moved), commits "modules: <submodule> at <id>"
+# to main and pushes it fast-forward. If main moved meanwhile, it asks for the bump again (three attempts in all) and
+# this run fails. It then starts `dev`, since a push with this token starts no workflow. One bump at a time, the newest
+# waiting. A bump to the commit ngfxe already points at (pushed with ngfxe) ends green at once. Off until
+# vars.NGFXE_ACTIONS is `on`.
 name: bump
 
 on:
@@ -36,6 +37,13 @@ concurrency:
   group: bump
   cancel-in-progress: false
 
+# cargo's dev-profile builds here (xtask, and what gen ts builds) run once on a fresh runner: no incremental data, and
+# line tables alone, enough for a panic's place. No profile that ships reads either (wasm-ui, wasm-machine and desktop
+# inherit release, which is not incremental).
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
 jobs:
   regen:
     if: vars.NGFXE_ACTIONS == 'on' && github.ref == 'refs/heads/main'
@@ -43,6 +51,8 @@ jobs:
     timeout-minutes: 60
     outputs:
       already: ${{ steps.pointer.outputs.already }}
+      # the patch's SHA-256: the commit job holds its download to it first
+      patch: ${{ steps.patch.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,12 +106,14 @@ jobs:
       - name: the app built, which reads the submodule (dev builds it again)
         if: steps.affected.outputs.app == 'true'
         run: cargo xtask web build
-      - name: the change, a patch
+      - name: the change, a patch, and its SHA-256, this job's output
+        id: patch
         if: steps.pointer.outputs.already != 'true'
         run: |
           git add -A -- . ':!modules/ngfxe-assets'
           git diff --cached --binary > "$RUNNER_TEMP/bump.patch"
           git diff --cached --stat
+          echo "sha256=$(sha256sum < "$RUNNER_TEMP/bump.patch" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.pointer.outputs.already != 'true'
         with:
@@ -132,7 +144,9 @@ jobs:
           COMMIT: ${{ inputs.commit }}
           TRY: ${{ inputs.try }}
           BASE: ${{ github.sha }}
+          PATCH_SHA256: ${{ needs.regen.outputs.patch }}
         run: |
+          echo "$PATCH_SHA256  $RUNNER_TEMP/in/bump.patch" | sha256sum --strict -c -
           set +e
           node deploy/bump/commit.mjs --satellite "$SATELLITE" --commit "$COMMIT" --patch "$RUNNER_TEMP/in/bump.patch" \
             --base "$BASE"

@@ -6,7 +6,7 @@
 //! tiers.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
@@ -48,6 +48,44 @@ pub(super) struct StepResult {
     pub(super) from_record: bool,
     /// When it ended (seconds since 1970), where the host's clock reads.
     pub(super) ended: Option<u64>,
+    /// The tests it ran, where its output says them ([`tests_counted`]).
+    pub(super) tests: Option<u64>,
+    /// The row's last count, where this one fell below it under the same conditions ([`record::Count`]).
+    pub(super) fell_from: Option<u64>,
+}
+
+/// A row that ran fewer tests than its last count: its key, the tests now and then, and HEAD then.
+pub(super) struct Fewer {
+    pub(super) key: String,
+    pub(super) now: u64,
+    pub(super) then: u64,
+    pub(super) head: String,
+}
+
+/// How many tests a step's output says ran: nextest's summaries (`Summary [ 48.971s] 1808 tests run: …`, the tests
+/// run, of a cut run those it ran), summed; else every libtest and libtest-mimic result line's passed, failed and
+/// ignored tests (the tests its filters chose: an ignored one is a trial without its input, or one no switch turned
+/// on), summed over the programs the step ran. `None` where it says neither: a check, a build, a run cut before its
+/// first summary.
+pub(super) fn tests_counted(text: &str) -> Option<u64> {
+    let run: Vec<u64> = text
+        .lines()
+        .filter_map(nextest_summary)
+        .filter_map(|s| {
+            let (n, _) = s.split_once(" test")?;
+            n.split('/').next()?.trim().parse().ok()
+        })
+        .collect();
+    if !run.is_empty() {
+        return Some(run.iter().sum());
+    }
+    let mut any = false;
+    let mut n = 0_u64;
+    for c in text.lines().filter_map(libtest_counts) {
+        any = true;
+        n += u64::from(c.passed.unwrap_or(0)) + u64::from(c.failed.unwrap_or(0)) + u64::from(c.ignored.unwrap_or(0));
+    }
+    any.then_some(n)
 }
 
 /// The steps of a tier a run runs: every one, `--from KEY` (that step and every one after it) or `--only KEY,…` (those
@@ -69,6 +107,29 @@ impl Select {
         }
     }
 }
+
+/// The machine's heavy-gate slot as a default or long run takes it (`crate::util::slot`): lazily, before the first row
+/// of the walk that is not the fast tier's and runs (none taken from the record, none not due), so its fast rows never
+/// wait in line; then held to the run's end. A run whose rows are all the fast tier's never takes it.
+pub(super) struct LazySlot<'a> {
+    /// Takes the slot, waiting in line.
+    take: Box<dyn FnMut() -> Result<crate::util::slot::Taken> + 'a>,
+    /// The slot, once taken, and since when.
+    held: Option<(crate::util::slot::Taken, Instant)>,
+}
+
+impl<'a> LazySlot<'a> {
+    /// The slot `take` takes, not taken yet.
+    pub(super) fn new(take: impl FnMut() -> Result<crate::util::slot::Taken> + 'a) -> LazySlot<'a> {
+        LazySlot {
+            take: Box::new(take),
+            held: None,
+        }
+    }
+}
+
+/// HEAD and the hash of the tree's changes as they are now (`record::tree`'s).
+pub(super) type TreeNow<'a> = Box<dyn Fn() -> Result<(String, String)> + 'a>;
 
 /// The run as its record says it ([`super::record`]).
 pub(super) struct RunRecord {
@@ -120,11 +181,83 @@ pub(super) fn cargo_step_envs(
     remove: &[&str],
 ) -> (Outcome, String) {
     let mut c = cargo();
-    c.args(args).envs(envs.iter().copied()).current_dir(root);
+    c.args(with_timings(args)).envs(envs.iter().copied()).current_dir(root);
     for v in remove {
         c.env_remove(v);
     }
     command_step(root, name, CARGO, c)
+}
+
+/// The cargo subcommands that build, after which `--timings` goes: cargo's report of the build, unit by unit, as html
+/// (`cargo-timings/` in the target directory, which the runner moves beside the row's log: [`Runner::timings`]).
+const TIMED: [&str; 7] = ["check", "clippy", "build", "test", "doc", "run", "rustc"];
+
+/// `args`, a cargo command line, with `--timings` after its subcommand where it builds ([`TIMED`], and `nextest run`);
+/// as it is otherwise (`deny`, `metadata`) or where it has the flag.
+pub(super) fn with_timings(args: &[String]) -> Vec<String> {
+    let at = match args {
+        _ if args.iter().any(|a| a == "--timings") => None,
+        [n, r, ..] if n == "nextest" && r == "run" => Some(2),
+        [c, ..] if TIMED.contains(&c.as_str()) => Some(1),
+        _ => None,
+    };
+    let mut out = args.to_vec();
+    if let Some(at) = at {
+        out.insert(at, String::from("--timings"));
+    }
+    out
+}
+
+/// The build reports cargo has written in `dir` (`cargo-timing-<time>-<hash>.html`), by name (their time's order).
+fn reports_in(dir: &Path) -> BTreeSet<String> {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with("cargo-timing-") && n.ends_with(".html"))
+        .collect()
+}
+
+/// The reports cargo wrote in `dir` while the step `key` ran (those not in `before`) moved into `into`, in the order
+/// written: `<key>-timings.html`, then `<key>-timings-2.html`, …, in place of the step's reports of its run before. A
+/// report that cannot be moved is left where it is. The names moved to.
+fn keep_timings(dir: &Path, before: &BTreeSet<String>, into: &Path, key: &str) -> Vec<String> {
+    let made: Vec<String> = reports_in(dir).difference(before).cloned().collect();
+    if made.is_empty() {
+        return Vec::new();
+    }
+    let _ = std::fs::create_dir_all(into);
+    let stem = format!("{key}-timings");
+    let old = |n: &str| {
+        n.strip_prefix(stem.as_str())
+            .and_then(|r| r.strip_suffix(".html"))
+            .is_some_and(|r| {
+                r.is_empty()
+                    || r.strip_prefix('-')
+                        .is_some_and(|d| d.chars().all(|c| c.is_ascii_digit()))
+            })
+    };
+    for e in std::fs::read_dir(into).into_iter().flatten().flatten() {
+        if old(&e.file_name().to_string_lossy()) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    let mut moved = Vec::new();
+    for (i, name) in made.iter().enumerate() {
+        let to = if i == 0 {
+            format!("{stem}.html")
+        } else {
+            format!("{stem}-{}.html", i + 1)
+        };
+        let (from, dest) = (dir.join(name), into.join(&to));
+        let done = std::fs::rename(&from, &dest).is_ok()
+            || (std::fs::copy(&from, &dest).is_ok() && std::fs::remove_file(&from).is_ok());
+        if done {
+            moved.push(to);
+        }
+    }
+    moved
 }
 
 /// This program again with `args`, without what `cargo run` set for it ([`clean`]): an xtask step (the A/B, the bench)
@@ -292,6 +425,29 @@ pub(super) struct Runner<'a> {
     now: Box<dyn Fn() -> Option<u64>>,
     /// Whether writing the record failed already (said once).
     unwritten: Cell<bool>,
+    /// Whether the firmware profile is on (a count's condition, [`record::Count`]).
+    pub(super) strict: bool,
+    /// The rows' last counts of tests, by key (`counts.json`, read when the run begins; [`record::Count`]).
+    counts: BTreeMap<String, record::Count>,
+    /// What the step running now counts its tests under ([`record::Count::under`]).
+    under: String,
+    /// The rows that ran fewer tests than their last counts, in order.
+    pub(super) fewer: Vec<Fewer>,
+    /// Where cargo writes its build reports (`--timings`: [`with_timings`]), the target directory's `cargo-timings/`:
+    /// each step's reports moved beside its log ([`keep_timings`]); `None`, left there.
+    pub(super) timings: Option<PathBuf>,
+    /// The heavy-gate slot, where the run takes one (the default and long tiers): taken lazily ([`LazySlot`]).
+    pub(super) slot: Option<LazySlot<'a>>,
+    /// The tree as it is now, to hold it to the run key's when the slot is taken and at the run's end
+    /// ([`Self::tree_moved`]); `None`: not held (a listing, a test's run of stubs).
+    pub(super) tree: Option<TreeNow<'a>>,
+    /// Why the run stopped before the end of its rows (the slot could not be taken, or the tree changed while the run
+    /// waited for it), and the rows it then left unrun.
+    pub(super) stopped: Option<String>,
+    pub(super) not_run: usize,
+    /// Why the tree is not the run key's (it changed during the run): the run's passes vouch for no one tree, and its
+    /// record is never resumed.
+    pub(super) moved: Option<String>,
 }
 
 impl<'a> Runner<'a> {
@@ -313,6 +469,16 @@ impl<'a> Runner<'a> {
             kept: BTreeMap::new(),
             now: Box::new(ngfxe_host::clock::unix_now),
             unwritten: Cell::new(false),
+            strict: false,
+            counts: BTreeMap::new(),
+            under: String::new(),
+            fewer: Vec::new(),
+            timings: None,
+            slot: None,
+            tree: None,
+            stopped: None,
+            not_run: 0,
+            moved: None,
         }
     }
 
@@ -358,6 +524,9 @@ impl<'a> Runner<'a> {
                 }
             }
         });
+        self.counts = std::fs::read_to_string(record::counts_path(self.root))
+            .map(|t| record::read_counts(&t))
+            .unwrap_or_default();
         self.record = Some(record);
         said
     }
@@ -401,12 +570,18 @@ impl<'a> Runner<'a> {
                 .clone();
             if !due {
                 let why = format!("not due: {why}");
-                self.step(row.key, &row.name(), |_| (Outcome::NotDue(why), String::new()));
+                self.step(row.key, &row.name(), false, |_| (Outcome::NotDue(why), String::new()));
                 return;
             }
         }
         let builds = if row.per_build { self.builds.clone() } else { None };
-        self.step(row.key, &row.name(), |root| {
+        self.under = format!(
+            "builds {}; firmware profile {}",
+            builds.as_deref().unwrap_or("all"),
+            if self.strict { "on" } else { "off" }
+        );
+        let heavy = row.tier != super::steps::In::Fast;
+        self.step(row.key, &row.name(), heavy, |root| {
             super::tiers::run_row(root, row, builds.as_deref())
         });
     }
@@ -415,14 +590,22 @@ impl<'a> Runner<'a> {
     #[cfg(test)]
     pub(super) fn run(&mut self, key: &str, name: &str, f: impl FnOnce(&Path) -> (Outcome, String)) {
         if self.chosen(key) {
-            self.step(key, name, f);
+            self.step(key, name, false, f);
+        }
+    }
+
+    /// [`Self::run`] for a step past the fast tier's, which takes the slot first (the tests').
+    #[cfg(test)]
+    pub(super) fn run_heavy(&mut self, key: &str, name: &str, f: impl FnOnce(&Path) -> (Outcome, String)) {
+        if self.chosen(key) {
+            self.step(key, name, true, f);
         }
     }
 
     /// Runs `f` as the step `name` (its key `key`), timed — wall-clock, the CPU time of this program and what it
     /// starts, the host's busy share ([`Clock`]) —, then writes the record; or takes its pass from the record
     /// (`--resume`), saying so; or, listing, prints its name and key.
-    fn step(&mut self, key: &str, name: &str, f: impl FnOnce(&Path) -> (Outcome, String)) {
+    fn step(&mut self, key: &str, name: &str, heavy: bool, f: impl FnOnce(&Path) -> (Outcome, String)) {
         if self.list {
             if !self.quiet {
                 println!("  {name}  [{key}]");
@@ -436,7 +619,13 @@ impl<'a> Runner<'a> {
                 load: None,
                 from_record: false,
                 ended: None,
+                tests: None,
+                fell_from: None,
             });
+            return;
+        }
+        if self.stopped.is_some() {
+            self.not_run += 1;
             return;
         }
         if let Some(k) = self.kept.remove(key) {
@@ -454,14 +643,24 @@ impl<'a> Runner<'a> {
                 load: k.load,
                 from_record: true,
                 ended: k.ended,
+                tests: k.tests,
+                fell_from: None,
             });
             self.save(false, None);
             return;
         }
+        if heavy && !self.slot_taken(key) {
+            self.not_run += 1;
+            return;
+        }
         let before = self.clock.as_ref().map(Clock::read).unwrap_or_default();
+        let reports = self.timings.as_deref().map(reports_in);
         let t = Instant::now();
         let (outcome, output) = f(self.root);
         let secs = t.elapsed().as_secs_f64();
+        if let (Some(dir), Some(reports)) = (&self.timings, &reports) {
+            keep_timings(dir, reports, &validate_dir(self.root), key);
+        }
         let after = self.clock.as_ref().map(Clock::read).unwrap_or_default();
         let (cpu, load) = before.to(after);
         let ended = (self.now)();
@@ -476,6 +675,8 @@ impl<'a> Runner<'a> {
                 }
             }
         }
+        let tests = tests_counted(&output);
+        let fell_from = tests.and_then(|n| self.counted(key, name, n));
         self.steps.push(StepResult {
             key: key.to_owned(),
             name: name.to_owned(),
@@ -485,14 +686,144 @@ impl<'a> Runner<'a> {
             load,
             from_record: false,
             ended,
+            tests,
+            fell_from,
         });
         self.save(false, None);
     }
 
+    /// The step `key` (its name `name`) ran `n` tests: against its last count under the same conditions, a fall said
+    /// loudly and kept for the run's end; then its count kept as its last (`counts.json`, written now, so a cut run
+    /// keeps the counts it made). The last count, where this one fell below it.
+    fn counted(&mut self, key: &str, name: &str, n: u64) -> Option<u64> {
+        let head = self
+            .record
+            .as_ref()
+            .and_then(|r| r.key.as_ref().ok())
+            .map(|k| k.head.clone())
+            .unwrap_or_default();
+        let last = self
+            .counts
+            .get(key)
+            .filter(|c| c.under == self.under && n < c.tests)
+            .cloned();
+        if let Some(c) = &last {
+            let at: String = c.head.chars().take(12).collect();
+            println!(
+                "  FEWER   {name}: {n} {} where its last count was {} (HEAD {at}): a test removed, or no longer \
+                 selected",
+                if n == 1 { "test ran" } else { "tests ran" },
+                c.tests
+            );
+            self.fewer.push(Fewer {
+                key: key.to_owned(),
+                now: n,
+                then: c.tests,
+                head: c.head.clone(),
+            });
+        }
+        self.counts.insert(
+            key.to_owned(),
+            record::Count {
+                tests: n,
+                under: self.under.clone(),
+                head,
+            },
+        );
+        if self.record.is_some() {
+            let path = record::counts_path(self.root);
+            if let Err(e) = record::write(&path, &record::counts_doc(&self.counts))
+                && !self.unwritten.replace(true)
+            {
+                println!(
+                    "validate: {} could not be written ({e}); the run goes on",
+                    path.display()
+                );
+            }
+        }
+        last.map(|c| c.tests)
+    }
+
+    /// The heavy-gate slot taken before the row `key` runs, where the run takes one and holds none yet: in line, then
+    /// the tree held to the run key's — it may have moved during the fast rows or the wait, and the heavy rows would
+    /// run on a tree the key does not name. False, the run stopped and the slot let go, where it cannot be taken or the
+    /// tree moved.
+    fn slot_taken(&mut self, key: &str) -> bool {
+        let Some(slot) = self.slot.as_mut() else {
+            return true;
+        };
+        if slot.held.is_some() {
+            return true;
+        }
+        let taken = match (slot.take)() {
+            Ok(t) => t,
+            Err(e) => {
+                self.stop(format!("the heavy-gate slot could not be taken ({e:#})"));
+                return false;
+            }
+        };
+        match &taken {
+            crate::util::slot::Taken::Held { .. } => {
+                println!("validate: slot: taken before `{key}`, the run's first row past the fast tier's")
+            }
+            crate::util::slot::Taken::Within(h) => println!(
+                "validate: slot: within the heavy-gate slot its caller holds ({})",
+                h.said(ngfxe_host::clock::unix_now().unwrap_or(0))
+            ),
+        }
+        slot.held = Some((taken, Instant::now()));
+        if let Some(why) = self.tree_moved() {
+            self.moved = Some(format!("when the slot was taken: {why}"));
+            self.stop(format!(
+                "the tree changed while the run waited for the heavy-gate slot ({why}): its heavier rows would run on \
+                 a tree its key does not name; run it again"
+            ));
+            return false;
+        }
+        true
+    }
+
+    /// Stops the run before its next row (each left unrun, counted), saying why; the slot let go.
+    fn stop(&mut self, why: String) {
+        println!("validate: STOPPED: {why}");
+        self.stopped = Some(why);
+        self.let_slot_go();
+    }
+
+    /// Lets the slot go where the run holds it, saying how long it held it.
+    pub(super) fn let_slot_go(&mut self) {
+        if let Some((taken, since)) = self.slot.as_mut().and_then(|s| s.held.take()) {
+            if matches!(taken, crate::util::slot::Taken::Held { .. }) {
+                println!("validate: slot: let go after {:.0} s", since.elapsed().as_secs_f64());
+            }
+            drop(taken);
+        }
+    }
+
+    /// Why the tree is not this run's key's now — HEAD, or its changes, moved — or `None`: the same, or nothing to tell
+    /// by (no reader, no key, or the tree unread now, which is said).
+    pub(super) fn tree_moved(&self) -> Option<String> {
+        let now = self.tree.as_ref()?;
+        let key = self.record.as_ref()?.key.as_ref().ok()?;
+        let short = |s: &str| s.chars().take(12).collect::<String>();
+        match now() {
+            Err(e) => {
+                println!("validate: the tree could not be read again ({e:#}): whether it changed is not known");
+                None
+            }
+            Ok((head, _)) if head != key.head => {
+                Some(format!("HEAD is {}, the run's {}", short(&head), short(&key.head)))
+            }
+            Ok((_, diff)) if diff != key.diff_hash => Some(String::from("its changes are not the run's")),
+            Ok(_) => None,
+        }
+    }
+
     /// The record of `run` as it stands (`complete`: the run ran to its end; `wall`: its wall-clock; `written`: now):
     /// per step its key, name, outcome, wall-clock, CPU seconds (this program and its children) and the host's busy
-    /// share (0 to 1, `null` without the clock), its run key, its end and whether it came from the record; with the
-    /// tier, family, builds, run key, the selection and the run's totals (of the steps it ran).
+    /// share (0 to 1, `null` without the clock), its run key, its end, whether it came from the record and the tests it
+    /// ran (with the last count it fell from); with the tier, family, builds, run key, the selection and the run's
+    /// totals (of the steps it ran).
     fn document(&self, run: &RunRecord, complete: bool, wall: f64, written: Option<u64>) -> serde_json::Value {
         let key = run.key.as_ref().ok();
         let rows: Vec<serde_json::Value> = self
@@ -511,6 +842,7 @@ impl<'a> Runner<'a> {
                     "key": s.key, "name": s.name, "outcome": outcome, "note": why,
                     "wall_s": round(s.secs), "cpu_s": s.cpu.map(round), "host_busy": s.load.map(round),
                     "run_key": key.map(|k| &k.key), "from_record": s.from_record, "ended_unix": s.ended,
+                    "tests": s.tests, "tests_fell_from": s.fell_from,
                 })
             })
             .collect();
@@ -523,6 +855,8 @@ impl<'a> Runner<'a> {
             "head": key.map(|k| &k.head),
             "diff_hash": key.map(|k| &k.diff_hash),
             "selection": self.select.json(),
+            "stopped": self.stopped,
+            "tree_moved": self.moved,
             "started": run.started,
             "complete": complete,
             "written_unix": written,
@@ -773,7 +1107,7 @@ pub(super) fn scenario_step(root: &Path, log: &str, args: &[&str]) -> (Outcome, 
     ]);
     a.extend(args.iter().map(|x| (*x).to_owned()));
     let path = log_file(root, log);
-    let out = cargo().args(&a).current_dir(root).output();
+    let out = cargo().args(with_timings(&a)).current_dir(root).output();
     match out {
         Err(e) => (Outcome::Fail(format!("cannot run cargo: {e}")), String::new()),
         Ok(o) => {
@@ -945,6 +1279,132 @@ mod tests {
         assert_eq!(allowed_in(" a::b,c::d  e::f\n"), ["a::b", "c::d", "e::f"]);
         assert!(allowed_in(" , ").is_empty());
     }
+
+    /// `--timings` goes after a building subcommand, nextest's run among them, before anything the programs are given;
+    /// a command that builds nothing, and one with the flag, stay as they are.
+    #[test]
+    fn a_build_rows_cargo_writes_its_timings() {
+        use super::{s, with_timings};
+        let timed = |a: &[&str]| with_timings(&s(a)).join(" ");
+        assert_eq!(
+            timed(&["clippy", "--workspace", "--", "-D", "warnings"]),
+            "clippy --timings --workspace -- -D warnings"
+        );
+        assert_eq!(
+            timed(&["nextest", "run", "--profile", "default", "--workspace"]),
+            "nextest run --timings --profile default --workspace"
+        );
+        assert_eq!(
+            timed(&[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--test",
+                "t",
+                "--",
+                "--ignored"
+            ]),
+            "test --timings --profile gate -p ngfxe-tests --test t -- --ignored"
+        );
+        assert_eq!(
+            timed(&["run", "--quiet", "-p", "x", "--", "run"]),
+            "run --timings --quiet -p x -- run"
+        );
+        for same in [
+            &["deny", "--locked", "check"][..],
+            &["metadata", "--locked", "--offline"],
+            &["nextest", "list", "--workspace"],
+            &["check", "--timings", "--workspace"],
+            &[],
+        ] {
+            assert_eq!(timed(same), same.join(" "), "{same:?}");
+        }
+    }
+
+    /// The reports a step's cargo wrote are moved beside its log in the order written, in place of the step's
+    /// reports of its run before and of none other's; reports there before the step stay where they are.
+    #[test]
+    fn a_steps_build_reports_are_kept_beside_its_log() {
+        use super::{keep_timings, reports_in};
+        let scratch = ngfxe_testkit::scratch::TempDir::new("xtask-timings").unwrap();
+        let (dir, into) = (scratch.path().join("cargo-timings"), scratch.path().join("validate"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(&into).unwrap();
+        let write = |p: std::path::PathBuf| std::fs::write(p, "<html>").unwrap();
+        write(dir.join("cargo-timing-20261209T100000000Z-aa.html"));
+        write(dir.join("cargo-timing.html"));
+        for old in [
+            "clippy-timings.html",
+            "clippy-timings-3.html",
+            "clippy-alone-timings.html",
+        ] {
+            write(into.join(old));
+        }
+        let before = reports_in(&dir);
+        assert_eq!(before.len(), 1, "{before:?}");
+        write(dir.join("cargo-timing-20261209T100001000Z-bb.html"));
+        write(dir.join("cargo-timing-20261209T100002000Z-cc.html"));
+        assert_eq!(
+            keep_timings(&dir, &before, &into, "clippy"),
+            ["clippy-timings.html", "clippy-timings-2.html"]
+        );
+        let mut left: Vec<String> = std::fs::read_dir(&into)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "clippy-alone-timings.html",
+                "clippy-timings-2.html",
+                "clippy-timings.html"
+            ]
+        );
+        assert_eq!(
+            reports_in(&dir).into_iter().collect::<Vec<_>>(),
+            ["cargo-timing-20261209T100000000Z-aa.html"]
+        );
+        assert!(
+            keep_timings(&dir, &reports_in(&dir), &into, "clippy").is_empty(),
+            "nothing new, nothing moved"
+        );
+    }
+
+    /// A step's tests are nextest's summary's (a cut run's, those it ran), else libtest's result lines' passed, failed
+    /// and ignored summed over the programs; a step that says neither counted none.
+    #[test]
+    fn a_steps_tests_are_its_harnesses_counts() {
+        use super::tests_counted;
+        let nextest = "    Starting 5999 tests across 640 binaries\n     Summary [ 145.100s] 5999 tests run: 5999 \
+                       passed, 3489 skipped\n";
+        assert_eq!(tests_counted(nextest), Some(5999));
+        assert_eq!(
+            tests_counted("     Summary [   5.000s] 50/100 tests run: 49 passed, 1 failed\n"),
+            Some(50)
+        );
+        assert_eq!(
+            tests_counted("     Summary [   0.010s] 1 test run: 1 passed\n"),
+            Some(1)
+        );
+        let libtest = "running 3 tests\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered \
+                       out; finished in 1.00s\nrunning 6 tests\ntest result: FAILED. 2 passed; 1 failed; 3 ignored; \
+                       0 measured; 9 filtered out; finished in 9.10s\n";
+        assert_eq!(tests_counted(libtest), Some(9));
+        // a failed test's captured output under nextest: the summary counts, not the program's own line
+        assert_eq!(tests_counted(&format!("{libtest}{nextest}")), Some(5999));
+        assert_eq!(
+            tests_counted("running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured\n"),
+            Some(0)
+        );
+        assert_eq!(
+            tests_counted("    Checking ngfxe-x v0.4.0\n    Finished `dev` profile\n"),
+            None
+        );
+        assert_eq!(tests_counted(""), None);
+    }
 }
 
 /// The record and `--resume`, `--from` and `--only` over a stub tier of three steps, `a`, `b` and `c`.
@@ -958,7 +1418,6 @@ mod resume_tests {
 
     use super::{Outcome, RunRecord, Runner, Select};
     use crate::gate::validate::record::{self, Inputs, Key};
-    use crate::gate::validate::steps::STEPS;
 
     /// The inputs of a run of the stub tier, `NGFXE_REGISTRY_KEY` among its variables.
     fn inputs() -> Inputs {
@@ -1106,23 +1565,42 @@ mod resume_tests {
         assert!(again.said.is_none());
     }
 
-    /// Each tier's steps (the default tier also per family), run as passes on the stub clock under a fixed run key,
-    /// write a `steps.json` whose SHA-256 is pinned in `WANT`; a run resumed over it takes every step from the record,
-    /// and its record's SHA-256 is pinned too. A step's key or name changes the digests.
+    /// The record's format — its fields, their rounding, `from_record`, a resumed record — pinned by the SHA-256 of the
+    /// stub tier's record (`a`, `b` and `c` run as passes on the stub clock under a fixed run key, each step's
+    /// wall-clock set to 0) and of the record of a run resumed over it, which takes every step from the record. No row
+    /// of the table moves them; each tier's rows are the table's listed rows (`tiers::tests::ROWS`).
     #[test]
-    fn a_tiers_record_and_its_resume_are_the_walks() {
-        // each: the tier, its family (`-`: every family), its steps, the record's digest, the resumed record's
-        const WANT: [&str; 7] = [
-            "fast/- 95 40e8e0d454fd06d8684017f757b90610cdac0d8a927931a5a329017ed479110e 3f3e4dad187fc78a1a213c940754bd354415d701aebf7b06478dc743e5e9d27f",
-            "default/- 141 f5d8c376a80d389a0e15d23afc0a996a307b66d21cf06e6b4b4db95278ba3301 0b562890f5bbd4e92f39c6d384bf88c9507f5b7ba978abbb2ccdb30bc52500b4",
-            "default/upp 139 e4571c9335ff1064548b120fa690a7a72d0114974371db92eee208adde086107 e123ccccafd7f7fa82974bef4afa18d4bfcaafd4246839826f90e1771729c04c",
-            "default/tiku 113 256cea5c82a62dd650bf9cd786dc4e142ee99269bf1abc723d08f72b27d68e86 525f1370e1425c757ab45555f6357d4e6f3c4baadeac87ec34cf654a5a3f8b33",
-            "long/- 177 dce215620227fbcd0c1df9bc00db8777a6f57797a7d38e8a9db8fb7d90eb360b 54b31d7a9b7ebe0eecdaff8b103c3de6d8e004048693d816bbe84223925dd375",
-            "archive/- 1 5fe67ef4af434c384ac254bdceac5c218da06df802cd0c4be4aa7f1647129204 6df3c312346d5470dfd623e1693102d0d10ebf00cb3f8757fdbc203590f8ae14",
-            "parity/- 1 4b4b71cb35a034aa5afb8f040c64a86cb1572950c0bc052a5a13843f3291b1e7 85984d30ee2baa6cedb0a218d0022cf1004f5ed10d8323c89e2d5e4fba87bea0",
+    fn the_records_format_is_pinned() {
+        const WANT: [&str; 2] = [
+            "568a8cee8f345c53d3a59066c7b9f885643ac9ccc595cec2ff1000ca5be7876e",
+            "ae98eb2e9d67af35eb1ac8aaab0e387f26894c1654bfaae1ed53f9fdc60ee074",
         ];
+        let scratch = TempDir::new("xtask-record-format").unwrap();
+        let root = scratch.path();
         let i = inputs();
-        let digest = |root: &Path| {
+        let record = |resume: bool| {
+            let t = Cell::new(1_000_000_u64);
+            let mut r = Runner::on_clock(root, move || {
+                t.set(t.get() + 1_000);
+                Some(t.get())
+            });
+            r.begin(
+                RunRecord {
+                    tier: String::from("stub"),
+                    key: Ok(Key::of(&i)),
+                    started: String::from("2026-11-15T18:00:00Z"),
+                    t0: Instant::now(),
+                },
+                resume,
+            );
+            for k in ["a", "b", "c"] {
+                r.run(k, &format!("step {k}"), |_| (Outcome::Pass, String::new()));
+            }
+            r.write_steps(1.0);
+            assert!(
+                !resume || r.steps.iter().all(|s| s.from_record),
+                "a step not taken from the record"
+            );
             let mut doc = record_json(root);
             for s in doc["steps"].as_array_mut().unwrap() {
                 s["wall_s"] = serde_json::json!(0.0);
@@ -1130,61 +1608,102 @@ mod resume_tests {
             let text = serde_json::to_string_pretty(&doc).unwrap();
             ngfxe_digest::Hex(&ngfxe_digest::sha256(text.as_bytes())).to_string()
         };
-        let repo = crate::util::tree::repo_root();
-        let mut got = Vec::new();
-        for (tier, family) in [
-            ("fast", None),
-            ("default", None),
-            ("default", Some("upp")),
-            ("default", Some("tiku")),
-            ("long", None),
-            ("archive", None),
-            ("parity", None),
-        ] {
-            let scratch = TempDir::new("xtask-tier-record").unwrap();
-            let root = scratch.path();
-            let keys = super::super::tier_keys(&repo, tier, family).unwrap();
-            let named: Vec<(String, String)> = keys
-                .iter()
-                .map(|k| {
-                    let row = STEPS.iter().find(|r| r.key == k).expect("a row");
-                    (k.clone(), row.name())
-                })
-                .collect();
-            let record = |resume: bool| {
-                let t = Cell::new(1_000_000_u64);
-                let mut r = Runner::on_clock(root, move || {
-                    t.set(t.get() + 1_000);
-                    Some(t.get())
-                });
-                r.family = family.map(str::to_owned);
-                r.begin(
-                    RunRecord {
-                        tier: tier.to_owned(),
-                        key: Ok(Key::of(&i)),
-                        started: String::from("2026-11-15T18:00:00Z"),
-                        t0: Instant::now(),
-                    },
-                    resume,
-                );
-                for (k, n) in &named {
-                    r.run(k, n, |_| (Outcome::Pass, String::new()));
-                }
-                r.write_steps(1.0);
-                assert!(
-                    !resume || r.steps.iter().all(|s| s.from_record),
-                    "{tier}: a step not taken from the record"
-                );
-                digest(root)
-            };
-            let (ran, resumed) = (record(false), record(true));
-            got.push(format!(
-                "{tier}/{} {} {ran} {resumed}",
-                family.unwrap_or("-"),
-                keys.len()
-            ));
+        let got = [record(false), record(true)];
+        assert_eq!(got, WANT, "the record's digests: {got:#?}");
+    }
+
+    /// What a run of the stub tier said of its steps' tests: each step's count, the count each fell from, and the
+    /// rows the run's end names.
+    struct Counted {
+        tests: Vec<Option<u64>>,
+        fell_from: Vec<Option<u64>>,
+        fewer: Vec<String>,
+    }
+
+    /// A run of the stub tier under `i`'s key, its counts' conditions `under`, each step `(key, output)` passing with
+    /// that output.
+    fn counted(root: &Path, i: &Inputs, under: &str, steps: &[(&str, String)]) -> Counted {
+        let mut r = Runner::on_clock(root, || Some(1_000_000));
+        r.begin(
+            RunRecord {
+                tier: String::from("stub"),
+                key: Ok(Key::of(i)),
+                started: String::from("2026-12-09T12:00:00Z"),
+                t0: Instant::now(),
+            },
+            false,
+        );
+        r.under = under.to_owned();
+        for (k, out) in steps {
+            r.run(k, &format!("step {k}"), |_| (Outcome::Pass, out.clone()));
         }
-        assert_eq!(got, WANT, "the records' digests: {got:#?}");
+        r.write_steps(1.0);
+        Counted {
+            tests: r.steps.iter().map(|s| s.tests).collect(),
+            fell_from: r.steps.iter().map(|s| s.fell_from).collect(),
+            fewer: r
+                .fewer
+                .iter()
+                .map(|f| format!("{} {} {}", f.key, f.now, f.then))
+                .collect(),
+        }
+    }
+
+    /// A row that runs fewer tests than its last count says so, once: the record keeps the fall, the next run compares
+    /// with the new count; a row whose conditions differ (another build set, the firmware profile) is not compared; a
+    /// run of other rows leaves a row's last count, and a step that counted no tests keeps it too.
+    #[test]
+    fn a_row_that_runs_fewer_tests_says_so_once() {
+        let scratch = TempDir::new("xtask-counts").unwrap();
+        let root = scratch.path();
+        let i = inputs();
+        let nextest = |n: u64| format!("     Summary [   1.000s] {n} tests run: {n} passed, 3 skipped\n");
+        let libtest = |p: u64, ig: u64| {
+            format!("test result: ok. {p} passed; 0 failed; {ig} ignored; 0 measured; 0 filtered out; finished in 1s\n")
+        };
+        let off = "builds all; firmware profile off";
+        let first = counted(
+            root,
+            &i,
+            off,
+            &[
+                ("a", nextest(10)),
+                ("b", libtest(3, 1) + &libtest(5, 0)),
+                ("c", String::new()),
+            ],
+        );
+        assert_eq!(first.tests, [Some(10), Some(9), None]);
+        assert!(first.fewer.is_empty() && first.fell_from.iter().all(Option::is_none));
+        let fell = counted(
+            root,
+            &i,
+            off,
+            &[("a", nextest(9)), ("b", libtest(3, 1) + &libtest(5, 0))],
+        );
+        assert_eq!(
+            (fell.fell_from, fell.fewer),
+            (vec![Some(10), None], vec![String::from("a 9 10")])
+        );
+        let doc = record_json(root);
+        assert_eq!(
+            (
+                doc["steps"][0]["tests"].clone(),
+                doc["steps"][0]["tests_fell_from"].clone()
+            ),
+            (serde_json::json!(9), serde_json::json!(10))
+        );
+        // said once: the fall is the next run's count
+        assert!(counted(root, &i, off, &[("a", nextest(9))]).fewer.is_empty());
+        // another row alone, then a step that counts nothing: `a`'s last count stays
+        assert_eq!(
+            counted(root, &i, off, &[("b", libtest(1, 0)), ("a", String::new())]).fewer,
+            ["b 1 9"]
+        );
+        assert_eq!(counted(root, &i, off, &[("a", nextest(8))]).fewer, ["a 8 9"]);
+        // under other conditions: no comparison, and the count is theirs from now on
+        let on = "builds all; firmware profile on";
+        assert!(counted(root, &i, on, &[("a", nextest(2))]).fewer.is_empty());
+        assert_eq!(counted(root, &i, on, &[("a", nextest(1))]).fewer, ["a 1 2"]);
     }
 
     /// An input of the key changed: what changes, how, and what the line says of it.
@@ -1396,5 +1915,231 @@ mod resume_tests {
         assert_eq!(doc["steps"].as_array().map(Vec::len), Some(3));
         assert_eq!(doc["schema"], record::SCHEMA);
         assert!(!record::path(root).with_file_name("steps.json.tmp").exists());
+    }
+}
+
+/// The heavy-gate slot as a default or long run takes it: lazily, at its first row past the fast tier's; two runs
+/// racing for it; the tree held to the run key's when it is taken.
+#[cfg(test)]
+mod slot_tests {
+    use std::cell::Cell;
+    use std::path::Path;
+    use std::sync::mpsc;
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+
+    use ngfxe_testkit::scratch::TempDir;
+
+    use super::{LazySlot, Outcome, RunRecord, Runner};
+    use crate::gate::validate::record::{self, Key};
+    use crate::util::slot::{Holder, Slot};
+
+    /// How long a step of these tests waits for the other run before it fails (a loaded host is slow, never this slow).
+    const PATIENCE: Duration = Duration::from_secs(120);
+
+    /// The tree the stub key names: HEAD and the hash of its changes.
+    fn same() -> anyhow::Result<(String, String)> {
+        let i = record::tests::inputs();
+        Ok((i.head, i.diff_hash))
+    }
+
+    /// A runner over `root` that runs, its record under the stub key, the slot `slot` taken lazily (each line of the
+    /// wait to `say`, its takes counted in `takes`), the tree read by `tree`.
+    fn runner<'a>(
+        root: &'a Path,
+        slot: &'a Slot,
+        takes: &'a Cell<usize>,
+        mut say: impl FnMut(&str) + 'a,
+        tree: impl Fn() -> anyhow::Result<(String, String)> + 'a,
+        resume: bool,
+    ) -> Runner<'a> {
+        let mut r = Runner::on_clock(root, || Some(1_000_000));
+        r.begin(
+            RunRecord {
+                tier: String::from("stub"),
+                key: Ok(Key::of(&record::tests::inputs())),
+                started: String::from("2026-12-09T12:00:00Z"),
+                t0: Instant::now(),
+            },
+            resume,
+        );
+        r.slot = Some(LazySlot::new(move || {
+            takes.set(takes.get() + 1);
+            let me = Holder::here("validate --tier default", Path::new("D:/w"));
+            slot.take(&me, None, &mut say)
+        }));
+        r.tree = Some(Box::new(tree));
+        r
+    }
+
+    fn pass(_: &Path) -> (Outcome, String) {
+        (Outcome::Pass, String::new())
+    }
+
+    /// The slot is taken once, before the first row past the fast tier's, and held to the run's end; a run of fast
+    /// rows never takes it, nor a run whose heavy rows are all taken from the record.
+    #[test]
+    fn a_run_takes_the_slot_at_its_first_heavy_row() {
+        let scratch = TempDir::new("xtask-slot-lazy").unwrap();
+        let root = scratch.path();
+        let slot = Slot::at(root.join("slot"), Duration::from_millis(20));
+        let takes = Cell::new(0);
+        let mut r = runner(root, &slot, &takes, |_| {}, same, false);
+        r.run("a", "step a", pass);
+        assert_eq!((takes.get(), slot.holder()), (0, None), "a fast row took the slot");
+        r.run_heavy("b", "step b", pass);
+        r.run_heavy("c", "step c", pass);
+        assert_eq!(takes.get(), 1, "taken once");
+        assert_eq!(
+            slot.holder().map(|h| h.what),
+            Some(String::from("validate --tier default"))
+        );
+        r.let_slot_go();
+        r.write_steps(1.0);
+        assert_eq!(slot.holder(), None, "let go at the run's end");
+        assert_eq!(r.not_run, 0);
+        // fast rows alone: never taken
+        let fast = Cell::new(0);
+        let mut f = runner(root, &slot, &fast, |_| {}, same, false);
+        f.run("a", "step a", pass);
+        f.run("d", "step d", pass);
+        assert_eq!(fast.get(), 0);
+        // the heavy rows passed in the record: a resumed run takes them from it and never the slot
+        let again = Cell::new(0);
+        let mut resumed = runner(root, &slot, &again, |_| {}, same, false);
+        resumed.run("a", "step a", pass);
+        resumed.run_heavy("b", "step b", pass);
+        resumed.let_slot_go();
+        resumed.write_steps(1.0);
+        let resumed_takes = Cell::new(0);
+        let mut third = runner(root, &slot, &resumed_takes, |_| {}, same, true);
+        third.run("a", "step a", pass);
+        third.run_heavy("b", "step b", pass);
+        assert!(third.steps.iter().all(|s| s.from_record));
+        assert_eq!(
+            resumed_takes.get(),
+            0,
+            "a heavy row taken from the record took the slot"
+        );
+    }
+
+    /// Two runs race: both run their fast rows at once, the one that reaches a heavy row first takes the slot, and the
+    /// other waits in line at its own first heavy row — its fast row ran while the first held the slot — until the
+    /// first lets go at its end; then it takes the slot and runs its heavy row.
+    #[test]
+    fn two_runs_race_for_the_slot_and_neither_waits_for_its_fast_rows() {
+        let scratch = TempDir::new("xtask-slot-race").unwrap();
+        let slot = Slot::at(scratch.path().join("slot"), Duration::from_millis(20));
+        let (root_a, root_b) = (scratch.path().join("a"), scratch.path().join("b"));
+        std::fs::create_dir_all(&root_a).unwrap();
+        std::fs::create_dir_all(&root_b).unwrap();
+        let events: Arc<Mutex<Vec<(&'static str, Instant)>>> = Arc::new(Mutex::new(Vec::new()));
+        let (a_holds, a_holds_rx) = mpsc::channel::<()>();
+        let (b_fast, b_fast_rx) = mpsc::channel::<()>();
+        let (b_waits, b_waits_rx) = mpsc::channel::<()>();
+        let (slot_a, ev_a) = (slot.clone(), Arc::clone(&events));
+        let a = std::thread::spawn(move || {
+            let takes = Cell::new(0);
+            let mut r = runner(&root_a, &slot_a, &takes, |_| {}, same, false);
+            r.run("fa", "A's fast row", pass);
+            r.run_heavy("ha", "A's heavy row", |_| {
+                a_holds.send(()).unwrap();
+                b_fast_rx
+                    .recv_timeout(PATIENCE)
+                    .expect("B's fast row never ran while A held the slot");
+                b_waits_rx.recv_timeout(PATIENCE).expect("B never waited in line");
+                (Outcome::Pass, String::new())
+            });
+            ev_a.lock().unwrap().push(("A lets go", Instant::now()));
+            r.let_slot_go();
+            r.steps.len()
+        });
+        let (slot_b, ev_b) = (slot.clone(), Arc::clone(&events));
+        let b = std::thread::spawn(move || {
+            let takes = Cell::new(0);
+            let mut told = false;
+            let say = move |l: &str| {
+                if l.contains("waiting") && !told {
+                    told = true;
+                    b_waits.send(()).unwrap();
+                }
+            };
+            let mut r = runner(&root_b, &slot_b, &takes, say, same, false);
+            r.run("fb", "B's fast row", |_| {
+                a_holds_rx.recv_timeout(PATIENCE).expect("A never took the slot");
+                b_fast.send(()).unwrap();
+                (Outcome::Pass, String::new())
+            });
+            r.run_heavy("hb", "B's heavy row", |_| {
+                ev_b.lock().unwrap().push(("B's heavy row", Instant::now()));
+                (Outcome::Pass, String::new())
+            });
+            r.let_slot_go();
+            r.steps.len()
+        });
+        assert_eq!(a.join().unwrap(), 2);
+        assert_eq!(b.join().unwrap(), 2);
+        let ev = events.lock().unwrap();
+        let at = |what: &str| ev.iter().find(|(w, _)| *w == what).map(|(_, t)| *t).unwrap();
+        assert!(at("A lets go") <= at("B's heavy row"), "{ev:?}");
+        assert_eq!(slot.holder(), None);
+    }
+
+    /// The tree that moved while the run waited for the slot stops it there: its heavy rows are not run, the slot is
+    /// let go, and its record — which says why — is resumed by no run. A tree that moves later is found at the end.
+    #[test]
+    fn a_tree_that_moved_while_the_run_waited_stops_it() {
+        let scratch = TempDir::new("xtask-slot-moved").unwrap();
+        let root = scratch.path();
+        let slot = Slot::at(root.join("slot"), Duration::from_millis(20));
+        let takes = Cell::new(0);
+        let moved = || Ok(("4".repeat(40), record::tests::inputs().diff_hash));
+        let mut r = runner(root, &slot, &takes, |_| {}, moved, false);
+        r.run("a", "step a", pass);
+        let ran = Cell::new(false);
+        r.run_heavy("b", "step b", |_| {
+            ran.set(true);
+            (Outcome::Pass, String::new())
+        });
+        r.run_heavy("c", "step c", pass);
+        assert!(!ran.get(), "a heavy row ran on a tree its key does not name");
+        assert_eq!((r.steps.len(), r.not_run, takes.get()), (1, 2, 1));
+        assert!(
+            r.stopped.as_deref().is_some_and(|s| s.contains("HEAD is 444444444444")),
+            "{:?}",
+            r.stopped
+        );
+        assert_eq!(slot.holder(), None, "the slot let go at the stop");
+        r.write_steps(1.0);
+        let text = std::fs::read_to_string(record::path(root)).unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert!(
+            doc["tree_moved"]
+                .as_str()
+                .is_some_and(|w| w.starts_with("when the slot was taken: "))
+        );
+        let (kept, said) = record::read(&text, "stub", &Key::of(&record::tests::inputs()));
+        assert!(
+            kept.is_empty() && said.contains("the tree changed while that run ran"),
+            "{said}"
+        );
+        // a tree whose changes move during a fast run: found when it is read again
+        let flipped = Cell::new(false);
+        let mut f = runner(
+            root,
+            &slot,
+            &takes,
+            |_| {},
+            || {
+                let i = record::tests::inputs();
+                Ok((i.head, if flipped.get() { "9".repeat(64) } else { i.diff_hash }))
+            },
+            false,
+        );
+        f.run("a", "step a", |_| {
+            flipped.set(true);
+            (Outcome::Pass, String::new())
+        });
+        assert_eq!(f.tree_moved().as_deref(), Some("its changes are not the run's"));
     }
 }

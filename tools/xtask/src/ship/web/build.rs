@@ -8,14 +8,18 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 
 use super::graph::{check_graphs, wasm_graph};
+use super::manifest::Manifest;
 use super::modules::MODULES;
 use super::pages::html_app;
-use super::size::{Sizes, size};
+use super::size::size;
 use super::staging::{copy_skins, copy_sounds};
 use super::wasm_build::{Tools, build_module};
 use crate::util::{process::clean, process::merged, report::Report, tree::validate_dir};
 
-const USAGE: &str = "usage: cargo xtask web [build|size] [--out DIR] [--no-opt] [--themes default|all] [--diag]";
+pub(super) const USAGE: &str = "usage: cargo xtask web [build|size] [--out DIR] [--no-opt] [--themes default|all] \
+                                [--diag]\n       cargo xtask web pages --from DIR --out DIR [--themes default|all] \
+                                [--diag] [--allow-unoptimised] [--allow-named]\n       cargo xtask web same-modules \
+                                DIR DIR";
 
 /// The variable the web app's build reads its diagnostics collector's switch from (`--diag`: `on`; else empty, the
 /// shape's own: `src/emulator/apps/ngfxe-app-ui/build/diag.ts`'s `diagOn`).
@@ -32,7 +36,7 @@ impl Themes {
     /// The variable the pages' builds read the shape from (`@ngfxe/ui-tokens`'s Vite plugin).
     pub(super) const VARIABLE: &'static str = "NGFXE_UI_THEMES";
 
-    fn parse(s: &str) -> Result<Self> {
+    pub(super) fn parse(s: &str) -> Result<Self> {
         match s {
             "default" => Ok(Self::Default),
             "all" => Ok(Self::All),
@@ -48,15 +52,21 @@ impl Themes {
     }
 }
 
-/// What `build` did, for `size`: the modules' sizes before wasm-opt and cargo's `.wasm`, by file.
+/// What `build` did, for `size`: each module as wasm-bindgen left it (kept for `size` alone, which measures it where
+/// wasm-opt then changed it) and the size of cargo's `.wasm`, by file.
 #[derive(Default)]
 pub(super) struct Built {
-    pub(super) before: Vec<(String, Sizes, u64)>,
+    pub(super) bound: Vec<(String, Option<Vec<u8>>, u64)>,
     pub(super) wasm_opt: Option<String>,
     pub(super) graphs_ok: bool,
 }
 
 pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
+    match rest.first().map(String::as_str) {
+        Some("pages") => return super::reuse::pages_command(root, &rest[1..]),
+        Some("same-modules") => return super::reuse::same_modules_command(&rest[1..]),
+        _ => {}
+    }
     let mut out = root.join(crate::checks::host_paths::DEFAULT_OUT);
     let mut optimise = true;
     let mut themes = Themes::Default;
@@ -76,7 +86,8 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     let built = if what == "size" {
         None
     } else {
-        Some(build(root, &out, optimise, themes, diag)?)
+        // the modules as wasm-bindgen left them are kept only where `size` follows
+        Some(build(root, &out, optimise, themes, diag, what == "all")?)
     };
     if what == "build" {
         return Ok(built.is_some_and(|b| b.graphs_ok));
@@ -84,7 +95,18 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     size(&out, built.as_ref())
 }
 
-pub(super) fn build(root: &Path, out: &Path, optimise: bool, themes: Themes, diag: bool) -> Result<Built> {
+/// A full build into `out`: its module phase (`keep`: each module as wasm-bindgen left it kept, for `size`), then its
+/// pages phase.
+pub(super) fn build(root: &Path, out: &Path, optimise: bool, themes: Themes, diag: bool, keep: bool) -> Result<Built> {
+    let built = module_phase(root, out, optimise, keep)?;
+    pages_phase(root, out, themes, diag)?;
+    Ok(built)
+}
+
+/// **The module phase**: the graphs checked, the tools found (wasm-opt held to its pin), each module built into `out`
+/// by the pipeline and its committed declarations held to its exports, and the module manifest written beside them
+/// ([`super::manifest`]).
+fn module_phase(root: &Path, out: &Path, optimise: bool, keep: bool) -> Result<Built> {
     let target = crate::util::workspace::target_dir(root)?;
     let mut built = Built {
         graphs_ok: check_graphs(root)?,
@@ -93,20 +115,18 @@ pub(super) fn build(root: &Path, out: &Path, optimise: bool, themes: Themes, dia
     let tools = Tools::find(root, &target, optimise)?;
     std::fs::create_dir_all(out).with_context(|| format!("cannot create {}", out.display()))?;
     println!("web: wasm-bindgen {} ({})", tools.version, tools.bindgen.display());
-    match &tools.wasm_opt {
-        Some((p, v)) => println!("web: {v} ({})", p.display()),
-        None if optimise => {
-            println!("web: wasm-opt not found (NGFXE_WASM_OPT, PATH, <target>/xtask-tools): sizes are before wasm-opt")
-        }
-        None => println!("web: --no-opt: sizes are before wasm-opt"),
-    }
+    // the wasm-opt found, held to its pin: anything but the release's own program is named, and fails the firmware
+    // profile before any module is built
+    let (line, named) = tools.wasm_opt_check.line(tools.wasm_opt.as_ref());
+    println!("web: {line}");
+    refuse_unchecked(named, ngfxe_host::roots::require_inputs())?;
     built.wasm_opt = tools.wasm_opt.as_ref().map(|(_, v)| v.clone());
     let mut drifted = Vec::new();
     for m in &MODULES {
         let made = build_module(root, &target, &m.module, out, &tools).context("web")?;
-        built.before.push((
+        built.bound.push((
             format!("{}_bg.wasm", m.module.out_name),
-            Sizes::of(&made.bound),
+            keep.then_some(made.bound),
             made.cargo_raw,
         ));
         // the module's committed declarations held to its exports (`super::dts`)
@@ -130,6 +150,20 @@ pub(super) fn build(root: &Path, out: &Path, optimise: bool, themes: Themes, dia
         );
     }
     println!("web: the {} modules' declarations hold their exports", MODULES.len());
+    let manifest = Manifest::of(out, &tools)?;
+    manifest.write(out)?;
+    println!(
+        "web: the modules' manifest beside them: {} ({} files, each by its SHA-256)",
+        super::manifest::FILE,
+        manifest.files.len()
+    );
+    Ok(built)
+}
+
+/// **The pages phase**, one for a full build and a pages-only one (`web pages`, [`super::reuse`]): the skin packages
+/// and the sounds from the tree, the pages over the modules in `out` in the asked shape ([`html_app`]), the host-path
+/// check over everything in `out`, and the stamp.
+pub(super) fn pages_phase(root: &Path, out: &Path, themes: Themes, diag: bool) -> Result<()> {
     copy_skins(root, out)?;
     copy_sounds(root, out)?;
     html_app(root, out, themes, diag)?;
@@ -158,7 +192,21 @@ pub(super) fn build(root: &Path, out: &Path, optimise: bool, themes: Themes, dia
         );
     }
     println!("web: built into {}", out.display());
-    Ok(built)
+    Ok(())
+}
+
+/// The build refused where its wasm-opt is the named outcome (`named`: not the pinned release's own program, where one
+/// was asked for) and `require` (`NGFXE_REQUIRE_CORPUS`, the firmware profile): there the gate builds the optimised
+/// kind of module that ships, or fails. Elsewhere the named line alone says it.
+fn refuse_unchecked(named: bool, require: bool) -> Result<()> {
+    if named && require {
+        bail!(
+            "web: no checked wasm-opt (above), and {} is set: the firmware profile builds the optimised kind of module \
+             that ships, or fails",
+            ngfxe_host::roots::REQUIRE_INPUTS_VAR
+        );
+    }
+    Ok(())
 }
 
 /// What a web build is made from besides the workspace crates its modules link: the UI packages, the core, the UI kit,
@@ -263,6 +311,15 @@ mod tests {
         assert!(vite.contains(r#"v === "default" || v === "all""#));
     }
 
+    /// A build without the checked wasm-opt goes on with its named line, and is refused under the firmware profile.
+    #[test]
+    fn an_unchecked_wasm_opt_fails_the_firmware_profile_alone() {
+        assert!(refuse_unchecked(true, true).is_err());
+        assert!(refuse_unchecked(true, false).is_ok());
+        assert!(refuse_unchecked(false, true).is_ok());
+        assert!(refuse_unchecked(false, false).is_ok());
+    }
+
     /// The diagnostics collector's switch is the variable the app's build reads, and `on` the word it takes; `--diag`
     /// is a flag of `web` alone, taken anywhere among its options.
     #[test]
@@ -304,8 +361,10 @@ mod tests {
             "the studio engine's graph (ngfxe-fw-studio, engine): 22 of the workspace (ngfxe-bytes)",
             "the skin packages (their pictures fetched when shown; outside the module): 7 files, 1508099 B",
             "the app `app` in out/app (`npm run preview` serves it at http://127.0.0.1:8431/app/; NGFXE_WEB_DIST=out)",
-            "wasm-opt version 133 (version_133) (target/xtask-tools/binaryen-version_133/bin/wasm-opt)",
-            "wasm-opt not found (NGFXE_WASM_OPT, PATH, <target>/xtask-tools): sizes are before wasm-opt",
+            "wasm-opt version 133 (version_133) (target/xtask-tools/binaryen-version_133/bin/wasm-opt): binaryen \
+             version_133's own for linux-x86_64, checked by its SHA-256 (8f25e9fd5db0…)",
+            "no checked wasm-opt version_133: these modules are not the optimised kind that ships (none found: \
+             NGFXE_WASM_OPT, <target>/xtask-tools, PATH; sizes are before wasm-opt)",
             "--no-opt: sizes are before wasm-opt",
             "file   profile   raw   gzip -9   brotli 11   before wasm-opt (raw / br)   cargo's .wasm",
         ] {

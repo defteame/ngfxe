@@ -3,7 +3,8 @@
 // (the page, a script, its service worker) and the development shape's (the same page with the loader's and the
 // diagnostics collector's tags, both files beside it, and its service worker). A pair as a build makes them passes,
 // also when the workers differ in their version alone; a worker that differs beyond it fails, as does a version that
-// differs beside a page with no collector tag, and a release with a `diag/` file or the collector's tag.
+// differs beside a page with no collector tag, and a release with a `diag/` file or the collector's tag; the size report
+// `cargo xtask web` writes beside a build is left out.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -114,4 +115,17 @@ test("a release page that carries the collector's tag fails", () => {
   const r = check(release, dev);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /shapes: app\/index\.html: the diagnostics collector's tag in a page of the release's shape/);
+});
+
+test("the size report `cargo xtask web` writes beside a build is no page's file: left out", () => {
+  const { release, dev } = pair();
+  release["sizes.json"] = "{}\n";
+  const r = check(release, dev);
+  assert.equal(r.code, 0, r.out);
+  // a page's own file of that name is held as any other
+  const page = pair();
+  page.release["app/sizes.json"] = "{}\n";
+  const deeper = check(page.release, page.dev);
+  assert.equal(deeper.code, 1, deeper.out);
+  assert.match(deeper.out, /shapes: app\/sizes\.json: in the release's shape alone/);
 });

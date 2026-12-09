@@ -23,6 +23,13 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
+# cargo's dev-profile builds here (xtask, and what gen ts builds) run once on a fresh runner: no incremental data, and
+# line tables alone, enough for a panic's place. No profile that ships reads either (wasm-ui, wasm-machine and desktop
+# inherit release, which is not incremental).
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
 jobs:
   deploy-check:
     if: vars.NGFXE_ACTIONS == 'on'

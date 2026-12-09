@@ -115,9 +115,9 @@ never by stored code ([landmark signatures](formats/signatures.md)), so the repo
 so every unsafe line is in a place that says why. A listed module holds the unsafe code and the safe code its soundness
 depends on, and nothing else. An operating-system call the standard library does not make belongs to a host crate
 (`ngfxe-host`; a window's to its app), the desktop executor's executable memory apart (`ngfxe-xlat-native`), and a
-development tool makes its own (the test kit's CPU clocks, the gate's clocks); its declarations come from `windows-sys`,
-`windows` or `libc` (or a crate over them, as `region`), and only an interface none of them publishes is declared by
-hand, naming its header (DirectShow's Sample Grabber, `qedit.h`).
+development tool makes its own (the test kit's CPU clocks, the gate's clocks and its reading of a drive's free space);
+its declarations come from `windows-sys`, `windows` or `libc` (or a crate over them, as `region`), and only an
+interface none of them publishes is declared by hand, naming its header (DirectShow's Sample Grabber, `qedit.h`).
 
 <a id="errors"></a>Typed errors, [layer by layer](architecture/overview.md#errors), and nothing a firmware or a
 file does may panic the host. The parsers deny what panics by lint ([lint sets](#lint-sets)), and the fuzz harnesses

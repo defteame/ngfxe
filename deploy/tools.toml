@@ -42,11 +42,18 @@ linux-amd64 = { url = "https://github.com/koalaman/shellcheck/releases/download/
 # --- binaryen: the release the web modules' size budgets were measured with ---------------------------------------
 # What `cargo xtask web` optimises with (NGFXE_WASM_OPT): the web-tools action fetches it on a runner, the local
 # stack's image for its platform, each checking its release file's SHA-256 (binaryen-<version>-<arch>-linux.tar.gz).
+# Below, wasm-opt itself by its own SHA-256 in each platform's release file: the web build holds the program it finds
+# to it (another, or none, is named, and fails the build under NGFXE_REQUIRE_CORPUS).
 
 [binaryen]
 version = "version_133"
 linux-x86_64 = "2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489"
 linux-aarch64 = "89c07ea56faf38d0fbecf36ca8ec0721756716185f265b568e133d427f299bf8"
+
+[binaryen.wasm-opt]
+windows-x86_64 = "4217d75f81cf33c4032d82b5d531120069af1a4b43eb7737977bdb2c99a8f4ba"
+linux-x86_64 = "8f25e9fd5db0fc5f210003aaa432922feb2e52d309e430def2f929e34da9466b"
+linux-aarch64 = "e5a823487bb83ed522625cc5d9c383e94e0479bfdb1ba387a387505df27daa6a"
 
 # --- the gate's own tools, by crate (`cargo install --locked <crate>@<version>`, CONTRIBUTING's setup) --------------
 # A newer dictionary or rule set could turn an unchanged tree red or green, so `cargo xtask validate` runs typos, taplo

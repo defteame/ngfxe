@@ -10,7 +10,8 @@
 //!   and `/proc/stat`'s first line for the host.
 //! - Elsewhere, or where a call fails: `None`, and `steps.json` says `null` rather than a number it does not have.
 //!
-//! The one module of xtask with `unsafe` (`repo-policy.toml` `[unsafe]`): the Win32 calls, declared by `windows-sys`.
+//! A module of xtask with `unsafe` (`repo-policy.toml` `[unsafe]`, beside a drive's free space, `crate::util::disk`):
+//! the Win32 calls, declared by `windows-sys`.
 
 #![allow(unsafe_code)] // repo-policy.toml [unsafe]: the job object's accounting and the host's times (Win32)
 

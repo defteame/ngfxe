@@ -50,6 +50,7 @@ ngfxe-host = { workspace = true }                          # the host's roots: t
 ngfxe-fw-core = { workspace = true }                       # catalog gen: the kb's table typed (`Generation`, `FamilySlug`, `ImagePlatform`)
 ngfxe-fw-kb = { workspace = true }                         # the kb's `OutOfScope`; check-no-model-names' vocabulary held to its product table (tests)
 regex = { workspace = true }                               # check-compositions and check-residue: their patterns
+memchr = { workspace = true }                              # check-paths and the builds for others: the host-path scan's substring search
 ngfxe-zip = { workspace = true }                           # deploy: a tool's member read out of its release zip; desktop: the portable zips
 serde = { workspace = true, features = ["std"] }
 serde_json = { workspace = true }
@@ -63,11 +64,13 @@ ngfxe-sounds = { workspace = true, features = ["manifest"] }
 # outlines fitted, their pictures decoded (the feature `make`)
 ngfxe-skin = { workspace = true, features = ["make"] }
 
-# validate's clocks (steps.json): the job object's accounting and the host's times, declared by the binding crate
+# validate's clocks (steps.json): the job object's accounting and the host's times; and a drive's free space (the
+# warning about a system drive that fills), declared by the binding crate
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
   "Win32_Foundation",
   "Win32_Security",
+  "Win32_Storage_FileSystem",
   "Win32_System_JobObjects",
   "Win32_System_Threading",
 ] }

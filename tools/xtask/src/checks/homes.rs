@@ -42,7 +42,7 @@ pub(crate) const BASELINE: &str = "tools/xtask/homes-baseline.toml";
 const SELF: &str = "tools/xtask/src/checks/homes.rs";
 
 /// Each pattern's most hits outside its homes, all files together: the counts when the baseline was set.
-pub(crate) const CEILINGS: [(&str, usize); 7] = [
+pub(crate) const CEILINGS: [(&str, usize); 8] = [
     ("crc32-table", 8),
     ("hex-loop", 47),
     ("system-time", 14),
@@ -50,6 +50,7 @@ pub(crate) const CEILINGS: [(&str, usize); 7] = [
     ("git-command", 8),
     ("temp-dir-in-tests", 10),
     ("kept-file-write", 81),
+    ("cfg-clippy", 0),
 ];
 
 /// The external dependency rows that said nothing of why when the baseline was set: the baseline's `dependencies` may

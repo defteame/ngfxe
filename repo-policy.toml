@@ -741,6 +741,7 @@ allow = [ # modules allowed `unsafe` with a reason each (`docs/decisions.md#unsa
   "src/emulator/libs/translator/ngfxe-xlat-native/src/arena.rs", # the desktop executor's code arena: memory mapped once, written by cranelift-jit, made executable when sealed, huge pages advised when packed
   "src/emulator/libs/translator/ngfxe-xlat-native/src/jit.rs",   # the desktop executor: compiled blocks called as functions (chained successors through the held link), trampoline context, the module Send, prefetch hints
   "tools/xtask/src/gate/validate/clock.rs",                      # the gate's step clocks: a job object's CPU accounting of a step's processes, the host's busy time (Win32)
+  "tools/xtask/src/util/disk.rs",                                # the free space of a folder's drive, for the warning about a system drive that fills (Win32)
 ]
 
 [spdx]
@@ -875,6 +876,7 @@ patterns = [
   { name = "git-command", pattern = 'Command::new\(\s*"git"\s*\)', files = ["**/*.rs"], homes = ["tools/xtask/src/util/process.rs"], why = "git runs through xtask's `util::process` (`git_in`)" },
   { name = "temp-dir-in-tests", pattern = '\btemp_dir\s*\(\s*\)', files = ["tests/**/*.rs", "**/tests/**/*.rs", "**/tests.rs"], homes = ["tools/testkits/ngfxe-testkit/src/scratch.rs"], why = "a test's scratch folder is `ngfxe_testkit::scratch::TempDir`" },
   { name = "kept-file-write", pattern = '\bfs::write\s*\(', files = ["src/**/src/**/*.rs"], homes = ["src/shared/libs/host/ngfxe-host/src/files.rs"], why = "a file a person keeps is written whole or not at all: `ngfxe_host::files::write_atomic`" },
+  { name = "cfg-clippy", pattern = '\bcfg(?:_attr)?!?\s*\([^\n]*?\bclippy\s*[,)]', files = ["**/*.rs"], homes = [], why = "no code builds otherwise under clippy: the gate's clippy for wasm32 is also the workspace's wasm32 check" },
 ]
 
 [fuzz_or_lint]

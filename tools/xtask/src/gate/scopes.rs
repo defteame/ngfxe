@@ -15,11 +15,13 @@
 //! | test binary | a workspace test target's name matches it (a glob over the name) |
 //! | feature | a workspace crate's manifest declares it |
 //! | npm package | a package of `package-lock.json` matches it |
+//! | test filter | a nextest filterset: every program it names is a test program of the workspace, and each of its parts joined by `|` selects one (`crate::gate::filters`) |
 //!
 //! **The scopes** are [`declared`]'s: every scope `repo-policy.toml` declares and every scope a check holds in code
-//! (the generators' inputs, the parity and GUI paths' roots, the web graph's crates, the tiers' test targets among
-//! them). A new scoped check registers its scopes there; `--self-test` proves each kind fails on a scope that matches
-//! nothing and passes on one that matches.
+//! (the generators' inputs, the parity and GUI paths' roots, the web graph's crates, the tiers' test targets and the
+//! filters validate passes nextest among them), and the filters of the test runner's settings, `.config/nextest.toml`
+//! ([`nextest_settings_filters`]). A new scoped check registers its scopes there; `--self-test` proves each kind fails
+//! on a scope that matches nothing and passes on one that matches.
 //!
 //! The `[layers.peers]` and `[layers.exceptions]` edges' dependencies and the `[crates]` table are `check-layers`' own
 //! (a crate it does not know, an edge with no dependency behind it, an exception no rule needs).
@@ -65,6 +67,8 @@ pub(crate) enum Kind {
     NpmPackage,
     /// A Cargo feature some workspace crate declares.
     Feature,
+    /// A nextest filterset over the workspace's test programs (`crate::gate::filters`).
+    Filter,
 }
 
 /// One declared scope: the check (or policy key) that holds it, what it is, and its pattern.
@@ -94,6 +98,8 @@ pub(crate) struct Tree {
     pub(crate) npm: BTreeSet<String>,
     /// Every feature a workspace crate's manifest declares.
     pub(crate) features: BTreeSet<String>,
+    /// The test programs nextest can run, from the workspace's targets.
+    pub(crate) programs: Vec<crate::gate::filters::Program>,
     /// The test targets whose source registers an ignored test, (package, target), each with its ignored tests' names
     /// ([`ignored_tests`]: none for a target judged whole).
     pub(crate) ignoring: BTreeMap<(String, String), Vec<String>>,
@@ -101,7 +107,7 @@ pub(crate) struct Tree {
 
 /// Every scope a check of this repository holds: `repo-policy.toml`'s, then the ones xtask's checks hold in code.
 pub(crate) fn declared(pol: &Policy) -> Vec<Scope> {
-    use Kind::{Crate, CratePattern, Feature, File, Glob, Layer, NpmPackage, TestBinary};
+    use Kind::{Crate, CratePattern, Feature, File, Filter, Glob, Layer, NpmPackage, TestBinary};
     let mut v = Vec::new();
     // repo-policy.toml
     v.push(scope(
@@ -268,7 +274,7 @@ pub(crate) fn declared(pol: &Policy) -> Vec<Scope> {
         pol.wasm
             .native_only
             .iter()
-            .map(|c| scope("[wasm].native_only (the wasm32 build)", Crate, c)),
+            .map(|c| scope("[wasm].native_only (validate's clippy for wasm32)", Crate, c)),
     );
     v.extend(
         pol.npm
@@ -452,7 +458,59 @@ pub(crate) fn declared(pol: &Policy) -> Vec<Scope> {
             .into_iter()
             .map(|b| scope("validate's steps' test targets", TestBinary, b)),
     );
+    v.extend(
+        crate::gate::validate::nextest_filters()
+            .into_iter()
+            .map(|(what, f)| scope(what, Filter, f)),
+    );
     v
+}
+
+/// The settings file of the test runner, whose filters name test programs.
+pub(crate) const NEXTEST_SETTINGS: &str = ".config/nextest.toml";
+
+/// The filters of the test runner's settings `text` (`.config/nextest.toml`), each with where it is: every profile's
+/// `default-filter`, and the `filter` of each of its overrides and scripts (`profile.default.overrides[0]`).
+///
+/// # Errors
+/// The text is not TOML.
+pub(crate) fn nextest_settings_filters(text: &str) -> Result<Vec<(String, String)>> {
+    let doc: toml::Table = text.parse().context("it is not TOML")?;
+    let mut out = Vec::new();
+    for (name, profile) in doc.get("profile").and_then(toml::Value::as_table).into_iter().flatten() {
+        if let Some(f) = profile.get("default-filter").and_then(toml::Value::as_str) {
+            out.push((format!("profile.{name}.default-filter"), f.to_owned()));
+        }
+        for list in ["overrides", "scripts"] {
+            let entries = profile.get(list).and_then(toml::Value::as_array).into_iter().flatten();
+            for (i, entry) in entries.enumerate() {
+                if let Some(f) = entry.get("filter").and_then(toml::Value::as_str) {
+                    out.push((format!("profile.{name}.{list}[{i}]"), f.to_owned()));
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The scopes of the test runner's settings at `root` ([`NEXTEST_SETTINGS`]): each filter it holds; none without the
+/// file.
+fn nextest_scopes(root: &Path) -> Result<Vec<Scope>> {
+    let path = root.join(NEXTEST_SETTINGS);
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(Vec::new());
+    };
+    let filters = nextest_settings_filters(&text).context(NEXTEST_SETTINGS)?;
+    Ok(filters
+        .into_iter()
+        .map(|(at, f)| {
+            scope(
+                format!("the test runner's settings ({NEXTEST_SETTINGS}) {at}"),
+                Kind::Filter,
+                f,
+            )
+        })
+        .collect())
 }
 
 /// Whether one alternative-free glob or name matches.
@@ -522,6 +580,11 @@ pub(crate) fn judge(scopes: &[Scope], tree: &Tree, r: &mut Report) {
                         "{}: `{p}` is a feature of no workspace crate (a vacuous scope: fix or drop it)",
                         s.check
                     ));
+                }
+            }
+            Kind::Filter => {
+                for why in crate::gate::filters::vacant(p, &tree.programs) {
+                    r.fail(format!("{}: `{p}`: {why} (a vacuous scope: fix or drop it)", s.check));
                 }
             }
         }
@@ -678,6 +741,11 @@ fn tree(root: &Path, pol: &Policy) -> Result<Tree> {
             }
             t.tests.insert(target.name.clone());
         }
+        t.programs.extend(
+            m.targets
+                .iter()
+                .filter_map(|target| crate::gate::filters::Program::of(&m.name, &target.name, &target.kinds)),
+        );
         t.crates.insert(m.name.clone());
         t.features.extend(m.features.keys().cloned());
     }
@@ -697,7 +765,8 @@ fn tree(root: &Path, pol: &Policy) -> Result<Tree> {
 pub(crate) fn check(root: &Path) -> Result<Report> {
     let mut r = Report::new("check-scopes");
     let pol = policy::load(root)?;
-    let scopes = declared(&pol);
+    let mut scopes = declared(&pol);
+    scopes.extend(nextest_scopes(root)?);
     let t = tree(root, &pol)?;
     judge(&scopes, &t, &mut r);
     judge_coverage(&t, &run_by_a_step, &crate::gate::validate::ON_DEMAND, &mut r);
@@ -708,7 +777,7 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
         .collect();
     r.note(format!(
         "{} scopes over {} files, {} crates, {} test targets ({} with ignored tests: {} judged by trial, {} ignored tests \
-         by name, the rest whole; {} run by hand), {} layers, {} npm packages",
+         by name, the rest whole; {} run by hand), {} test programs, {} layers, {} npm packages",
         scopes.len(),
         t.files.len(),
         t.crates.len(),
@@ -717,38 +786,20 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
         by_trial.len(),
         by_trial.iter().map(|n| n.len()).sum::<usize>(),
         crate::gate::validate::ON_DEMAND.len(),
+        t.programs.len(),
         t.layers.len(),
         t.npm.len()
     ));
     Ok(r)
 }
 
-/// Every kind fails on a scope that matches nothing and passes on one that matches; a pattern fails per vacuous
-/// alternative.
-pub(crate) fn self_test() -> Report {
-    use Kind::{Crate, CratePattern, Feature, File, Glob, Layer, NpmPackage, TestBinary};
-    let mut r = Report::new("check-scopes --self-test");
-    let set = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<BTreeSet<_>>();
-    let tree = Tree {
-        files: set(&["crates/x/ngfxe-x-one/src/lib.rs", "docs/x/a-register.md"]),
-        crates: set(&["ngfxe-x-one", "ngfxe-y-core", "ngfxe-z-kb"]),
-        tests: set(&["corpus", "golden_trials"]),
-        layers: set(&["low", "mid-a"]),
-        npm: set(&["lightningcss-win32-x64-msvc", "@fontsource-variable/geist"]),
-        features: set(&["default", "wide-screen"]),
-        ignoring: [
-            ("ngfxe-tests", "lle_soak", vec![]),
-            ("ngfxe-tests", "lle_speed", vec![]),
-            ("ngfxe-cpu-c55x", "mutation_heavy", vec![]),
-            ("ngfxe-tests", "desktop_core", vec!["a_phone", "a_factory_build"]),
-        ]
-        .into_iter()
-        .map(|(p, t, n): (&str, &str, Vec<&str>)| {
-            ((p.to_owned(), t.to_owned()), n.into_iter().map(str::to_owned).collect())
-        })
-        .collect(),
-    };
-    let cases: [(Kind, &str, usize); 22] = [
+/// The self-test's cases: a scope of each kind that matches and one that does not; for a test filter, the programs
+/// it names as they are, then one renamed (`golden_trials` for `golden_trial`), an alternative of a regular expression
+/// or of its group that matches nothing, a conjunction no one program meets, a filter that does not parse. Each: the
+/// kind, the pattern, the findings expected.
+static SELF_TEST_CASES: [(Kind, &str, usize); 28] = {
+    use Kind::{Crate, CratePattern, Feature, File, Filter, Glob, Layer, NpmPackage, TestBinary};
+    [
         (Glob, "crates/x/ngfxe-x-*/src/**", 0),
         (Glob, "crates/y/ngfxe-y-*/src/**", 1),
         (File, "docs/x/a-register.md", 0),
@@ -771,8 +822,64 @@ pub(crate) fn self_test() -> Report {
         (Feature, "wide-screen", 0),
         (Feature, "wide-screens", 1),
         (Glob, "**", 0),
-    ];
-    for (kind, pattern, want) in cases {
+        (
+            Filter,
+            "binary_id(ngfxe-x-one::golden_trials) | package(ngfxe-y-core) & binary(event_order)",
+            0,
+        ),
+        (
+            Filter,
+            "binary_id(ngfxe-x-one::golden_trial) | package(ngfxe-y-core) & binary(event_order)",
+            1,
+        ),
+        (Filter, "binary(/corpus|parity/)", 1),
+        (
+            Filter,
+            r"test(/^\[NGFXE_/) | binary_id(/::(corpus|session_landmarks)$/)",
+            1,
+        ),
+        (Filter, "package(ngfxe-x-one) & binary(event_order)", 1),
+        (Filter, "binary(corpus", 1),
+    ]
+};
+
+/// Every kind fails on a scope that matches nothing and passes on one that matches; a pattern fails per vacuous
+/// alternative.
+pub(crate) fn self_test() -> Report {
+    let mut r = Report::new("check-scopes --self-test");
+    let set = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<BTreeSet<_>>();
+    let program = |package: &str, target: &str, kind: &str| {
+        crate::gate::filters::Program::of(package, target, &[kind.to_owned()])
+    };
+    let tree = Tree {
+        files: set(&["crates/x/ngfxe-x-one/src/lib.rs", "docs/x/a-register.md"]),
+        crates: set(&["ngfxe-x-one", "ngfxe-y-core", "ngfxe-z-kb"]),
+        tests: set(&["corpus", "golden_trials"]),
+        layers: set(&["low", "mid-a"]),
+        npm: set(&["lightningcss-win32-x64-msvc", "@fontsource-variable/geist"]),
+        features: set(&["default", "wide-screen"]),
+        programs: [
+            program("ngfxe-x-one", "ngfxe_x_one", "lib"),
+            program("ngfxe-x-one", "corpus", "test"),
+            program("ngfxe-x-one", "golden_trials", "test"),
+            program("ngfxe-y-core", "event_order", "test"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+        ignoring: [
+            ("ngfxe-tests", "lle_soak", vec![]),
+            ("ngfxe-tests", "lle_speed", vec![]),
+            ("ngfxe-cpu-c55x", "mutation_heavy", vec![]),
+            ("ngfxe-tests", "desktop_core", vec!["a_phone", "a_factory_build"]),
+        ]
+        .into_iter()
+        .map(|(p, t, n): (&str, &str, Vec<&str>)| {
+            ((p.to_owned(), t.to_owned()), n.into_iter().map(str::to_owned).collect())
+        })
+        .collect(),
+    };
+    for &(kind, pattern, want) in &SELF_TEST_CASES {
         let mut got = Report::new("x");
         judge(&[scope("case", kind, pattern)], &tree, &mut got);
         if got.failures.len() != want {

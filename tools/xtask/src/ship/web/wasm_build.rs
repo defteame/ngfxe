@@ -33,7 +33,7 @@ pub(crate) struct Module {
 /// for, so a pin that leaves it asks for them to be read again); wasm-opt may use no more. A page asks its browser for
 /// each before it starts the core (`@ngfxe/core`'s `needs.ts`: a module that uses them all, validated): a feature added
 /// here is added to that module too.
-const WASM_FEATURES: &[&str] = &[
+pub(super) const WASM_FEATURES: &[&str] = &[
     "--enable-bulk-memory",
     "--enable-multivalue",
     "--enable-mutable-globals",
@@ -49,6 +49,8 @@ pub(crate) struct Tools {
     pub(super) bindgen: PathBuf,
     /// wasm-opt, and what it says its version is.
     pub(crate) wasm_opt: Option<(PathBuf, String)>,
+    /// That wasm-opt held to `deploy/tools.toml`'s pin of the program itself.
+    pub(crate) wasm_opt_check: WasmOpt,
 }
 
 impl Tools {
@@ -57,12 +59,144 @@ impl Tools {
     pub(crate) fn find(root: &Path, target: &Path, optimise: bool) -> Result<Tools> {
         let version = locked_version(root, "wasm-bindgen")?;
         let bindgen = wasm_bindgen(target, &version)?;
-        let wasm_opt = if optimise { find_wasm_opt(root, target) } else { None };
+        let (wasm_opt, wasm_opt_check) = if optimise {
+            find_wasm_opt(root, target)
+        } else {
+            (None, WasmOpt::NotAsked)
+        };
         Ok(Tools {
             version,
             bindgen,
             wasm_opt,
+            wasm_opt_check,
         })
+    }
+
+    /// The named line of a wasm-opt that was found and is not the pinned release's own ([`WasmOpt::Unchecked`]):
+    /// for the builds that print their own line of the rest (the bench's, the translator's harness).
+    pub(crate) fn unchecked_wasm_opt(&self) -> Option<String> {
+        matches!(self.wasm_opt_check, WasmOpt::Unchecked { .. })
+            .then(|| self.wasm_opt_check.line(self.wasm_opt.as_ref()).0)
+    }
+}
+
+/// The wasm-opt a build found, held to `deploy/tools.toml`'s `[binaryen.wasm-opt]`: the program's own SHA-256 in this
+/// platform's release file. Only a checked one is the release the shipped modules are optimised with; another is used
+/// all the same, and named ([`WasmOpt::line`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum WasmOpt {
+    /// Not looked for (`--no-opt`).
+    NotAsked,
+    /// None found.
+    Missing {
+        /// The pinned release's tag, where the pins were read.
+        release: Option<String>,
+    },
+    /// The pinned release's own program for this platform.
+    Checked {
+        release: String,
+        platform: &'static str,
+        sha256: String,
+    },
+    /// Another program, or one with nothing to hold it to.
+    Unchecked {
+        release: Option<String>,
+        /// Why, in words.
+        why: String,
+    },
+}
+
+impl WasmOpt {
+    /// The build's line for it (after `web: `), and whether it is the named outcome: no checked wasm-opt where one was
+    /// asked for, a failure under `NGFXE_REQUIRE_CORPUS`. `found` is the program and its version line.
+    pub(crate) fn line(&self, found: Option<&(PathBuf, String)>) -> (String, bool) {
+        let named = |release: &Option<String>, why: &str| {
+            format!(
+                "no checked wasm-opt {}: these modules are not the optimised kind that ships ({why})",
+                release.as_deref().unwrap_or("of deploy/tools.toml's binaryen")
+            )
+        };
+        match self {
+            WasmOpt::NotAsked => (String::from("--no-opt: sizes are before wasm-opt"), false),
+            WasmOpt::Missing { release } => (
+                named(
+                    release,
+                    "none found: NGFXE_WASM_OPT, <target>/xtask-tools, PATH; sizes are before wasm-opt",
+                ),
+                true,
+            ),
+            WasmOpt::Checked {
+                release,
+                platform,
+                sha256,
+            } => {
+                let (path, version) = found.map_or((String::new(), ""), |(p, v)| (p.display().to_string(), v));
+                (
+                    format!(
+                        "{version} ({path}): binaryen {release}'s own for {platform}, checked by its SHA-256 ({}…)",
+                        &sha256[..12]
+                    ),
+                    false,
+                )
+            }
+            WasmOpt::Unchecked { release, why } => (named(release, why), true),
+        }
+    }
+}
+
+/// What a found wasm-opt is held to: the pinned release's tag and this platform's name and pin of the program (none
+/// where the platform has none), or why `deploy/tools.toml` was not read.
+type Pins = Result<(String, Option<(&'static str, String)>), String>;
+
+/// `program` (`version`: its version line) held to `pins`.
+fn check_wasm_opt(program: &Path, version: &str, pins: &Pins) -> WasmOpt {
+    let (release, pin) = match pins {
+        Ok((release, pin)) => (release.clone(), pin.clone()),
+        Err(e) => {
+            return WasmOpt::Unchecked {
+                release: None,
+                why: format!(
+                    "deploy/tools.toml not read ({e}): `{}` is held to nothing",
+                    program.display()
+                ),
+            };
+        }
+    };
+    let Some((platform, pinned)) = pin else {
+        return WasmOpt::Unchecked {
+            release: Some(release.clone()),
+            why: format!(
+                "no SHA-256 of binaryen {release}'s wasm-opt is pinned for this platform: `{}` ({version}) is held to \
+                 nothing",
+                program.display()
+            ),
+        };
+    };
+    let sha256 = match std::fs::read(program) {
+        Ok(bytes) => ngfxe_digest::sha256_hex(&bytes).to_string(),
+        Err(e) => {
+            return WasmOpt::Unchecked {
+                release: Some(release),
+                why: format!("`{}` not read: {e}", program.display()),
+            };
+        }
+    };
+    if sha256 == pinned {
+        WasmOpt::Checked {
+            release,
+            platform,
+            sha256,
+        }
+    } else {
+        WasmOpt::Unchecked {
+            why: format!(
+                "`{}` ({version}) is SHA-256 {}…, not binaryen {release}'s wasm-opt for {platform} ({}…)",
+                program.display(),
+                &sha256[..12],
+                &pinned[..12.min(pinned.len())]
+            ),
+            release: Some(release),
+        }
     }
 }
 
@@ -198,28 +332,28 @@ fn wasm_bindgen(target: &Path, version: &str) -> Result<PathBuf> {
     )
 }
 
-/// `wasm-opt`, the first of [`wasm_opt_candidates`] that runs. One that is not `deploy/tools.toml`'s binaryen release
-/// says so: its sizes are not measured with the budgets' version.
-fn find_wasm_opt(root: &Path, target: &Path) -> Option<(PathBuf, String)> {
-    let pinned = crate::ship::deploy::versions::Versions::read(root)
-        .ok()
-        .map(|v| v.binaryen.version);
+/// `wasm-opt`, the first of [`wasm_opt_candidates`] that runs, held to `deploy/tools.toml`'s pin of the program
+/// itself ([`check_wasm_opt`]): one that is not the release's is used all the same, and its check says so.
+fn find_wasm_opt(root: &Path, target: &Path) -> (Option<(PathBuf, String)>, WasmOpt) {
+    let pins: Pins = crate::ship::deploy::versions::Versions::read(root)
+        .map(|v| {
+            let here = v.binaryen.wasm_opt.here().map(|(p, s)| (p, s.to_owned()));
+            (v.binaryen.version, here)
+        })
+        .map_err(|e| format!("{e:#}"));
+    let release = pins.as_ref().ok().map(|(r, _)| r.clone());
     let found = wasm_opt_candidates(
         std::env::var_os(env::WASM_OPT).map(PathBuf::from),
         crate::util::tools::unpacked(target, "binaryen"),
-        pinned.as_deref(),
+        release.as_deref(),
     )
     .into_iter()
-    .find_map(|c| version_of(&c).map(|v| (c, v)))?;
-    if let Some(p) = &pinned
-        && !found.1.contains(&format!("({p})"))
-    {
-        println!(
-            "wasm-opt: `{}` is not binaryen {p}, the release the size budgets were measured with",
-            found.1
-        );
-    }
-    Some(found)
+    .find_map(|c| version_of(&c).map(|v| (c, v)));
+    let check = match &found {
+        Some((program, version)) => check_wasm_opt(program, version, &pins),
+        None => WasmOpt::Missing { release },
+    };
+    (found, check)
 }
 
 /// The wasm-opt programs to try, in order: the one `NGFXE_WASM_OPT` names, the `pinned` release's folder among the
@@ -245,8 +379,70 @@ fn wasm_opt_candidates(named: Option<PathBuf>, unpacked: Vec<PathBuf>, pinned: O
 mod tests {
     use std::path::PathBuf;
 
-    use super::wasm_opt_candidates;
+    use super::{WasmOpt, check_wasm_opt, wasm_opt_candidates};
     use crate::util::tools::exe;
+
+    /// The program found is held to this platform's pin: the pinned bytes are checked; other bytes, a platform with no
+    /// pin, pins not read and a program not read are each named, with why; none found is named; `--no-opt` is not.
+    #[test]
+    fn wasm_opt_is_held_to_its_pin() {
+        let scratch = ngfxe_testkit::scratch::TempDir::new("wasm-opt-pin").unwrap();
+        let program = scratch.path().join(exe("wasm-opt"));
+        std::fs::write(&program, b"the pinned program").unwrap();
+        let other = scratch.path().join("other");
+        std::fs::write(&other, b"another program").unwrap();
+        let pin = ngfxe_digest::sha256_hex(b"the pinned program").to_string();
+        let pins = Ok((String::from("version_133"), Some(("windows-x86_64", pin.clone()))));
+        let v = "wasm-opt version 133 (version_133)";
+        let found = (program.clone(), v.to_owned());
+        let checked = check_wasm_opt(&program, v, &pins);
+        assert_eq!(
+            checked,
+            WasmOpt::Checked {
+                release: String::from("version_133"),
+                platform: "windows-x86_64",
+                sha256: pin.clone()
+            }
+        );
+        let (line, named) = checked.line(Some(&found));
+        assert!(!named, "{line}");
+        assert!(
+            line.starts_with(v) && line.contains("checked by its SHA-256") && line.contains(&pin[..12]),
+            "{line}"
+        );
+        for (c, why) in [
+            (
+                check_wasm_opt(&other, v, &pins),
+                "not binaryen version_133's wasm-opt for windows-x86_64",
+            ),
+            (
+                check_wasm_opt(&program, v, &Ok((String::from("version_133"), None))),
+                "no SHA-256 of binaryen version_133's wasm-opt is pinned for this platform",
+            ),
+            (
+                check_wasm_opt(&program, v, &Err(String::from("no such file"))),
+                "deploy/tools.toml not read (no such file)",
+            ),
+            (check_wasm_opt(&scratch.path().join("absent"), v, &pins), "not read:"),
+        ] {
+            let (line, named) = c.line(Some(&found));
+            assert!(named, "{why}: {line}");
+            assert!(
+                line.starts_with("no checked wasm-opt ") && line.contains("not the optimised kind that ships"),
+                "{line}"
+            );
+            assert!(line.contains(why), "{why}: {line}");
+        }
+        let (line, named) = WasmOpt::Missing {
+            release: Some(String::from("version_133")),
+        }
+        .line(None);
+        assert!(named && line.starts_with("no checked wasm-opt version_133: "), "{line}");
+        assert_eq!(
+            WasmOpt::NotAsked.line(None),
+            (String::from("--no-opt: sizes are before wasm-opt"), false)
+        );
+    }
 
     /// The pinned release's folder comes before every other unpacked one, the named program before all.
     #[test]

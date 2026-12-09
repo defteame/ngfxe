@@ -7,8 +7,9 @@
 # is swept. The images are then published to the public files' bucket (each held to its build's recorded image,
 # content-addressed) and its index, and dev's images offer is made again.
 # The `images` environment (main only) holds the build project's token and the images' bucket key; its jobs compile
-# nothing: xtask and the source archive come from jobs that hold neither (`tools`, `source`). Never started by a pull
-# request; off until vars.NGFXE_ACTIONS and vars.NGFXE_PUBLISH are both `on`.
+# nothing: xtask and the source archive come from jobs that hold neither (`tools`, `source`), each held to the SHA-256
+# its job gives as an output (xtask again in each step that runs it). Never started by a pull request; off until
+# vars.NGFXE_ACTIONS and vars.NGFXE_PUBLISH are both `on`.
 name: images
 
 on:
@@ -30,11 +31,22 @@ concurrency:
   group: images
   cancel-in-progress: false
 
+# cargo's dev-profile builds here (xtask, and what gen ts builds) run once on a fresh runner: no incremental data, and
+# line tables alone, enough for a panic's place. No profile that ships reads either (wasm-ui, wasm-machine and desktop
+# inherit release, which is not incremental).
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
 jobs:
   tools:
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      # xtask's SHA-256: each step that runs this build checks it first (any job of the run can replace an artifact,
+      # none can change another job's outputs)
+      xtask: ${{ steps.xtask.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,16 +54,21 @@ jobs:
       - uses: ./.github/actions/satellites
         with:
           assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
-      - name: xtask, built here -- the jobs that hold the keys run it and compile nothing
+      - name: xtask, built here -- the jobs that hold the keys run it, checked by its SHA-256, and compile nothing
+        id: xtask
         run: |
           cargo build --locked --quiet -p xtask
           mkdir -p "$RUNNER_TEMP/xtask"
           cp target/debug/xtask "$RUNNER_TEMP/xtask/xtask"
+          sum=$(sha256sum < "$RUNNER_TEMP/xtask/xtask" | cut -d' ' -f1)
+          echo "xtask's SHA-256: $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: xtask
           path: ${{ runner.temp }}/xtask/xtask
-          retention-days: 1
+          # a week: a job that runs it can be run again for that long
+          retention-days: 7
 
   due:
     needs: tools
@@ -78,7 +95,9 @@ jobs:
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           NGFXE_S3_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
           NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           chmod +x "$RUNNER_TEMP/xtask/xtask"
           "$RUNNER_TEMP/xtask/xtask" images due --index "https://$ACCOUNT.eu.r2.cloudflarestorage.com/ngfxe-ci/index" \
             --outputs | tee -a "$GITHUB_OUTPUT"
@@ -88,6 +107,9 @@ jobs:
     if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && github.ref == 'refs/heads/main' && needs.due.outputs.builds != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      # the archive's SHA-256: the build job holds its download to it before it stages it for the server
+      source: ${{ steps.source.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,13 +117,17 @@ jobs:
       - uses: ./.github/actions/satellites
         with:
           assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
-      - name: the source for the server -- the tree, its submodules, its crates vendored (nothing compiled)
+      - name: the source for the server -- the tree, its submodules, its crates vendored (nothing compiled) -- and its SHA-256, this job's output
+        id: source
         run: |
           cargo vendor --locked --versioned-dirs vendor > "$RUNNER_TEMP/vendor.toml"
           cat "$RUNNER_TEMP/vendor.toml" >> .cargo/config.toml
           mkdir -p "$RUNNER_TEMP/source"
           tar --exclude=./.git --exclude=./target --exclude='./modules/*/.git' -czf "$RUNNER_TEMP/source/source.tar.gz" .
           git checkout -- .cargo/config.toml
+          sum=$(sha256sum < "$RUNNER_TEMP/source/source.tar.gz" | cut -d' ' -f1)
+          echo "the source's archive: SHA-256 $sum"
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: source
@@ -135,6 +161,13 @@ jobs:
         with:
           name: source
           path: ${{ runner.temp }}/source
+      - name: xtask and the source as the jobs that made them gave them (their SHA-256s, those jobs' outputs)
+        env:
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
+          SOURCE_SHA256: ${{ needs.source.outputs.source }}
+        run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
+          echo "$SOURCE_SHA256  $RUNNER_TEMP/source/source.tar.gz" | sha256sum --strict -c -
       - name: a stray build server of an earlier run, swept
         env:
           HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
@@ -155,8 +188,10 @@ jobs:
           NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
           r2="https://$ACCOUNT.eu.r2.cloudflarestorage.com"
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           chmod +x "$RUNNER_TEMP/xtask/xtask"
           "$RUNNER_TEMP/xtask/xtask" images links --installers "$r2/ngfxe-installers" --staging "$r2/ngfxe-ci/staging/$RUN" \
             --source source.tar.gz --builds "$BUILDS" --out "$RUNNER_TEMP/links.json" --expires 14400
@@ -229,9 +264,12 @@ jobs:
           NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
           # signs the registry's index (never printed): ngfxe's current signing key, this environment's secret. Only
           # this step's environment holds it; the step before shares the runner (its files and GITHUB_ENV), so the
-          # split keeps the key out of the build server's binary's environment, not out of its reach.
+          # split keeps the key out of the build server's binary's environment, not out of its reach -- and xtask is
+          # checked again here, after that binary ran beside it.
           NGFXE_REGISTRY_KEY: ${{ secrets.NGFXE_REGISTRY_KEY }}
+          XTASK_SHA256: ${{ needs.tools.outputs.xtask }}
         run: |
+          echo "$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask" | sha256sum --strict -c -
           eu="https://$ACCOUNT.eu.r2.cloudflarestorage.com"
           files="https://$ACCOUNT.r2.cloudflarestorage.com/ngfxe-files"
           "$RUNNER_TEMP/xtask/xtask" images catalogue --env dev --files "$files" --index "$eu/ngfxe-ci/index"

@@ -12,7 +12,12 @@
 //!   workflow no pull request starts; `release` only in a workflow of tags alone.
 //! - A job that may write (`packages`; `contents` for a GitHub Release or the bump; `actions` for the bump) runs no
 //!   build tool of ours and no action but checkout and download-artifact; one writing packages runs `deploy/publish/`.
-//! - A job holding a secret (an environment's, any but the submodule's read key, its own token) compiles nothing.
+//! - A job holding a secret (an environment's, any but the submodule's read key, its own token) compiles nothing. An
+//!   xtask run out of the tools job's build (`"$RUNNER_TEMP/…/xtask" <command>`) counts as one of xtask's runs, and
+//!   as compiling unless its command is one of [`RUNS_NOTHING`].
+//! - What a job downloads it holds to the SHA-256 the job that made it gave as an output before anything uses it, and a
+//!   program out of it again in each step that runs it ([`unchecked_artifacts`]): any job of a run can replace an
+//!   artifact, none can change another job's outputs.
 //! - A GitHub Release is looked up first, then edited (`--draft=false`) or made, never a draft; uploads `--clobber`.
 //! - A run that publishes the gateway waits on its deployment (`deploy/argocd/wait.mjs`) before any GitHub Release;
 //!   that job holds its Argo CD and Access tokens alone, writes nothing, builds nothing and uses only checkout.
@@ -369,6 +374,36 @@ fn unreadable_permissions(lines: &[&str]) -> Vec<String> {
     out
 }
 
+/// The commands of xtask a job holding a secret may run out of the tools job's build: they read the tree, the
+/// releases and the stores, and compile nothing. Any other (`web build`, `gateway image`, `app stage`, `desktop`, …)
+/// starts cargo, npm or a build of its own.
+pub(crate) const RUNS_NOTHING: [&str; 9] = [
+    "release version",
+    "release previous",
+    "release downloads",
+    "release notes",
+    "release update-manifest",
+    "affected",
+    "images catalogue",
+    "images due",
+    "images links",
+];
+
+/// An xtask run out of an artifact (`"$RUNNER_TEMP/…/xtask" <word> [<word>]`, Windows' `xtask.exe` too).
+static ARTIFACT_XTASK: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r#""\$RUNNER_TEMP/[^"]*/xtask(?:\.exe)?"\s+([a-z][a-z0-9-]*)(?:\s+([a-z][a-z0-9-]*))?"#)
+        .expect("a pattern")
+});
+
+/// The command an xtask run out of an artifact on `l` starts: its first word, and its second where that is no option.
+fn artifact_xtask(l: &str) -> Option<String> {
+    let c = ARTIFACT_XTASK.captures(l)?;
+    Some(match c.get(2) {
+        Some(second) => format!("{} {}", &c[1], second.as_str()),
+        None => c[1].to_owned(),
+    })
+}
+
 /// Whether `l` (a step's command) compiles.
 fn compiles(l: &str) -> bool {
     let t = l.trim_start().trim_start_matches("- ").trim_start_matches("run: ");
@@ -382,6 +417,7 @@ fn compiles(l: &str) -> bool {
             || (w[0] == "npm" && matches!(w[1], "install" | "i" | "run" | "exec" | "rebuild"))
     }) || (t.contains("npm ci") && !t.contains("--ignore-scripts"))
         || words.contains(&"npx")
+        || artifact_xtask(t).is_some_and(|c| !RUNS_NOTHING.iter().any(|r| c == *r || c.split(' ').next() == Some(*r)))
 }
 
 /// One workflow.
@@ -453,7 +489,7 @@ pub(crate) fn workflow(file: &str, text: &str, pinned: &regex::Regex, r: &mut Re
             if t.starts_with("- uses: ./.github/actions/satellites") {
                 job.satellites |= !job.xtask;
             }
-            if l.contains("cargo xtask ") {
+            if l.contains("cargo xtask ") || artifact_xtask(l).is_some() {
                 job.xtask = true;
             }
             if l.contains("cargo ")
@@ -558,6 +594,9 @@ pub(crate) fn workflow(file: &str, text: &str, pinned: &regex::Regex, r: &mut Re
         for why in github_release(&job.lines) {
             r.fail(format!(".github/workflows/{file}: the job `{name}` {why}"));
         }
+        for why in unchecked_artifacts(&job.lines) {
+            r.fail(format!(".github/workflows/{file}: the job `{name}` {why}"));
+        }
         if job.lines.iter().any(|l| l.contains("secrets.ARGOCD_")) {
             if let Some(l) = job.lines.iter().find(|l| other_secret(l)) {
                 r.fail(format!(
@@ -609,6 +648,181 @@ pub(crate) fn workflow(file: &str, text: &str, pinned: &regex::Regex, r: &mut Re
             }
         }
     }
+}
+
+/// A job's steps: each one's lines, from its `- ` line to the next step's.
+fn steps<'a>(lines: &[&'a str]) -> Vec<Vec<&'a str>> {
+    let mut out: Vec<Vec<&'a str>> = Vec::new();
+    let mut inside = false;
+    for l in lines {
+        if l.starts_with("    steps:") {
+            inside = true;
+        } else if inside && l.starts_with("      - ") {
+            out.push(vec![*l]);
+        } else if inside && !l.trim().is_empty() && !l.starts_with("      ") {
+            inside = false;
+        } else if let Some(step) = out.last_mut().filter(|_| inside) {
+            step.push(*l);
+        }
+    }
+    out
+}
+
+/// The check of a downloaded file the rule reads, a line of the step's `run:` of its own: `echo "$VAR  PATH" | sha256sum
+/// --strict -c -`, with `VAR: ${{ needs.JOB.outputs.NAME }}` in the step's `env:`, JOB one the job needs.
+pub(crate) const CHECK_FORM: &str = r#"echo "$VAR  PATH" | sha256sum --strict -c -"#;
+
+/// The check of a downloaded folder the rule reads, the same way: `.github/scripts/tree-sha256.sh "PATH" "$VAR"` (its
+/// files' one SHA-256, as the job that made it gave it).
+pub(crate) const TREE_FORM: &str = r#".github/scripts/tree-sha256.sh "PATH" "$VAR""#;
+
+/// The file's check ([`CHECK_FORM`]): its variable and its path.
+static CHECK_LINE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r#"^\s*echo "\$([A-Z_][A-Z0-9_]*)  ([^"]+)" \| sha256sum --strict -c -\s*$"#).expect("a pattern")
+});
+
+/// The folder's check ([`TREE_FORM`]): its path and its variable.
+static TREE_LINE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r#"^\s*\.github/scripts/tree-sha256\.sh "([^"]+)" "\$([A-Z_][A-Z0-9_]*)"\s*$"#)
+        .expect("a pattern")
+});
+
+/// A variable of a step's `env:` set to another job's output: its name and that job's.
+static FROM_NEEDS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"^\s+([A-Z_][A-Z0-9_]*): \$\{\{ needs\.([A-Za-z0-9_-]+)\.outputs\.[A-Za-z0-9_-]+ \}\}\s*$")
+        .expect("a pattern")
+});
+
+/// A quoted path under the runner's temporary folder.
+static TEMP_PATH: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r#""(\$RUNNER_TEMP/[^"]+)""#).expect("a pattern"));
+
+/// Whether a command starts after `before` (the line's text up to a word): at the line's start, after a separator or an
+/// opening, or after a word of the shell's that a command follows.
+fn starts_command(before: &str) -> bool {
+    let before = before.trim_end();
+    before.is_empty()
+        || ["$(", "|", "&", ";", "(", "!", "{"].iter().any(|s| before.ends_with(s))
+        || ["then", "else", "elif", "if", "do", "run:", "time", "exec"]
+            .iter()
+            .any(|w| before == *w || before.ends_with(&format!(" {w}")))
+}
+
+/// Whether `t` (a trimmed line of a `run:`) is the shell's control alone: `if …; then`, `elif …; then`, `then`, `else`,
+/// `fi`.
+fn control(t: &str) -> bool {
+    matches!(t, "then" | "else" | "fi") || ((t.starts_with("if ") || t.starts_with("elif ")) && t.ends_with("then"))
+}
+
+/// The lines of a step's `run:`: its block's (`run: |`, `run: >-`, …), or its one command.
+fn run_lines<'a>(step: &[&'a str]) -> Vec<&'a str> {
+    let Some(at) = step
+        .iter()
+        .position(|l| l.trim_start().trim_start_matches("- ").starts_with("run:"))
+    else {
+        return Vec::new();
+    };
+    let line = step[at];
+    let key = line.trim_start().trim_start_matches("- ");
+    let value = key["run:".len()..].trim();
+    if !(value.is_empty() || value.starts_with('|') || value.starts_with('>')) {
+        return vec![value];
+    }
+    let indent = line.len() - key.len();
+    step[at + 1..]
+        .iter()
+        .take_while(|l| l.trim().is_empty() || l.len() - l.trim_start().len() > indent)
+        .copied()
+        .collect()
+}
+
+/// What a job takes from another unheld: each artifact it downloads is held to the SHA-256 the job that made it gave as
+/// an output before anything uses it, each in words. The first step that runs after a download checks it before any
+/// other command of its own (a folder by [`TREE_FORM`], a file in it by [`CHECK_FORM`], each a line of its own, the
+/// shell's `if`, `else` and `fi` around them allowed); a program out of an artifact is checked again in each step that
+/// makes it executable (`chmod +x "PATH"`) or starts it (`"PATH"` where a command starts), since the steps between
+/// share the runner. Any job of a run can replace an artifact; none can change another job's outputs.
+pub(crate) fn unchecked_artifacts(lines: &[&str]) -> Vec<String> {
+    let needed = needs(lines);
+    let mut downloaded: Vec<String> = Vec::new();
+    let mut pending: Vec<String> = Vec::new();
+    let mut why = Vec::new();
+    for step in steps(lines) {
+        if step.iter().any(|l| l.contains("uses: actions/download-artifact@")) {
+            if let Some(p) = step.iter().find_map(|l| value_of(l, "path")) {
+                let p = p
+                    .replace("${{ runner.temp }}", "$RUNNER_TEMP")
+                    .trim_end_matches('/')
+                    .to_owned();
+                downloaded.push(p.clone());
+                pending.push(p);
+            }
+            continue;
+        }
+        let bound: Vec<(String, String)> = step
+            .iter()
+            .filter_map(|l| FROM_NEEDS.captures(l))
+            .map(|c| (c[1].to_owned(), c[2].to_owned()))
+            .collect();
+        let held = |var: &str| bound.iter().any(|(v, job)| v == var && needed.contains(&job.as_str()));
+        let mut checked: Vec<String> = Vec::new();
+        for l in run_lines(&step) {
+            let t = l.trim();
+            if t.is_empty() || t.starts_with('#') || control(t) {
+                continue;
+            }
+            let check = CHECK_LINE
+                .captures(l)
+                .map(|c| (c[1].to_owned(), c[2].to_owned()))
+                .or_else(|| TREE_LINE.captures(l).map(|c| (c[2].to_owned(), c[1].to_owned())));
+            if let Some((var, path)) = check {
+                if held(&var) {
+                    pending.retain(|d| !(path == *d || path.starts_with(&format!("{d}/"))));
+                    checked.push(path);
+                } else {
+                    why.push(format!(
+                        "checks `{path}` against ${var}, which is no output of a job it needs (`env:` of the step: \
+                         `{var}: ${{{{ needs.JOB.outputs.NAME }}}}`)"
+                    ));
+                }
+                continue;
+            }
+            // the step's first command of its own: what was downloaded before it is held by now
+            for d in pending.drain(..) {
+                why.push(format!(
+                    "uses what it downloaded into `{d}` before holding it to the SHA-256 the job that made it gave as \
+                     an output (first in the step that runs after the download: {TREE_FORM}, or {CHECK_FORM} for a file)"
+                ));
+            }
+            for m in TEMP_PATH.captures_iter(l) {
+                let (Some(whole), Some(path)) = (m.get(0), m.get(1)) else {
+                    continue;
+                };
+                let path = path.as_str();
+                if !downloaded.iter().any(|d| path.starts_with(&format!("{d}/"))) {
+                    continue;
+                }
+                let before = &l[..whole.start()];
+                let words: Vec<&str> = before.split_whitespace().collect();
+                let made_executable = words.len() >= 2 && words[words.len() - 2] == "chmod";
+                if (made_executable || starts_command(before)) && !checked.iter().any(|c| c == path) {
+                    why.push(format!(
+                        "runs `{path}`, a downloaded artifact's, unchecked: the step holds it first to the SHA-256 the \
+                         job that made it gave as an output ({CHECK_FORM})"
+                    ));
+                    // one finding a path a step
+                    checked.push(path.to_owned());
+                }
+            }
+        }
+    }
+    for d in pending {
+        why.push(format!(
+            "downloads `{d}` and never holds it to the SHA-256 the job that made it gave as an output ({TREE_FORM}, or \
+             {CHECK_FORM} for a file)"
+        ));
+    }
+    why
 }
 
 /// One of the submodules' own workflows: `label` its path from ngfxe's root.
@@ -1101,6 +1315,449 @@ mod tests {
             "a build tool, and compiling with a secret: {:?}",
             check(&built)
         );
+    }
+
+    /// A program out of a downloaded artifact runs only after the step that runs it has held it to the SHA-256 the job
+    /// that made it gave as an output: no check, a check after it runs, a digest any job could set, a job not needed,
+    /// another file checked, a later step's run unchecked -- each told; a path given to a command is no run.
+    #[test]
+    fn a_downloaded_program_is_held_to_its_digest_first() {
+        let re = regex::Regex::new(r"^\s*(?:-\s+)?uses:\s*([^\s#]+)").unwrap();
+        let check_line = "          echo \"$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask\" | sha256sum --strict -c -\n";
+        let chmod = "          chmod +x \"$RUNNER_TEMP/xtask/xtask\"\n";
+        let good = format!(
+            "on:\n  push:\n    branches: [main]\npermissions:\n  contents: read\njobs:\n  c:\n    needs: [tools, plan]\n    \
+             if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'\n    environment: dev\n    steps:\n      - uses: \
+             ./.github/actions/satellites\n      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333\n        \
+             with:\n          name: xtask\n          path: ${{{{ runner.temp }}}}/xtask\n      - name: run it\n        env:\n          \
+             XTASK_SHA256: ${{{{ needs.tools.outputs.xtask }}}}\n        run: |\n{check_line}{chmod}          \"$RUNNER_TEMP/xtask/xtask\" \
+             images catalogue --env dev\n"
+        );
+        let check = |text: &str| {
+            let mut r = Report::new("t");
+            workflow("dev.yml", text, &re, &mut r);
+            r.failures
+        };
+        assert!(check(&good).is_empty(), "{:?}", check(&good));
+        for (from, to, why) in [
+            (check_line.to_owned(), String::new(), "no check"),
+            (
+                format!("{check_line}{chmod}"),
+                format!("{chmod}{check_line}"),
+                "the check after the program is made executable",
+            ),
+            (
+                String::from("needs.tools.outputs.xtask"),
+                String::from("vars.XTASK"),
+                "a digest any job could set",
+            ),
+            (
+                String::from("needs: [tools, plan]"),
+                String::from("needs: [plan]"),
+                "the output of a job it does not need",
+            ),
+            (
+                String::from("  $RUNNER_TEMP/xtask/xtask\" | sha256sum"),
+                String::from("  $RUNNER_TEMP/xtask/other\" | sha256sum"),
+                "another file checked",
+            ),
+        ] {
+            let bad = good.replace(&from, &to);
+            assert_ne!(bad, good, "{why}");
+            assert!(!check(&bad).is_empty(), "{why}: not told");
+        }
+        let again = format!("{good}      - name: again\n        run: \"$RUNNER_TEMP/xtask/xtask\" images due\n");
+        assert_eq!(check(&again).len(), 1, "a later step's run: {:?}", check(&again));
+        let checked_again = format!(
+            "{good}      - name: again\n        env:\n          XTASK_SHA256: ${{{{ needs.tools.outputs.xtask }}}}\n        run: \
+             |\n{check_line}          \"$RUNNER_TEMP/xtask/xtask\" images due\n"
+        );
+        assert!(check(&checked_again).is_empty(), "{:?}", check(&checked_again));
+        let argument = good.replace(
+            "          \"$RUNNER_TEMP/xtask/xtask\" images catalogue --env dev\n",
+            "          ls -l \"$RUNNER_TEMP/xtask/xtask\"\n",
+        );
+        assert!(check(&argument).is_empty(), "{:?}", check(&argument));
+        let own = good.replace(
+            &format!("{chmod}          \"$RUNNER_TEMP/xtask/xtask\" images catalogue --env dev\n"),
+            "          chmod +x \"$RUNNER_TEMP/built/xtask\"\n          \"$RUNNER_TEMP/built/xtask\" images catalogue\n",
+        );
+        assert!(check(&own).is_empty(), "a program of the job's own: {:?}", check(&own));
+        for (form, starts) in [
+            ("", true),
+            ("   ", true),
+            ("x", false),
+            ("echo \"v=$(", true),
+            ("elif", true),
+            ("a |", true),
+            ("cp", false),
+            ("--from", false),
+        ] {
+            assert_eq!(starts_command(form), starts, "{form}");
+        }
+    }
+
+    /// What a job downloads is held to the SHA-256 the job that made it gave before anything uses it: first in the step
+    /// that runs after the download, a folder by the script and a file by sha256sum; told when missing, late in the step,
+    /// in a later step, against a value any job could set, or never.
+    #[test]
+    fn a_downloaded_artifact_is_held_to_its_digest_before_any_use() {
+        let re = regex::Regex::new(r"^\s*(?:-\s+)?uses:\s*([^\s#]+)").unwrap();
+        let job = |steps: &str| {
+            format!(
+                "on:\n  push:\n    branches: [main]\npermissions:\n  contents: read\njobs:\n  d:\n    needs: [plan, b]\n    if: \
+                 vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'\n    environment: dev\n    steps:\n      - uses: \
+                 actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n      - uses: \
+                 actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333\n        with:\n          name: app-dev\n          \
+                 path: ${{{{ runner.temp }}}}/app\n{steps}"
+            )
+        };
+        let check = |text: &str| {
+            let mut r = Report::new("t");
+            workflow("dev.yml", text, &re, &mut r);
+            r.failures
+        };
+        let held = "      - name: held\n        env:\n          APP_SHA256: ${{ needs.b.outputs.app }}\n        run: \
+                    .github/scripts/tree-sha256.sh \"$RUNNER_TEMP/app\" \"$APP_SHA256\"\n";
+        let deploy =
+            "      - name: deployed\n        run: wrangler deploy --config \"$RUNNER_TEMP/app/wrangler.jsonc\"\n";
+        let good = job(&format!("{held}{deploy}"));
+        assert!(check(&good).is_empty(), "{:?}", check(&good));
+        assert_eq!(check(&job(deploy)).len(), 1, "none: {:?}", check(&job(deploy)));
+        let after = job(&format!("{deploy}{held}"));
+        assert_eq!(check(&after).len(), 1, "a step that runs first: {:?}", check(&after));
+        let any = job(&format!("{}{deploy}", held.replace("needs.b.outputs.app", "vars.APP")));
+        assert!(!check(&any).is_empty(), "a value any job could set");
+        let late = job(
+            "      - name: late\n        env:\n          APP_SHA256: ${{ needs.b.outputs.app }}\n        run: |\n          ls\n          \
+             .github/scripts/tree-sha256.sh \"$RUNNER_TEMP/app\" \"$APP_SHA256\"\n",
+        );
+        assert_eq!(check(&late).len(), 1, "a command before the check: {:?}", check(&late));
+        let within_if = job(
+            "      - name: if\n        env:\n          APP_SHA256: ${{ needs.b.outputs.app }}\n          DONE: x\n        run: |\n          \
+             if [ \"$DONE\" = success ]; then\n            .github/scripts/tree-sha256.sh \"$RUNNER_TEMP/app\" \"$APP_SHA256\"\n          \
+             fi\n          wrangler deploy --config \"$RUNNER_TEMP/app/wrangler.jsonc\"\n",
+        );
+        assert!(check(&within_if).is_empty(), "{:?}", check(&within_if));
+        let file = job(
+            "      - name: file\n        env:\n          TAR_SHA256: ${{ needs.b.outputs.tar }}\n        run: |\n          echo \
+             \"$TAR_SHA256  $RUNNER_TEMP/app/gateway.tar\" | sha256sum --strict -c -\n          wrangler deploy --config \
+             \"$RUNNER_TEMP/app/wrangler.jsonc\"\n",
+        );
+        assert!(check(&file).is_empty(), "{:?}", check(&file));
+        assert_eq!(
+            check(&job("")).len(),
+            1,
+            "downloaded and never held: {:?}",
+            check(&job(""))
+        );
+        for (t, is) in [
+            ("if [ \"$X\" = y ]; then", true),
+            ("elif [ \"$X\" = z ]; then", true),
+            ("else", true),
+            ("fi", true),
+            ("iffy", false),
+            ("echo then", false),
+        ] {
+            assert_eq!(control(t), is, "{t}");
+        }
+    }
+
+    /// The tools job's xtask, run out of its artifact: one of xtask's runs (the submodules first), and compiling unless
+    /// its command reads alone ([`RUNS_NOTHING`]) -- so a job holding a secret runs no build through it.
+    #[test]
+    fn an_xtask_out_of_its_artifact_is_held_as_cargo_xtask_is() {
+        for (line, command, compiling) in [
+            (
+                "\"$RUNNER_TEMP/xtask/xtask\" images catalogue --env dev \\",
+                "images catalogue",
+                false,
+            ),
+            (
+                "  \"$RUNNER_TEMP/xtask/xtask\" affected --base \"$base\" --outputs",
+                "affected",
+                false,
+            ),
+            (
+                "echo \"v=$(\"$RUNNER_TEMP/xtask/xtask\" release version)\"",
+                "release version",
+                false,
+            ),
+            (
+                "\"$RUNNER_TEMP/xtask/xtask\" release update-manifest --dir d",
+                "release update-manifest",
+                false,
+            ),
+            (
+                "\"$RUNNER_TEMP/xtask/xtask\" web build --themes default",
+                "web build",
+                true,
+            ),
+            (
+                "\"$RUNNER_TEMP/xtask/xtask\" gateway image --port 1",
+                "gateway image",
+                true,
+            ),
+            ("\"$RUNNER_TEMP/xtask/xtask\" app stage --env dev", "app stage", true),
+            (
+                "\"$RUNNER_TEMP/xtask-windows/xtask.exe\" desktop --bundle",
+                "desktop",
+                true,
+            ),
+            ("\"$RUNNER_TEMP/xtask/xtask\" images build", "images build", true),
+        ] {
+            assert_eq!(artifact_xtask(line).as_deref(), Some(command), "{line}");
+            assert_eq!(compiles(line), compiling, "{line}");
+        }
+        assert_eq!(artifact_xtask("chmod +x \"$RUNNER_TEMP/xtask/xtask\""), None);
+        let re = regex::Regex::new(r"^\s*(?:-\s+)?uses:\s*([^\s#]+)").unwrap();
+        let job = |run: &str, secret: bool, satellites: bool| {
+            format!(
+                "on:\n  push:\n    branches: [main]\npermissions:\n  contents: read\njobs:\n  a:\n    needs: [tools]\n    if: \
+                 vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'\n{}    steps:\n{}      - uses: \
+                 actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333\n        with:\n          name: xtask\n          \
+                 path: ${{{{ runner.temp }}}}/xtask\n      - env:\n          XTASK_SHA256: ${{{{ needs.tools.outputs.xtask }}}}\n        \
+                 run: |\n          echo \"$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask\" | sha256sum --strict -c -\n          {run}\n",
+                if secret { "    environment: dev\n" } else { "" },
+                if satellites {
+                    "      - uses: ./.github/actions/satellites\n"
+                } else {
+                    ""
+                }
+            )
+        };
+        let check = |text: &str| {
+            let mut r = Report::new("t");
+            workflow("dev.yml", text, &re, &mut r);
+            r.failures
+        };
+        let build = "\"$RUNNER_TEMP/xtask/xtask\" web build --out \"$RUNNER_TEMP/web\"";
+        let reads = "\"$RUNNER_TEMP/xtask/xtask\" images catalogue --env dev";
+        assert!(
+            check(&job(build, false, true)).is_empty(),
+            "{:?}",
+            check(&job(build, false, true))
+        );
+        assert!(
+            check(&job(reads, true, true)).is_empty(),
+            "{:?}",
+            check(&job(reads, true, true))
+        );
+        assert_eq!(
+            check(&job(build, true, true)).len(),
+            1,
+            "a build with a secret: {:?}",
+            check(&job(build, true, true))
+        );
+        assert_eq!(
+            check(&job(build, false, false)).len(),
+            1,
+            "no submodules: {:?}",
+            check(&job(build, false, false))
+        );
+    }
+
+    /// Git's bash, which runs the workflows' lines here as a runner's bash runs them: Git for Windows' beside git, else
+    /// `bash` on PATH.
+    fn bash() -> std::path::PathBuf {
+        if cfg!(windows) {
+            let out =
+                crate::util::process::git_capture_in(&crate::util::tree::repo_root(), &["--exec-path"]).expect("git");
+            let exec = std::path::PathBuf::from(out.trim());
+            return exec
+                .ancestors()
+                .map(|a| a.join("bin").join("bash.exe"))
+                .find(|b| b.is_file())
+                .unwrap_or_else(|| panic!("no bash.exe beside git ({}): Git for Windows has one", exec.display()));
+        }
+        std::path::PathBuf::from("bash")
+    }
+
+    /// `script` run by bash as a runner runs a step's (`-eo pipefail`), with `env`: whether it passed.
+    fn passes(script: &str, env: &[(&str, &str)]) -> bool {
+        let mut c = std::process::Command::new(bash());
+        c.args(["--noprofile", "--norc", "-eo", "pipefail", "-c", script]);
+        for (k, v) in env {
+            c.env(k, v);
+        }
+        c.output().expect("bash runs").status.success()
+    }
+
+    /// The checks as the workflows write them, run as a runner runs them: the program `tools` built passes, and a byte
+    /// changed in it, or no digest, fails; a folder as its job made it passes, and a changed, extra or missing file in
+    /// it fails, a hidden one (which no artifact keeps) not.
+    #[test]
+    fn a_changed_file_fails_the_check() {
+        let root = crate::util::tree::repo_root();
+        let read = |p: &str| std::fs::read_to_string(root.join(p)).unwrap();
+        let scratch = ngfxe_testkit::scratch::TempDir::new("digest-check").unwrap();
+        let temp = scratch.path().display().to_string().replace('\\', "/");
+        // the program, by dev.yml's own line
+        let dev = read(".github/workflows/dev.yml");
+        let line = dev
+            .lines()
+            .find(|l| CHECK_LINE.is_match(l))
+            .expect("dev.yml checks xtask")
+            .trim()
+            .to_owned();
+        std::fs::create_dir_all(scratch.path().join("xtask")).unwrap();
+        let exe = scratch.path().join("xtask").join("xtask");
+        std::fs::write(&exe, b"the program tools built").unwrap();
+        let sum = ngfxe_digest::sha256_hex(b"the program tools built").to_string();
+        assert!(
+            passes(&line, &[("RUNNER_TEMP", &temp), ("XTASK_SHA256", &sum)]),
+            "{line}"
+        );
+        assert!(
+            !passes(&line, &[("RUNNER_TEMP", &temp), ("XTASK_SHA256", "")]),
+            "no digest passed"
+        );
+        std::fs::write(&exe, b"the program tools built, then changed").unwrap();
+        assert!(
+            !passes(&line, &[("RUNNER_TEMP", &temp), ("XTASK_SHA256", &sum)]),
+            "a changed program passed"
+        );
+        // a folder, by the script each handed-over folder is held with: the job's output, then the download held to it
+        let script = root
+            .join(".github/scripts/tree-sha256.sh")
+            .display()
+            .to_string()
+            .replace('\\', "/");
+        let desktop = scratch.path().join("desktop");
+        let dir = desktop.display().to_string().replace('\\', "/");
+        let lay = |files: &[(&str, &str)]| {
+            if desktop.exists() {
+                std::fs::remove_dir_all(&desktop).unwrap();
+            }
+            std::fs::create_dir_all(&desktop).unwrap();
+            for (f, bytes) in files {
+                std::fs::write(desktop.join(f), bytes).unwrap();
+            }
+        };
+        let files = [("ngfxe-x-portable.zip", "one"), ("ngfxe-x-setup.exe", "two")];
+        lay(&files);
+        let made = tree_digest(&script, &dir);
+        let held = |want: &str| passes(&format!("\"{script}\" \"{dir}\" \"{want}\""), &[]);
+        assert!(held(&made), "the folder as made");
+        assert!(!held(""), "no digest passed");
+        lay(&[files[0], ("ngfxe-x-setup.exe", "two, changed")]);
+        assert!(!held(&made), "a changed file passed");
+        lay(&[files[0], files[1], ("extra.zip", "three")]);
+        assert!(!held(&made), "an extra file passed");
+        lay(&files[..1]);
+        assert!(!held(&made), "a missing file passed");
+        lay(&[files[0], files[1], (".hidden", "no artifact keeps it")]);
+        assert!(held(&made), "a hidden file, which no artifact keeps");
+    }
+
+    /// The folder's one SHA-256 that `.github/scripts/tree-sha256.sh` prints.
+    fn tree_digest(script: &str, dir: &str) -> String {
+        let out = std::process::Command::new(bash())
+            .args(["--noprofile", "--norc", script, dir])
+            .output()
+            .expect("bash runs");
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    /// The folder's SHA-256 is each file's `sha256sum -b` line in byte order of their paths, digested once more: the
+    /// lines GNU's sha256sum writes the same on Linux and in Git for Windows' bash, so a folder a Windows job hands over
+    /// is held by a Linux job (and the other way) to the same SHA-256.
+    #[test]
+    fn the_folder_digest_is_each_files_line_in_byte_order() {
+        let root = crate::util::tree::repo_root();
+        let script = root
+            .join(".github/scripts/tree-sha256.sh")
+            .display()
+            .to_string()
+            .replace('\\', "/");
+        let scratch = ngfxe_testkit::scratch::TempDir::new("tree-sha256-lines").unwrap();
+        let files = [
+            ("a.txt", "a"),
+            ("B.txt", "b"),
+            ("_x/z.bin", "z"),
+            ("sub/deeper/m_bg-1.wasm", "m"),
+            ("sub/ä.json", "{}"),
+        ];
+        for (f, bytes) in files {
+            let p = scratch.path().join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, bytes).unwrap();
+        }
+        let mut lines: Vec<(String, String)> = files
+            .iter()
+            .map(|(f, bytes)| (format!("./{f}"), ngfxe_digest::sha256_hex(bytes.as_bytes()).to_string()))
+            .collect();
+        lines.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
+        let listing: String = lines.iter().map(|(p, h)| format!("{h} *{p}\n")).collect();
+        let want = ngfxe_digest::sha256_hex(listing.as_bytes()).to_string();
+        let dir = scratch.path().display().to_string().replace('\\', "/");
+        assert_eq!(tree_digest(&script, &dir), want, "{listing}");
+    }
+
+    /// The app build's one SHA-256 (`.github/scripts/tree-sha256.sh`): another for a changed byte or a renamed file, the
+    /// same where only a hidden file or folder (which no artifact keeps) differs; dev's app-build gives it in its own
+    /// log before its upload, and the release's `app from dev` holds its download to it.
+    #[test]
+    fn the_app_build_is_bound_to_its_job() {
+        let root = crate::util::tree::repo_root();
+        let script = root
+            .join(".github/scripts/tree-sha256.sh")
+            .display()
+            .to_string()
+            .replace('\\', "/");
+        let scratch = ngfxe_testkit::scratch::TempDir::new("tree-sha256").unwrap();
+        let dir = scratch.path().join("web");
+        std::fs::create_dir_all(dir.join("app/assets")).unwrap();
+        std::fs::write(dir.join("app/index.html"), "page").unwrap();
+        std::fs::write(dir.join("app/assets/m_bg-1.wasm"), "module").unwrap();
+        let digest = || {
+            let out = std::process::Command::new(bash())
+                .args([
+                    "--noprofile",
+                    "--norc",
+                    &script,
+                    &dir.display().to_string().replace('\\', "/"),
+                ])
+                .output()
+                .expect("bash runs");
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            String::from_utf8_lossy(&out.stdout).trim().to_owned()
+        };
+        let first = digest();
+        assert!(crate::ship::deploy::versions::is_sha256(&first), "{first}");
+        std::fs::create_dir_all(dir.join(".local-site/app")).unwrap();
+        std::fs::write(dir.join(".local-site/app/env.json"), "{}").unwrap();
+        std::fs::write(dir.join("app/.hidden"), "x").unwrap();
+        assert_eq!(digest(), first, "a hidden file or folder");
+        std::fs::write(dir.join("app/assets/m_bg-1.wasm"), "module, changed").unwrap();
+        let changed = digest();
+        assert_ne!(changed, first, "a changed byte");
+        std::fs::rename(dir.join("app/index.html"), dir.join("app/other.html")).unwrap();
+        assert_ne!(digest(), changed, "a renamed file");
+        // a workflow runs the scripts themselves: git keeps them executable
+        let index = crate::util::process::run_capture(&root, "git", &["ls-files", "-s", "--", ".github/scripts"])
+            .expect("git ls-files");
+        assert!(index.contains("\t.github/scripts/tree-sha256.sh"), "{index}");
+        for l in index.lines() {
+            assert!(
+                l.starts_with("100755 "),
+                "{l}: a workflow runs it, so git keeps it executable"
+            );
+        }
+        let read = |p: &str| std::fs::read_to_string(root.join(p)).unwrap();
+        let dev = read(".github/workflows/dev.yml");
+        let given = dev
+            .find(
+                "echo \"app-build: the build's files, SHA-256 $(.github/scripts/tree-sha256.sh \"$RUNNER_TEMP/web\")\"",
+            )
+            .expect("app-build gives its build's SHA-256 in its log");
+        let uploaded = dev.find("name: app-build\n").expect("app-build's upload");
+        assert!(given < uploaded, "the SHA-256 is given before the upload");
+        let release = read(".github/workflows/release.yml");
+        assert!(release.contains(".github/scripts/tree-sha256.sh \"$RUNNER_TEMP/web\" \"$WANT\""));
+        assert!(release.contains("WANT: ${{ needs.plan.outputs.app-sha256 }}"));
+        assert!(release.contains("grep -oE \"app-build: the build's files, SHA-256 [0-9a-f]{64}$\""));
     }
 
     /// The bump: its commit job alone writes actions and main's contents; the submodules' workflows ask with the App's

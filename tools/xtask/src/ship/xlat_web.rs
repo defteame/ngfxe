@@ -127,6 +127,9 @@ fn js_dir(root: &Path) -> PathBuf {
 pub(crate) fn build(root: &Path, out: &Path) -> Result<()> {
     let target = crate::util::workspace::target_dir(root)?;
     let tools = web::wasm_build::Tools::find(root, &target, true)?;
+    if let Some(l) = tools.unchecked_wasm_opt() {
+        println!("xlat-web: {l}");
+    }
     web::wasm_build::build_module(root, &target, &MODULE, out, &tools).context("xlat-web")?;
     match &tools.wasm_opt {
         Some((_, v)) => println!("xlat-web: {v} {}", MODULE.opt_level),
@@ -204,7 +207,7 @@ fn worlds_dir() -> Option<PathBuf> {
 
 /// A leg of `run.mjs` no world feeds, in Node: `kind`'s JSON line read back, its lines kept under `who`, whether it passed.
 fn node_leg(root: &Path, out: &Path, kind: &str, who: &str, g: &mut Gate) -> Result<bool> {
-    let o = Command::new("node")
+    let o = crate::util::process::with_hands(&mut Command::new("node"))
         .arg(js_dir(root).join("run.mjs"))
         .arg(out)
         .arg(kind)
@@ -278,7 +281,7 @@ pub(crate) fn gate(root: &Path, out: &Path) -> Result<Gate> {
         return Ok(g);
     }
     for (leg, script) in [("Node (V8)", "run.mjs"), ("headless Chrome", "browser.mjs")] {
-        let o = Command::new("node")
+        let o = crate::util::process::with_hands(&mut Command::new("node"))
             .arg(js_dir(root).join(script))
             .arg(out)
             .arg("gate")

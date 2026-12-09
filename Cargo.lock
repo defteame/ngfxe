@@ -7551,6 +7551,7 @@ version = "0.4.1"
 dependencies = [
  "anyhow",
  "brotli",
+ "memchr",
  "ngfxe-app-model",
  "ngfxe-bytes",
  "ngfxe-catalog-facts",

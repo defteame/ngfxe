@@ -571,6 +571,9 @@ fn ab_in(root: &Path, rest: &[String], env: crate::util::preflight::Env) -> Resu
         bail!("{}", missing.refusal());
     }
     let ask = parse(rest)?;
+    if let Some(w) = crate::util::space::cache_low() {
+        println!("xtask: parity ab: warning: {w}");
+    }
     let t0 = Instant::now();
     let _slot = slot::take_here(root, &format!("parity ab {}", rest.join(" ")))?;
     let scratch = TempDir::new("ab")

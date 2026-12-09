@@ -3,9 +3,13 @@
 //! **One heavy-gate slot on this machine**: one default or long tier, one A/B, one end-to-end suite at a time, the rest
 //! queued — so that several heavy runs at once do not slow each other down past their timeouts.
 //!
-//! **Who takes it**: `validate --tier default|long` for the run's length, `parity ab`, and `cargo xtask slot --
-//! <command>` for anything else heavy (a `cargo test --test web_app`, a long scenario run). `validate --tier
-//! fast` and every other command never wait.
+//! **Who takes it**: `validate --tier default|long` from its first row past the fast tier's to the run's end (its fast
+//! rows run before it waits, and it holds its tree to its run key when it takes the slot: a tree that changed in the
+//! meantime stops it), `parity ab`, and `cargo xtask slot -- <command>` for anything else heavy (a `cargo test --test
+//! web_app`, a long scenario run). `validate --tier fast` and every other command never wait.
+//!
+//! **What it guards**: the timed and heavy runs from each other — two A/Bs, a browser suite and a long scenario run at
+//! once push each other past their time limits. The fast rows of every tier run beside them, as every fast tier does.
 //!
 //! **Where it is**: the machine's, not a repository's: `slot/` in the user's cache folder (`%LOCALAPPDATA%\ngfxe\slot`,
 //! the XDG and macOS equivalents), never `NGFXE_CACHE`'s, which each checkout may set; `NGFXE_SLOT` names another

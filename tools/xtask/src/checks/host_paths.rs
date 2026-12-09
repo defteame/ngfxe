@@ -99,8 +99,8 @@ const FOR_OTHERS: &str = "NGFXE_FOR_OTHERS";
 /// Where `web` builds when no `--out` is given.
 pub(crate) const DEFAULT_OUT: &str = "target/web";
 
-/// One thing [`scan`] looks for: its bytes (lower case), its width (1: UTF-8, 2: UTF-16), whether it counts only as a
-/// path's start, and what it is for the report.
+/// One thing [`scan`] looks for: its bytes (folded byte by byte to ASCII lower case, as the files read are), its width
+/// (1: UTF-8, 2: UTF-16), whether it counts only as a path's start, and what it is for the report.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Needle {
     bytes: Vec<u8>,
@@ -112,16 +112,25 @@ struct Needle {
 /// What [`scan`] looks for: this machine's home and user, and the repository the build ran in (`root`).
 fn needles(root: &Path) -> Vec<Needle> {
     let var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-    // (text, a path's start only, what)
+    needles_of(texts(
+        var("USERPROFILE").or_else(|| var("HOME")).as_deref(),
+        var("USERNAME").or_else(|| var("USER")).as_deref(),
+        &root.display().to_string(),
+    ))
+}
+
+/// The texts [`needles`] looks for — (text, a path's start only, what) — for a home, a user's name and a repository's
+/// path.
+fn texts(home: Option<&str>, user: Option<&str>, repo: &str) -> Vec<(String, bool, String)> {
     let mut text: Vec<(String, bool, String)> = Vec::new();
-    if let Some(h) = var("USERPROFILE").or_else(|| var("HOME")) {
+    if let Some(h) = home {
         let h = h.trim_end_matches(['\\', '/']).to_owned();
         if h.len() > 1 {
             text.push((h.replace('/', "\\"), true, String::from("the home directory")));
             text.push((h.replace('\\', "/"), true, String::from("the home directory")));
         }
     }
-    if let Some(u) = var("USERNAME").or_else(|| var("USER")) {
+    if let Some(u) = user {
         for (form, what) in [
             (format!("\\Users\\{u}\\"), "the user's folder"),
             (format!("/Users/{u}/"), "the user's folder"),
@@ -132,23 +141,33 @@ fn needles(root: &Path) -> Vec<Needle> {
             text.push((form, false, what.to_owned()));
         }
     }
-    let repo = root.display().to_string();
     let repo = repo.trim_end_matches(['\\', '/']);
     if repo.len() > 3 {
         text.push((repo.replace('/', "\\"), true, String::from("the repository's path")));
         text.push((repo.replace('\\', "/"), true, String::from("the repository's path")));
     }
+    text
+}
+
+/// The needles of `text` (text, a path's start only, what): each in UTF-8 and in UTF-16, its bytes folded as a file's
+/// are. The folding is byte by byte after the encoding, so a UTF-16 unit with a byte in `A`-`Z` (a CJK character, a
+/// Cyrillic `с`, U+0441) still meets the file's folded copy.
+fn needles_of(text: Vec<(String, bool, String)>) -> Vec<Needle> {
     let mut out = Vec::new();
     for (t, bounded, what) in text {
         let lower = t.to_ascii_lowercase();
         out.push(Needle {
-            bytes: lower.clone().into_bytes(),
+            bytes: lower.clone().into_bytes().to_ascii_lowercase(),
             width: 1,
             bounded,
             what: what.clone(),
         });
         out.push(Needle {
-            bytes: lower.encode_utf16().flat_map(u16::to_le_bytes).collect(),
+            bytes: lower
+                .encode_utf16()
+                .flat_map(u16::to_le_bytes)
+                .map(|b| b.to_ascii_lowercase())
+                .collect(),
             width: 2,
             bounded,
             what: format!("{what} (UTF-16)"),
@@ -170,11 +189,12 @@ fn char_at(hay: &[u8], at: usize, width: usize) -> Option<u8> {
     (width == 1 || hay.get(at + 1) == Some(&0)).then_some(c)
 }
 
-/// The first place in `hay` where `n` is — for a bounded one, as a path's start.
-fn find_needle(hay: &[u8], n: &Needle) -> Option<usize> {
+/// The first place in `hay` where `n` is — for a bounded one, as a path's start — where `next(from)` is the first place
+/// at or after `from` that holds `n`'s bytes (compared folded). A place that is no path's start is passed by one
+/// character, so a later, overlapping one is still seen.
+fn find_needle(hay: &[u8], n: &Needle, next: impl Fn(usize) -> Option<usize>) -> Option<usize> {
     let mut from = 0;
-    while let Some(k) = find(hay.get(from..)?, &n.bytes) {
-        let at = from + k;
+    while let Some(at) = next(from) {
         let end = at + n.bytes.len();
         let before = at.checked_sub(n.width).and_then(|b| char_at(hay, b, n.width));
         let after = char_at(hay, end, n.width);
@@ -188,6 +208,23 @@ fn find_needle(hay: &[u8], n: &Needle) -> Option<usize> {
     None
 }
 
+/// The first of `needles` in `hay`, in their order, and where; `finders` searches each needle's bytes (memmem, a
+/// substring search that finds every place, overlapping ones too) in one folded copy of the file. The folding is
+/// ASCII's, byte by byte, as each needle's bytes are; the boundaries are read in `hay` itself, the same characters for
+/// [`name_char`] either way.
+fn first_in<'n>(hay: &[u8], needles: &'n [Needle], finders: &[memchr::memmem::Finder<'_>]) -> Option<(usize, &'n str)> {
+    let lower = hay.to_ascii_lowercase();
+    needles.iter().zip(finders).find_map(|(n, finder)| {
+        let next = |from: usize| {
+            if n.bytes.is_empty() {
+                return None;
+            }
+            lower.get(from..).and_then(|rest| finder.find(rest)).map(|k| from + k)
+        };
+        find_needle(hay, n, next).map(|at| (at, n.what.as_str()))
+    })
+}
+
 /// A finding: the file, the offset, what was found.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Finding {
@@ -196,37 +233,31 @@ pub(crate) struct Finding {
     pub(crate) what: String,
 }
 
-/// The first place in `hay` (compared lower-cased, ASCII) where `needle` is.
-fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() || hay.len() < needle.len() {
-        return None;
-    }
-    hay.windows(needle.len())
-        .position(|w| w.iter().zip(needle).all(|(a, b)| a.to_ascii_lowercase() == *b))
-}
-
 /// Every file under `paths` (a file, or a folder walked), read for the build machine's paths.
 ///
 /// # Errors
 /// A path not read.
 pub(crate) fn scan(root: &Path, paths: &[PathBuf]) -> Result<(usize, Vec<Finding>)> {
-    let needles = needles(root);
+    scan_for(&needles(root), paths)
+}
+
+/// [`scan`] for `needles`: each file read once and named by the first needle found in it.
+fn scan_for(needles: &[Needle], paths: &[PathBuf]) -> Result<(usize, Vec<Finding>)> {
     let mut files = Vec::new();
     for p in paths {
         walk(p, &mut files)?;
     }
+    let finders: Vec<memchr::memmem::Finder<'_>> =
+        needles.iter().map(|n| memchr::memmem::Finder::new(&n.bytes)).collect();
     let mut found = Vec::new();
     for f in &files {
         let bytes = std::fs::read(f).with_context(|| format!("cannot read {}", f.display()))?;
-        for n in &needles {
-            if let Some(at) = find_needle(&bytes, n) {
-                found.push(Finding {
-                    file: f.clone(),
-                    offset: at,
-                    what: n.what.clone(),
-                });
-                break;
-            }
+        if let Some((offset, what)) = first_in(&bytes, needles, &finders) {
+            found.push(Finding {
+                file: f.clone(),
+                offset,
+                what: what.to_owned(),
+            });
         }
     }
     Ok((files.len(), found))
@@ -293,16 +324,61 @@ pub(crate) fn command(root: &Path, args: &[String]) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ngfxe_testkit::rng::Rng;
     use ngfxe_testkit::scratch::TempDir;
+
+    /// The search the scan made before memmem, kept as the oracle: the first place in `hay` (compared lower-cased,
+    /// ASCII) where `needle` is.
+    fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+        if needle.is_empty() || hay.len() < needle.len() {
+            return None;
+        }
+        hay.windows(needle.len())
+            .position(|w| w.iter().zip(needle).all(|(a, b)| a.to_ascii_lowercase() == *b))
+    }
+
+    /// [`first_in`] through the oracle's search, the loop and the boundaries the scan's own.
+    fn oracle_first<'n>(hay: &[u8], needles: &'n [Needle]) -> Option<(usize, &'n str)> {
+        needles.iter().find_map(|n| {
+            let next = |from: usize| hay.get(from..).and_then(|rest| find(rest, &n.bytes)).map(|k| from + k);
+            find_needle(hay, n, next).map(|at| (at, n.what.as_str()))
+        })
+    }
+
+    /// The scan's own search for one needle.
+    fn found(hay: &[u8], n: &Needle) -> Option<usize> {
+        let finders = [memchr::memmem::Finder::new(&n.bytes)];
+        first_in(hay, std::slice::from_ref(n), &finders).map(|(at, _)| at)
+    }
+
+    /// `s` in UTF-16, little-endian.
+    fn wide(s: &str) -> Vec<u8> {
+        s.encode_utf16().flat_map(u16::to_le_bytes).collect()
+    }
 
     #[test]
     fn a_path_is_found_in_any_case_and_in_utf16() {
         assert_eq!(find(b"xx C:\\USERS\\Someone\\.cargo", b"c:\\users\\someone\\"), Some(3));
         assert_eq!(find(b"abc", b"abcd"), None);
-        let wide: Vec<u8> = "/home/someone/".encode_utf16().flat_map(u16::to_le_bytes).collect();
         let mut hay = b"..".to_vec();
-        hay.extend("/HOME/Someone/x".encode_utf16().flat_map(u16::to_le_bytes));
-        assert_eq!(find(&hay, &wide), Some(2));
+        hay.extend(wide("/HOME/Someone/x"));
+        assert_eq!(find(&hay, &wide("/home/someone/")), Some(2));
+        // the scan's own search finds the same
+        let n = |bytes: Vec<u8>, width: usize| Needle {
+            bytes,
+            width,
+            bounded: false,
+            what: String::new(),
+        };
+        assert_eq!(
+            found(
+                b"xx C:\\USERS\\Someone\\.cargo",
+                &n(b"c:\\users\\someone\\".to_vec(), 1)
+            ),
+            Some(3)
+        );
+        assert_eq!(found(b"abc", &n(b"abcd".to_vec(), 1)), None);
+        assert_eq!(found(&hay, &n(wide("/home/someone/"), 2)), Some(2));
     }
 
     /// A container's short paths (`/src`, `/root`) count only as a path's start: the remapped tree and a chunk named
@@ -310,32 +386,199 @@ mod tests {
     #[test]
     fn a_short_path_counts_only_where_a_path_starts() {
         let repo = |w: usize| Needle {
-            bytes: if w == 1 {
-                b"/src".to_vec()
-            } else {
-                "/src".encode_utf16().flat_map(u16::to_le_bytes).collect()
-            },
+            bytes: if w == 1 { b"/src".to_vec() } else { wide("/src") },
             width: w,
             bounded: true,
             what: String::new(),
         };
         let n = repo(1);
+        let both = |hay: &[u8], n: &Needle| {
+            let at = found(hay, n);
+            assert_eq!(at, oracle_first(hay, std::slice::from_ref(n)).map(|(at, _)| at));
+            at
+        };
         for clean in [
             &b"at /ngfxe/src/emulator/x.rs"[..],
             b"./assets/src-0lhO6lIA.js",
             b"/srcs/x",
             b"x/src",
         ] {
-            assert_eq!(find_needle(clean, &n), None, "{}", String::from_utf8_lossy(clean));
+            assert_eq!(both(clean, &n), None, "{}", String::from_utf8_lossy(clean));
         }
         for leak in [&b"at /src/emulator/x.rs"[..], b"\"/src\"", b"file:///src/x", b"/src"] {
-            assert!(find_needle(leak, &n).is_some(), "{}", String::from_utf8_lossy(leak));
+            assert!(both(leak, &n).is_some(), "{}", String::from_utf8_lossy(leak));
         }
-        let wide = |s: &str| -> Vec<u8> { s.encode_utf16().flat_map(u16::to_le_bytes).collect() };
-        assert_eq!(find_needle(&wide("/ngfxe/src/a"), &repo(2)), None);
-        assert_eq!(find_needle(&wide(" /src/a"), &repo(2)), Some(2));
+        assert_eq!(both(&wide("/ngfxe/src/a"), &repo(2)), None);
+        assert_eq!(both(&wide(" /src/a"), &repo(2)), Some(2));
         // a later true leak is found after an earlier false one
-        assert_eq!(find_needle(b"/ngfxe/src/a /src/b", &n), Some(13));
+        assert_eq!(both(b"/ngfxe/src/a /src/b", &n), Some(13));
+    }
+
+    /// The needles as they were made before their UTF-16 bytes were folded: the text folded, then encoded.
+    fn needles_folded_before_encoding(text: Vec<(String, bool, String)>) -> Vec<Needle> {
+        let mut out = Vec::new();
+        for (t, bounded, what) in text {
+            let lower = t.to_ascii_lowercase();
+            out.push(Needle {
+                bytes: lower.clone().into_bytes(),
+                width: 1,
+                bounded,
+                what: what.clone(),
+            });
+            out.push(Needle {
+                bytes: wide(&lower),
+                width: 2,
+                bounded,
+                what: format!("{what} (UTF-16)"),
+            });
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// A user's name that is not ASCII is found in UTF-8 and in UTF-16, at an even and an odd offset. In UTF-16 a CJK
+    /// character (李, U+674E) or a Cyrillic `с` (U+0441) holds a byte in `A`-`Z`, which a file's folded copy never
+    /// holds: the needles folded the same way meet it; those folded before their encoding missed it (and the oracle
+    /// alone, given the same needles, cannot tell).
+    #[test]
+    fn a_user_name_beyond_ascii_is_found_in_utf8_and_utf16() {
+        for (user, missed_before) in [("李明", true), ("Лиса", true), ("José", false)] {
+            let texts = texts(None, Some(user), "/x");
+            let needles = needles_of(texts.clone());
+            let before = needles_folded_before_encoding(texts);
+            let finders: Vec<memchr::memmem::Finder<'_>> =
+                needles.iter().map(|n| memchr::memmem::Finder::new(&n.bytes)).collect();
+            for pad in [0, 1] {
+                for utf16 in [false, true] {
+                    let text = format!("at /HOME/{user}/x.rs");
+                    let mut hay = vec![b'.'; pad];
+                    hay.extend(if utf16 { wide(&text) } else { text.into_bytes() });
+                    let at = first_in(&hay, &needles, &finders);
+                    assert!(
+                        at.is_some_and(|(_, w)| w.ends_with("(UTF-16)") == utf16),
+                        "{user}, UTF-16 {utf16}, offset {pad}: {at:?}"
+                    );
+                    assert_eq!(at, oracle_first(&hay, &needles), "{user}: the oracle, the same needles");
+                    assert_eq!(
+                        oracle_first(&hay, &before).is_none(),
+                        utf16 && missed_before,
+                        "{user}, UTF-16 {utf16}: the needles of before"
+                    );
+                }
+            }
+        }
+    }
+
+    /// The scan's search against the oracle's over generated files: planted needles in mixed case, UTF-8 and UTF-16
+    /// at even and odd offsets, names' characters around them (bounded false positives), overlapping and
+    /// self-overlapping needles, needles at the very start and end, bytes beyond ASCII beside them. The same findings,
+    /// file by file, the same offsets.
+    #[test]
+    fn the_scan_finds_what_the_oracle_finds() {
+        const PIECES: [&str; 22] = [
+            "/", "\\", ".", "_", "-", "a", "A", "x", "X", "s", "S", "q", "0", "9", " ", "\"", "é", "с", "李", "aXa",
+            "/a/a", "ss",
+        ];
+        fn text(rng: &mut Rng, lo: u64, hi: u64) -> String {
+            let n = rng.range(lo, hi);
+            let mut s = String::new();
+            for _ in 0..n {
+                s.push_str(PIECES[rng.below(PIECES.len() as u64) as usize]);
+            }
+            s
+        }
+        let mut rng = Rng::salted(0x5CA7_9A75, 1);
+        let mut compared = 0;
+        let mut hits = 0;
+        // findings by width and offset (UTF-8 even, odd; UTF-16 even, odd), and of the self-overlapping needles
+        let mut kinds = [0usize; 4];
+        let mut fixed = 0;
+        let scratch = TempDir::new("host-paths-oracle").unwrap();
+        for case in 0..2000 {
+            // a needle set: generated texts, and some that overlap themselves, each bounded or not
+            let mut texts: Vec<(String, bool, String)> = Vec::new();
+            for i in 0..rng.range(1, 5) {
+                let t = text(&mut rng, 1, 4);
+                texts.push((t, rng.chance(50), format!("n{i}")));
+            }
+            for fixed in ["aXa", "/a/a", "ss", "\\s\\"] {
+                if rng.chance(30) {
+                    texts.push((fixed.to_owned(), rng.chance(50), format!("fixed {fixed}")));
+                }
+            }
+            let needles = needles_of(texts.clone());
+            let finders: Vec<memchr::memmem::Finder<'_>> =
+                needles.iter().map(|n| memchr::memmem::Finder::new(&n.bytes)).collect();
+            // a file: noise, and the needles' texts planted, each in a random case and width
+            let mut hay: Vec<u8> = Vec::new();
+            if rng.chance(20) {
+                hay.extend(texts[0].0.as_bytes());
+            }
+            for _ in 0..rng.range(0, 7) {
+                hay.extend(text(&mut rng, 0, 5).as_bytes());
+                if rng.chance(30) {
+                    hay.push(rng.u8());
+                }
+                let t = texts[rng.below(texts.len() as u64) as usize].0.clone();
+                let mut cased = String::new();
+                for c in t.chars() {
+                    cased.push(if rng.chance(50) { c.to_ascii_uppercase() } else { c });
+                }
+                if rng.chance(40) {
+                    hay.extend(wide(&cased));
+                } else {
+                    hay.extend(cased.as_bytes());
+                }
+            }
+            if rng.chance(20) {
+                hay.extend(wide(&texts[texts.len() - 1].0));
+            }
+            let new = first_in(&hay, &needles, &finders);
+            assert_eq!(
+                new,
+                oracle_first(&hay, &needles),
+                "case {case}: {texts:?} in {:?}",
+                String::from_utf8_lossy(&hay)
+            );
+            compared += 1;
+            hits += usize::from(new.is_some());
+            if let Some((at, what)) = new {
+                let utf16 = what.ends_with("(UTF-16)");
+                kinds[usize::from(utf16) * 2 + at % 2] += 1;
+                fixed += usize::from(what.starts_with("fixed "));
+            }
+            if case % 200 == 0 {
+                // the scan itself over files, against the oracle file by file
+                let dir = scratch.path().join(format!("c{case}"));
+                std::fs::create_dir_all(&dir).unwrap();
+                let mut expected = Vec::new();
+                for k in 0..4 {
+                    let f = dir.join(format!("f{k}.bin"));
+                    let bytes: Vec<u8> = hay.iter().skip(k).copied().chain(rng.bytes(k)).collect();
+                    std::fs::write(&f, &bytes).unwrap();
+                    if let Some((offset, what)) = oracle_first(&bytes, &needles) {
+                        expected.push(Finding {
+                            file: f,
+                            offset,
+                            what: what.to_owned(),
+                        });
+                    }
+                }
+                let (n, got) = scan_for(&needles, std::slice::from_ref(&dir)).unwrap();
+                assert_eq!(n, 4);
+                assert_eq!(got, expected, "case {case}");
+            }
+        }
+        assert_eq!(compared, 2000);
+        assert!(
+            kinds.iter().all(|&k| k >= 20) && fixed >= 20,
+            "too few of a kind: {kinds:?}, {fixed}"
+        );
+        assert!(
+            hits > 500 && hits < 2000,
+            "the files find something often, not always: {hits}"
+        );
     }
 
     #[test]

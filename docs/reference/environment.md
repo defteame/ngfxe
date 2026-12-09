@@ -25,6 +25,7 @@ Two kinds of variable are not here:
 | `NGFXE_DOCKER_BUILDER` | xtask: gateway image, app local-trial | — | docker's own builder | a buildx builder of one's own (`--builder` wins) |
 | `NGFXE_FUZZ_SECS` | xtask: fuzz | — | 30 | each cargo-fuzz target's seconds (`--secs` wins) |
 | `NGFXE_FUZZ_TOOLCHAIN` | xtask: fuzz | — | nightly | the toolchain cargo-fuzz runs on natively |
+| `NGFXE_GATE_TMP` | xtask: validate | — | beside the target directory (`<target>-tmp`), or `tmp` in it where it is in the checkout | the temporary folder of every program validate starts (`TMP`, `TEMP`, `TMPDIR`, `NGFXE_TEST_TMP`) |
 | `NGFXE_GUI_PATH` | xtask: validate | — | the apps' end-to-end suites run where `gui-path` says the branch touches what they test | `always`: they run whatever it says |
 | `NGFXE_IDENTIFIERS` | xtask: check-citations | — | none: the check's own kinds alone, and its note says so | a file of further words and patterns `check-citations` refuses, kept outside the repository: one a line, a literal or `re:` and a regular expression; a file it names that cannot be read fails the check |
 | `NGFXE_JDK` | xtask: midlets, validate | — | a JDK unpacked under `<target>/xtask-tools/`, else `javac` on the path; with no JDK 8, the gate's `midlets` step skips loudly (a failure in the firmware profile) | a JDK 8's home, for the test MIDlets |
@@ -47,6 +48,8 @@ Two kinds of variable are not here:
 | `NGFXE_FOR_OTHERS` | ngfxe-host, at build time | the builds for others | the repository's path is built in | set: a program built for others, which bakes no repository path in |
 | `NGFXE_DESKTOP_APP` | the desktop programs' build scripts | `desktop` and the gate's desktop builds | the build fails | the page's folder the program embeds |
 | `NGFXE_RELEASE` | ngfxe-update, at build time | `desktop --version` | a developer's build, which never updates itself | the release's version the program knows itself by |
+| `NGFXE_TEST_TIME_SCALE` | the xlat-web browser trials (their own wait, the driver's slack) | npm check, from the host's load | 1: their own timers | how many times longer the web tests' own timers run on a host other runs load: 7.5 where a thread gets less than 0.95 of a core there |
+| `NGFXE_TEST_TMP` | the end-to-end suites' and the web tests' scripts | validate: its temporary folder | the system's temporary folder | where the scripts make their downloads, browser profiles and scratch files |
 | `NGFXE_BUILDS` | ngfxe-tests' per-build trials | validate | every build | the builds the per-build trial rows run on (`validate --builds`) |
 | `NGFXE_GOLDEN_TRIALS` | ngfxe-tests' golden_trials | its step | its trials ignored | set: the golden trials run |
 | `NGFXE_XLAT_LOCKSTEP` | ngfxe-tests' xlat_lockstep | its step | its trials ignored | set: the translator's lockstep trials run |
