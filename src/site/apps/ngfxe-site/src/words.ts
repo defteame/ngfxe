@@ -25,6 +25,13 @@ export const WORDS = {
   desktopNote: "Windows, portable, faster than in a browser",
   otherDownloads: "Other downloads",
   source: "Source on GitHub",
+  /** The top bar: the vote for the next phone and the roadmap (outside pages, each in a new tab), each its word and
+   *  its whole name. */
+  bar: "Elsewhere",
+  vote: "Vote",
+  voteName: "Vote for the next phone, on StrawPoll (opens in a new tab)",
+  roadmap: "Roadmap",
+  roadmapName: "Roadmap, on GitHub (opens in a new tab)",
   /** The foot: the licence (a link to its text), the notices and the note. */
   licence: "MPL 2.0",
   /** ngfxe's notice and credits, and the third-party notices of what the page is built with. */

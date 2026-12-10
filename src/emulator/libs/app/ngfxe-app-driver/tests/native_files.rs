@@ -4,7 +4,8 @@
 //! crate's binary, started as one): the running phone's listed from its flash, a file's bytes, one saved and all of them
 //! exported where the host's dialog says, a picture installed over the cable while the listing is open and saved whole;
 //! a snapshot's flash image exported; the stopped phone's, whole though it was stopped as it wrote one; a flash that is
-//! none, and a helper that dies, while a phone runs. The trials skip loudly without a die (RH-20 04.08's newest in
+//! none, and a helper that dies, while a phone runs; a copy the person keeps (an outlines drawing, a captured sound)
+//! where the save dialog says. The trials skip loudly without a die (RH-20 04.08's newest in
 //! `ngfxe factory`'s cache) and fail instead under `NGFXE_REQUIRE_CORPUS`. A helper that never says a word needs none: its
 //! phone's memory is made here.
 
@@ -456,6 +457,70 @@ fn a_helper_that_dies_is_said_so_and_the_phone_runs_on() {
     let (b, _) = app.ask(json!({ "type": "file_bytes", "key": "", "id": "1" }));
     assert!(b["error"].is_string(), "{b}");
     app.steps(50_000_000);
+    app.stop();
+}
+
+/// A copy the person keeps (*Export outlines as SVG…*'s drawing, a captured sound's *Save*): asked of the save dialog in
+/// their Downloads folder under the name proposed, written whole where it said, and where that was answered. A sound of
+/// no running phone, or a name that is a path, is refused before any dialog.
+#[test]
+fn a_copy_the_person_keeps_goes_where_the_save_dialog_says() {
+    let program = Program::new(PathBuf::from(env!("CARGO_BIN_EXE_ngfxe-web-core")), "--files-helper");
+    let app = App::with("native-save-copy", None, program, |_| {});
+    let name = "demo-phone-grey-front.svg";
+    let (saved, _) = app.ask(json!({ "type": "save_text", "name": name, "text": "<svg/>\n" }));
+    let to = app.out.join(name);
+    assert_eq!(
+        saved,
+        json!({ "type": "saved", "name": name, "path": to.display().to_string() })
+    );
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "<svg/>\n");
+    let asked = app.dialogs.1.lock().unwrap().clone();
+    assert_eq!(
+        asked.iter().map(|a| (&a.pick, &a.dir)).collect::<Vec<_>>(),
+        [(
+            &Pick::Save(name.to_owned()),
+            &ngfxe_app_shell::native::folders::downloads()
+        )],
+        "the name proposed, the Downloads folder first"
+    );
+    for refused in ["sound-lle-20261209-092732.wav", "sound-lle-/../x.wav"] {
+        let (failed, _) = app.ask(json!({ "type": "save_sound", "name": refused }));
+        assert_eq!(failed["type"], "failed", "{refused}: {failed}");
+    }
+    let (failed, _) = app.ask(json!({ "type": "save_text", "name": "../x.svg", "text": "" }));
+    assert_eq!(failed["type"], "failed", "{failed}");
+    assert_eq!(app.dialogs.1.lock().unwrap().len(), 1, "no dialog for what is refused");
+    app.stop();
+}
+
+/// A captured sound of the running phone's folder (`sounds/`) copied where the save dialog says, the same bytes.
+#[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
+fn a_captured_sound_is_copied_where_the_save_dialog_says() {
+    let Some(die) = support::die_or_skip("a_captured_sound_is_copied_where_the_save_dialog_says") else {
+        return;
+    };
+    let app = App::start("native-save-sound", &die);
+    let phone = app.started(&die.display().to_string(), "Sounds");
+    let slug = phone.strip_prefix("phone:").expect("a phone's key");
+    let sounds = app.data.join(slug).join("sounds");
+    std::fs::create_dir_all(&sounds).unwrap();
+    let name = "sound-lle-20261209-092732.wav";
+    let take: Vec<u8> = (0..44 + 3_200).map(|i: u32| (i % 251) as u8).collect();
+    std::fs::write(sounds.join(name), &take).unwrap();
+    let (saved, _) = app.ask(json!({ "type": "save_sound", "name": name }));
+    let to = app.out.join(name);
+    assert_eq!(
+        saved,
+        json!({ "type": "saved", "name": name, "path": to.display().to_string() })
+    );
+    assert_eq!(std::fs::read(&to).unwrap(), take, "the same bytes");
+    assert_eq!(
+        std::fs::read(sounds.join(name)).unwrap(),
+        take,
+        "the phone's own left as it was"
+    );
     app.stop();
 }
 

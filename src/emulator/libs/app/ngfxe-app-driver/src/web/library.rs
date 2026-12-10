@@ -268,6 +268,8 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         | Command::Pick { .. }
         | Command::Drop { .. }
         | Command::OpenFolder { .. }
+        | Command::SaveSound { .. }
+        | Command::SaveText { .. }
         | Command::Devices
         | Command::CloseWindow
         | Command::HoldClose { .. }

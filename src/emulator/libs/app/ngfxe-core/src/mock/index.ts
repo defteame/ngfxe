@@ -35,6 +35,7 @@ import type {
   NgfxeCore,
   ProbeFiles,
   Ready,
+  SavedEvent,
   SkinDoc,
   SkinDraftKeep,
   SkinDraftKept,
@@ -657,6 +658,16 @@ export class MockCore implements NgfxeCore {
 
   pick(what: PickFor): void {
     this.notTheWebs(`a host's own dialog (${what})`);
+  }
+
+  saveSound(name: string): Promise<SavedEvent> {
+    this.notTheWebs(`a host's own save dialog (${name})`);
+    return Promise.reject(new Error("a host's own save dialog is a desktop host's"));
+  }
+
+  saveText(name: string): Promise<SavedEvent> {
+    this.notTheWebs(`a host's own save dialog (${name})`);
+    return Promise.reject(new Error("a host's own save dialog is a desktop host's"));
   }
 
   dropInto(): void {

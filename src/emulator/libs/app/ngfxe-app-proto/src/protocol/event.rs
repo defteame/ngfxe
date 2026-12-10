@@ -284,8 +284,9 @@ pub enum Event {
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         error: Option<String>,
     },
-    /// A file written where the host's save dialog said ([`Command::Export`] and [`Command::ExportImage`] with
-    /// [`Capability::HostDialogs`]: *Export phone instance*'s zip, *Export flash image…*'s file).
+    /// A file written where the host's save dialog said ([`Command::Export`], [`Command::ExportImage`],
+    /// [`Command::SaveSound`] and [`Command::SaveText`] with [`Capability::HostDialogs`]: *Export phone instance*'s zip,
+    /// *Export flash image…*'s file, a captured sound's copy, *Export outlines as SVG…*'s drawing).
     Saved {
         /// Its name.
         name: String,

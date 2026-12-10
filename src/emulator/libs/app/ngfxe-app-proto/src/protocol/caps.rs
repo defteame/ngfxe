@@ -25,7 +25,8 @@ pub enum Capability {
     /// phone instance*'s zip, a whole sound): the person cannot reach the browser's storage.
     Downloads,
     /// The phones' folders are the host's own files, where the person finds them (the desktop's data folder): a
-    /// snapshot, a screenshot or a whole sound is named by its path, not downloaded.
+    /// snapshot or a screenshot is named by its path, not downloaded. A whole sound is in the folder too, and still
+    /// reaches the page as an [`Event::Download`] with its bytes beside, for the page's list of captured sounds.
     HostFiles,
     /// Files the page picked or dropped are taken into storage ([`Command::Import`]).
     Import,

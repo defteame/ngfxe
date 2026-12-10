@@ -688,6 +688,27 @@ export class Client implements NgfxeCore {
     });
   }
 
+  saveSound(name: string): Promise<SavedEvent> {
+    return this.saveCopy({ type: "save_sound", name });
+  }
+
+  saveText(name: string, text: string): Promise<SavedEvent> {
+    return this.saveCopy({ type: "save_text", name, text });
+  }
+
+  /** A copy the host's save dialog places: its answer, `saved` (a null path: cancelled), or the core's failure. The
+   *  dialog waits for the person, so no deadline. */
+  private saveCopy(command: Extract<Command, { type: "save_sound" | "save_text" }>): Promise<SavedEvent> {
+    return new Promise<SavedEvent>((ok, fail) => {
+      this.ask(command, (e) => {
+        if (e.type === "saved") ok(e);
+        else if (e.type === "failed") fail(new Error(e.message));
+        else return false;
+        return true;
+      });
+    });
+  }
+
   pick(what: PickFor, folder?: PhoneFolder): void {
     this.send({ type: "pick", what, ...(folder === undefined ? {} : { folder: folder.held }) });
   }

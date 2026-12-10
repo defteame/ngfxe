@@ -2,10 +2,10 @@
 // Where the landing page's links go, for the environment it is built for (`local`, `dev` or `prod`: Vite's `--mode`,
 // else `NGFXE_ENV`, else `local`). The environment's file (`deploy/env/<env>.json`, which the app's environment also
 // comes from) names the app's origin as `app`: *Web app* opens it, *Try it now* its `try/6220`. The local file names
-// none; its app is `npm run preview`'s. The downloads, the source and the licence are the same everywhere
-// (`release.ts`).
+// none; its app is `npm run preview`'s. The downloads, the source, the licence, the vote and the roadmap are the same
+// everywhere (`release.ts`).
 
-import { DESKTOP_DOWNLOAD, LICENCE, OTHER_DOWNLOADS, REPOSITORY } from "./release.ts";
+import { DESKTOP_DOWNLOAD, LICENCE, OTHER_DOWNLOADS, REPOSITORY, ROADMAP, VOTE } from "./release.ts";
 
 /** The environments a site is built for. */
 export const ENVS = ["local", "dev", "prod"] as const;
@@ -30,6 +30,9 @@ export interface Targets {
   /** The source, then the licence. */
   source: string;
   licence: string;
+  /** The vote for the next phone and the roadmap (the top bar's, each in a new tab). */
+  vote: string;
+  roadmap: string;
 }
 
 /** The environment a build is for: Vite's mode when it names one (`--mode dev`), else `given` (`NGFXE_ENV`), else
@@ -76,5 +79,7 @@ export function targetsFor(env: Env, file: unknown): Targets {
     otherDownloads: OTHER_DOWNLOADS,
     source: REPOSITORY,
     licence: LICENCE,
+    vote: VOTE,
+    roadmap: ROADMAP,
   };
 }

@@ -3,7 +3,9 @@
 // page from Home's bar; a package imported (`--skin`), exported, deleted, the export imported and exported again, the
 // same bytes; a built-in package duplicated (the copy's offered id), its export holding the built-in pictures' bytes as
 // the page serves them, and the copy's own round trip. Files come in and go out by the host's ways (`host`:
-// `importFrom(path)`, `exportOf(id)` → the exported file's bytes); the page is driven alike, every press by `press`.
+// `importFrom(path)`, `exportOf(id)` → the exported file's bytes, and for the editor's scenes `savedAs(suffix, act)` →
+// the file `act` saved, `{ bytes, to, asked }`: `to` where the host's save dialog put it, null for a browser's
+// download); the page is driven alike, every press by `press`.
 
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -153,6 +155,14 @@ export function browserHost(p, dl) {
       const bytes = readFileSync(file);
       rmSync(file, { force: true });
       return bytes;
+    },
+    // a file `act` saves: the browser's download, its place none of the page's (no dialog asked)
+    savedAs: async (suffix, act) => {
+      await act();
+      const file = await dl.wait(suffix);
+      const bytes = readFileSync(file);
+      rmSync(file, { force: true });
+      return { bytes, to: null, asked: [] };
     },
   };
 }

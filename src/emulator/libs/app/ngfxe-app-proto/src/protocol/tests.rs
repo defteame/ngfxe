@@ -144,6 +144,8 @@ fn page_json(c: &Command) -> serde_json::Value {
         Command::Drop { paths } => json!({"type": "drop", "paths": paths}),
         Command::DropInto { folder } => json!({"type": "drop_into", "folder": folder}),
         Command::OpenFolder { key } => json!({"type": "open_folder", "key": key}),
+        Command::SaveSound { name } => json!({"type": "save_sound", "name": name}),
+        Command::SaveText { name, text } => json!({"type": "save_text", "name": name, "text": text}),
         Command::Devices => json!({"type": "devices"}),
         Command::Storage => json!({"type": "storage"}),
         Command::RemoveLeftovers => json!({"type": "remove_leftovers"}),
@@ -933,6 +935,13 @@ fn every_command() -> Vec<Command> {
         Command::OpenFolder {
             key: "phone:ab12-0100-x".into(),
         },
+        Command::SaveSound {
+            name: "sound-lle-20261209-092732.wav".into(),
+        },
+        Command::SaveText {
+            name: "skin-front.svg".into(),
+            text: "<svg xmlns=\"http://www.w3.org/2000/svg\"/>\n".into(),
+        },
         Command::Devices,
         Command::Storage,
         Command::RemoveLeftovers,
@@ -1097,6 +1106,8 @@ fn every_command() -> Vec<Command> {
             | Command::Drop { .. }
             | Command::DropInto { .. }
             | Command::OpenFolder { .. }
+            | Command::SaveSound { .. }
+            | Command::SaveText { .. }
             | Command::Devices
             | Command::Storage
             | Command::RemoveLeftovers

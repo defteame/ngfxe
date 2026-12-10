@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-// Home: the top bar; the privacy notice (`./PrivacyNotice.tsx`); *Start new*, the models this ngfxe runs, a card each
-// (picture, name, a chip of what there is for it) opening the model's page (`./ModelPage.tsx`); *Phone instances*, the
-// last used first, a row each with Start and its menu, and *Import…* (an exported instance's zip) in its head; the
-// files no phone can run, if any; the status bar's line; the sheets and questions. On a phone's window a person's
-// phones come first, *Start new* under them. An exported instance also comes in by a drop anywhere and by the palette's
-// Import. While the install offer covers the page's foot, the scroller leaves it room (`./offerRoom.ts`).
+// Home: the top bar; the privacy notice (`./PrivacyNotice.tsx`) and the vote's card (`./VoteCard.tsx`); *Start new*,
+// the models this ngfxe runs, a card each (picture, name, a chip of what there is for it) opening the model's page
+// (`./ModelPage.tsx`); *Phone instances*, the last used first, a row each with Start and its menu, and *Import…* (an
+// exported instance's zip) in its head; the files no phone can run, if any; the status bar's line; the sheets and
+// questions. On a phone's window a person's phones come first, *Start new* under them. An exported instance also comes
+// in by a drop anywhere and by the palette's Import. While the install offer covers the page's foot, the scroller
+// leaves it room (`./offerRoom.ts`).
 
 import { ChevronRightIcon, FolderOpenIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -26,7 +27,9 @@ import { HomeBar, usePageColumn } from "../chrome";
 import { useApp, useAppStore, usePicks } from "../../store/context";
 import { ImageRows } from "./ImageRows";
 import { ModelPicture } from "./ModelPicture";
+import { privacyPlace } from "../../model/privacy/place";
 import { PrivacyNotice } from "./PrivacyNotice";
+import { VoteCard } from "./VoteCard";
 import { modelChip, modelLine, modelsOf, modelSummary, recentFirst, type ModelOffer } from "../../model/library/models";
 import { PhoneList } from "./PhoneList";
 import { HomeOverlays } from "./HomeOverlays";
@@ -257,6 +260,19 @@ function Unrunnable() {
   );
 }
 
+/** Home's notes at its head, one group of quiet cards close together: a browser's privacy notice, then the vote's card
+ *  (`./VoteCard.tsx`); nothing where neither shows (the desktop app, its card closed). */
+function Notes() {
+  const closed = useApp((s) => s.voteCardClosed);
+  if (closed && privacyPlace() === "desktop") return null;
+  return (
+    <div className="flex flex-col gap-3">
+      <PrivacyNotice />
+      <VoteCard />
+    </div>
+  );
+}
+
 export function Home() {
   const store = useAppStore();
   const banner = useApp((s) => s.banner);
@@ -307,7 +323,7 @@ export function Home() {
               </span>
             </Callout>
           ) : null}
-          <PrivacyNotice />
+          <Notes />
           {phonesFirst ? null : models}
           <Saved />
           {phonesFirst ? models : null}

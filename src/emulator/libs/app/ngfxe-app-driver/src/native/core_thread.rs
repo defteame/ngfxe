@@ -762,6 +762,8 @@ impl Core {
             Command::Drop { paths } => self.drop_paths(paths.into_iter().map(PathBuf::from).collect()),
             Command::DropInto { folder } => self.drop_into = folder,
             Command::OpenFolder { key } => self.open_folder(&key),
+            Command::SaveSound { name } => self.save_sound(name),
+            Command::SaveText { name, text } => self.save_text(name, text),
             Command::Devices => self.devices(),
             Command::Storage => self.storage(),
             Command::RemoveLeftovers => self.remove_leftovers(),

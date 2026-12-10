@@ -33,14 +33,24 @@ pub const TAIL_MS: u32 = 250;
 pub const SHORTEST_MS: u32 = 400;
 /// The longest take, seconds of machine time: a longer sound goes on in the next one.
 pub const TAKE_MAX_S: u32 = 600;
+/// Whether a file's name is a take's (`sound-lle-…wav`, nothing but letters, digits, `-` and `_` between): a name alone,
+/// never a path.
+#[must_use]
+pub fn is_take(name: &str) -> bool {
+    name.strip_prefix(PREFIX)
+        .and_then(|n| n.strip_suffix(".wav"))
+        .is_some_and(|stamp| {
+            stamp
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
+}
+
 /// The takes among the names of the files in a phone folder's `sounds/`, oldest first (their names are time-stamped, so
 /// name order is time order).
 #[must_use]
 pub fn takes_of(names: Vec<String>) -> Vec<String> {
-    let mut takes: Vec<String> = names
-        .into_iter()
-        .filter(|n| n.starts_with(PREFIX) && n.ends_with(".wav"))
-        .collect();
+    let mut takes: Vec<String> = names.into_iter().filter(|n| is_take(n)).collect();
     takes.sort();
     takes
 }
@@ -251,6 +261,21 @@ mod tests {
         assert_eq!(takes, (3..8).map(take).collect::<Vec<_>>(), "the newest five");
         assert!(let_go(&mut takes, 5).is_empty(), "as many as it keeps");
         assert!(let_go(&mut takes, 20).is_empty(), "fewer than it keeps");
+    }
+
+    #[test]
+    fn a_take_is_known_by_its_name_alone_never_a_path() {
+        assert!(is_take("sound-lle-20261209-092732.wav"));
+        assert!(is_take("sound-lle-20261209-092732-2.wav"));
+        for not in [
+            "sound-lle-20261209-092732.txt",
+            "snap-lle-20261209-092732.wav",
+            "sound-lle-/../../x.wav",
+            r"sound-lle-..\x.wav",
+            "sound-lle-a b.wav",
+        ] {
+            assert!(!is_take(not), "{not}");
+        }
     }
 
     #[test]

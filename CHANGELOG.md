@@ -4,6 +4,15 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## 0.4.2 — 2026-12-10
+
+- Vote for the next phone and see the roadmap: Vote and Roadmap in the landing page's top bar, Vote for the next phone
+  and Roadmap in the app's Help, and a card with both on the app's Home, which can be closed. Each opens in a new tab,
+  from the desktop app in your browser.
+- Desktop app: the sounds a running phone makes are listed under Captured sounds, to play and save.
+- Desktop app: Save… for a captured sound, and Export outlines as SVG… in the skin editor, ask where in the system's
+  save dialog, the Downloads folder first, and say where the file went.
+
 ## 0.4.1 — 2026-12-09
 
 - Web app: a phone that was restarted, restored from a snapshot or started right after another was stopped could,

@@ -27,8 +27,10 @@ import { StatusDot } from "@ngfxe/ui-kit/components/status";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
 
+import { savedToWords } from "../../model/files/words";
 import { redoable, undoable } from "../../model/skin-edit/history";
 import { exportFindings, exportLines } from "../../model/skin-edit/pictures";
+import { hostCan } from "../../store/can";
 import { useAppStore, useCore } from "../../store/context";
 import type { AppStore } from "../../store/store";
 import { dashes, errorText } from "../../shared/lib/text";
@@ -341,12 +343,18 @@ export function TopRow({ readOnly = false, oneLine = false }: { readOnly?: boole
                   disabled={!outlined}
                   onSelect={() => {
                     const st = session.getState();
-                    exportSvg(core, docNow(st), st.view, st.pictureSizes).then(
-                      (notes) => {
-                        say(
-                          session,
-                          notes.length === 0 ? "Outlines exported" : `Outlines exported; ${notes.join("; ")}`,
-                        );
+                    // where the host has its own save dialog, it asks where and the line says where the file went
+                    const asks = hostCan(act(), "host_dialogs");
+                    exportSvg(core, docNow(st), st.view, st.pictureSizes, asks).then(
+                      ({ notes, to }) => {
+                        // the dialog cancelled: nothing saved, nothing to say
+                        if (to === null) return;
+                        const done = to === undefined ? "Outlines exported" : savedToWords(to);
+                        const words = notes.length === 0 ? done : `${done}; ${notes.join("; ")}`;
+                        // where the host's dialog put it, in sight as a save's toast (a browser shows its own
+                        // download)
+                        if (to === undefined) say(session, words);
+                        else act().saidSaved(words);
                       },
                       (e: unknown) => {
                         refuse(session, errorText(e));

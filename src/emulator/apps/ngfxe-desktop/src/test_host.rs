@@ -29,7 +29,7 @@
 //!
 //! The IPC command `test_host` takes `{ answer?: [[path…]…], drag?: { enter: [path…] } | "leave" | { drop: [path…] },
 //! close?: true, quit?: true, lose?: "raw" | "blob", steal_focus?: true | "ready", peek?: true }` and answers `{ asked:
-//! [{ title, pick }…], opened: [dir…], outside: [url…], window: { title, theme, choice, dark, kept, size, least },
+//! [{ title, pick, dir? }…], opened: [dir…], outside: [url…], window: { title, theme, choice, dark, kept, size, least },
 //! channel: { json, raw, lost, phone: { steps, guest_ms, state }, large: { kind: { count, most } }, posted: { type:
 //! count }, skin: { asked, blobs, last_bytes, refused, last_refusal } }, focus: [{ ms, program, title }…] }`: what was
 //! asked and opened since the last call, the window, the channel's and the page's counts since the start, and the
@@ -281,10 +281,12 @@ impl Dialogs for Script {
             Pick::Folder => "folder".to_owned(),
             Pick::Save(name) => format!("save {name}"),
         };
-        self.asked
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(json!({ "title": ask.title, "pick": pick }));
+        // the folder it starts in, where it has one
+        let mut asked = json!({ "title": ask.title, "pick": pick });
+        if let Some(dir) = &ask.dir {
+            asked["dir"] = json!(dir.display().to_string());
+        }
+        self.asked.lock().unwrap_or_else(PoisonError::into_inner).push(asked);
         self.answers
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

@@ -40,6 +40,9 @@
 // - `skin-editor-touch`: under a finger: a corner tapped, a smooth point press-dragged, a double-tap, the steppers.
 // - `skin-editor-save-reopen`: an edit saved as a copy and opened again: the same rings and canvas.
 // - `skin-editor-import-svg`: outlines imported from an SVG: the named replaced, the rest kept, the refused named.
+// - `skin-editor-export-svg`: the outlines exported as an SVG drawing (key 1's in it, no picture): the browser's
+//   download, or where the host's save dialog was answered (the view's name proposed, the Downloads folder first),
+//   the line saying the folder and the name.
 // - `skin-editor-structure`: on the demo's curved package, the structure and the canvas select each other, each
 //   bringing the other into sight; locked keys take no click and say so; in mirror mode a row marks its partner's.
 // - `skin-poses`: the two-pose demo phone opened and closed by its moves.
@@ -55,7 +58,7 @@
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
@@ -1682,6 +1685,45 @@ const importSvg = scene("skin-editor-import-svg", async (c) => {
   }
 });
 
+/** *Export outlines as SVG…* (the host's `savedAs`: the browser's download, or the save dialog answered). */
+const exportSvg = scene("skin-editor-export-svg", async (c) => {
+  await openPlain(c);
+  const out = await c.host.savedAs(".svg", async () => {
+    await pressOn(c.p, UI.more, "", c.kind);
+    await pressOn(c.p, '[role="menuitem"]', "Export outlines as SVG…", c.kind);
+  });
+  const svg = out.bytes.toString("utf8");
+  c.check("an SVG drawing", svg.includes("<svg"), svg.slice(0, 120));
+  c.check("key 1's outline in it, named as the import reads it", svg.includes('id="key-1"'), svg.slice(0, 600));
+  c.check("no picture in it", !/<image\b/.test(svg), "an <image>");
+  // a browser's download: said in the editor's live region; where a save dialog placed it: in sight, the app's message
+  const said = await until(
+    async () => {
+      const s = (await says(c.p)).said;
+      if (s !== null && s.startsWith("Outlines exported")) return s;
+      const shown = await c.p.eval(
+        `[...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.textContent).find((t) => t.includes("Saved to ")) ?? null`,
+      );
+      return shown;
+    },
+    30000,
+    "the line after the export",
+  ).catch(() => null);
+  if (out.to === null) {
+    c.check("the line says the outlines were exported", said?.startsWith("Outlines exported"), said);
+  } else {
+    c.check(
+      "the line says the folder and the name",
+      said?.includes(`Saved to ${dirname(out.to)} as ${basename(out.to)}`),
+      said,
+    );
+    const ask = out.asked.find((a) => String(a.pick).startsWith("save "));
+    c.check("the dialog proposes the view's own name", /^save rh-20-.+\.svg$/.test(ask?.pick ?? ""), ask ?? null);
+    c.check("in the Downloads folder first", /[\\/]Downloads$/i.test(ask?.dir ?? ""), ask ?? null);
+  }
+  await c.shot("exported");
+});
+
 /** The moves of the phone shown, each `{ to, x, y }` at its middle (client pixels), and its pose
  *  (`window.__ngfxe.moves()`, `state().phone.pose`). */
 const movesShown = async (p) =>
@@ -3068,6 +3110,7 @@ export const EDITOR_SCENES = {
   "skin-editor-touch": touch,
   "skin-editor-save-reopen": saveReopen,
   "skin-editor-import-svg": importSvg,
+  "skin-editor-export-svg": exportSvg,
   "skin-editor-structure": structure,
   "skin-poses": poses,
   "skin-svg": svgSkin,

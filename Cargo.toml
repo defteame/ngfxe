@@ -22,7 +22,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.4.1"                                # lockstep (`docs/decisions.md#versioning`)
+version = "0.4.2"                                # lockstep (`docs/decisions.md#versioning`)
 edition = "2024"
 rust-version = "1.96"                            # Cranelift 0.136's minimum (the DSP translator's native executor)
 license = "MPL-2.0"                              # `docs/decisions.md#licence`

@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/host-web",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "What a page shares with both desktop programs' shells: the transport to a core, the desktop window, the updates",
   "license": "MPL-2.0",

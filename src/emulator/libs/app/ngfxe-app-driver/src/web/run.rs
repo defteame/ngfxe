@@ -128,6 +128,8 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
         Command::Pick { .. }
         | Command::Drop { .. }
         | Command::OpenFolder { .. }
+        | Command::SaveSound { .. }
+        | Command::SaveText { .. }
         | Command::Devices
         | Command::CloseWindow
         | Command::HoldClose { .. }

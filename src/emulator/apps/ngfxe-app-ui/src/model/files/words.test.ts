@@ -22,6 +22,7 @@ import {
   repeatWords,
   saveAllWords,
   savedGoes,
+  savedToWords,
   saveSomeWords,
   saveWords,
   savingWords,
@@ -86,6 +87,17 @@ describe("an action's words", () => {
       "3 files",
     ]);
     expect([saveAllWords(false), saveAllWords(true)]).toEqual(["Save all", "Save all…"]);
+  });
+
+  it("say where the host's save dialog put a copy: its folder, then its name", () => {
+    expect(savedToWords(String.raw`C:\Users\me\Downloads\sound-lle-20261209-092732.wav`)).toBe(
+      String.raw`Saved to C:\Users\me\Downloads as sound-lle-20261209-092732.wav`,
+    );
+    expect(savedToWords("/home/me/Downloads/skin-front.svg")).toBe("Saved to /home/me/Downloads as skin-front.svg");
+    // a root keeps its separator; a bare name says only its name
+    expect(savedToWords(String.raw`D:\x.wav`)).toBe(String.raw`Saved to D:\ as x.wav`);
+    expect(savedToWords("/x.wav")).toBe("Saved to / as x.wav");
+    expect(savedToWords("x.wav")).toBe("Saved as x.wav");
   });
 
   it("say how far a save has come, and what it waits for", () => {

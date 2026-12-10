@@ -22,7 +22,7 @@ use ngfxe_hostlink::TcpEndpoint;
 use super::core_thread::{HostDevices, files_asked_of};
 use super::files_helper::Way;
 use super::keeper::{Keeper, Work};
-use super::{Outlet, frame_message};
+use super::{Outlet, blob_message, frame_message};
 use crate::display::Screen;
 use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, Launch, PageEvent, PcOut, Persist, Phone};
 
@@ -281,9 +281,13 @@ impl Host for Services {
         self.keeper.send(Work::Job(job));
     }
 
-    fn download(&mut self, _name: &str, _bytes: Vec<u8>) {
-        // the file is in the phone's folder (`host_files`), a snapshot or screenshot named by its notice, a sound by
-        // the log's line: nothing to hand the page
+    fn download(&mut self, name: &str, bytes: Vec<u8>) {
+        // the file is in the phone's folder (`host_files`), a snapshot or screenshot named by its notice; a sound kept
+        // whole goes to the page as well, with its bytes beside, since its Captured sounds list it from downloads alone
+        if crate::driver::takes::is_take(name) {
+            let e = Event::Download { name: name.to_owned() };
+            self.outlet.frame(blob_message(&event_json(&e, None), &bytes));
+        }
     }
 
     fn storage_waits(&self) -> bool {
@@ -380,4 +384,51 @@ pub(super) fn deletes(pc: &mut PcModule) -> Vec<Event> {
     out.extend(pc.files_deleting().map(|d| Event::FilesDeleting(Box::new(d))));
     out.extend(pc.files_deleted().into_iter().map(|d| Event::FilesDeleted(Box::new(d))));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use super::*;
+    use crate::native::blob_parts;
+    use serde_json::{Value, json};
+
+    /// The page, as the core's messages reach it.
+    #[derive(Default)]
+    struct Page {
+        events: Mutex<Vec<String>>,
+        blobs: Mutex<Vec<Vec<u8>>>,
+    }
+
+    impl Outlet for Page {
+        fn event(&self, envelope: String) {
+            self.events.lock().unwrap().push(envelope);
+        }
+        fn frame(&self, message: Vec<u8>) {
+            self.blobs.lock().unwrap().push(message);
+        }
+    }
+
+    #[test]
+    fn a_sound_kept_whole_reaches_the_page_and_a_screenshot_or_snapshot_does_not() {
+        let page = Arc::new(Page::default());
+        let keeper = Keeper::start(page.clone(), || {}).unwrap();
+        let mut s = Services::new(page.clone(), keeper);
+        // the page's Captured sounds are fed by downloads alone: the take goes, with its bytes; the others are named by
+        // their notices, their files in the phone's folder
+        s.download("screen-20261209-120000.png", vec![9; 8]);
+        s.download("snap-lle-20261209-120001.snap", vec![9; 8]);
+        s.download("sound-lle-20261209-120002.wav", vec![1, 2, 3, 4]);
+        let blobs = page.blobs.lock().unwrap().clone();
+        assert_eq!(blobs.len(), 1, "the sound alone goes to the page");
+        let (envelope, bytes) = blob_parts(&blobs[0]).expect("a blob message");
+        let v: Value = serde_json::from_str(envelope).unwrap();
+        assert_eq!(
+            v["event"],
+            json!({ "type": "download", "name": "sound-lle-20261209-120002.wav" })
+        );
+        assert_eq!(bytes, [1, 2, 3, 4]);
+        assert!(page.events.lock().unwrap().is_empty(), "no other word to the page");
+    }
 }

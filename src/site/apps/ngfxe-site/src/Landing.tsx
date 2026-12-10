@@ -3,13 +3,16 @@
 // in (*Try it now* alone on its row, then the web app, the desktop app and the source), and the licence, the notices
 // and the not-affiliated note at the foot, below the phone. Rendered to static HTML at build time (`render.tsx`). From
 // `@2xl` (42 rem) the three buttons share a row, the desktop app's note centred under it. The outline buttons stand on
-// the page's ground (`Solid`), so the phone's lines behind them never show through their tint.
+// the page's ground (`Solid`), so the phone's lines behind them never show through their tint. A top bar over the page
+// (taking none of the phone's room) holds *Vote*: the vote for the next phone, an outside page in a new tab, marked so
+// by its arrow.
 
-import { AppWindowIcon, CodeIcon, DownloadIcon, PlayIcon } from "lucide-react";
+import { AppWindowIcon, ArrowUpRightIcon, CodeIcon, DownloadIcon, PlayIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { textLinkClass } from "@ngfxe/ui-kit/components/text-link";
+import { cn } from "@ngfxe/ui-kit/utils";
 
 import { Outline } from "./Outline";
 import type { Targets } from "./targets";
@@ -21,9 +24,42 @@ function Solid({ children }: { children: ReactNode }) {
   return <span className="flex w-full rounded-md bg-background @2xl:w-auto">{children}</span>;
 }
 
+/** A link of the top bar: an outside page in a new tab, its arrow marking it as outside, its whole name (where it goes
+ *  and that it opens a new tab) for a screen reader. */
+function Outside({ href, link, name, children }: { href: string; link: string; name: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      data-link={link}
+      aria-label={name}
+      className={cn(
+        textLinkClass("quiet"),
+        "over-outline inline-flex min-h-control-sm items-center gap-1 px-2 text-body text-muted-foreground",
+      )}
+    >
+      {children}
+      <ArrowUpRightIcon aria-hidden="true" className="size-icon-sm" />
+    </a>
+  );
+}
+
 export function Landing({ targets }: { targets: Targets }) {
   return (
     <div className="landing @container relative isolate flex min-h-full flex-col overflow-hidden">
+      {/* the top bar, over the page: the phone keeps its place in the window */}
+      <nav
+        aria-label={WORDS.bar}
+        className="absolute inset-x-0 top-0 z-(--z-raised) flex justify-end gap-1 px-2 pt-2 @2xl:px-4 @2xl:pt-3"
+      >
+        <Outside href={targets.vote} link="vote" name={WORDS.voteName}>
+          {WORDS.vote}
+        </Outside>
+        <Outside href={targets.roadmap} link="roadmap" name={WORDS.roadmapName}>
+          {WORDS.roadmap}
+        </Outside>
+      </nav>
       {/* the page starts at the phone's screen, the phone centred in the window (styles.css) */}
       <main className="landing-main flex flex-1 justify-center px-4 pb-8 @2xl:px-6">
         <div className="flex w-full max-w-xl flex-col items-center gap-10 text-center text-pretty">

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Captured sounds (LLE mode's, each whole), newest first: a line each with when it was captured (the time, and the date
-// where not today), its length, Play, and a quiet Save whose tooltip names the file (the line says it once saved). The
+// where not today), its length, Play, and a quiet Save whose tooltip names the file (the line says it once saved; on the
+// desktop Save… asks where, the Downloads folder first, and the line says the folder and the name it went to). The
 // dialog lists all; the Status section the newest few, with *See all (N)…*; a footer once older ones were dropped to
 // keep *Captured sounds kept*. Play plays it in the app through the phone's own sound (the browser's volume, held back
 // and let through as the phone's is, the phone's own output lowered meanwhile), one at a time; while it plays its
@@ -17,8 +18,10 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { Progress as Bar } from "@ngfxe/ui-kit/components/form";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
+import { saveWords, savedToWords } from "../../../model/files/words";
 import { soundsKeptOf } from "../../../model/options/soundsKept";
 import { capturedWords, lengthWords } from "../../../model/status/takeWords";
+import { hostCan } from "../../../store/can";
 import type { SoundTake } from "../../../store/state";
 import { useApp, useAppStore } from "../../../store/context";
 
@@ -65,6 +68,9 @@ function Line({
   onPlay: () => void;
 }) {
   const store = useAppStore();
+  // a host with its own dialogs asks where first: its Save says so ("Save…"), and the line says where it went
+  const asks = useApp((s) => hostCan(s, "host_dialogs"));
+  const save = saveWords(t.saved, asks);
   const when = capturedWords(t.at, now);
   return (
     <li
@@ -97,11 +103,11 @@ function Line({
       >
         {on ? <StopIcon /> : <PlayIcon />} {on ? "Stop" : "Play"}
       </Button>
-      <Tip tip={t.saved ? "Save again" : "Save"} note={t.name}>
+      <Tip tip={save} note={t.name}>
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={`${t.saved ? "Save again" : "Save"}: ${t.name}`}
+          aria-label={`${save}: ${t.name}`}
           data-saved={t.saved ? "" : undefined}
           onClick={() => {
             store.getState().saveSound(t.name);
@@ -112,7 +118,7 @@ function Line({
       </Tip>
       {t.saved ? (
         <span className="col-span-full text-note break-all text-muted-foreground" data-saved-as="">
-          Saved as {t.name}
+          {t.savedTo === undefined ? `Saved as ${t.name}` : savedToWords(t.savedTo)}
         </span>
       ) : null}
     </li>

@@ -42,18 +42,28 @@ export async function readSvg(
   return core.skinImportSvg(JSON.stringify(doc.manifest), name, svg, viewPictureSize(doc, view, sizes));
 }
 
-/** The view's outlines exported as an SVG drawing and saved as a file (`<package>-<look>-<side>.svg`): the items the
- *  core left out, in its words (none: an empty list). */
+/** What an export of outlines did: the items the core left out, in its words (none: an empty list), and where the file
+ *  went on a host with its own save dialog (null: the dialog cancelled, nothing saved); a browser's download says no
+ *  `to`. */
+export interface SvgExported {
+  notes: readonly string[];
+  to?: string | null;
+}
+
+/** The view's outlines exported as an SVG drawing and saved as a file (`<package>-<look>-<side>.svg`): a browser's
+ *  download, or where the host's save dialog says (`asks`: `host_dialogs`, through `Core.saveText`). */
 export async function exportSvg(
-  core: Pick<Core, "skinExportSvg">,
+  core: Pick<Core, "skinExportSvg" | "saveText">,
   doc: SkinDoc,
   view: ViewRef,
   sizes: Readonly<Record<string, Size>>,
-): Promise<readonly string[]> {
+  asks = false,
+): Promise<SvgExported> {
   const name = svgViewOf(doc, view);
   if (name === undefined) throw new Error("this view has no picture: no outlines to export");
   const out = await core.skinExportSvg(JSON.stringify(doc.manifest), name, viewPictureSize(doc, view, sizes));
   const file = `${doc.manifest.id}-${name.replace(/[/@+]/g, "-")}.svg`;
+  if (asks && core.saveText) return { notes: out.notes, to: await core.saveText(file, out.svg) };
   saveDownload(file, new Blob([out.svg], { type: "image/svg+xml" }));
-  return out.notes;
+  return { notes: out.notes };
 }

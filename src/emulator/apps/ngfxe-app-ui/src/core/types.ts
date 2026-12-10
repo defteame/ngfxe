@@ -505,6 +505,12 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   exportPhone(key: string, options?: { history?: boolean }): Promise<void>;
   /** `NgfxeCore.exportImage`: a `download` (or the host's save dialog); rejects with why. */
   exportImage(key: string, name: string, snapshot?: string): Promise<void>;
+  /** `NgfxeCore.saveSound`: a copy of the running phone's sound where the host's save dialog says (`host_dialogs`):
+   *  where it went, null when the dialog was cancelled; rejects with why. None where the host has no dialogs. */
+  saveSound?(name: string): Promise<string | null>;
+  /** `NgfxeCore.saveText`: a text file the page made where the host's save dialog says (`host_dialogs`): where it
+   *  went, null when the dialog was cancelled; rejects with why. None where the host has no dialogs. */
+  saveText?(name: string, text: string): Promise<string | null>;
   /** The DSP every phone this core powers on runs with (`NgfxeCore.dsp`). */
   dsp(): DspMode;
   /** Runs every phone from now on with this DSP (the launcher's choice, with no phone running): the machine's core

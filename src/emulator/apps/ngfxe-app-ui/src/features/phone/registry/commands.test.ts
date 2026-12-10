@@ -7,6 +7,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import { type Harness, runningStore, started } from "../../../test/harness";
 import { COMMANDS, itemsFor, PLACEMENTS, titleOf, type Ctx, type Placement, type Registration } from "./commands";
@@ -106,6 +107,29 @@ describe("the commands' registry", () => {
       .find((g) => g.id === "guide")
       ?.items[0]?.run();
     expect(s.store.getState().dialog).toBe("guide");
+  });
+
+  it("keeps the project's pages in one group at Help's end: the vote and the roadmap on both hosts", async () => {
+    const s = await phone();
+    const pages = (p: Placement, links: Ctx["links"]) => {
+      const help = itemsFor(p, ctx(s, { links })).filter((g) => g.menu === "Help");
+      return help.at(-1)?.items.map((i) => [i.id, i.href ?? null, i.external ?? false]);
+    };
+    const vote = ["vote", PHONE_VOTE, true];
+    const roadmap = ["roadmap", ROADMAP_URL, true];
+    const source = ["source", REPOSITORY, true];
+    for (const p of ["menubar", "more"] as const) {
+      // a hosted app: its website, the source, the vote and the roadmap; a browser with no site: all but the website
+      expect(pages(p, { site: "https://dev.ngfxe.com" })).toEqual([
+        ["site", "https://dev.ngfxe.com", false],
+        source,
+        vote,
+        roadmap,
+      ]);
+      expect(pages(p, { site: null })).toEqual([source, vote, roadmap]);
+      // the desktop app: the vote and the roadmap alone (its window hands a new tab to the system's browser)
+      expect(pages(p, null)).toEqual([vote, roadmap]);
+    }
   });
 
   it("chooses the Pop-Port in a submenu of its own, a row where there is none; the headset's button greyed, said why", async () => {

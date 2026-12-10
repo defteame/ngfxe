@@ -106,9 +106,9 @@ async function library(opts?: MockOptions) {
   return { h, user };
 }
 
-/** The editor opened on the demo's built-in package. */
-async function editor() {
-  const { h, user } = await library();
+/** The editor opened on the demo's built-in package (`opts`: the demo core's, a desktop host's dialogs). */
+async function editor(opts?: MockOptions) {
+  const { h, user } = await library(opts);
   await user.click(within(screen.getByRole("article", { name: "Demo Phone" })).getByRole("button", { name: "Edit" }));
   const canvas = await screen.findByRole("application", { name: "Front of Demo Phone" });
   freeze();
@@ -1641,6 +1641,33 @@ describe("the skin editor", () => {
       expect(saved).toHaveBeenCalledTimes(1);
     });
     expect(sent).toHaveBeenCalledWith(expect.any(String), "grey/front", [600, 1400]);
+  });
+
+  it("exports the outlines where a host's own save dialog says, and says the folder and the name", async () => {
+    const { h, user } = await editor({ desktop: true });
+    // the host's save dialog: the drawing put in the Downloads folder, then a second export cancelled
+    const answers: (string | null)[] = [String.raw`C:\Users\me\Downloads\demo-phone-grey-front.svg`, null];
+    const saveText = vi.fn((_name: string, _text: string) => Promise.resolve(answers.shift() ?? null));
+    h.core.saveText = saveText;
+    const download = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:outlines");
+    // said in sight: a save's toast (the dialog has closed; nothing else shows where the file went)
+    const said = () => h.store.getState().filesSaid?.text;
+    await user.click(screen.getByRole("button", { name: "More for this skin" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Export outlines as SVG…" }));
+    await waitFor(() => {
+      expect(said()).toBe(String.raw`Saved to C:\Users\me\Downloads as demo-phone-grey-front.svg`);
+    });
+    // the drawing the core made, under the view's own name
+    expect(saveText).toHaveBeenCalledWith("demo-phone-grey-front.svg", expect.stringContaining("<svg"));
+    h.store.setState({ filesSaid: null });
+    await user.click(screen.getByRole("button", { name: "More for this skin" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Export outlines as SVG…" }));
+    await waitFor(() => {
+      expect(saveText).toHaveBeenCalledTimes(2);
+    });
+    // cancelled: nothing said, and never the browser's download
+    expect(said()).toBeUndefined();
+    expect(download).not.toHaveBeenCalled();
   });
 
   it("runs a tool's machine: its pointer in the picture's pixels, its change a step, said when its gesture ends", async () => {

@@ -91,6 +91,14 @@ pub(in crate::native) enum Asked {
         /// Where the image is.
         from: ImageFrom,
     },
+    /// A copy the person keeps (a captured sound's *Save*, *Export outlines as SVG…*): the file's name and what it
+    /// holds.
+    SaveCopy {
+        /// The file's name proposed.
+        name: String,
+        /// What is written.
+        from: CopyFrom,
+    },
     /// A save of a phone's own files: the key they were opened with, what it takes, whether it is one file, and whether
     /// it is a zip.
     PhoneFiles {
@@ -103,6 +111,15 @@ pub(in crate::native) enum Asked {
         /// A zip.
         zip: bool,
     },
+}
+
+/// What a copy the person keeps holds.
+#[derive(Clone, Debug)]
+pub(in crate::native) enum CopyFrom {
+    /// A file of the phone's folder, copied whole.
+    File(PathBuf),
+    /// Text the page made.
+    Text(String),
 }
 
 /// Where a flash image to export is.
@@ -427,6 +444,7 @@ impl Core {
             }
             Asked::ExportImage { name, from } => self.write_image(name, from, paths.into_iter().next()),
             Asked::ExportSkin { name, package } => self.write_skin(name, &package, paths.into_iter().next()),
+            Asked::SaveCopy { name, from } => self.write_copy(name, from, paths.into_iter().next()),
             Asked::PhoneFiles { key, what, one, zip } => {
                 self.files_to(&key, what, (one, zip), paths.into_iter().next());
             }
@@ -1213,6 +1231,65 @@ impl Core {
             },
             ask,
         );
+    }
+
+    /// *Captured sounds*' Save (`Command::SaveSound`): where a copy of the running phone's sound goes, asked of the save
+    /// dialog in the person's Downloads folder, its own name proposed.
+    pub(super) fn save_sound(&mut self, name: String) {
+        let from = self
+            .running_dir()
+            .filter(|_| crate::driver::takes::is_take(&name))
+            .map(|dir| dir.join(crate::driver::takes::DIR).join(&name))
+            .filter(|p| p.is_file());
+        let Some(from) = from else {
+            self.failed(format!("Save: {name} is not among the running phone's sounds"));
+            return;
+        };
+        let ask = Ask::save_copy(&name, folders::downloads());
+        self.ask(
+            Asked::SaveCopy {
+                name,
+                from: CopyFrom::File(from),
+            },
+            ask,
+        );
+    }
+
+    /// *Export outlines as SVG…* and any text the page made to keep (`Command::SaveText`): where it goes, asked of the
+    /// save dialog in the person's Downloads folder, `name` proposed.
+    pub(super) fn save_text(&mut self, name: String, text: String) {
+        if name.is_empty() || name.contains(['/', '\\']) {
+            self.failed(format!("Save: {name:?} is no file's name"));
+            return;
+        }
+        let ask = Ask::save_copy(&name, folders::downloads());
+        self.ask(
+            Asked::SaveCopy {
+                name,
+                from: CopyFrom::Text(text),
+            },
+            ask,
+        );
+    }
+
+    /// A copy written where the save dialog said, whole or not at all, or nothing if the dialog was cancelled: where it
+    /// went said to the page ([`Event::Saved`]), else why not.
+    fn write_copy(&mut self, name: String, from: CopyFrom, to: Option<PathBuf>) {
+        let Some(to) = to else {
+            self.post(&Event::Saved { name, path: None });
+            return;
+        };
+        let written = match &from {
+            CopyFrom::File(file) => folders::copy_atomic(file, &to),
+            CopyFrom::Text(text) => folders::write_atomic(&to, text.as_bytes()),
+        };
+        match written {
+            Ok(()) => self.post(&Event::Saved {
+                name,
+                path: Some(to.display().to_string()),
+            }),
+            Err(e) => self.failed(format!("Save: {e}")),
+        }
     }
 
     /// The image's file written where the save dialog said, off the core thread: the file whole or not at all.

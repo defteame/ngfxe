@@ -303,9 +303,9 @@ impl Command {
                 name: f.opt_string("name")?,
             },
             "catalog" | "fetch_image" | "cancel_image" | "install" | "content" | "pick" | "drop" | "drop_into"
-            | "open_folder" | "devices" | "close_window" | "hold_close" | "dsp" | "audio_queue" | "online"
-            | "storage" | "remove_leftovers" | "clear_data" | "read_personal" | "stop_personal" | "delete_files"
-            | "stop_delete" => {
+            | "open_folder" | "save_sound" | "save_text" | "devices" | "close_window" | "hold_close" | "dsp"
+            | "audio_queue" | "online" | "storage" | "remove_leftovers" | "clear_data" | "read_personal"
+            | "stop_personal" | "delete_files" | "stop_delete" => {
                 return services(&f);
             }
             "make_phone" | "edit_phone" | "copy_phone" | "snapshots" | "name_snapshot" | "remove_snapshot"
@@ -458,6 +458,13 @@ fn services(f: &Fields<'_>) -> Result<Command, JsonError> {
             folder: f.opt_serde("folder")?,
         },
         "open_folder" => Command::OpenFolder { key: f.string("key")? },
+        "save_sound" => Command::SaveSound {
+            name: f.string("name")?,
+        },
+        "save_text" => Command::SaveText {
+            name: f.string("name")?,
+            text: f.string("text")?,
+        },
         "devices" => Command::Devices,
         "storage" => Command::Storage,
         "remove_leftovers" => Command::RemoveLeftovers,

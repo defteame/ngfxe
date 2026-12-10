@@ -432,6 +432,12 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       // the file arrives as the core's `download` event, like Export phone's zip
       await ng.exportImage(key, name, snapshot);
     },
+    async saveSound(name) {
+      return (await ng.saveSound(name)).path ?? null;
+    },
+    async saveText(name, text) {
+      return (await ng.saveText(name, text)).path ?? null;
+    },
     async open(key, options, from) {
       const face = await ng.open(key, options, from);
       const lit = face.lights.some((l) => l.kind === "display");

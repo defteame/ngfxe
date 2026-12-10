@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { Landing } from "./Landing";
 import { renderPage } from "./render";
 import { targetsFor } from "./targets";
+import { PHONE_VOTE } from "@ngfxe/brand/project";
 import { COLUMNS, ROWS } from "@ngfxe/brand/wordmark";
 import { WORDS } from "./words";
 
@@ -30,7 +31,10 @@ describe("the landing page", () => {
       // and the notices beside the page
       expect(link(WORDS.notices.notice)).toHaveAttribute("href", "NOTICE.txt");
       expect(link(WORDS.notices.thirdParty)).toHaveAttribute("href", "THIRD-PARTY-NOTICES.txt");
-      expect(screen.getAllByRole("link")).toHaveLength(8);
+      // the top bar's vote and roadmap, outside pages in new tabs
+      expect(link(WORDS.vote)).toHaveAttribute("href", targets.vote);
+      expect(link(WORDS.roadmap)).toHaveAttribute("href", targets.roadmap);
+      expect(screen.getAllByRole("link")).toHaveLength(10);
     });
   }
 
@@ -46,7 +50,30 @@ describe("the landing page", () => {
       expect(t.otherDownloads).toBe("https://github.com/defteame/ngfxe/releases/latest");
       expect(t.source).toBe("https://github.com/defteame/ngfxe");
       expect(t.licence).toBe("https://github.com/defteame/ngfxe/blob/main/LICENSE");
+      expect(t.vote).toBe(PHONE_VOTE);
     }
+  });
+
+  it("has a top bar over the page: Vote and Roadmap, each in a new tab and marked as outside", () => {
+    render(<Landing targets={PROD} />);
+    const bar = screen.getByRole("navigation", { name: WORDS.bar });
+    const links = within(bar).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([PROD.vote, PROD.roadmap]);
+    for (const [link, word, name] of [
+      [links[0], WORDS.vote, WORDS.voteName],
+      [links[1], WORDS.roadmap, WORDS.roadmapName],
+    ] as const) {
+      // its word, and its whole name: what it is, where it goes and that it opens a new tab, the word first
+      expect(link).toHaveTextContent(word);
+      expect(link).toHaveAccessibleName(name);
+      expect(name.startsWith(word)).toBe(true);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noreferrer");
+      // the arrow that marks an outside page, after the word
+      expect(link?.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+    }
+    // over the page: the phone keeps its place
+    expect(bar).toHaveClass("absolute");
   });
 
   it("says what ngfxe is under one heading, the main way in alone on its row, the three others on the next", () => {
@@ -159,10 +186,10 @@ describe("the landing page", () => {
     expect(`${head}${page}`).not.toMatch(/<script/i);
   });
 
-  it("names nothing it should not: no tracker, no other site than the app's and the project's", () => {
+  it("names nothing it should not: no tracker, no other site than the app's, the project's and the vote's", () => {
     const { head, page } = renderPage(PROD);
     const hosts = new Set([...`${head}${page}`.matchAll(/https?:\/\/([^/"'\s]+)/g)].map((m) => m[1]));
     hosts.delete("www.w3.org"); // the inline icons' SVG namespace, not a request
-    expect([...hosts].sort()).toEqual(["app.ngfxe.com", "github.com"]);
+    expect([...hosts].sort()).toEqual(["app.ngfxe.com", "github.com", new URL(PHONE_VOTE).host].sort());
   });
 });

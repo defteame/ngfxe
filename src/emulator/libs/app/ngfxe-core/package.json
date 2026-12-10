@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/core",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "The web core's typed client: its worker scripts, the page's flash image builds, a mock, and what only the desktop shell answers",
   "license": "MPL-2.0",
@@ -30,7 +30,7 @@
     "demo": "vite demo"
   },
   "dependencies": {
-    "@ngfxe/host-web": "0.4.1"
+    "@ngfxe/host-web": "0.4.2"
   },
   "devDependencies": {
     "@tauri-apps/api": "2.12.0",

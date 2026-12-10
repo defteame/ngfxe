@@ -32,6 +32,7 @@ import {
   ImageIcon,
   KeyboardIcon,
   LayersIcon,
+  MapIcon,
   Maximize2Icon,
   MessageSquareIcon,
   Minimize2Icon,
@@ -58,13 +59,15 @@ import {
   SlidersHorizontalIcon,
   SmartphoneIcon,
   UploadIcon,
+  VoteIcon,
   WavesIcon,
   WifiIcon,
   ZapIcon,
 } from "lucide-react";
 import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../../../model/guide/quickGuide";
 import { PRIVACY_TITLE } from "../../../model/privacy/notice";
-import { REPOSITORY } from "@ngfxe/brand/project";
+import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
+import { ROADMAP_WORDS, VOTE_WORDS } from "../../../model/vote/words";
 import {
   createCommandService,
   itemsFor as kitItemsFor,
@@ -104,11 +107,13 @@ export type Placement = (typeof PLACEMENTS)[number];
 
 /** The desktop's top bar menus in order: a registration's menu, and its heading in the palette. */
 export const MENUS = ["Phone", "Emulator", "View", "Help"] as const;
+
 export type Menu = (typeof MENUS)[number];
 
 /** What the commands read: the app's state and actions, the immersive view, whether the menus are a narrow window's (no
  *  submenu), whether they are drawn flat otherwise (`flat`: a tablet's menus, the kit's menu, no submenu either), and
- *  where the project's links go (null: the desktop app, which has none). */
+ *  where the project's links go (null: the desktop app, which has neither the site nor the source; the vote and the
+ *  roadmap it has). */
 export interface Ctx {
   s: AppState;
   immersive: boolean;
@@ -1083,14 +1088,16 @@ const PHONE: readonly PhoneRegistration[] = [
     ],
   },
   {
-    // in a browser, the project: the landing site beside a hosted app (same tab: leaving asks first while the phone
-    // runs) and the source on GitHub (a new tab)
+    // the project's pages, one group: in a browser the landing site beside a hosted app (same tab: leaving asks first
+    // while the phone runs) and the source on GitHub (a new tab); on both hosts the vote for the next phone and the
+    // roadmap, outside pages (a new tab, and on the desktop the system's browser: the desktop app's window hands every
+    // new window to it)
     id: "links",
     menu: "Help",
     kind: "actions",
     at: ["menubar", "more"],
-    items: (ctx) =>
-      ctx.links === null
+    items: (ctx) => [
+      ...(ctx.links === null
         ? []
         : [
             ...(ctx.links.site === null
@@ -1117,7 +1124,28 @@ const PHONE: readonly PhoneRegistration[] = [
                 window.open(REPOSITORY, "_blank", "noopener,noreferrer");
               },
             },
-          ],
+          ]),
+      {
+        id: "vote",
+        words: VOTE_WORDS,
+        icon: VoteIcon,
+        href: PHONE_VOTE,
+        external: true,
+        run: () => {
+          window.open(PHONE_VOTE, "_blank", "noopener,noreferrer");
+        },
+      },
+      {
+        id: "roadmap",
+        words: ROADMAP_WORDS,
+        icon: MapIcon,
+        href: ROADMAP_URL,
+        external: true,
+        run: () => {
+          window.open(ROADMAP_URL, "_blank", "noopener,noreferrer");
+        },
+      },
+    ],
   },
 ];
 

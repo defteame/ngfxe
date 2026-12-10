@@ -973,7 +973,19 @@ folder?: FolderHeld, } | { "type": "open_folder",
 /**
  * The row's key, empty, or [`DATA_FOLDER`].
  */
-key: string, } | { "type": "devices" } | { "type": "storage" } | { "type": "remove_leftovers" } | { "type": "clear_data" } | { "type": "dsp",
+key: string, } | { "type": "save_sound",
+/**
+ * The sound's file name (`sound-lle-…wav`).
+ */
+name: string, } | { "type": "save_text",
+/**
+ * The file's name proposed.
+ */
+name: string,
+/**
+ * Its text.
+ */
+text: string, } | { "type": "devices" } | { "type": "storage" } | { "type": "remove_leftovers" } | { "type": "clear_data" } | { "type": "dsp",
 /**
  * The choice.
  */

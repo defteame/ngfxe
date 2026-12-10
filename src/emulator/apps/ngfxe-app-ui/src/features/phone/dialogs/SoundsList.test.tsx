@@ -17,6 +17,8 @@ import { SoundsList } from "./SoundsList";
 
 const A = "sound-lle-20261103-150001.wav";
 const B = "sound-lle-20261103-150002.wav";
+/** A host's Downloads folder, as its save dialog gives it. */
+const DOWNLOADS = String.raw`C:\Users\me\Downloads`;
 
 /** The Play button's name of the sound `name`: when it was captured. */
 const play = (name: string) => `Play the sound of ${capturedWords(takeAt(name) ?? 0, Date.now())}`;
@@ -73,6 +75,50 @@ describe("the sounds kept whole's list", () => {
     expect(t.deps.saved.map((d) => d.name)).toEqual([A]);
     const line = screen.getByRole("button", { name: `Save again: ${A}` }).closest("li");
     expect(line?.querySelector("[data-saved-as]")?.textContent).toBe(`Saved as ${A}`);
+  });
+
+  it("on a host with its own dialogs: Save… asks where, and the line says the folder and the name it went to", async () => {
+    const core = createMockCore({ tickMs: 20, desktop: true });
+    // the host's save dialog: A's copy put in the Downloads folder; B's dialog cancelled; A again refused by the disk
+    const answers = [Promise.resolve(`${DOWNLOADS}\\${A}`), Promise.resolve(null)];
+    const saveSound = vi.fn(
+      (_name: string): Promise<string | null> =>
+        answers.shift() ?? Promise.reject(new Error("Save: cannot copy it: the disk is full")),
+    );
+    core.saveSound = saveSound;
+    const deps = fakeDeps();
+    const store = createAppStore(core, deps);
+    await store.getState().start();
+    for (const name of [A, B]) core.emitDownload({ name, blob: new Blob([new Uint8Array(44 + 64_000)]) });
+    render(
+      <AppProvider store={store} core={core}>
+        <TooltipProvider>
+          <SoundsList />
+        </TooltipProvider>
+      </AppProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: `Save…: ${A}` }));
+    const line = (await screen.findByRole("button", { name: `Save again…: ${A}` })).closest("li");
+    expect(line?.querySelector("[data-saved-as]")?.textContent).toBe(`Saved to ${DOWNLOADS} as ${A}`);
+    // the dialog cancelled: nothing saved, the line as it was
+    fireEvent.click(screen.getByRole("button", { name: `Save…: ${B}` }));
+    await waitFor(() => {
+      expect(saveSound).toHaveBeenCalledTimes(2);
+    });
+    expect(
+      screen
+        .getByRole("button", { name: `Save…: ${B}` })
+        .closest("li")
+        ?.querySelector("[data-saved-as]"),
+    ).toBeNull();
+    // refused: said once, in the core's words, the line saying where it went before
+    fireEvent.click(screen.getByRole("button", { name: `Save again…: ${A}` }));
+    await waitFor(() => {
+      expect(store.getState().message?.text).toBe("Save: cannot copy it: the disk is full");
+    });
+    expect(line?.querySelector("[data-saved-as]")?.textContent).toBe(`Saved to ${DOWNLOADS} as ${A}`);
+    // never the browser's download
+    expect(deps.saved).toHaveLength(0);
   });
 
   it("is Stop while the sound plays, says how far it is, and Play again at Stop and at its end", async () => {

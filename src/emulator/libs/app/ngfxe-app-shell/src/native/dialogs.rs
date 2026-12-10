@@ -123,6 +123,16 @@ impl Ask {
         }
     }
 
+    /// The dialog for a copy the person keeps (a captured sound's *Save*, *Export outlines as SVG…*): where it goes,
+    /// `name` proposed, starting in `dir` (their Downloads folder).
+    #[must_use]
+    pub fn save_copy(name: &str, dir: Option<PathBuf>) -> Ask {
+        Ask {
+            dir,
+            ..Ask::save_file(name)
+        }
+    }
+
     /// The dialog for `n` of a phone's own files (*Save 3 files…*): the folder they go into.
     #[must_use]
     pub fn save_files(n: usize) -> Ask {

@@ -114,6 +114,10 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     instanceOpen: null,
     filesSaid: null,
 
+    saidSaved(text) {
+      set({ filesSaid: { text, left: false } });
+    },
+
     watchFiles(key) {
       const n = watching.get(key) ?? 0;
       watching.set(key, n + 1);

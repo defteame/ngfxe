@@ -102,6 +102,16 @@ export function saveAllWords(asks: boolean): string {
   return action("Save all", asks);
 }
 
+/** Where a copy went that the host's save dialog placed, in plain words: `Saved to <folder> as <name>` (a folder at a
+ *  drive's or the file system's root keeps its separator). */
+export function savedToWords(path: string): string {
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  if (cut < 0) return `Saved as ${path}`;
+  const at = path.slice(0, cut);
+  const folder = at === "" || at.endsWith(":") ? path.slice(0, cut + 1) : at;
+  return `Saved to ${folder} as ${path.slice(cut + 1)}`;
+}
+
 /** How far a save, an export or a delete has come. */
 export function savingWords(p: Pick<FilesSaving, "done" | "of">, doing = "Saving"): string {
   return p.of === 1 ? `${doing} 1 file` : `${doing} ${Math.min(p.done + 1, p.of)} of ${p.of} files`;

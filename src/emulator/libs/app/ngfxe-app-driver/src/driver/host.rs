@@ -81,9 +81,9 @@ pub trait Host {
     /// A file for the phone's folder, written when the host's keeper is free (snapshots, screenshots, logs, the replay
     /// log).
     fn job(&mut self, job: Job);
-    /// A file for the person, at once (a screenshot, a snapshot), never behind the folder's files ([`Host::job`]),
-    /// which a phone at full speed keeps busy. The browser hands it to the page; natively the file is in the phone's
-    /// folder and nothing more is done.
+    /// A file for the person, at once (a screenshot, a snapshot, a sound kept whole), never behind the folder's files
+    /// ([`Host::job`]), which a phone at full speed keeps busy. The browser hands it to the page; natively the file is
+    /// in the phone's folder, and only a sound kept whole goes to the page too, which lists it to play and save.
     fn download(&mut self, name: &str, bytes: Vec<u8>);
     /// The PC's module, once a slice while it has work: the cables' news in, its bytes, wants and lines out; the page's
     /// content layer's in the browser, the desktop core's own natively. `None`: there is none (nothing installed on

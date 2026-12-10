@@ -200,8 +200,10 @@ export interface SoundTake {
   blob: Blob;
   /** Seconds of machine time (from the WAV's size: 16-bit mono at 16 kHz after its 44-byte header). */
   seconds: number;
-  /** Handed to the browser to save. */
+  /** Handed to the browser to save, or copied where the host's save dialog said. */
   saved: boolean;
+  /** Where the host's save dialog put its copy (`host_dialogs`); none in a browser, which says nothing of where. */
+  savedTo?: string;
   /** When it was captured, milliseconds since 1970: its name's stamp (`../model/status/takeWords.ts`), else when it
    *  came. */
   at: number;
@@ -710,6 +712,8 @@ export interface FilesSlice {
   instanceOpen: string | null;
   /** The end of a save, where nothing else on the page says it (a toast does). */
   filesSaid: { text: string; more?: string; left: boolean } | null;
+  /** A copy written where the host's save dialog said (*Export outlines as SVG…*), said as a save is, in a toast. */
+  saidSaved(text: string): void;
   /** Opens a phone's files for one more view of them; gives its end: the last to go closes them. */
   watchFiles(key: string): () => void;
   refreshFiles(key: string): void;
@@ -776,6 +780,15 @@ export interface PrivacySlice {
   /** Whether the phone view of session `session` shows its card (the notice seen nowhere in this browser when that
    *  view first asked), noted shown then; the same answer for that session however often it is asked. */
   privacyCardFor(session: number): boolean;
+}
+
+// Home's card of the vote for the next phone (`./voteCard.ts`)
+
+export interface VoteCardSlice {
+  /** The card was closed, for good, in this browser (on this computer): Home shows it no more. */
+  voteCardClosed: boolean;
+  /** Closes the card for good. */
+  closeVoteCard(): void;
 }
 
 // The session's log (`./log.ts`)
@@ -909,6 +922,7 @@ export interface AppState
     PersonalSlice,
     TrySlice,
     PrivacySlice,
+    VoteCardSlice,
     LogSlice,
     FeelSlice,
     SkinsSlice,
@@ -1028,7 +1042,8 @@ export interface AppState
   /** The machine module of `family` (null: today's) for the phones powered on from now on, where the page offers it:
    *  started over the same storage (a model of the family's page, its phones). */
   setFamily(family: string | null): Promise<void>;
-  /** A sound kept whole handed to the browser to save. */
+  /** A sound kept whole handed to the browser to save; on a host with its own dialogs (`host_dialogs`) copied where its
+   *  save dialog says, the Downloads folder first, and the line saying where. */
   saveSound(name: string): void;
   /** Plays a sound kept whole in the page, through the phone's own sound (its output lowered meanwhile); the one
    *  playing before stops. Asked inside the person's click. */

@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/brand",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "What every ngfxe page shows alike: the wordmark, the project's links, the update notice and the appearance controls",
   "license": "MPL-2.0 AND LicenseRef-Nokia-Cellphone-FC",
@@ -23,7 +23,7 @@
     "check": "npm run typecheck && npm run static && npm run test"
   },
   "dependencies": {
-    "@ngfxe/ui-kit": "0.4.1",
+    "@ngfxe/ui-kit": "0.4.2",
     "lucide-react": "1.48.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"

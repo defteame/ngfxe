@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { PHONE_VOTE, ROADMAP_URL } from "@ngfxe/brand/project";
 import { DESKTOP_DOWNLOAD, LICENCE, OTHER_DOWNLOADS, REPOSITORY, WINDOWS_PORTABLE } from "./release";
 import { appOf, ENVS, envOf, LOCAL_APP, targetsFor, type Env } from "./targets";
 
@@ -29,6 +30,9 @@ describe("the landing page's links", () => {
         otherDownloads: "https://github.com/defteame/ngfxe/releases/latest",
         source: "https://github.com/defteame/ngfxe",
         licence: "https://github.com/defteame/ngfxe/blob/main/LICENSE",
+        // the vote for the next phone and the roadmap: the addresses the app's Help opens too
+        vote: PHONE_VOTE,
+        roadmap: ROADMAP_URL,
       });
     }
     // what each environment's file says: the hosted apps' own origins, and locally the preview's app

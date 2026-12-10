@@ -7,10 +7,12 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { PHONE_VOTE, ROADMAP_URL } from "@ngfxe/brand/project";
 import type { EnvFile } from "@ngfxe/core";
 import { App } from "../../app/App";
 import { resolveFlags, setPage } from "../../core/flags";
 import { renderIn, running, started } from "../../test/harness";
+import { ROADMAP_WORDS, VOTE_WORDS } from "../../model/vote/words";
 import { Brand } from "./Brand";
 
 const env = (site?: string): EnvFile => ({
@@ -92,11 +94,23 @@ describe("the way back to the landing site", () => {
       const user = userEvent.setup();
       await user.click(screen.getByRole("menuitem", { name: "Help" }));
       const items = screen.getAllByRole("menuitem").filter((i) => i.closest('[role="menu"]'));
-      const last = items.at(-1);
-      // the source on GitHub last in a browser, in a new tab; the website before it where there is a site
+      // the roadmap last and the vote for the next phone before it, each in a new tab; the source on GitHub before them
+      // in a browser, in a new tab too; the website before that where there is a site
+      const roadmap = items.at(-1);
+      expect(roadmap?.textContent).toBe(ROADMAP_WORDS);
+      expect(roadmap).toHaveAttribute("href", ROADMAP_URL);
+      expect(roadmap).toHaveAttribute("target", "_blank");
+      const vote = items.at(-2);
+      expect(vote?.textContent).toBe(VOTE_WORDS);
+      expect(vote).toHaveAttribute("href", PHONE_VOTE);
+      expect(vote).toHaveAttribute("target", "_blank");
+      const last = items.at(-3);
       expect(last?.textContent).toBe("GitHub");
       expect(last).toHaveAttribute("target", "_blank");
-      const website = items.at(-2);
+      // one group, the project's pages: no line between them
+      expect(roadmap?.previousElementSibling).toBe(vote);
+      expect(vote?.previousElementSibling).toBe(last);
+      const website = items.at(-4);
       if (site === undefined) {
         expect(website?.textContent).toBe("Credits and licences");
         expect(document.querySelector('[role="menu"] a[data-site-link]')).toBeNull();

@@ -56,6 +56,9 @@
 //            listed first (`variants`)
 //   dsp      both DSP modes on A and B: the choice in the configuration (kept in `dsp.toml`), the title naming no DSP,
 //            the screen drawn, a key, the host's sound
+//   sounds   (A in LLE, keeping its sounds) a call rung and ended: its sound listed in Status; Save… asks the save
+//            dialog (its name proposed, the Downloads folder first), the copy where it was answered (the folder's
+//            bytes) and the line saying the folder and the name
 //   pop-port (A) the car kit plugged in by the Configuration while the phone runs (its icon), kept across a stop and a
 //            start, then pulled out
 //   links    (A) FBUS and IrDA ports: a PC tool's TCP client reaches FBUS (the version request ACKed), an IrDA client
@@ -69,7 +72,7 @@
 //            the clock written
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { attachPage, sleep, startWebView, until } from "../../../../../tools/browser/cdp.mjs";
 import { windowChecks } from "../../../../../tools/browser/desktop-window.mjs";
@@ -417,8 +420,9 @@ async function menu(p, name, item) {
   await clickSettled(p, '[role="menuitem"]', item);
 }
 
-/** The skin editor scenes' host (`skin-editor-scenes.mjs`'s `host`): a package's export from the Skins page written
- *  where the save dialog is answered, in the run's folder `folder`, and its bytes read back. */
+/** The skin editor scenes' host (`skin-editor-scenes.mjs`'s `host`): a package's export from the Skins page, and a
+ *  file the editor saves, each written where the save dialog is answered, in the run's folder `folder`, and its bytes
+ *  read back. */
 function desktopExports(p, folder) {
   const out = join(opt("out") ?? process.env.NGFXE_TEST_TMP ?? tmpdir(), folder);
   mkdirSync(out, { recursive: true });
@@ -429,6 +433,14 @@ function desktopExports(p, folder) {
       await press(p, `[data-skin-package="${id}"] button`, "Export");
       await until(() => existsSync(to), 60000, `${id}'s export written`);
       return readFileSync(to);
+    },
+    // a file `act` saves where the save dialog is answered, and what that dialog proposed
+    savedAs: async (suffix, act) => {
+      const to = join(out, `saved${suffix}`);
+      await p.host({ answer: [[to]] });
+      await act();
+      await until(() => existsSync(to), 60000, `${basename(to)} written`);
+      return { bytes: readFileSync(to), to, asked: (await p.host({})).asked };
     },
   };
 }
@@ -1650,6 +1662,82 @@ function shapeOf(png) {
   return lum.map((l) => (l > mid ? "1" : "0")).join("");
 }
 
+/** A captured sound saved where the host's save dialog says: A in LLE mode keeping its sounds, a call rung and ended,
+ *  the sound listed in Status; Save… asks the save dialog (its own name proposed, the Downloads folder first), the copy
+ *  written where the dialog was answered (the same bytes as the phone's folder's) and the line saying the folder and
+ *  the name. A in the stand-in again, keeping none, after. */
+async function test_sounds(p) {
+  if ((await state(p)).phone.open) await closePhone(p);
+  const r = {};
+  const a = await phoneOf(p, buildA);
+  const setUp = async (lle) => {
+    await configure(p, a.name);
+    await clickSettled(p, `button[role="radio"][value="${lle ? "lle" : "hle"}"]`, "");
+    await setOption(p, "keep_sounds", lle);
+    await saveConfig(p);
+    await stateWhen(p, (x) => x.phones.some((y) => y.key === a.key && y.lle === lle), 60000, "the phone's DSP");
+  };
+  try {
+    step("sounds: A in LLE mode, keeping its sounds");
+    await setUp(true);
+    const on = await powerOnRow(p, a.name);
+    await stateWhen(p, (x) => x.dsp === "lle" && !x.dspBusy, 120000, "the DSP lle");
+    await guestWait(p, await guestMs(p), 12000);
+    step("sounds: a call rung and ended");
+    await menuSection(p, "actions");
+    await clickSettled(p, "button", "Incoming call…");
+    await clickSettled(p, '[role="dialog"] button', "Call");
+    await untilGuest(p, (x) => x.phone.call === "ringing", "the phone ringing");
+    await guestWait(p, await guestMs(p), 4000);
+    await clickSettled(p, "button", "The caller hangs up");
+    await untilGuest(p, (x) => x.phone.call === "none", "the call over");
+    // the sound closes after two seconds of the machine's quiet
+    await guestWait(p, await guestMs(p), 3000);
+    await menuSection(p, "status");
+    const name = await until(
+      () => p.eval(`document.querySelector("[data-sound-take]")?.getAttribute("data-sound-take") ?? null`),
+      60000,
+      "a captured sound listed",
+    );
+    r.listed = name;
+    step("sounds: Save…");
+    const out = join(opt("out") ?? process.env.NGFXE_TEST_TMP ?? tmpdir(), "sounds-saved");
+    mkdirSync(out, { recursive: true });
+    const to = join(out, name);
+    await p.host({ answer: [[to]] });
+    await click(p, `[data-sound-take="${name}"] button[aria-label^="Save…"]`, "");
+    await until(() => existsSync(to), 60000, "the copy written");
+    const kept = join(on.phone.folder, "sounds", name);
+    r.same_bytes = existsSync(kept) && Buffer.compare(readFileSync(to), readFileSync(kept)) === 0;
+    const asked = (await p.host({})).asked.find((x) => String(x.pick).startsWith("save "));
+    r.asked = asked ?? null;
+    r.line = await until(
+      () => p.eval(`document.querySelector('[data-sound-take="${name}"] [data-saved-as]')?.textContent ?? null`),
+      30000,
+      "the line saying where",
+    ).catch(() => null);
+    // the window as the line stands (`--shots`)
+    if (shots) {
+      mkdirSync(shots, { recursive: true });
+      const { data: shot } = await p.send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(shots, "sounds-saved.png"), Buffer.from(shot, "base64"));
+    }
+    await closePhone(p);
+    r.ok =
+      r.same_bytes &&
+      asked?.pick === `save ${name}` &&
+      /[\\/]Downloads$/i.test(asked?.dir ?? "") &&
+      r.line === `Saved to ${dirname(to)} as ${basename(to)}`;
+  } catch (e) {
+    r.ok = false;
+    r.error = e instanceof Error ? e.message : String(e);
+    if ((await state(p).catch(() => null))?.phone.open) await closePhone(p).catch(() => null);
+  }
+  // the stand-in again, keeping none, for what follows
+  await setUp(false).catch(() => null);
+  return r;
+}
+
 async function test_pop_port(p) {
   if ((await state(p)).phone.open) await closePhone(p);
   const a = await phoneOf(p, buildA);
@@ -2369,6 +2457,7 @@ const TESTS = {
   dsp: test_dsp,
   links: test_links,
   media: test_media,
+  sounds: test_sounds,
   "pop-port": test_pop_port,
   close: test_close,
 };

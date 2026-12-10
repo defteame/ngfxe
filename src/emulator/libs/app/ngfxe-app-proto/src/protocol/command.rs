@@ -885,6 +885,22 @@ pub enum Command {
         /// The row's key, empty, or [`DATA_FOLDER`].
         key: String,
     },
+    /// A sound the running phone kept whole (*Captured sounds*' Save), copied from its folder to where the host's save
+    /// dialog says, the Downloads folder and the sound's own name proposed ([`Capability::HostDialogs`]):
+    /// [`Event::Saved`], else [`Event::Failed`]. A browser's page keeps its own download.
+    SaveSound {
+        /// The sound's file name (`sound-lle-…wav`).
+        name: String,
+    },
+    /// A text file the page made (*Export outlines as SVG…*'s drawing), written where the host's save dialog says, the
+    /// Downloads folder and `name` proposed ([`Capability::HostDialogs`]): [`Event::Saved`], else [`Event::Failed`]. A
+    /// browser's page keeps its own download.
+    SaveText {
+        /// The file's name proposed.
+        name: String,
+        /// Its text.
+        text: String,
+    },
     /// The host's cameras and microphones listed ([`Capability::HostCapture`]): [`Event::Devices`] answers.
     Devices,
     /// What the host keeps, by kind (*Storage…*): [`Event::Storage`] answers.

@@ -423,6 +423,13 @@ export interface NgfxeCore {
    *  save dialog says (`saved`). With `snapshot`, one of the phone `key`'s (`""`: the running phone's): its flash image as
    *  that snapshot holds it. */
   exportImage(key: string, name: string, snapshot?: string): Promise<DownloadEvent | SavedEvent>;
+  /** A copy of the running phone's sound kept whole (`sound-lle-…wav`), written where the host's save dialog says, the
+   *  Downloads folder and its name proposed (`host_dialogs`): `saved`, a null path when cancelled. A browser's page
+   *  saves its own download instead. */
+  saveSound(name: string): Promise<SavedEvent>;
+  /** A text file the page made, written where the host's save dialog says, the Downloads folder and `name` proposed
+   *  (`host_dialogs`): `saved`, a null path when cancelled. A browser's page saves its own download instead. */
+  saveText(name: string, text: string): Promise<SavedEvent>;
   /** Opens the host's own file dialog (`host_dialogs`); what is picked is imported by its path, answered as the page's
    *  own picker's files are. */
   pick(what: PickFor, folder?: PhoneFolder): void;

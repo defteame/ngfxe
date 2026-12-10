@@ -73,6 +73,7 @@ import { isSkinFile } from "../model/input/dropRoute";
 import { mmsSlice } from "./mms";
 import { premadeSlice } from "./premade";
 import { privacySlice } from "./privacy";
+import { voteCardSlice } from "./voteCard";
 import { tryItSlice } from "./tryIt";
 import { COUNTS_KEY } from "./counts";
 import { keptAfter, keyPressed, onLine, popPortSteps } from "../model/options/plugs";
@@ -716,6 +717,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       ...personalSlice(core, set, get),
       ...tryItSlice(core, set, get, deps.prefs),
       ...privacySlice(deps.prefs),
+      ...voteCardSlice(set, deps.prefs),
       ...logSlice(set, get, deps),
       ...uiSlice(set, get, core, deps.prefs),
       ...skinsSlice(core, set, get),
@@ -1208,8 +1210,25 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       saveSound(name) {
         const t = get().sounds.find((x) => x.name === name);
         if (!t) return;
+        const mark = (savedTo?: string) => {
+          set({
+            sounds: get().sounds.map((x) =>
+              x.name === name ? { ...x, saved: true, ...(savedTo ? { savedTo } : {}) } : x,
+            ),
+          });
+        };
+        // a host with its own dialogs: a copy where its save dialog says (a cancel leaves the line as it was); a
+        // browser: its download
+        if (hostCan(get(), "host_dialogs") && core.saveSound) {
+          // its failure said once: the core's words already come as an error notice
+          void saidOnce(async () => {
+            const path = await core.saveSound?.(name);
+            if (path) mark(path);
+          });
+          return;
+        }
         deps.save({ name: t.name, blob: t.blob });
-        set({ sounds: get().sounds.map((x) => (x.name === name ? { ...x, saved: true } : x)) });
+        mark();
       },
 
       playSound(name) {

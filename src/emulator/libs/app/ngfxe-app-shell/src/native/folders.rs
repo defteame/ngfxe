@@ -232,6 +232,13 @@ pub fn open_path(path: &str) {
     drop(r);
 }
 
+/// The person's Downloads folder, as the system names it (Windows' own, `$XDG_DOWNLOAD_DIR`, `~/Downloads`): where the
+/// save dialog of a copy they keep starts. `None` where the host names none.
+#[must_use]
+pub fn downloads() -> Option<PathBuf> {
+    directories::UserDirs::new().and_then(|u| u.download_dir().map(Path::to_path_buf))
+}
+
 /// Seconds since 1970 now (the host's wall clock, `ngfxe_host::clock::unix_now`; 0 if it reads before 1970):
 /// `rtc.txt`'s `saved_unix`, file names.
 #[must_use]
