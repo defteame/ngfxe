@@ -477,6 +477,7 @@ mod tests {
         let log = scratch.path().join("held.log");
         let write = |b: Option<u32>| {
             let h = ReplayHeader {
+                headset_jack: false,
                 options: SessionOptions::default(),
                 start_media: Vec::new(),
                 rtc: None,

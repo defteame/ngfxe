@@ -396,6 +396,7 @@ fn replay_header(
         _ => None,
     };
     ReplayHeader {
+        headset_jack: a.surface.connector("headset-jack").is_some(),
         options: o.clone(),
         start_media,
         rtc,

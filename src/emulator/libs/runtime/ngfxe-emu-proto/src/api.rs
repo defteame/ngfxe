@@ -414,6 +414,9 @@ pub struct Report {
 /// What a replay log starts with: everything a session started from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReplayHeader {
+    /// The board can record a dedicated headset jack. Encoded in the replay format number.
+    #[serde(skip)]
+    pub headset_jack: bool,
     /// The session's options.
     pub options: SessionOptions,
     /// The SHA-256 of each start medium (the phone folder keeps each logged session's start media, or a D4SN at its

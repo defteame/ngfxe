@@ -35,6 +35,7 @@ fn every_variant_is_drawn() {
 /// A replay log's header holding `options` and nothing else.
 fn holding(options: SessionOptions) -> ReplayHeader {
     ReplayHeader {
+        headset_jack: false,
         options,
         start_media: Vec::new(),
         rtc: None,

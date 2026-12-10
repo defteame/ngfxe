@@ -1277,6 +1277,7 @@ mod tests {
         let log = dir.replays().join("1");
         std::fs::create_dir_all(&log).unwrap();
         let header = ReplayHeader {
+            headset_jack: false,
             options: SessionOptions::default(),
             start_media: Vec::new(),
             rtc: None,
