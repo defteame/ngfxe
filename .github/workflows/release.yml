@@ -214,10 +214,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ steps.dev.outputs.run }}
         run: |
+          set -o pipefail
           job=$(jq -r '[.jobs[] | select(.name == "app-build")] | if length == 1 then .[0].id else empty end' \
             "$RUNNER_TEMP/dev-runs/jobs-$RUN.json")
           [ -n "$job" ] || { echo "dev's run $RUN has no single app-build job"; exit 1; }
-          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" | tr -d '\r' > "$RUNNER_TEMP/app-build.log"
+          # a job's log holds terminal colour codes, and gh prints a response with them only when told to
+          if ! gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \
+            | tr -d '\r' > "$RUNNER_TEMP/app-build.log"; then
+            echo "dev's app-build job $job: its log could not be read (gh says why above); a rebuild of dev's app would not help"
+            exit 1
+          fi
           sums=$(grep -oE "app-build: the build's files, SHA-256 [0-9a-f]{64}$" "$RUNNER_TEMP/app-build.log" | cut -d' ' -f6 || true)
           [ "$(printf '%s' "$sums" | grep -c .)" = 1 ] || {
             echo "dev's app-build job $job gave no single SHA-256 of its build in its log: dispatch dev with app: rebuild"

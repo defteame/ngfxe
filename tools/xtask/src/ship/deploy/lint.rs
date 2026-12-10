@@ -597,6 +597,9 @@ pub(crate) fn workflow(file: &str, text: &str, pinned: &regex::Regex, r: &mut Re
         for why in unchecked_artifacts(&job.lines) {
             r.fail(format!(".github/workflows/{file}: the job `{name}` {why}"));
         }
+        for why in hidden_gh_failures(&job.lines) {
+            r.fail(format!(".github/workflows/{file}: the job `{name}` {why}"));
+        }
         if job.lines.iter().any(|l| l.contains("secrets.ARGOCD_")) {
             if let Some(l) = job.lines.iter().find(|l| other_secret(l)) {
                 r.fail(format!(
@@ -821,6 +824,157 @@ pub(crate) fn unchecked_artifacts(lines: &[&str]) -> Vec<String> {
             "downloads `{d}` and never holds it to the SHA-256 the job that made it gave as an output ({TREE_FORM}, or \
              {CHECK_FORM} for a file)"
         ));
+    }
+    why
+}
+
+/// A step's commands, each whole: the lines of its `run:` with their `\` continuations joined, comments and blank lines
+/// left out.
+fn commands(run: &[&str]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut open: Option<String> = None;
+    for l in run {
+        let t = l.trim();
+        if open.is_none() && (t.is_empty() || t.starts_with('#')) {
+            continue;
+        }
+        let (text, more) = t.strip_suffix('\\').map_or((t, false), |s| (s.trim_end(), true));
+        let whole = match open.take() {
+            Some(mut c) => {
+                c.push(' ');
+                c.push_str(text);
+                c
+            }
+            None => text.to_owned(),
+        };
+        if more {
+            open = Some(whole);
+        } else {
+            out.push(whole);
+        }
+    }
+    out.extend(open);
+    out
+}
+
+/// The text of a simple command as [`simple_commands`] gives it: from its command's name (past the shell's words before a
+/// command, `if`, `then`, `!`, …, and a variable's assignment for it alone), its words one space apart.
+fn simple_command(text: &str) -> String {
+    const BEFORE: [&str; 11] = [
+        "if", "then", "elif", "else", "do", "while", "until", "!", "time", "exec", "{",
+    ];
+    let assignment = |w: &str| {
+        w.split_once('=')
+            .is_some_and(|(name, _)| !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+    };
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let start = words
+        .iter()
+        .position(|w| !BEFORE.contains(w) && !assignment(w))
+        .unwrap_or(words.len());
+    words[start..].join(" ")
+}
+
+/// A command's simple commands, outside quotes: each one's text ([`simple_command`]) and whether its output is piped on
+/// (`|` or `|&`, not `||`). A list's separators (`;`, `&&`, `||`, `&`), a command substitution and a subshell start a
+/// new one; a redirection's `&` (`2>&1`, `&>`) does not.
+fn simple_commands(command: &str) -> Vec<(String, bool)> {
+    let mut out: Vec<(String, bool)> = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    let mut chars = command.chars().peekable();
+    let end = |current: &mut String, piped: bool, out: &mut Vec<(String, bool)>| {
+        let text = simple_command(current);
+        if !text.is_empty() {
+            out.push((text, piped));
+        }
+        current.clear();
+    };
+    while let Some(c) = chars.next() {
+        match (quote, c) {
+            (Some(q), _) if c == q => {
+                quote = None;
+                current.push(c);
+            }
+            (Some('"'), '\\') => {
+                current.push(c);
+                current.extend(chars.next());
+            }
+            (Some(_), _) => current.push(c),
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                current.push(c);
+            }
+            (None, '\\') => {
+                current.push(c);
+                current.extend(chars.next());
+            }
+            // `>|`: a redirection's, over the shell's noclobber
+            (None, '|') if current.ends_with('>') => current.push(c),
+            (None, '|') => {
+                let piped = chars.peek() != Some(&'|');
+                if !piped || chars.peek() == Some(&'&') {
+                    chars.next();
+                }
+                end(&mut current, piped, &mut out);
+            }
+            (None, '&') if current.ends_with(['>', '<']) || chars.peek() == Some(&'>') => current.push(c),
+            (None, '&' | ';' | '(' | ')' | '`') => {
+                if c == '&' && chars.peek() == Some(&'&') {
+                    chars.next();
+                }
+                end(&mut current, false, &mut out);
+            }
+            (None, '$') if chars.peek() == Some(&'(') => {
+                chars.next();
+                end(&mut current, false, &mut out);
+            }
+            _ => current.push(c),
+        }
+    }
+    end(&mut current, false, &mut out);
+    out
+}
+
+/// A `gh api` call's path that names a job's or a run's log.
+static LOG_PATH: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r#"/logs(?:["'?\s]|$)"#).expect("the log path's pattern"));
+
+/// What hides a failure of gh's in a job's steps, each in words: a job's log fetched by `gh api` without
+/// `--allow-escape-sequences` (gh gives nothing for a response holding terminal escape sequences, a log's colours, even
+/// into a pipe or a file), and gh's output piped on in a step whose shell is not held to `pipefail` (`set -o pipefail`
+/// before it, or `shell: bash`): a runner's default `bash -e` reads a pipe's last command alone, so gh's failure passes
+/// unseen and what follows reads nothing.
+pub(crate) fn hidden_gh_failures(lines: &[&str]) -> Vec<String> {
+    let mut why = Vec::new();
+    for step in steps(lines) {
+        let mut pipefail = step.iter().any(|l| l.trim() == "shell: bash");
+        for command in commands(&run_lines(&step)) {
+            for (simple, piped) in simple_commands(&command) {
+                let words: Vec<&str> = simple.split_whitespace().collect();
+                if words.first() == Some(&"set") && words.contains(&"pipefail") {
+                    pipefail = true;
+                }
+                if words.first() != Some(&"gh") {
+                    continue;
+                }
+                if words.get(1) == Some(&"api")
+                    && LOG_PATH.is_match(&simple)
+                    && !words.contains(&"--allow-escape-sequences")
+                {
+                    why.push(format!(
+                        "fetches a log without --allow-escape-sequences (`{simple}`): a log holds terminal colour codes, \
+                         and gh then gives nothing"
+                    ));
+                }
+                if piped && !pipefail {
+                    why.push(format!(
+                        "pipes gh's output on with no `set -o pipefail` before it in the step (`{simple}`): bash's -e \
+                         reads a pipe's last command alone, so a failure of gh's passes unseen"
+                    ));
+                }
+            }
+        }
     }
     why
 }
@@ -1461,6 +1615,84 @@ mod tests {
         ] {
             assert_eq!(control(t), is, "{t}");
         }
+    }
+
+    /// A failure of gh's is never hidden: a log is fetched with --allow-escape-sequences (gh gives nothing for a response
+    /// holding terminal colour codes, a log's), and gh's output is piped on only where the step's shell keeps a pipe's
+    /// failure (`set -o pipefail`, or `shell: bash`). A release's plan once read an empty log so, under the runner's
+    /// `bash -e`, and said its dev build lacked the digest it held.
+    #[test]
+    fn a_failure_of_gh_is_never_hidden() {
+        let re = regex::Regex::new(r"^\s*(?:-\s+)?uses:\s*([^\s#]+)").unwrap();
+        let job = |shell: &str, run: &str| {
+            let run: String = run.lines().map(|l| format!("          {l}\n")).collect();
+            format!(
+                "on:\n  push:\n    tags: [v*]\npermissions:\n  contents: read\njobs:\n  plan:\n    if: vars.NGFXE_ACTIONS \
+                 == 'on'\n    steps:\n      - name: the digest\n{shell}        run: |\n{run}"
+            )
+        };
+        let check = |shell: &str, run: &str| {
+            let mut r = Report::new("t");
+            workflow("release.yml", &job(shell, run), &re, &mut r);
+            r.failures
+        };
+        let fetch = "gh api \"repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs\"";
+        let fixed = "gh api --allow-escape-sequences \"repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs\"";
+        let into = "| tr -d '\\r' > \"$RUNNER_TEMP/app-build.log\"";
+        let found = check("", &format!("{fetch} {into}"));
+        assert_eq!(
+            found.len(),
+            2,
+            "the form that failed: no flag, and a pipe under bash -e: {found:?}"
+        );
+        assert!(found[0].contains("--allow-escape-sequences"), "{found:?}");
+        assert!(found[1].contains("set -o pipefail"), "{found:?}");
+        let good = format!("set -o pipefail\nif ! {fixed} \\\n  {into}; then\n  exit 1\nfi");
+        assert!(check("", &good).is_empty(), "{:?}", check("", &good));
+        assert_eq!(check("", &format!("{fixed} {into}")).len(), 1, "the flag alone");
+        assert_eq!(
+            check("", &format!("set -o pipefail\n{fetch} {into}")).len(),
+            1,
+            "pipefail alone"
+        );
+        assert!(
+            check("        shell: bash\n", &format!("{fixed} {into}")).is_empty(),
+            "shell: bash keeps pipefail"
+        );
+        for (run, n) in [
+            // a pipe within jq's quotes is jq's, not the shell's; `||` is no pipe; a file is no pipe
+            (
+                "have=$(gh release view \"$P\" --json assets --jq '.assets[] | .name')",
+                0,
+            ),
+            ("gh api \"repos/x/actions/runs/1/jobs\" > jobs.json || exit 1", 0),
+            ("found=$(gh release view \"$TAG\" --json tagName --jq .tagName 2>&1)", 0),
+            (
+                "gh api --allow-escape-sequences \"repos/x/actions/runs/1/logs\" > logs.zip",
+                0,
+            ),
+            ("echo \"$(date) gh api x\" | cat", 0),
+            ("set -euo pipefail\ngh api x | cat", 0),
+            ("pwd -P >| here.txt", 0),
+            ("gh api \"repos/x/actions/jobs/2/logs\" > job.log", 1),
+            ("n=$(gh api \"repos/x/actions/runs/1/jobs\" | jq length)", 1),
+            ("gh api x 2>&1 | tr -d '\\r'", 1),
+            ("gh api x |& cat", 1),
+            ("GH_PAGER= gh api x | cat", 1),
+            ("if gh api x | grep -q y; then\n  echo y\nfi", 1),
+            ("gh api x | cat\nset -o pipefail", 1),
+        ] {
+            assert_eq!(check("", run).len(), n, "{run}: {:?}", check("", run));
+        }
+        // the repository's workflows, as the deploy check reads them
+        let mut r = Report::new("t");
+        workflows(&crate::util::tree::repo_root(), &mut r).expect("the workflows read");
+        let gh: Vec<&String> = r
+            .failures
+            .iter()
+            .filter(|f| f.contains("--allow-escape-sequences") || f.contains("pipefail"))
+            .collect();
+        assert!(gh.is_empty(), "{gh:?}");
     }
 
     /// The tools job's xtask, run out of its artifact: one of xtask's runs (the submodules first), and compiling unless
