@@ -129,7 +129,7 @@ impl UppNode {
                 "--dsp lle runs the Lead3 on the one fabric (MemoryMap::OneFabric): MemoryMap::Hle has no DSP views",
             ));
         }
-        let layout = mdi_layout(o)?;
+        let layout = mdi_layout(bf, o)?;
         // the one fabric's layout, before any store exists, its API RAM view sized to the program's layout (LLE mode
         // only: `ngfxe_emu_core::lle`)
         let plan = match o.memory {

@@ -161,7 +161,7 @@ const fn stop_level(reg: &[u8; 5]) -> u8 {
 #[must_use]
 pub fn station_at(reg: &[u8; 5], pll_word: u16) -> Option<&'static Station> {
     let khz = tuned_hz(reg, pll_word) / 1000;
-    STATIONS.iter().find(|s| (i64::from(s.khz) - khz).abs() <= HEARD_KHZ)
+    at_frequency(khz).map(|(_, station)| station)
 }
 
 /// The station the receiver plays now: tuned to one, not searching, not muted, not in standby.
@@ -268,6 +268,29 @@ pub fn programme_at(i: usize, s: u64) -> Option<(&'static Item, u64)> {
 pub fn playing_at(reg: &[u8; 5]) -> Option<usize> {
     let s = playing(reg)?;
     STATIONS.iter().position(|x| x == s)
+}
+
+/// A station near the tuned frequency, and its programme index.
+pub(crate) fn at_frequency(khz: i64) -> Option<(usize, &'static Station)> {
+    STATIONS
+        .iter()
+        .enumerate()
+        .find(|(_, s)| (i64::from(s.khz) - khz).abs() <= HEARD_KHZ)
+}
+
+/// The first station past the current FM channel with sufficient signal strength.
+pub(crate) fn next_frequency(khz: i64, up: bool, min_level: u8) -> Option<u32> {
+    let mut candidates = STATIONS.iter().filter(|s| {
+        let freq = i64::from(s.khz);
+        s.level >= min_level
+            && if up {
+                freq >= khz + STEP_KHZ
+            } else {
+                freq <= khz - STEP_KHZ
+            }
+    });
+    let station = if up { candidates.next() } else { candidates.next_back() };
+    station.map(|s| s.khz)
 }
 
 #[cfg(test)]

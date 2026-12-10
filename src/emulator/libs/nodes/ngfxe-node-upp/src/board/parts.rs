@@ -7,8 +7,9 @@ use super::*;
 
 use ngfxe_ip_upp::pup::BANK_PINS;
 
-/// The NOR die on chip select 0 and the RAM die on the RAM chip select, from the package fitted at each (on the first
-/// boards one combo package sits at both).
+/// The NOR die on chip select 0 and, when fitted, the RAM die on the RAM chip select, from the package fitted at each
+/// (on the first boards one combo package sits at both). Some UPP boards, including NHM-7, have no external RAM: the
+/// returned window and die facts are zero in that case, and the build leaves the chip-select window unmapped.
 pub(super) fn memory(node: &Node) -> Result<Memory, Missing> {
     const NOR: &str = "the NOR die on chip select 0";
     const RAM: &str = "the RAM die on the RAM chip select";
@@ -53,33 +54,38 @@ pub(super) fn memory(node: &Node) -> Result<Memory, Missing> {
         suspend_ns: need(&t.suspend_ns, "the NOR die's erase-suspend latency")?,
     };
 
-    let (part, (base, window)) = at(node, RAM, |p| match p {
+    let ram = at(node, RAM, |p| match p {
         UppPoint::ExtRam { base, window } => Some((*base, *window)),
         _ => None,
-    })?
-    .ok_or_else(|| missing(RAM, "no part attaches at the RAM chip select"))?;
-    let ram = match fitted(part, RAM)? {
-        Some(PartRef::Mem(pkg)) => pkg
-            .ram
-            .ok_or_else(|| missing(RAM, "the package fitted there carries no RAM die"))?,
-        Some(_) => return Err(missing(RAM, "the part fitted there is not a memory package")),
-        None => return Err(missing(RAM, "nothing is fitted at the RAM chip select")),
-    };
-    let sram = MemWin {
-        base: need(&base, "the RAM chip select's base")?,
-        bytes: need(&window, "the RAM window the machine backs")?,
-    };
-    let sram_device_bytes = need(&ram.bytes, "the RAM die's size")?;
-    let sram_kind = match need(&ram.kind, "the RAM die's kind")? {
-        RamKind::Sram => RAM_SRAM,
-        RamKind::UtRam => RAM_UTRAM,
-        RamKind::Sdram | RamKind::Ddr => {
-            return Err(missing(
-                "the RAM die's kind",
-                "SDRAM and DDR sit behind a controller the UPP node does not model (the board model knows SRAM and \
-                 UtRAM)",
-            ));
+    })?;
+    let (sram, sram_device_bytes, sram_kind, ram_part) = match ram {
+        Some((part, (base, window))) => {
+            let ram = match fitted(part, RAM)? {
+                Some(PartRef::Mem(pkg)) => pkg
+                    .ram
+                    .ok_or_else(|| missing(RAM, "the package fitted there carries no RAM die"))?,
+                Some(_) => return Err(missing(RAM, "the part fitted there is not a memory package")),
+                None => return Err(missing(RAM, "nothing is fitted at the RAM chip select")),
+            };
+            let sram = MemWin {
+                base: need(&base, "the RAM chip select's base")?,
+                bytes: need(&window, "the RAM window the machine backs")?,
+            };
+            let sram_device_bytes = need(&ram.bytes, "the RAM die's size")?;
+            let sram_kind = match need(&ram.kind, "the RAM die's kind")? {
+                RamKind::Sram => RAM_SRAM,
+                RamKind::UtRam => RAM_UTRAM,
+                RamKind::Sdram | RamKind::Ddr => {
+                    return Err(missing(
+                        "the RAM die's kind",
+                        "SDRAM and DDR sit behind a controller the UPP node does not model (the board model knows SRAM and \
+                         UtRAM)",
+                    ));
+                }
+            };
+            (sram, sram_device_bytes, sram_kind, Some(part))
         }
+        None => (MemWin { base: 0, bytes: 0 }, 0, RAM_SRAM, None),
     };
 
     Ok(Memory {
@@ -95,12 +101,14 @@ pub(super) fn memory(node: &Node) -> Result<Memory, Missing> {
         },
         nor_timing,
         // one part at both chip selects: the package the `memory` line names (as the catalogue's `--board list` does)
-        package: core::ptr::eq(nor_part, part).then(|| MemoryPackage {
-            refdes: nor_part.refdes.value().unwrap_or(""),
-            code: nor_package.nokia_code.value().unwrap_or(0),
-            desc: nor_package.desc.value().unwrap_or(""),
-            die: nor_package.vendor_die.value(),
-        }),
+        package: ram_part
+            .filter(|&part| core::ptr::eq(nor_part, part))
+            .map(|_| MemoryPackage {
+                refdes: nor_part.refdes.value().unwrap_or(""),
+                code: nor_package.nokia_code.value().unwrap_or(0),
+                desc: nor_package.desc.value().unwrap_or(""),
+                die: nor_package.vendor_die.value(),
+            }),
     })
 }
 
@@ -340,8 +348,16 @@ pub(super) fn rf(node: &Node) -> Result<Option<RfFacts>, Missing> {
 /// The FM tuner on three GenIO lines; `None` when none is fitted.
 pub(super) fn fm(node: &Node) -> Result<Option<FmFacts>, Missing> {
     const FM: &str = "the FM receiver";
-    let Some((part, (wr, clk, data))) = at(node, FM, |p| match p {
-        UppPoint::Genio3Wire { wr, clk, data } => Some((*wr, *clk, *data)),
+    let Some((part, (wr, clk, data, status))) = at(node, FM, |p| match p {
+        UppPoint::Genio3Wire { wr, clk, data } => Some((*wr, *clk, *data, None)),
+        UppPoint::FmWithStatus {
+            wr,
+            clk,
+            data,
+            status,
+            reference_hz,
+            ..
+        } => Some((*wr, *clk, *data, Some((*status, *reference_hz)))),
         _ => None,
     })?
     else {
@@ -350,13 +366,23 @@ pub(super) fn fm(node: &Node) -> Result<Option<FmFacts>, Missing> {
     match fitted(part, FM)? {
         None => Ok(None),
         Some(PartRef::Fm(f)) => {
-            let status = need(&f.status, "the FM receiver's read-frame status bytes")?;
+            let model = match (f.name, status) {
+                ("TEA5757", Some((pin, reference_hz))) => FmModel::Tea5757 {
+                    status_pin: need(&pin, "the FM receiver's tune/stereo output")?,
+                    reference_hz: core::num::NonZeroU32::new(need(&reference_hz, "the FM receiver's reference rate")?)
+                        .ok_or_else(|| missing(FM, "the reference clock has a rate of zero"))?,
+                },
+                ("TEA5767HN", None) => FmModel::Tea5767 {
+                    write_level: need(&f.write_level, "the FM receiver's write level")? != 0,
+                    status: need(&f.status, "the FM receiver's read-frame status bytes")?,
+                },
+                _ => return Err(missing(FM, "the FM receiver and its attachment are incompatible")),
+            };
             Ok(Some(FmFacts {
                 wr: need(&wr, "the FM receiver's W/R line")?,
                 clk: need(&clk, "the FM receiver's clock line")?,
                 data: need(&data, "the FM receiver's data line")?,
-                write_level: need(&f.write_level, "the FM receiver's write level")? != 0,
-                status,
+                model,
             }))
         }
         Some(_) => Err(missing(FM, "the part on the three GenIO lines is not an FM receiver")),

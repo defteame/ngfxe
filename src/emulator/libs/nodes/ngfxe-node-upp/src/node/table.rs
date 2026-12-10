@@ -135,8 +135,11 @@ impl UppNode {
             if l.cell.is_some() {
                 t.add(Sec::MfiCell, &crate::lle::air::CELL_SECTION);
             }
-            if l.rf.helgo.is_some() {
-                t.add(Sec::RfHelgo, &ngfxe_part_rf::helgo::SECTION);
+            use crate::lle::rf::RfDie;
+            match &l.rf.die {
+                Some(RfDie::Helgo(_)) => t.add(Sec::RfHelgo, &ngfxe_part_rf::helgo::SECTION),
+                Some(RfDie::Hagar(_)) => t.add(Sec::RfHagar, &ngfxe_part_rf::hagar::SECTION),
+                None => {}
             }
             t.add(Sec::UemDbus, &ngfxe_pmic_uem::dbus::SECTION);
             t.add(Sec::RfNet, &crate::lle::rf::NET_SECTION);
@@ -167,9 +170,13 @@ impl UppNode {
         if f.d.magic.is_some() {
             t.add(Sec::Magic, &ngfxe_part_sensor::magic::SECTION);
         }
-        if f.d.tuner.is_some() {
-            t.add(Sec::Tuner, &ngfxe_part_wireless::tea5767::SECTION);
-            t.add(Sec::TunerBus, &ngfxe_emu_core::pins::three_wire::SECTION);
+        match f.d.tuner.as_ref().map(|part| &part.tuner) {
+            Some(crate::ports::FmTuner::Tea5757 { .. }) => t.add(Sec::Tuner, &ngfxe_part_wireless::tea5757::SECTION),
+            Some(crate::ports::FmTuner::Tea5767(_)) => {
+                t.add(Sec::Tuner, &ngfxe_part_wireless::tea5767::SECTION);
+                t.add(Sec::TunerBus, &ngfxe_emu_core::pins::three_wire::SECTION);
+            }
+            None => {}
         }
         t.add(Sec::Mdi, &ngfxe_ip_upp::mdi::SECTION);
         if f.d.lle.is_some() {

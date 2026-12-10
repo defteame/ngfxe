@@ -580,6 +580,17 @@ fn the_serial_units_transfer() {
     f.wr_with(scu::AR, 2, 0x041D, |a, v, fx| s.write_bus(a, v, fx, &mut scu::NoDie));
     assert_eq!(f.rd16(&mut s, scu::LDR), 0xA000);
 
+    // The NHM-7 schedules its divider through SCUSC*. Only the compare clocks the word onto the bus.
+    wr(&mut f, &mut s, &mut w, scu::SCHDR, 0xFFFF);
+    wr(&mut f, &mut s, &mut w, scu::SCLDR, 0x49C2);
+    wr(&mut f, &mut s, &mut w, scu::SCAR, 0x1E48);
+    assert_eq!(w.heard.len(), 3);
+    s.scheduled_write(&mut w);
+    assert_eq!(w.heard.pop(), Some((0x10, 16, 0x49C2)));
+    wr(&mut f, &mut s, &mut w, scu::SCAR, 0);
+    s.scheduled_write(&mut w);
+    assert_eq!(w.heard.len(), 3);
+
     // SIO-A: an 8-bit write (register 1), a 16-bit write, a 16-bit read
     let mut m = Mfi::new(DSP);
     let mut d = Wire {

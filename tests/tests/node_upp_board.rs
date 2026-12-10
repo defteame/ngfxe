@@ -8,7 +8,9 @@ use std::borrow::Cow;
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_ip_upp::stwire::{PinWiring, PwCond, PwLine, PwLoop, PwNet};
-use ngfxe_node_upp::board::{BoardFacts, CameraFacts, FmFacts, IrFacts, KeyLine, MemWin, PackFacts, board_facts};
+use ngfxe_node_upp::board::{
+    BoardFacts, CameraFacts, FmFacts, FmModel, IrFacts, KeyLine, MemWin, PackFacts, board_facts,
+};
 use ngfxe_part_display::LcdView;
 use ngfxe_part_mem::nor::{NorGeometry, NorJedec, NorRegion};
 use ngfxe_pmic_uem::Backend;
@@ -255,8 +257,10 @@ const FM: FmFacts = FmFacts {
     wr: 8,
     clk: 11,
     data: 12,
-    write_level: true,
-    status: [0x00, 0x00],
+    model: FmModel::Tea5767 {
+        write_level: true,
+        status: [0x00, 0x00],
+    },
 };
 
 // --- the rest of the board's facts -----------------------------------------------------------------------------------

@@ -291,6 +291,10 @@ fn redoc_upp(f: &UppRevFacts) -> UppRevFacts {
         genio_pins: redoc(f.genio_pins),
         genio_float_level: redoc(f.genio_float_level),
         testif_lines: redoc(f.testif_lines),
+        boot_rom_thumb_return: f.boot_rom_thumb_return.map(redoc),
+        timer_start_on_reload: f.timer_start_on_reload.map(redoc),
+        codec_enabled_at_reset: f.codec_enabled_at_reset.map(redoc),
+        api_ram_bytes: f.api_ram_bytes.map(redoc),
     }
 }
 

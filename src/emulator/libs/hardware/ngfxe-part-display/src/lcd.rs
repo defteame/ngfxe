@@ -11,8 +11,10 @@ use ngfxe_emu_core::surface::PixelFormat;
 use ngfxe_emu_core::{Effects, Fidelity, FrameSource, ResetKind, ResultCode, Rung};
 
 use crate::cmds::{CmdSpec, NARGS_STREAM, cmd_spec_in};
-use crate::geometry::{COLMOD_12BPP, COLMOD_16BPP, LcdView, PIXEL_OFF, RAM_CELLS, RAM_H, RAM_W};
-use crate::panel::PanelDesc;
+use crate::geometry::{
+    COLMOD_12BPP, COLMOD_16BPP, LcdView, MONO_PAGE_BYTES, MONO_PAGES, MONO_W, PIXEL_OFF, RAM_CELLS, RAM_H, RAM_W,
+};
+use crate::panel::{CmdSet, PanelDesc};
 
 /// The byte a panel with `dummy_read` sends before its answer \[S\]: the parallel panels' driver drops it, so nothing
 /// observes its value.
@@ -342,6 +344,23 @@ impl Lcd {
         }
     }
 
+    /// Whether this is the DCT4 page-addressed monochrome controller.
+    #[must_use]
+    const fn is_mono(&self) -> bool {
+        matches!(self.panel.cmds, CmdSet::Mono)
+    }
+
+    /// The packed byte behind a monochrome page and column. The existing
+    /// controller RAM remains the backing store so colour snapshots retain
+    /// their exact section layout; mono uses its first six 84-cell rows.
+    #[must_use]
+    pub fn mono_page_byte(&self, page: u16, col: u16) -> u8 {
+        if !self.is_mono() || page >= MONO_PAGES || col >= MONO_PAGE_BYTES {
+            return 0;
+        }
+        self.ram[usize::from(page) * usize::from(RAM_W) + usize::from(col)] as u8
+    }
+
     /// The glass may show something else now without a pixel written.
     fn glass_changed(&mut self) {
         self.fb_generation = self.fb_generation.wrapping_add(1);
@@ -507,7 +526,14 @@ impl Lcd {
         if row >= self.view.rows || col >= self.view.cols {
             return 0;
         }
-        self.ram_cell(self.view.org_row + row, self.view.org_col + col)
+        let row = self.view.org_row + row;
+        let col = self.view.org_col + col;
+        if self.is_mono() {
+            let page = row / 8;
+            let bit = row & 7;
+            return u16::from((self.mono_page_byte(page, col) >> bit) & 1);
+        }
+        self.ram_cell(row, col)
     }
 
     /// Whether RAM row `ram_row` is in the partial area: PTLAR's operands moved by the panel's offset, the end pulled
@@ -525,6 +551,9 @@ impl Lcd {
     /// the partial area.
     #[must_use]
     pub fn row_driven(&self, ram_row: u16) -> bool {
+        if self.is_mono() {
+            return self.reset_pin && self.display_on && ram_row < MONO_PAGES * 8;
+        }
         if !self.reset_pin || !self.sleep_out || !self.display_on {
             return false;
         }
@@ -550,6 +579,14 @@ impl Lcd {
     pub fn glass_pixel(&self, row: u16, col: u16) -> u16 {
         if row >= self.view.rows || col >= self.view.cols {
             return PIXEL_OFF;
+        }
+        if self.is_mono() {
+            // A set bit is a dark dot. INVON swaps the two, and an undriven row exposes the white background.
+            if !self.row_driven(self.view.org_row + row) {
+                return 0x0FFF;
+            }
+            let on = self.view_pixel(row, col) != 0;
+            return if on ^ self.inverted { 0x0000 } else { 0x0FFF };
         }
         if !self.row_driven(self.view.org_row + row) {
             return PIXEL_OFF;
@@ -770,6 +807,61 @@ pub(crate) fn h_teon_mode(s: &mut Lcd, ix: u16, v: u8) {
 pub(crate) fn h_colmod(s: &mut Lcd, ix: u16, v: u8) {
     if ix == 0 {
         s.colmod = v;
+    }
+}
+
+/// A command on the page-addressed monochrome controller. The controller's
+/// command byte carries the selected page or one nibble of the column; the
+/// values are ranges rather than a DCS register with operands.
+pub(crate) fn h_mono_command(s: &mut Lcd) {
+    match s.cur_op {
+        op @ 0xB0..=0xB7 => {
+            s.wr_page = u16::from(op - 0xB0);
+        }
+        op @ 0x10..=0x1F => {
+            s.wr_col = (s.wr_col & 0x000F) | (u16::from(op & 0x0F) << 4);
+        }
+        op @ 0x00..=0x0F => {
+            s.wr_col = (s.wr_col & 0x00F0) | u16::from(op & 0x0F);
+        }
+        0xAF => {
+            s.display_on = true;
+            s.glass_changed();
+        }
+        0xAE => {
+            s.display_on = false;
+            s.glass_changed();
+        }
+        0xA6 => {
+            s.inverted = false;
+            s.glass_changed();
+        }
+        0xA7 => {
+            s.inverted = true;
+            s.glass_changed();
+        }
+        _ => {}
+    }
+}
+
+/// One packed 1bpp byte on the page-addressed monochrome controller. Bit 0
+/// is the first (top) row in the selected 8-row page. Bytes advance across
+/// the 84 columns and then to the next of six pages, as in the measured
+/// continuous 504-byte refresh.
+pub(crate) fn h_mono_data(s: &mut Lcd, _ix: u16, v: u8) {
+    let page = s.wr_page;
+    let col = s.wr_col;
+    if page < MONO_PAGES && col < MONO_W {
+        s.ram[usize::from(page) * usize::from(RAM_W) + usize::from(col)] = u16::from(v);
+        s.n_pixels = s.n_pixels.wrapping_add(1);
+        s.fb_generation = s.fb_generation.wrapping_add(1);
+    } else {
+        s.n_pixels_dropped = s.n_pixels_dropped.wrapping_add(1);
+    }
+    s.wr_col = col + 1;
+    if s.wr_col >= MONO_W {
+        s.wr_col = 0;
+        s.wr_page = (page + 1) % MONO_PAGES;
     }
 }
 // The read commands: the dispatcher cleared the FIFO on the command word, so a read sequence never returns a leftover.

@@ -25,6 +25,15 @@ pub const FB_W: u16 = 128;
 /// Firmware raster rows.
 pub const FB_H: u16 = 128;
 
+/// The DCT4 page-addressed monochrome panel's visible columns.
+pub const MONO_W: u16 = 84;
+/// The DCT4 page-addressed monochrome panel's visible rows.
+pub const MONO_H: u16 = 48;
+/// Packed bytes in one monochrome page.
+pub const MONO_PAGE_BYTES: u16 = MONO_W;
+/// Number of 8-row pages in the monochrome view.
+pub const MONO_PAGES: u16 = MONO_H / 8;
+
 /// The painted window's first row in controller cells: the refresh sends dirty+2 / 2 / 0x81 and Nokia's build calls
 /// `lcd_set_window(2,129,2,129)` \[C\] ×2.
 pub const ORG_ROW: u16 = 2;

@@ -664,7 +664,7 @@ boards:
     evidence: "[C:fw]"
     source: "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 2, 26-27"
   hwid:
-    value: "HW 7.02 = parts list issue 11.1 / PWB 15; HW 8.00 = issue 12.0 / PWB 17; HW 8.01-8.02 = issue 13.2 / PWB 17 (Hagar 4 -> 5 and flash 4340835 -> 4341207 across them)"
+    value: "HWID 0702 = parts list issue 11.1 / PWB 15; HWID 0800 = issue 12.0 / PWB 17; HWID 0801-0802 = issue 13.2 / PWB 17 (Hagar 4 -> 5 and flash 4340835 -> 4341207 across them)"
     evidence: "[C:fw]"
     source: "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 27"
 

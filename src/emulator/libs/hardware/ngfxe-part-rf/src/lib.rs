@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The RF die on the UPP's RF control bus: the Helgo family's registers as the DSP's own code programs them. The family
-//! is the DCT-4 boards' N500 (HELGO73A on RH-20, HLGA618A on RM-37), programmed through the SCU ([`helgo`]).
+//! Models of the Helgo and HAGAR RF dies on the UPP's control bus.
+//!
+//! The Helgo family fills N500 on the RH-20 (HELGO73A) and RM-37 (HLGA618A) and is programmed through the SCU
+//! ([`helgo`]).
 //!
 //! The service manual says what crosses the bus: "the frequency band, mode of operation, and synthesizer channel …
 //! exact timing information and receiver gain settings" (SYSMOD p.45) \[R\]. The model follows every RF-bus transfer
@@ -10,10 +12,11 @@
 //! frequency it tunes, the band, the ARFCN and the receiver's gain in dB. It exists in LLE mode only; HLE mode has no
 //! RF die.
 //!
-//! Models never see descriptors: the node turns the board's `ngfxe_desc::RfPart` into a [`helgo::HelgoConfig`].
+//! The NHM-7 board fits [`hagar`]. The node turns the board's `ngfxe_desc::RfPart` into the corresponding die model.
 
 #![no_std]
 
+pub mod hagar;
 pub mod helgo;
 
 pub use helgo::{Band, Helgo, HelgoConfig};

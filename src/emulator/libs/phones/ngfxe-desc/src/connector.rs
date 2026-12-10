@@ -45,6 +45,8 @@ pub enum ConnectorKind {
     PopPort,
     /// A DC charging socket.
     DcJack,
+    /// A dedicated wired-headset socket with analogue audio and headset detection.
+    HeadsetJack,
     /// The SIM card holder.
     SimHolder,
     /// A functional cover's contacts: a bus the phone drives, an interrupt line and a switched supply (the 3220's five
@@ -58,6 +60,7 @@ impl ConnectorKind {
         match self {
             ConnectorKind::PopPort => "pop-port",
             ConnectorKind::DcJack => "dc-jack",
+            ConnectorKind::HeadsetJack => "headset-jack",
             ConnectorKind::SimHolder => "sim-holder",
             ConnectorKind::FunctionalCover => "functional-cover",
         }
@@ -67,7 +70,7 @@ impl ConnectorKind {
     pub const fn inside(self) -> &'static str {
         match self {
             ConnectorKind::SimHolder => "in the holder",
-            ConnectorKind::PopPort | ConnectorKind::DcJack => "plugged in",
+            ConnectorKind::PopPort | ConnectorKind::DcJack | ConnectorKind::HeadsetJack => "plugged in",
             ConnectorKind::FunctionalCover => "fitted",
         }
     }

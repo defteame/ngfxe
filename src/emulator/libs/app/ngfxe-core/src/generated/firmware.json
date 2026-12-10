@@ -497,6 +497,21 @@
           ]
         }
       ]
+    },
+    {
+      "product": "NHM-7",
+      "model": "Nokia 8310",
+      "skin": "",
+      "revisions": [
+        {
+          "board": "nhm7-0801",
+          "name": "HWID 0801..0802",
+          "title": "Nokia 8310 (NHM-7), HWID 0801–0802",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": []
     }
   ],
   "forms": [

@@ -19,9 +19,12 @@ pub(crate) const STATE_VERSION: u32 = 2;
 /// The section's leaf: `power`, flat on a one-node board.
 pub(crate) const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("power", STATE_VERSION);
 
-/// The volatile memories a power-up loses (PDRAM, SRAM, the DSP and MDI windows, the two discovery windows): the length
-/// of [`crate::fabric::StoreIds::volatile`].
+/// The maximum volatile memories a power-up loses (PDRAM, SRAM, the DSP and MDI windows, the two discovery windows):
+/// the length of [`crate::fabric::StoreIds::volatile`]. A board without external SRAM has one fewer populated memory,
+/// while keeping the fixed store list used by existing snapshots.
 pub(crate) const VOLATILE_RAMS: u32 = 6;
+/// The populated volatile memories when the external SRAM chip select is open.
+pub(crate) const VOLATILE_RAMS_WITHOUT_SRAM: u32 = VOLATILE_RAMS - 1;
 
 /// The machine's power state (the `power` section).
 #[derive(Clone, Debug)]
@@ -50,10 +53,28 @@ impl Power {
     /// Power on, as a run starts.
     #[must_use]
     pub const fn new(machine_hz: u64, entry: u32) -> Power {
+        Self::with_nram(machine_hz, entry, VOLATILE_RAMS)
+    }
+
+    /// Power on for a board whose external SRAM may be absent.
+    #[must_use]
+    pub const fn with_external_ram(machine_hz: u64, entry: u32, external_ram: bool) -> Power {
+        Self::with_nram(
+            machine_hz,
+            entry,
+            if external_ram {
+                VOLATILE_RAMS
+            } else {
+                VOLATILE_RAMS_WITHOUT_SRAM
+            },
+        )
+    }
+
+    const fn with_nram(machine_hz: u64, entry: u32, nram: u32) -> Power {
         Power {
             machine_hz,
             entry,
-            nram: VOLATILE_RAMS,
+            nram,
             on: true,
             n_power_ups: 0,
             n_power_offs: 0,
@@ -118,5 +139,14 @@ mod tests {
         let mut p = Power::new(26_000_000, 0x0100_0000);
         assert_eq!(ngfxe_emu_state::save(SECTION.name, &mut p).unwrap().len(), 65);
         assert!(p.summary(0, 0).is_none());
+
+        assert_eq!(
+            Power::with_external_ram(26_000_000, 0x0100_0000, true).nram,
+            VOLATILE_RAMS
+        );
+        assert_eq!(
+            Power::with_external_ram(26_000_000, 0x0100_0000, false).nram,
+            VOLATILE_RAMS_WITHOUT_SRAM
+        );
     }
 }

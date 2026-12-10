@@ -309,6 +309,11 @@ pub const CHANNELS: [Chan; 26] = [
     ch(MFICLKOFFRXTR, Act::Off(LINE_MFI_RX)),
 ];
 
+/// Index of the SCU's scheduled serial compare in the timing engine's hit counters.
+const SCSB_COMPARE: usize = 11;
+
+const _: () = assert!(CHANNELS[SCSB_COMPARE].off as u32 == SCSBFTCR);
+
 /// The compares on FC: the register and the source it raises.
 pub const FC_CHANNELS: [(u16, u8); 2] = [(FCITR as u16, S_FC as u8), (FC2ITR as u16, S_FC2 as u8)];
 
@@ -901,6 +906,12 @@ impl Ctsi {
     #[must_use]
     pub fn tdma_outputs(&self) -> Option<(u8, [u32; 2])> {
         self.lle.as_deref().map(|h| (h.tdma.lines, h.tdma.pulses))
+    }
+
+    /// Number of serial compare matches, independent of the DSP's interrupt acknowledgement.
+    #[must_use]
+    pub fn serial_compares(&self) -> u32 {
+        self.lle.as_deref().map_or(0, |h| h.tdma.hits[SCSB_COMPARE])
     }
 }
 

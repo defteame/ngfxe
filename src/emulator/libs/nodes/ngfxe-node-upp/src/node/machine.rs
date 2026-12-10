@@ -211,7 +211,12 @@ impl Node for UppNode {
                 }
             }
             Sec::RfHelgo => {
-                if let Some(h) = f.d.lle.as_deref_mut().and_then(|l| l.rf.helgo.as_mut()) {
+                if let Some(crate::lle::rf::RfDie::Helgo(h)) = f.d.lle.as_deref_mut().and_then(|l| l.rf.die.as_mut()) {
+                    h.visit(v);
+                }
+            }
+            Sec::RfHagar => {
+                if let Some(crate::lle::rf::RfDie::Hagar(h)) = f.d.lle.as_deref_mut().and_then(|l| l.rf.die.as_mut()) {
                     h.visit(v);
                 }
             }
@@ -321,14 +326,14 @@ impl Node for UppNode {
                     m.visit(v);
                 }
             }
-            Sec::Tuner => {
-                if let Some(t) = f.d.tuner.as_mut() {
-                    t.tuner.chip.visit(v);
-                }
-            }
+            Sec::Tuner => match f.d.tuner.as_mut().map(|part| &mut part.tuner) {
+                Some(crate::ports::FmTuner::Tea5757 { tuner, .. }) => tuner.visit(v),
+                Some(crate::ports::FmTuner::Tea5767(tuner)) => tuner.chip.visit(v),
+                None => {}
+            },
             Sec::TunerBus => {
-                if let Some(t) = f.d.tuner.as_mut() {
-                    t.tuner.bus.visit(v);
+                if let Some(crate::ports::FmTuner::Tea5767(tuner)) = f.d.tuner.as_mut().map(|part| &mut part.tuner) {
+                    tuner.bus.visit(v);
                 }
             }
             Sec::Mdi => f.d.mdi.visit(v),

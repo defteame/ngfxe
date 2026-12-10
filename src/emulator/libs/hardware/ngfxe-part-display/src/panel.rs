@@ -10,14 +10,21 @@
 //! Nokia's LCD-TYPE id in an entry's comment selects a driver and is never sent by the panel \[C\]. The model takes the
 //! pixel format from the driver's COLMOD command, not from the panel.
 
-/// The command table a panel's controller answers ([`crate::cmds`]): one for the four controllers on the 9-bit serial
-/// link, another for the 8-bit parallel port's. An opcode of one family is an unknown command to the other.
+/// The command table a panel's controller answers ([`crate::cmds`]): one for
+/// the four DCS controllers and one page-addressed monochrome controller on
+/// the 9-bit serial link, another for the 8-bit parallel port's. An opcode of
+/// one family is an unknown command to the other.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CmdSet {
     /// The serial link's controllers: [`PANELS`].
     Serial,
     /// The parallel port's controllers: [`PARALLEL_PANELS`].
     Parallel,
+    /// The DCT4 84 × 48 page-addressed monochrome controllers.
+    ///
+    /// These are still reached through the UPP's 9-bit serial link, but do
+    /// not speak the DCS command family used by the colour panels.
+    Mono,
 }
 
 /// One panel's behaviour on the link.
@@ -53,7 +60,7 @@ pub struct PanelDesc {
 }
 
 /// The serial link's panels, in the order `--lcd` lists them.
-pub static PANELS: [PanelDesc; 4] = [
+pub static PANELS: [PanelDesc; 5] = [
     // LDS172. Driver hw_lcd_color_lds172.c, LCD-TYPE id 0x16, 12 bpp (COLMOD 0x03) [C].
     PanelDesc {
         name: "lds172",
@@ -140,6 +147,25 @@ pub static PANELS: [PanelDesc; 4] = [
         ptl_row_offset: 0,
         ptl_end_exclusive: false,
         cmds: CmdSet::Serial,
+    },
+    // Nokia's 84 × 48 page-addressed monochrome module (the DCT4 8310
+    // family).  Its controller has no useful read-back in the measured
+    // stream; commands select one of six 8-row pages and a 7-bit column,
+    // while data bytes carry one vertical bank of pixels.
+    PanelDesc {
+        name: "display-mono-84x48",
+        id_readable: false,
+        dummy_read: false,
+        read_repeats: false,
+        id1: 0x00,
+        id2: 0x00,
+        id3: 0x00,
+        vendor_read_d4d5: false,
+        reg_d4: 0x00,
+        reg_d5: 0x00,
+        ptl_row_offset: 0,
+        ptl_end_exclusive: false,
+        cmds: CmdSet::Mono,
     },
 ];
 

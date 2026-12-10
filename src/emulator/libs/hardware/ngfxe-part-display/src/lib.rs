@@ -2,12 +2,13 @@
 
 //! LCD controllers and panels: command sets, panel RAM, the glass and its RGB888 rendering.
 //!
-//! [`Lcd`] is a DCS command decoder into a 132 × 132 controller RAM, with the read-back handshake the boot's panel
-//! detection uses and the glass rules that decide which RAM rows are lit. It sits past the package pins on the UIF's
-//! 9-bit serial link and is addressed by opcode, never by an MMIO offset. What crosses the link is `(dc_data, byte)`;
-//! the UIF register the firmware writes selects the D/C bit (`UIFLCDCR` a command, `UIFLCDTDR` a parameter) \[C\]. Its
-//! surface is the UIF-9 target seam (`docs/architecture/machine.md#ports`); the UIF engine and the board wiring own the
-//! rest.
+//! [`Lcd`] is a DCS command decoder into a 132 × 132 controller RAM for the colour panels, with the read-back handshake
+//! the boot's panel detection uses and the glass rules that decide which RAM rows are lit. The DCT4 page-addressed
+//! monochrome panel uses the same link and fixed state backing but interprets its page/column commands as a packed
+//! 84 × 48 bit raster. It sits past the package pins on the UIF's 9-bit serial link and is addressed by opcode, never
+//! by an MMIO offset. What crosses the link is `(dc_data, byte)`; the UIF register the firmware writes selects the D/C
+//! bit (`UIFLCDCR` a command, `UIFLCDTDR` a parameter) \[C\]. Its surface is the UIF-9 target seam
+//! (`docs/architecture/machine.md#ports`); the UIF engine and the board wiring own the rest.
 //!
 //! The `lcd` section holds the whole state ([`state`]). MADCTL, INVON, ALLPON, contrast, gamma and the scroll area are
 //! stored and never applied to the glass [`Lcd::render_rgb888`] renders. The four display layers are in [`geometry`];

@@ -13,8 +13,8 @@ use ngfxe_desc::{
 };
 use ngfxe_products_upp::shared::accessories as accessory;
 
-/// Every registered board keeps the rules; its connectors are the three pinned ones with their ids (then the 3220's and
-/// 5140's functional-cover contacts), and each pin accessory finds the plug key the window presses for it; a shell,
+/// Every registered board keeps the rules and its pinned connector IDs. Each pin accessory finds the plug key the
+/// window presses for it. A shell,
 /// fitted when the phone is made, finds none.
 #[test]
 fn every_registered_board_keeps_the_rules() {
@@ -24,6 +24,18 @@ fn every_registered_board_keeps_the_rules() {
         n += 1;
         assert_eq!(check(b), Vec::<String>::new(), "{}", b.id);
         let ids: Vec<&str> = b.connectors.iter().map(|c| c.id).collect();
+        if b.id == "nhm7-0801" {
+            assert_eq!(ids, ["charger-jack", "headset-jack", "sim"]);
+            for (connector, accessory, key) in [
+                ("charger-jack", "charger", "charger"),
+                ("headset-jack", "headset", "headset"),
+                ("sim", "sim-card", "simout"),
+            ] {
+                let (a, i) = plug_of(b, connector, accessory).expect("a plug");
+                assert_eq!((a.id, b.keys.keys[i].name), (accessory, key));
+            }
+            continue;
+        }
         if ids.len() == 4 {
             covers += 1;
             assert_eq!(ids, ["charger-jack", "pop-port", "sim", "cover"], "{}", b.id);

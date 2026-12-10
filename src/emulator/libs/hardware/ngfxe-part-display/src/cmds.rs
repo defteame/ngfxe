@@ -85,6 +85,24 @@ pub mod op {
     pub const RDDID2: u8 = 0xDB;
     /// Read ID3.
     pub const RDDID3: u8 = 0xDC;
+
+    /// The monochrome controller's first page-select command. Values
+    /// `MONO_PAGE..MONO_PAGE + 5` select pages 0..5.
+    pub const MONO_PAGE: u8 = 0xB0;
+    /// The monochrome controller's high-column command base. Values
+    /// `MONO_COL_HI..MONO_COL_HI + 0x0F` select column bits 4..7.
+    pub const MONO_COL_HI: u8 = 0x10;
+    /// The monochrome controller's low-column command base. Values
+    /// `MONO_COL_LO..MONO_COL_LO + 0x0F` select column bits 0..3.
+    pub const MONO_COL_LO: u8 = 0x00;
+    /// Monochrome display off.
+    pub const MONO_DISPOFF: u8 = 0xAE;
+    /// Monochrome display on.
+    pub const MONO_DISPON: u8 = 0xAF;
+    /// Monochrome normal display mode.
+    pub const MONO_INVOFF: u8 = 0xA6;
+    /// Monochrome inverse display mode.
+    pub const MONO_INVON: u8 = 0xA7;
 }
 
 /// The operand count of a command that streams until the next command word. Only a D/C = 0 word ends a parameter run,
@@ -255,6 +273,38 @@ const PARALLEL_ENTRIES: &[CmdSpec] = &[
     inert(op::VND_32, "VND_32", 4), // 01 01 82 82 [C:fw]
 ];
 
+/// The page-addressed monochrome table. The column and page commands are
+/// ranges, so one entry represents each range and the handler reads the
+/// original opcode from `Lcd::cur_op`. A selected page/column leaves the
+/// controller accepting the following D/C=1 bytes as packed display data.
+const MONO_ENTRIES: &[CmdSpec] = &[
+    l1(
+        op::MONO_COL_LO,
+        "MONO_COL_LO",
+        NARGS_STREAM,
+        Some(lcd::h_mono_command),
+        Some(lcd::h_mono_data),
+    ),
+    l1(
+        op::MONO_COL_HI,
+        "MONO_COL_HI",
+        NARGS_STREAM,
+        Some(lcd::h_mono_command),
+        Some(lcd::h_mono_data),
+    ),
+    l1(
+        op::MONO_PAGE,
+        "MONO_PAGE",
+        NARGS_STREAM,
+        Some(lcd::h_mono_command),
+        Some(lcd::h_mono_data),
+    ),
+    l1(op::MONO_DISPOFF, "MONO_DISPOFF", 0, Some(lcd::h_mono_command), None),
+    l1(op::MONO_DISPON, "MONO_DISPON", 0, Some(lcd::h_mono_command), None),
+    l1(op::MONO_INVOFF, "MONO_INVOFF", 0, Some(lcd::h_mono_command), None),
+    l1(op::MONO_INVON, "MONO_INVON", 0, Some(lcd::h_mono_command), None),
+];
+
 /// Each opcode's entry as `1 + index` into `entries` (0: absent). Checks at compile time that no opcode appears twice
 /// and that the entries fit the index.
 const fn index(entries: &[CmdSpec]) -> [u8; 256] {
@@ -281,9 +331,22 @@ static PARALLEL_INDEX: [u8; 256] = index(PARALLEL_ENTRIES);
 /// The entry for `op` in table `set`, or `None` for an absent slot (the discovery hook).
 #[must_use]
 pub fn cmd_spec_in(set: CmdSet, op: u8) -> Option<&'static CmdSpec> {
+    if set == CmdSet::Mono {
+        let i = if (op::MONO_COL_LO..=0x0F).contains(&op) {
+            Some(0)
+        } else if (op::MONO_COL_HI..=0x1F).contains(&op) {
+            Some(1)
+        } else if (op::MONO_PAGE..=0xB7).contains(&op) {
+            Some(2)
+        } else {
+            MONO_ENTRIES.iter().position(|e| e.op == op)
+        }?;
+        return MONO_ENTRIES.get(i);
+    }
     let (index, entries) = match set {
         CmdSet::Serial => (&INDEX, ENTRIES),
         CmdSet::Parallel => (&PARALLEL_INDEX, PARALLEL_ENTRIES),
+        CmdSet::Mono => unreachable!("monochrome table handled above"),
     };
     match index[usize::from(op)] {
         0 => None,
@@ -297,6 +360,7 @@ pub fn counts_in(set: CmdSet) -> (usize, usize) {
     let entries = match set {
         CmdSet::Serial => ENTRIES,
         CmdSet::Parallel => PARALLEL_ENTRIES,
+        CmdSet::Mono => MONO_ENTRIES,
     };
     let l1 = entries.iter().filter(|e| e.rung == Rung::L1).count();
     (l1, entries.len() - l1)

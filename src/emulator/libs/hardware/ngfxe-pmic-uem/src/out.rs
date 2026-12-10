@@ -28,8 +28,8 @@
 //! A level is a percentage of 255 \[D\]: the firmware writes a percentage through a cube curve, so the register holds
 //! the output level. The vibra and the buzzer are the UEM's on both parts.
 
-use crate::Uem;
 use crate::uemek::{self, Uemek};
+use crate::{Backend, Uem};
 
 const DRIVER_DISPLAY: u16 = 0x0001;
 const DRIVER_KEYPAD: u16 = 0x0002;
@@ -131,24 +131,27 @@ impl Uem {
             } else {
                 0
             },
-            klight: if drv & DRIVER_KEYPAD != 0 {
-                level_percent(pwm >> 4)
-            } else {
-                0
+            klight: match self.backend() {
+                // The early driver converts a requested 0% to nibble 0 and 100% to nibble 15. It fades up and
+                // repeats the full level on key activity while DriverR bit 1 stays clear [C:fw, C:run].
+                Backend::Uem44 => (u32::from((pwm >> 4) & 0x0F) * 100 / 15) as u8,
+                _ if drv & DRIVER_KEYPAD != 0 => level_percent(pwm >> 4),
+                _ => 0,
             },
             driver: drv & DRIVER_SUPPLY != 0,
             called2: 0,
         }
     }
 
-    /// Whether the FM receiver's sound is routed to the outputs: on the UEM, `AudioCtrlR`'s bits 13–8 all clear
-    /// ([`crate::audio::FM_ROUTE_MASK`]); on a UEMEK, device 2's `0x16` selecting input 7 ([`uemek::INPUT_FM`]). The
-    /// firmware sets each while its radio plays and nowhere else \[C:run, D\]. At power-on, before the boot writes the
-    /// UEM's audio, the route reads open, but the receiver plays nothing (no word written).
+    /// Whether the FM receiver's sound is routed to the outputs. The early UEM uses the MIC3 route in `AudioCtrlR`,
+    /// UEMK_EDGE clears bits 13–8, and UEMEK selects input 7 on device 2's `0x16` [C:run, D].
     #[must_use]
     pub fn fm_route(&self) -> bool {
         match self.uemek() {
             Some(ek) => (ek.reg[uemek::INPUT_REG] >> uemek::INPUT_SHIFT) & 7 == uemek::INPUT_FM,
+            None if self.backend() == Backend::Uem44 => {
+                self.reg[crate::reg::AUDIO_CTRL] & crate::audio::FM_ROUTE_EARLY_MASK == crate::audio::FM_ROUTE_EARLY
+            }
             None => self.reg[crate::reg::AUDIO_CTRL] & crate::audio::FM_ROUTE_MASK == 0,
         }
     }

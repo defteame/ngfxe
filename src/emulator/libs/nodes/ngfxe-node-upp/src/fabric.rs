@@ -81,7 +81,7 @@ pub struct StoreIds {
     pub pdram: ngfxe_emu_core::StoreId,
     /// The DSP window.
     pub dspwin: ngfxe_emu_core::StoreId,
-    /// External SRAM.
+    /// External SRAM, or an empty placeholder when the board has no external RAM so StoreId numbering stays stable.
     pub sram: ngfxe_emu_core::StoreId,
     /// The MDI API RAM (0x800 bytes).
     pub mdi: ngfxe_emu_core::StoreId,

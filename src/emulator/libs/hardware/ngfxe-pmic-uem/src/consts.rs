@@ -97,6 +97,11 @@ pub mod audio {
     /// `0x30xx` (the converters on) and never clears all six; only the power-on value does, before the boot's first
     /// audio write \[C:run: `--uem-log` over the radio and two calls\].
     pub const FM_ROUTE_MASK: u16 = 0x3F00;
+    /// The early UEM's FM route selects MIC3 (MicSel zero) and enables bit 14. The stock radio menu writes
+    /// `0x30F9` → `0x70F9` → `0x72AC` on opening the route [C:run].
+    pub const FM_ROUTE_EARLY_MASK: u16 = 0x4C00;
+    /// The early UEM's MIC3 route enabled, in [`FM_ROUTE_EARLY_MASK`].
+    pub const FM_ROUTE_EARLY: u16 = 0x4000;
 }
 
 /// `CharCtrlR` (0x0D) bits, as `hw_charger_pwm_set` sets them [C for the writes; D for the meanings].

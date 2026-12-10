@@ -2,7 +2,7 @@
 
 //! The backends: which register model serves a companion part.
 //!
-//! A backend is a register map, not a part number: a new one is needed only when the register map differs. The
+//! A backend models the register map and the behaviour the firmware drives. The
 //! power-mode count is part of the identity, not a parameter: UEM, UEMK, UEMEK and UEME have seven modes, UEMCLite five
 //! that are not a subset of the seven \[C\].
 //!
@@ -16,6 +16,9 @@
 //!   register is one 8-bit level with a third light output (CALLED2), and `VersionR` answers a version the firmware
 //!   accepts ([`Backend::version_r`]). It also serves the 6230's UEME v2.0: 05.50 addresses its power chip through a
 //!   66-row table byte for byte the 6220's 06.34's \[C:fw\].
+//!
+//! * [`Backend::Uem44`]: the early UEM has the UEMK register map. Its keypad light uses a direct four-bit level
+//!   in DriverPWMR [D: the firmware's writes and level conversion].
 //!
 //! UEMCLite has five modes (`NO_SUPPLY`, `ACTING_DEAD`, `ACTIVE`, `SLEEP`, `CHARGING`, RM-74 p.166-167 \[C\]) and no
 //! backup-battery input, so it would need a separate backend, not this one with a count changed. Its register map is
@@ -44,11 +47,13 @@ pub enum Backend {
     UemkEdge,
     /// UEMEK: the UEM's 32 registers at CBUS device 1 and 18 more at device 2, 7 power modes, a backup cell.
     Uemek,
+    /// UEM v4.4: the early light driver's encoding over the UEMK-compatible register file.
+    Uem44,
 }
 
 impl Backend {
     /// Every register model this crate holds.
-    pub const ALL: [Backend; 2] = [Backend::UemkEdge, Backend::Uemek];
+    pub const ALL: [Backend; 3] = [Backend::UemkEdge, Backend::Uemek, Backend::Uem44];
 
     /// The key a catalogue part names the model by (`CompanionPart.model`, `ngfxe-parts`).
     #[must_use]
@@ -56,6 +61,7 @@ impl Backend {
         match self {
             Backend::UemkEdge => "uemk-edge",
             Backend::Uemek => "uemek",
+            Backend::Uem44 => "uem-4.4",
         }
     }
 
@@ -65,6 +71,7 @@ impl Backend {
         match self {
             Backend::UemkEdge => "UEMK_EDGE",
             Backend::Uemek => "UEMEK",
+            Backend::Uem44 => "UEM 4.4",
         }
     }
 
@@ -73,7 +80,7 @@ impl Backend {
     #[must_use]
     pub const fn second_device(self) -> Option<u8> {
         match self {
-            Backend::UemkEdge => None,
+            Backend::UemkEdge | Backend::Uem44 => None,
             Backend::Uemek => Some(crate::uemek::SECOND_DEVICE),
         }
     }
@@ -83,7 +90,7 @@ impl Backend {
     #[must_use]
     pub const fn has_backup_battery(self) -> bool {
         match self {
-            Backend::UemkEdge | Backend::Uemek => true,
+            Backend::UemkEdge | Backend::Uemek | Backend::Uem44 => true,
         }
     }
 
@@ -91,7 +98,7 @@ impl Backend {
     #[must_use]
     pub const fn power_mode_names(self) -> &'static [&'static str] {
         match self {
-            Backend::UemkEdge | Backend::Uemek => &UEM_MODE_NAMES,
+            Backend::UemkEdge | Backend::Uemek | Backend::Uem44 => &UEM_MODE_NAMES,
         }
     }
 
@@ -99,7 +106,7 @@ impl Backend {
     #[must_use]
     pub const fn regs(self) -> &'static RegTable<Uem> {
         match self {
-            Backend::UemkEdge => &crate::regs::UEMK_EDGE_REGS,
+            Backend::UemkEdge | Backend::Uem44 => &crate::regs::UEMK_EDGE_REGS,
             Backend::Uemek => &crate::regs::UEMEK_REGS,
         }
     }
@@ -109,7 +116,7 @@ impl Backend {
     #[must_use]
     pub const fn adc_slots(self) -> u8 {
         match self {
-            Backend::UemkEdge => crate::ADC_CHANNELS,
+            Backend::UemkEdge | Backend::Uem44 => crate::ADC_CHANNELS,
             Backend::Uemek => crate::uemek::ADC_SLOTS,
         }
     }
@@ -119,7 +126,7 @@ impl Backend {
     #[must_use]
     pub const fn version_r(self) -> u16 {
         match self {
-            Backend::UemkEdge => 0,
+            Backend::UemkEdge | Backend::Uem44 => 0,
             Backend::Uemek => crate::uemek::VERSION_R,
         }
     }

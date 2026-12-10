@@ -498,6 +498,10 @@ impl Walker {
                     genio_pins,
                     genio_float_level,
                     testif_lines,
+                    boot_rom_thumb_return,
+                    timer_start_on_reload,
+                    codec_enabled_at_reset,
+                    api_ram_bytes,
                 } = u;
                 self.fact(&format!("{id}.asic_id"), asic_id);
                 self.fact(&format!("{id}.pdram"), pdram);
@@ -508,6 +512,18 @@ impl Walker {
                 self.fact(&format!("{id}.genio_pins"), genio_pins);
                 self.fact(&format!("{id}.genio_float_level"), genio_float_level);
                 self.fact(&format!("{id}.testif_lines"), testif_lines);
+                if let Some(return_mode) = boot_rom_thumb_return {
+                    self.fact(&format!("{id}.boot_rom_thumb_return"), return_mode);
+                }
+                if let Some(start) = timer_start_on_reload {
+                    self.fact(&format!("{id}.timer_start_on_reload"), start);
+                }
+                if let Some(enabled) = codec_enabled_at_reset {
+                    self.fact(&format!("{id}.codec_enabled_at_reset"), enabled);
+                }
+                if let Some(bytes) = api_ram_bytes {
+                    self.fact(&format!("{id}.api_ram_bytes"), bytes);
+                }
             }
             SocFacts::Wd2(f) => {
                 let Wd2RevFacts { asic_id, core_mv } = f;
@@ -775,6 +791,21 @@ impl Walker {
                     self.fact(&format!("{what}.3wire.wr"), wr);
                     self.fact(&format!("{what}.3wire.clk"), clk);
                     self.fact(&format!("{what}.3wire.data"), data);
+                }
+                UppPoint::FmWithStatus {
+                    wr,
+                    clk,
+                    data,
+                    status,
+                    reference,
+                    reference_hz,
+                } => {
+                    self.fact(&format!("{what}.fm.wr"), wr);
+                    self.fact(&format!("{what}.fm.clk"), clk);
+                    self.fact(&format!("{what}.fm.data"), data);
+                    self.fact(&format!("{what}.fm.status"), status);
+                    self.fact(&format!("{what}.fm.reference"), reference);
+                    self.fact(&format!("{what}.fm.reference_hz"), reference_hz);
                 }
                 UppPoint::RfBus {
                     reset_genio,
