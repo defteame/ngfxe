@@ -65,11 +65,11 @@ describe("the quick guide", () => {
 
   it("names the phones and the stand-in's from the factory's table", () => {
     const f = facts();
-    expect(f.phones).toEqual(["Nokia 3220", "Nokia 5140", "Nokia 6220", "Nokia 6610i", "Nokia 7250i"]);
+    expect(f.phones).toEqual(["Nokia 3220", "Nokia 5140", "Nokia 6220", "Nokia 6610i", "Nokia 7250i", "Nokia 8310"]);
     expect(f.standIn).toEqual(["Nokia 6220", "Nokia 6610i"]);
     const parts = quickGuide(f);
     expect(text(parts, "needs")).toContain(
-      "The phones it runs: Nokia 3220, Nokia 5140, Nokia 6220, Nokia 6610i and Nokia 7250i.",
+      "The phones it runs: Nokia 3220, Nokia 5140, Nokia 6220, Nokia 6610i, Nokia 7250i and Nokia 8310.",
     );
     expect(text(parts, "dsp")).toContain("On the Nokia 6220 and Nokia 6610i a faster stand-in (HLE) can replace it");
     // the demo's table: its own phones, the one not emulated left out
