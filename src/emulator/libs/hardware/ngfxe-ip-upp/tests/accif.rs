@@ -288,12 +288,14 @@ fn test_ir_tx() {
     assert_eq!(t.acc.ir_host_recv(&mut got), 1);
     assert_eq!(got[0], 0xC0);
     assert_eq!(t.rd(accif::RBTXCR), 0x11);
-    // 8-bit TX: the high byte only; SIR off (ACCIFCSR bit 1): nothing leaves
+    // 8-bit TX: CPU upper byte followed by the DMA's right-aligned byte.
     t.wr(accif::IRCSR, u32::from(accif::IR_TX8));
     t.wr(accif::RBTXR, 0x7D5D);
+    t.dma_wr(accif::RBTXR, 0x00C1);
     t.tick_to(1000 + 4 * IR_BT);
-    assert_eq!(t.acc.ir_host_recv(&mut got), 1);
-    assert_eq!(got[0], 0x7D);
+    assert_eq!(t.acc.ir_host_recv(&mut got), 2);
+    assert_eq!(got[..2], [0x7D, 0xC1]);
+    // SIR off (ACCIFCSR bit 1): nothing leaves.
     t.wr(accif::CSR, u32::from(accif::CS_SIROFF));
     assert!(!t.acc.ir_tx_dreq());
     t.wr(accif::RBTXR, 0x9696);

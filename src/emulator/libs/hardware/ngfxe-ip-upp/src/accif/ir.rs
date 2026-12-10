@@ -45,10 +45,12 @@ impl Accif {
 
     /// A word into the TX ring, from the CPU (which arms the DMA request) or from the DMA.
     pub(super) fn ir_tx_word(&mut self, now: u64, v: u16, by_dma: bool) {
-        let n: u32 = if self.reg[(IRCSR >> 1) as usize] & IR_TX8 != 0 {
-            1
+        let (v, n) = if self.reg[(IRCSR >> 1) as usize] & IR_TX8 != 0 {
+            // The CPU writes the first byte in the high half; BRAIN DMA delivers each byte right-aligned.
+            // An IrLAP discovery response starts with a CPU store of 0xFF00, then DMA stores 0x00FF, 0x00C0, etc.
+            (if by_dma { v << 8 } else { v }, 1)
         } else {
-            2
+            (v, 2)
         };
         if !by_dma {
             self.ir.tx_armed = true;
