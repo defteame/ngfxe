@@ -120,10 +120,10 @@ describe("the project's links", () => {
     const { unmount } = renderIn(
       h,
       <TooltipProvider>
-        <ProjectLinks named="@max-7xl:hidden" emulatorsNamed="@max-[100rem]:hidden" />
+        <ProjectLinks named="@max-7xl:hidden" emulatorsNamed="@max-[108rem]:hidden" />
       </TooltipProvider>,
     );
-    expect(word("Try other emulators")).toHaveClass("@max-[100rem]:hidden");
+    expect(word("Try other emulators")).toHaveClass("@max-[108rem]:hidden");
     expect(word("Try other emulators")).not.toHaveClass("@max-7xl:hidden");
     expect(word("Privacy")).toHaveClass("@max-7xl:hidden");
     unmount();

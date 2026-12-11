@@ -63,9 +63,9 @@ describe("Try other emulators", () => {
     expect(name.nextElementSibling).toHaveTextContent(/^by djr-747$/);
     expect(name.nextElementSibling).toHaveClass("text-note", "whitespace-nowrap", "text-muted-foreground");
     expect(card).toHaveTextContent("Nokia's DCT-3 phones, in your browser");
-    // the site, the main button (outline, its words and the outside page's arrow after them), and the source, a ghost
-    // one (its sign, then its words): each a new tab, its whole name holding its words and saying whose it is and how
-    // it opens
+    // the site, the main button (outline), and the source, a ghost one drawn back by its padding (where it stands under
+    // the site, its words line up with the card's): each its words and the outside page's arrow after them, a new tab,
+    // its whole name holding its words and saying whose it is and how it opens
     const site = within(card).getByRole("link", {
       name: "Open retro-phone.com, the DCT-3 emulator's site (opens in a new tab)",
     });
@@ -77,7 +77,13 @@ describe("Try other emulators", () => {
     expect(source).toHaveTextContent(/^Source on GitHub$/);
     expect(source).toHaveAttribute("href", DCT3_SOURCE);
     expect(source).toHaveAttribute("data-variant", "ghost");
-    expect(source.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(source).toHaveClass("-ml-3", "has-[>svg]:-ml-2.5");
+    expect(source.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(source.querySelectorAll("svg")).toHaveLength(1);
+    // the two side by side where they fit, a step apart less the pull; else the source 8 px under the site, its foot
+    // drawn back by its own room under its words
+    expect(source.parentElement).toHaveClass("flex-wrap", "items-start", "gap-x-5", "gap-y-2");
+    expect(source).toHaveClass("-mb-[calc((var(--spacing-control-sm)-var(--text-body--line-height))/2)]");
     for (const link of [site, source]) {
       expect(link).toHaveAttribute("data-size", "sm");
       expect(link).toHaveAttribute("target", "_blank");
@@ -156,8 +162,9 @@ describe("Try other emulators", () => {
     const h = await runningPhone();
     const user = userEvent.setup();
     const button = within(screen.getByRole("banner")).getByRole("button", { name: "Try other emulators" });
-    // its long name goes first on a running phone's bar (under 1600 px), so the phone's name keeps its room
-    expect(button.querySelector("[data-bar-word]")).toHaveClass("@max-[100rem]:hidden");
+    // its long name goes first on a running phone's bar (under a 108 rem bar), so the phone's name keeps its room and
+    // its place at the window's centre
+    expect(button.querySelector("[data-bar-word]")).toHaveClass("@max-[108rem]:hidden");
     expect(
       within(screen.getByRole("banner")).getByRole("button", { name: "Privacy" }).querySelector("[data-bar-word]"),
     ).toHaveClass("@max-7xl:hidden");

@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Try other emulators*: other people's emulators (`@ngfxe/brand/project`'s `OTHER_EMULATORS`), in the kit's small info
 // dialog, its title and its line over a card for each. A card: its name, and whose it is at its right (under the name
-// where the row has no room); what it runs; then its site, the card's main button (its arrow says an outside page), and
-// its source, a quiet one. Each opens in a new tab, from the desktop app in the system's browser (its window hands
-// every new window to it), and is named whole for a screen reader (`../../model/emulators/words.ts`). The focus goes in
-// as it opens: opened by the keyboard, onto its × (the kit's dialog passes over links, and the card's buttons are
-// links: the first Tab reaches the site); by a pointer, onto the dialog itself. It goes back to whoever opened it as it
-// closes (a menu's row: the menu's button), else to the running phone; Escape, × and, on a phone's window, Close at its
-// foot close it. Opened from the top bars' button, the Settings menu's item where a bar has no room, a running phone's
-// Help menu and the palette.
+// where the row has no room); what it runs; then its site, the card's main button, and its source, a quiet one, each
+// with the arrow of an outside page; where the two cannot share a line (a phone's width, a touch layout) the source
+// stands under the site, drawn back by its padding so its words line up with the card's. Each opens in a new tab, from
+// the desktop app in the system's browser (its window hands every new window to it), and is named whole for a screen
+// reader (`../../model/emulators/words.ts`). The focus goes in as it opens: opened by the keyboard, onto its × (the
+// kit's dialog passes over links, and the card's buttons are links: the first Tab reaches the site); by a pointer, onto
+// the dialog itself. It goes back to whoever opened it as it closes (a menu's row: the menu's button), else to the
+// running phone; Escape, × and, on a phone's window, Close at its foot close it. Opened from the top bars' button, the
+// Settings menu's item where a bar has no room, a running phone's Help menu and the palette.
 
-import { ArrowUpRightIcon, CodeIcon } from "lucide-react";
+import { ArrowUpRightIcon } from "lucide-react";
 import { useId } from "react";
 
 import { OTHER_EMULATORS, type OtherEmulator } from "@ngfxe/brand/project";
@@ -52,8 +53,10 @@ function EmulatorCard({ e, desktop }: { e: OtherEmulator; desktop: boolean }) {
             <p className="text-note whitespace-nowrap text-muted-foreground">{byLine(e)}</p>
           </div>
           <p className="text-body text-pretty text-muted-foreground">{e.runs}</p>
-          {/* its site, the main way in, and its source; on a narrow card the source under the site */}
-          <div className="mt-3 flex flex-wrap gap-2">
+          {/* its site, the main way in, and its source; where they cannot share a line the source stands under the
+              site, 8 px below it, its words drawn back to the card's text (its pull) and its foot by its own room
+              under its words, so they stand as far above the card's edge as the name stands below it */}
+          <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-2">
             <Button asChild variant="outline" size="sm">
               <a
                 href={e.site}
@@ -66,7 +69,13 @@ function EmulatorCard({ e, desktop }: { e: OtherEmulator; desktop: boolean }) {
                 <ArrowUpRightIcon aria-hidden="true" />
               </a>
             </Button>
-            <Button asChild variant="ghost" size="sm">
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              pull="start"
+              className="-mb-[calc((var(--spacing-control-sm)-var(--text-body--line-height))/2)]"
+            >
               <a
                 href={e.source}
                 target="_blank"
@@ -74,8 +83,8 @@ function EmulatorCard({ e, desktop }: { e: OtherEmulator; desktop: boolean }) {
                 aria-label={sourceName(e, desktop)}
                 data-emulator-link="source"
               >
-                <CodeIcon aria-hidden="true" />
                 {sourceWords(e)}
+                <ArrowUpRightIcon aria-hidden="true" />
               </a>
             </Button>
           </div>
