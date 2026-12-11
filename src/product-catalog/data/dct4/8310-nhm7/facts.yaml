@@ -634,9 +634,9 @@ parts:
     evidence: "[C:fw]"
     source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 11"
   connector:
-    value: "DCT-4 bottom/system connector with microphone capsule; headset connector; no external antenna connector"
+    value: "X100 bottom assembly with separate charger and analogue headset sockets, plus the built-in microphone capsule. The antenna is internal."
     evidence: "[C:fw]"
-    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8, 20, 28"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS pp. 8, 20, 28; nokia-guide-8310 (the two sockets)"
   vibra:
     value: "internal vibra, UEM PWM"
     evidence: "[C:fw]"

@@ -124,9 +124,11 @@ S0 (down). GenIO10 switches the infrared transceiver through an inverting transi
 The v06.04 IrDA driver writes the first SIR byte in the high half of ACCIF's transmit register, then DMA writes
 the remaining bytes in the low half. The native IrDA peer transfers a vCard through this path [C:run].
 
-At X100 the closed jack contact ties HEADINT to XEARP, whose idle level is 0.8 V
-[R: NHM-7 LA5 sheet 2, System Module & UI p.20]. Insertion opens the contact. The v06.04 accessory classifier reads
-HEADINT at or above 736 in its headset branch (`0x01293138`, `0x01293C04`) [C:fw]. The board models 294 counts with
+The X100 bottom assembly carries separate sockets for the charger and the analogue headset. The board exposes
+them as `charger-jack` and `headset-jack` [R: NHM-7 LA5 sheet 2, 8310 User's Guide p.18]. At the headset socket the
+closed contact ties HEADINT to XEARP, whose idle level is 0.8 V [R: NHM-7 LA5 sheet 2, System Module & UI p.20].
+Insertion opens the contact. The v06.04 accessory classifier takes its headset branch at a HEADINT reading of 736
+or higher (`0x01293138`, `0x01293C04`) [C:fw]. The board models 294 counts with
 the jack empty and a near-full-scale reading when inserted [D]. The external microphone line also feeds HOOKINT.
 The TEA5757 tuner uses GenIO 8, 11 and 12 for its serial bus, GenIO 27 for MO/ST, and GenIO 3 for its reference clock
 [R: NHM-7 System Module & UI p.26]. The tuner feeds the UEM's MIC3 input. The Radio menu enables that route with

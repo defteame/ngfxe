@@ -115,6 +115,7 @@ static UEM_SETUP: UemSetup = UemSetup {
 
 const UPP: &str = "upp";
 
+// The headset and charger use separate sockets on the X100 bottom assembly.
 static HEADSET_JACK: Connector = Connector {
     id: "headset-jack",
     kind: ConnectorKind::HeadsetJack,
