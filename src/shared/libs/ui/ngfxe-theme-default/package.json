@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/theme-default",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "Monolith, the default theme: a value for every @ngfxe/ui-tokens token, and Geist and Geist Mono (self-hosted, OFL-1.1)",
   "license": "MPL-2.0",
@@ -22,7 +22,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
-    "@ngfxe/ui-tokens": "0.4.2"
+    "@ngfxe/ui-tokens": "0.4.3"
   },
   "devDependencies": {
     "typescript": "6.0.3"

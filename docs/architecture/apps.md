@@ -147,7 +147,9 @@ microphones). Its IPC is the protocol ([its README](../../src/emulator/apps/ngfx
   one's `webview` module).
 - Where it keeps its data: one function, `ngfxe_host::portable::home`, decides for both desktop programs: under
   `--data DIR`; for a portable copy (the release's zip carries a `portable.txt` beside the program), in `data\` beside
-  the program unless that file says the user's folders; for an installed copy, the user's folders.
+  the program unless that file says the user's folders; for an installed copy, the user's folders. The window's web
+  view profile goes with it (a portable copy's in `data\webview\`, an installed copy's where Tauri keeps it), and
+  *Storage…* neither counts nor clears it: the web view's files, held open while the window is up.
 - Its own updates (`ngfxe-update`, the studio's too): a release build asks GitHub for the newest release at its
   start and once a day, anonymously, each request's User-Agent its name and version alone: the newest release and,
   when it is newer, its update manifest, the manifest's signature and the program's own release. It takes an update only

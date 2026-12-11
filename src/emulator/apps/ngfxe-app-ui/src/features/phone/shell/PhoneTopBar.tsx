@@ -3,13 +3,15 @@
 // Home as the other pages have it (← Home, `../../chrome/BarCrumb.tsx`, with no title: the phone's name is in the bar's
 // middle; Home asks as Stop asks) and, after a rule, the phone's menus (`../menu/MenuBar.tsx`; on a tablet the same
 // menus as sheets); in its middle the phone's name (a click opens its Configuration) and its state (the only place it
-// shows); at its right the links (Guide, Privacy, the website, the source) and, after a rule, the palette's hint and
-// Settings. Where the menu is a sheet over the page, its toggle leads the bar. As the bar narrows (container queries)
-// the links' names give way, then the palette's field, Guide under 896 px (the Help menu has it: it takes no other
-// part's room), then the website and source (the Help menu has them); where it still has no room, measured
-// (`../../chrome/giveWay.ts`), Guide first, then Home's word, the palette's hint (Ctrl+K opens it), *Overrides*, the
-// environment's name and Privacy (the palette has it). The name shows whole or not at all (`./nameRoom.ts`); left out,
-// its state's badge stays, clickable, the name its tooltip with the model, firmware and speed.
+// shows); at its right the links (Guide, Privacy, the website, the source, *Try other emulators*) and, after a rule,
+// the palette's hint and Settings. Where the menu is a sheet over the page, its toggle leads the bar. As the bar
+// narrows (container queries) *Try other emulators*' name gives way first (under 1600 px, so the phone's name keeps
+// its room on a laptop's width), then the other links' names, then the palette's field, Guide under 896 px (the Help
+// menu has it: it takes no other part's room), then the website and source (the Help menu has them); where it still
+// has no room, measured (`../../chrome/giveWay.ts`), Guide first, then Home's word, the palette's hint (Ctrl+K opens
+// it), *Overrides*, the environment's name and Privacy (the palette has it). The name shows whole or not at all
+// (`./nameRoom.ts`); left out, its state's badge stays, clickable, the name its tooltip with the model, firmware and
+// speed.
 
 import { PanelLeftIcon } from "lucide-react";
 import { memo, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -284,10 +286,13 @@ export function PhoneTopBar({
         <Name phone={phone} shows={shows} />
       </div>
       <div ref={trail} className="flex min-w-0 shrink-0 items-center justify-end gap-1.5">
+        {/* *Try other emulators*' long name goes first, under 1600 px, so the phone's name keeps its room on a
+            laptop's width (1280 to 1440 px); the others' under 1280 */}
         <ProjectLinks
           away="@max-3xl:hidden"
           guideAway="@max-4xl:hidden"
           named="@max-7xl:hidden"
+          emulatorsNamed="@max-[100rem]:hidden"
           rule="hidden"
           after={away < 6 ? "" : "@max-3xl:hidden"}
           guide={away < 1}

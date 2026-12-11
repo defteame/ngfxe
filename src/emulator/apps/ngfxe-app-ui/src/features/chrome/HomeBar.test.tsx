@@ -155,7 +155,13 @@ describe("Home's bar with a way back", () => {
   it("names its tools where it has room: Skin editor's word and every link's, a finger raising no tooltip", async () => {
     await modelPage();
     const named = [...document.querySelectorAll<HTMLElement>("[data-top-bar] [data-bar-word]")];
-    expect(named.map((w) => w.textContent)).toEqual(["Skin editor", "Guide", "Privacy", "GitHub"]);
+    expect(named.map((w) => w.textContent)).toEqual([
+      "Skin editor",
+      "Guide",
+      "Privacy",
+      "GitHub",
+      "Try other emulators",
+    ]);
     for (const w of named) expect(shown(w)).toBe(true);
   });
 
@@ -177,11 +183,13 @@ describe("Home's bar with a way back", () => {
       expect(document.querySelector("[data-top-bar]")).toHaveAttribute("data-give-way", String(away));
       expect(shown(screen.getByRole("button", { name: "Skin editor" }))).toBe(true);
       expect(shown(screen.getByRole("button", { name: "Privacy" }))).toBe(true);
-      // the source away from the bar is in the Settings menu; Skin editor never is (the bar's is in sight)
+      // the source and *Try other emulators* away from the bar are in the Settings menu; Skin editor never is (the
+      // bar's is in sight)
       await userEvent.setup().click(screen.getByRole("button", { name: "Settings" }));
       const menu = await screen.findByRole("menu");
       expect(within(menu).queryByRole("menuitem", { name: "Skin editor…" })).toBeNull();
       expect(within(menu).queryByRole("menuitem", { name: "GitHub" }) !== null).toBe(source);
+      expect(within(menu).queryByRole("menuitem", { name: "Try other emulators" }) !== null).toBe(source);
       unmount();
       vi.restoreAllMocks();
     }

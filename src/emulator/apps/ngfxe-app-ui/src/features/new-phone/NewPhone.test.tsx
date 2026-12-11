@@ -11,7 +11,7 @@ import { App } from "../../app/App";
 import { createMockCore } from "../../core/mock";
 import type { Core } from "../../core/types";
 import { dropWords } from "../../store/content";
-import { renderIn, running, started } from "../../test/harness";
+import { renderIn, running, runningStore, started } from "../../test/harness";
 import { modelPage as openModelPage } from "../../test/app";
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -274,6 +274,21 @@ describe("a model's page", () => {
     });
     expect(h.store.getState().route).toBe("home");
     expect(h.store.getState().message?.text).toBe("setup.exe: not buildable firmware");
+  });
+
+  it("leaves a running phone be for a package's files, saying where to build it, or them", async () => {
+    const h = await runningStore();
+    // the models known, as Home asks for them
+    await h.store.getState().loadSupport();
+    await act(async () => {
+      await h.store.getState().offerFiles([new File(["x"], "ab12_100.exe")]);
+    });
+    expect(h.store.getState().route).not.toBe("model");
+    expect(h.store.getState().message?.text).toBe("ab12_100.exe: build it on the Demo Phone's page");
+    await act(async () => {
+      await h.store.getState().offerFiles([new File(["x"], "ab12_100.exe"), new File(["y"], "ab12.pm")]);
+    });
+    expect(h.store.getState().message?.text).toBe("ab12_100.exe, ab12.pm: build them on the Demo Phone's page");
   });
 
   it("defaults to New from flash image where the registry has none, saying why, the uploader there", async () => {

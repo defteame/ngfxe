@@ -12,6 +12,7 @@ import type { EnvFile } from "@ngfxe/core";
 import { App } from "../../app/App";
 import { resolveFlags, setPage } from "../../core/flags";
 import { renderIn, running, started } from "../../test/harness";
+import { EMULATORS_WORDS } from "../../model/emulators/words";
 import { ROADMAP_WORDS, VOTE_WORDS } from "../../model/vote/words";
 import { Brand } from "./Brand";
 
@@ -94,23 +95,28 @@ describe("the way back to the landing site", () => {
       const user = userEvent.setup();
       await user.click(screen.getByRole("menuitem", { name: "Help" }));
       const items = screen.getAllByRole("menuitem").filter((i) => i.closest('[role="menu"]'));
-      // the roadmap last and the vote for the next phone before it, each in a new tab; the source on GitHub before them
-      // in a browser, in a new tab too; the website before that where there is a site
-      const roadmap = items.at(-1);
+      // *Try other emulators* last (its dialog, no address), the roadmap and the vote for the next phone before it, each
+      // in a new tab; the source on GitHub before them in a browser, in a new tab too; the website before that where
+      // there is a site
+      const emulators = items.at(-1);
+      expect(emulators?.textContent).toBe(EMULATORS_WORDS);
+      expect(emulators).not.toHaveAttribute("href");
+      const roadmap = items.at(-2);
       expect(roadmap?.textContent).toBe(ROADMAP_WORDS);
       expect(roadmap).toHaveAttribute("href", ROADMAP_URL);
       expect(roadmap).toHaveAttribute("target", "_blank");
-      const vote = items.at(-2);
+      const vote = items.at(-3);
       expect(vote?.textContent).toBe(VOTE_WORDS);
       expect(vote).toHaveAttribute("href", PHONE_VOTE);
       expect(vote).toHaveAttribute("target", "_blank");
-      const last = items.at(-3);
+      const last = items.at(-4);
       expect(last?.textContent).toBe("GitHub");
       expect(last).toHaveAttribute("target", "_blank");
       // one group, the project's pages: no line between them
+      expect(emulators?.previousElementSibling).toBe(roadmap);
       expect(roadmap?.previousElementSibling).toBe(vote);
       expect(vote?.previousElementSibling).toBe(last);
-      const website = items.at(-4);
+      const website = items.at(-5);
       if (site === undefined) {
         expect(website?.textContent).toBe("Credits and licences");
         expect(document.querySelector('[role="menu"] a[data-site-link]')).toBeNull();

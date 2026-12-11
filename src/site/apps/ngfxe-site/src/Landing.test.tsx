@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The landing page as a person and a screen reader meet it (`Landing.tsx`), for dev's and prod's links: one heading,
-// what ngfxe is, *Try it now* first and alone on its row, then *Web app*, *Get the desktop app* (its note and the other
-// downloads) and the source, and the foot, each link where its environment says.
+// what ngfxe is, *Try Nokia 6220 now* first and alone on its row, then *Web app*, *Get the desktop app* (its note and
+// the other downloads) and the source, and the foot, each link where its environment says.
 
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { Landing } from "./Landing";
 import { renderPage } from "./render";
 import { targetsFor } from "./targets";
-import { PHONE_VOTE } from "@ngfxe/brand/project";
+import { DCT3_AUTHOR, DCT3_EMULATOR, DCT3_SOURCE, PHONE_VOTE } from "@ngfxe/brand/project";
 import { COLUMNS, ROWS } from "@ngfxe/brand/wordmark";
 import { WORDS } from "./words";
 
@@ -28,13 +28,18 @@ describe("the landing page", () => {
       expect(link(WORDS.otherDownloads)).toHaveAttribute("href", targets.otherDownloads);
       expect(link(WORDS.source)).toHaveAttribute("href", targets.source);
       expect(link(WORDS.licence)).toHaveAttribute("href", targets.licence);
+      // who made ngfxe, in the foot
+      expect(link(WORDS.madeBy.author)).toHaveAttribute("href", targets.author);
       // and the notices beside the page
       expect(link(WORDS.notices.notice)).toHaveAttribute("href", "NOTICE.txt");
       expect(link(WORDS.notices.thirdParty)).toHaveAttribute("href", "THIRD-PARTY-NOTICES.txt");
-      // the top bar's vote and roadmap, outside pages in new tabs
+      // the vote and the roadmap under the ways in, outside pages in new tabs
       expect(link(WORDS.vote)).toHaveAttribute("href", targets.vote);
       expect(link(WORDS.roadmap)).toHaveAttribute("href", targets.roadmap);
-      expect(screen.getAllByRole("link")).toHaveLength(10);
+      // the DCT-3 emulator and its author's source
+      expect(link(WORDS.also.name)).toHaveAttribute("href", targets.dct3);
+      expect(link(WORDS.also.author)).toHaveAttribute("href", targets.dct3Author);
+      expect(screen.getAllByRole("link")).toHaveLength(13);
     });
   }
 
@@ -51,13 +56,81 @@ describe("the landing page", () => {
       expect(t.source).toBe("https://github.com/defteame/ngfxe");
       expect(t.licence).toBe("https://github.com/defteame/ngfxe/blob/main/LICENSE");
       expect(t.vote).toBe(PHONE_VOTE);
+      expect(t.dct3).toBe("https://retro-phone.com/");
+      expect(t.dct3Author).toBe("https://github.com/djr-747/nokia-dct3-emulator");
     }
   });
 
-  it("has a top bar over the page: Vote and Roadmap, each in a new tab and marked as outside", () => {
+  it("says last under the ways in where DCT-3 phones run: For DCT-3 emulation, try the project by djr-747", () => {
+    render(<Landing targets={PROD} />);
+    const line = document.querySelector("[data-also]");
+    expect(line?.textContent).toBe("For DCT-3 emulation, try the project by djr-747");
+    expect(DCT3_AUTHOR).toBe("djr-747");
+    const links = [...(line?.querySelectorAll("a") ?? [])];
+    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["project", DCT3_EMULATOR],
+      ["djr-747", DCT3_SOURCE],
+    ]);
+    // after who made ngfxe, the vote and the roadmap, the last line of what lies under the ways in
+    const elsewhere = screen.getByRole("navigation", { name: WORDS.bar });
+    expect(line?.parentElement).toBe(elsewhere);
+    expect(line?.previousElementSibling?.querySelector("[data-link=vote]")).not.toBeNull();
+    expect(line?.nextElementSibling).toBeNull();
+  });
+
+  it("says first under the ways in who made ngfxe, their name a link to their profile, on the vote's line", () => {
+    render(<Landing targets={PROD} />);
+    const elsewhere = screen.getByRole("navigation", { name: WORDS.bar });
+    const madeBy = elsewhere.querySelector("[data-made-by]");
+    expect(madeBy?.textContent).toBe("Made by defteame");
+    expect(WORDS.madeBy.author).toBe("defteame");
+    expect(within(madeBy as HTMLElement).getByRole("link", { name: WORDS.madeBy.author })).toHaveAttribute(
+      "href",
+      PROD.author,
+    );
+    expect(PROD.author).toBe("https://github.com/defteame");
+    // the first of the small words, on the line the vote and the roadmap share (wide enough), a dot between
+    expect(within(elsewhere).getAllByRole("link")[0]).toHaveAttribute("data-link", "author");
+    expect(madeBy?.parentElement?.querySelector("[data-link=vote]")).not.toBeNull();
+    // the small words all one size and tone: the note's, in the secondary words' colour
+    expect(elsewhere).toHaveClass("text-note", "text-muted-foreground");
+    // and nothing of it in the foot
+    expect(within(screen.getByRole("contentinfo")).queryByText(WORDS.madeBy.author)).toBeNull();
+  });
+
+  it("gives every small link one style: the small words' grey, a faint underline, the text's colour under the pointer", () => {
+    render(<Landing targets={PROD} />);
+    const small = [
+      ...within(screen.getByRole("navigation", { name: WORDS.bar })).getAllByRole("link"),
+      screen.getByRole("link", { name: WORDS.otherDownloads }),
+      ...within(screen.getByRole("contentinfo")).getAllByRole("link"),
+    ];
+    expect(small.map((l) => l.dataset.link)).toEqual([
+      "author",
+      "vote",
+      "roadmap",
+      "dct3",
+      "dct3-author",
+      "other",
+      "licence",
+      "notice",
+      "notices",
+    ]);
+    for (const link of small) {
+      expect(link).toHaveClass("text-muted-foreground", "underline", "decoration-underline", "hover:text-foreground");
+      expect(link).not.toHaveClass("text-foreground");
+    }
+    // the dot between the note and the other downloads only where both share a line
+    const note = screen.getByText(WORDS.desktopNote).closest("p");
+    expect(note?.querySelector("[aria-hidden=true]")).toHaveClass("hidden", "@md:inline");
+  });
+
+  it("puts Vote for the next phone and Roadmap under the ways in, each in a new tab, its name saying so", () => {
     render(<Landing targets={PROD} />);
     const bar = screen.getByRole("navigation", { name: WORDS.bar });
-    const links = within(bar).getAllByRole("link");
+    const links = within(bar)
+      .getAllByRole("link")
+      .filter((l) => l.dataset.link === "vote" || l.dataset.link === "roadmap");
     expect(links.map((l) => l.getAttribute("href"))).toEqual([PROD.vote, PROD.roadmap]);
     for (const [link, word, name] of [
       [links[0], WORDS.vote, WORDS.voteName],
@@ -69,11 +142,14 @@ describe("the landing page", () => {
       expect(name.startsWith(word)).toBe(true);
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noreferrer");
-      // the arrow that marks an outside page, after the word
-      expect(link?.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+      // no arrow: its name says it opens a new tab, and it looks as every small link does
+      expect(link?.querySelector("svg")).toBeNull();
     }
-    // over the page: the phone keeps its place
-    expect(bar).toHaveClass("absolute");
+    // in the page's flow, after the ways in: nothing sits over the phone
+    expect(bar).not.toHaveClass("absolute");
+    const start = screen.getByRole("navigation", { name: "Start" });
+    expect(start.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(start.contains(bar)).toBe(false);
   });
 
   it("says what ngfxe is under one heading, the main way in alone on its row, the three others on the next", () => {
@@ -106,12 +182,12 @@ describe("the landing page", () => {
       expect(b.parentElement).toHaveClass("bg-background");
       expect(row?.contains(b)).toBe(true);
     }
-    // their notes read with them, both in one style; the main button's play glyph an outline, as the app's Start
-    expect(links[0]).toHaveAccessibleDescription(WORDS.tryItNote);
+    // the main button says which phone it opens, with no line under it; the desktop app's note reads with its button;
+    // the main button's play glyph an outline, as the app's Start
+    expect(WORDS.tryIt).toBe("Try Nokia 6220 now");
+    expect(links[0]).not.toHaveAttribute("aria-describedby");
     expect(links[2]).toHaveAccessibleDescription(`${WORDS.desktopNote} ${WORDS.otherDownloads}`);
-    for (const note of [screen.getByText(WORDS.tryItNote), screen.getByText(WORDS.desktopNote)]) {
-      expect(note).toHaveClass("text-note", "text-muted-foreground");
-    }
+    expect(screen.getByText(WORDS.desktopNote).closest("p")).toHaveClass("text-note", "text-muted-foreground");
     expect(links[0]?.querySelector("svg")).not.toHaveClass("fill-current");
     // the foot: the licence, its link the repository's LICENSE, and the notices beside the page on one line (each
     // link's band a finger's height: the kit's text link at the note's size), then the note
@@ -152,8 +228,8 @@ describe("the landing page", () => {
     // foot starts below the phone)
     const words = [
       screen.getByText(WORDS.lede).parentElement,
-      screen.getByText(WORDS.tryItNote),
-      screen.getByText(WORDS.desktopNote),
+      screen.getByText(WORDS.desktopNote).closest("p"),
+      screen.getByRole("navigation", { name: WORDS.bar }),
     ];
     for (const block of words) expect(block).toHaveClass("over-outline");
   });
@@ -186,10 +262,12 @@ describe("the landing page", () => {
     expect(`${head}${page}`).not.toMatch(/<script/i);
   });
 
-  it("names nothing it should not: no tracker, no other site than the app's, the project's and the vote's", () => {
+  it("names nothing it should not: no tracker, no other site than the app's, the project's, the vote's and the DCT-3 emulator's", () => {
     const { head, page } = renderPage(PROD);
     const hosts = new Set([...`${head}${page}`.matchAll(/https?:\/\/([^/"'\s]+)/g)].map((m) => m[1]));
     hosts.delete("www.w3.org"); // the inline icons' SVG namespace, not a request
-    expect([...hosts].sort()).toEqual(["app.ngfxe.com", "github.com", new URL(PHONE_VOTE).host].sort());
+    expect([...hosts].sort()).toEqual(
+      ["app.ngfxe.com", "github.com", new URL(PHONE_VOTE).host, new URL(DCT3_EMULATOR).host].sort(),
+    );
   });
 });

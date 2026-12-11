@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/ui-tokens",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "The UI's token contract: every token a theme sets, the compiler that writes a theme as CSS, and the checks a theme passes",
   "license": "MPL-2.0",

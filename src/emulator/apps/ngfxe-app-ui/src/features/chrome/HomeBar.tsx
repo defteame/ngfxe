@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // The top bar of Home, a model's page and the Skins page: at its left the name and what the page puts beside it (a
 // model's way back); at its right the tools (Skin editor, then between rules the links: Guide, Privacy, the website,
-// the source, `./ProjectLinks.tsx`; then the palette's hint, the keyboard map's editor, Settings), 44 px each way under
-// touch (`--spacing-target`). It spans the window on every page, as the phone's and the editor's bars do, the page's
-// column centred under it (`docs/architecture/ui.md`). The running phone has its own (`./TopBar.tsx`).
+// the source, *Try other emulators*, `./ProjectLinks.tsx`; then the palette's hint, the keyboard map's editor,
+// Settings), 44 px each way under touch (`--spacing-target`). It spans the window on every page, as the phone's and the
+// editor's bars do, the page's column centred under it (`docs/architecture/ui.md`). The running phone has its own
+// (`./TopBar.tsx`).
 
 import { KeyboardIcon, SwatchBookIcon } from "lucide-react";
 import { useRef, type ReactNode } from "react";
@@ -59,9 +60,9 @@ export function HomeBar({
   // a phone-shaped window (a phone's, upright or turned on its side) has no keyboard to map
   const phoneShaped = useShellLayout().phoneShaped;
   // what gives way where the bar has no room, in order, nothing running past its end: the tools' words (Skin editor's,
-  // the links'; their icons stay, a tooltip naming each under a mouse), the website and the source (into the Settings
-  // menu; the wordmark links to the website too), *Overrides*, the environment's name, and last Guide (into the
-  // Settings menu too); never Skin editor or Privacy
+  // the links'; their icons stay, a tooltip naming each under a mouse), the website, the source and *Try other
+  // emulators* (into the Settings menu; the wordmark links to the website too), *Overrides*, the environment's name,
+  // and last Guide (into the Settings menu too); never Skin editor or Privacy
   const bar = useRef<HTMLElement>(null);
   const away = useGiveWay(bar, GIVE_WAY);
   const words = away >= 1 ? "hidden" : "";
@@ -72,6 +73,7 @@ export function HomeBar({
     guide: away >= 5,
     site: browser && away >= 2 ? site : null,
     source: browser && away >= 2,
+    emulators: away >= 2,
   };
   return (
     <TopBar ref={bar} giveWay={away}>

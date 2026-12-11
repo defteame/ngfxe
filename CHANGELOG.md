@@ -4,6 +4,17 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## 0.4.3 — 2026-12-11
+
+- Try other emulators: a button in the app's top bars, in Help and in the command palette opens a short list of other
+  people's emulators, starting with the DCT-3 emulator by djr-747, with its site and its source.
+- Landing page: the main button says which phone it opens, Try Nokia 6220 now. Under the buttons, one quiet line says
+  who made ngfxe and links the vote for the next phone and the roadmap, which leave the top bar, and another points to
+  the DCT-3 emulator.
+- Desktop app, portable copy: Storage no longer counts the window's own browser files, and Clear all data no longer
+  tries to delete them while the app runs. Kept in names the data folder once.
+- Desktop app: the configuration says the choices for every phone are kept on this computer, not in this browser.
+
 ## 0.4.2 — 2026-12-10
 
 - Vote for the next phone and see the roadmap: Vote and Roadmap in the landing page's top bar, Vote for the next phone

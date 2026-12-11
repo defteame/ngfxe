@@ -5,6 +5,7 @@
 // nothing else to edit; the appearance is the View sheet's Appearance group's alone, never the menu bar's (the top
 // bar's Settings has it).
 
+import { UsersIcon } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
@@ -109,7 +110,7 @@ describe("the commands' registry", () => {
     expect(s.store.getState().dialog).toBe("guide");
   });
 
-  it("keeps the project's pages in one group at Help's end: the vote and the roadmap on both hosts", async () => {
+  it("keeps the project's pages in one group at Help's end: the vote, the roadmap and Try other emulators on both hosts", async () => {
     const s = await phone();
     const pages = (p: Placement, links: Ctx["links"]) => {
       const help = itemsFor(p, ctx(s, { links })).filter((g) => g.menu === "Help");
@@ -117,19 +118,33 @@ describe("the commands' registry", () => {
     };
     const vote = ["vote", PHONE_VOTE, true];
     const roadmap = ["roadmap", ROADMAP_URL, true];
+    // *Try other emulators*: its dialog, no address of its own
+    const emulators = ["emulators", null, false];
     const source = ["source", REPOSITORY, true];
     for (const p of ["menubar", "more"] as const) {
-      // a hosted app: its website, the source, the vote and the roadmap; a browser with no site: all but the website
+      // a hosted app: its website, the source, the vote, the roadmap and *Try other emulators*; a browser with no
+      // site: all but the website
       expect(pages(p, { site: "https://dev.ngfxe.com" })).toEqual([
         ["site", "https://dev.ngfxe.com", false],
         source,
         vote,
         roadmap,
+        emulators,
       ]);
-      expect(pages(p, { site: null })).toEqual([source, vote, roadmap]);
-      // the desktop app: the vote and the roadmap alone (its window hands a new tab to the system's browser)
-      expect(pages(p, null)).toEqual([vote, roadmap]);
+      expect(pages(p, { site: null })).toEqual([source, vote, roadmap, emulators]);
+      // the desktop app: the vote, the roadmap (its window hands a new tab to the system's browser) and *Try other
+      // emulators*
+      expect(pages(p, null)).toEqual([vote, roadmap, emulators]);
     }
+    // *Try other emulators* opens its dialog, in the menu's words and with its sign
+    const item = itemsFor("menubar", ctx(s))
+      .filter((g) => g.menu === "Help")
+      .at(-1)
+      ?.items.find((i) => i.id === "emulators");
+    expect(item?.words).toBe("Try other emulators");
+    expect(item?.icon).toBe(UsersIcon);
+    item?.run();
+    expect(s.store.getState().dialog).toBe("emulators");
   });
 
   it("chooses the Pop-Port in a submenu of its own, a row where there is none; the headset's button greyed, said why", async () => {

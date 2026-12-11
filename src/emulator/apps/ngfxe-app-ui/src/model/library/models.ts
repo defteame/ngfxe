@@ -104,10 +104,10 @@ export interface ModelChip {
 }
 
 /** What *Early* says of a model still being brought up: its chip's tooltip. */
-export const EARLY_TIP = "Some things don't work yet, and it runs slower than real time.";
+export const EARLY_TIP = "Some things don't work yet, and some of it runs slower than real time.";
 
 /** The same on the model's page, under its name. */
-export const EARLY_NOTE = "Early: some things don't work yet, and it runs slower than real time.";
+export const EARLY_NOTE = "Early: some things don't work yet, and some of it runs slower than real time.";
 
 /** A model card's chips under *Start new*: `Early` for a model still being brought up (its tooltip says what that
  *  means), then `2 from the registry` · `Build your own` · `3 phone instances`; a model none of whose revisions runs

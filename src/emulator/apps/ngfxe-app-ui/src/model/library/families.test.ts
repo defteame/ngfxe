@@ -58,7 +58,7 @@ describe("the families of models still being brought up", () => {
     if (!o) throw new Error("no model");
     expect(o.early).toBe(true);
     expect(modelChip(o)?.text).toBe("Early");
-    expect(modelChip(o)?.tip).toMatch(/slower than real time/);
+    expect(modelChip(o)?.tip).toMatch(/some of it runs slower than real time/);
     expect(modelSummary(o)).toBe("Early · Build your own");
   });
 });

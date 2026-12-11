@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/fw-studio-client",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "The firmware studio's client: the studio protocol's commands to its core and events back, over a worker or Tauri",
   "license": "MPL-2.0",
@@ -18,7 +18,7 @@
     "check": "npm run typecheck && npm run static && npm run test"
   },
   "dependencies": {
-    "@ngfxe/host-web": "0.4.2"
+    "@ngfxe/host-web": "0.4.3"
   },
   "devDependencies": {
     "@tauri-apps/api": "2.12.0"

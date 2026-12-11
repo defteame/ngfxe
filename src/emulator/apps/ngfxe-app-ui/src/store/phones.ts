@@ -229,7 +229,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       const model = get().support?.models.find((m) => m.product === owner)?.model;
       get().say(
         owner !== null && model !== undefined
-          ? `${names}: build them on the ${model}'s page`
+          ? `${names}: build ${found.length === 1 ? "it" : "them"} on the ${model}'s page`
           : `${names}: not buildable firmware`,
         owner === null,
       );

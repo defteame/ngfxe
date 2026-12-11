@@ -4,7 +4,8 @@
 // page, a flash image imported), *Start* (each phone), *Phone instances* (the imports, each phone's configuration,
 // snapshots, export and files; no Refresh, the list stays current by itself), then *Go to* (Home from another page,
 // the Skins page, the keyboard map's editor) and *Help* (the quick guide, a running phone's Help menu's first). Everywhere: the appearance
-// (`../features/theme`'s registration), the developer options, the diagnostics and Privacy. The running phone's
+// (`../features/theme`'s registration), the developer options, the diagnostics and Privacy, and under *Help* *Try other
+// emulators* (its dialog, `../features/emulators`), as the top bars' button opens it. The running phone's
 // commands are its own registry's (`../features/phone/registry/commands.ts`). Every item is a store action, so the
 // palette adds no behaviour. Scopes in the command service (`./commands.ts`): Home's while no phone runs; the
 // appearance's and the page's own always, with the palette's own key (Ctrl K, ⌘K on a Mac: `PAGE_KEYS`).
@@ -26,9 +27,11 @@ import {
   SettingsIcon,
   ShieldCheckIcon,
   SmartphoneIcon,
+  UsersIcon,
   WrenchIcon,
 } from "lucide-react";
 
+import { EMULATORS_KEYWORDS, EMULATORS_WORDS } from "../model/emulators/words";
 import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../model/guide/quickGuide";
 import { NOTICES_KEYWORDS, NOTICES_TITLE } from "../model/notices/recent";
 import { PRIVACY_TITLE } from "../model/privacy/notice";
@@ -246,6 +249,22 @@ export const APPEARANCE: readonly PageRegistration[] = [
         keywords: ["space", "disk", "clear", "leftovers", "data"],
         icon: HardDriveIcon,
         run: () => s.openDialog("storage"),
+      },
+    ],
+  },
+  {
+    // other people's emulators, as the top bars' button opens them: under Help, at Home and while a phone runs
+    id: "emulators",
+    menu: "Help",
+    kind: "actions",
+    at: ["palette"],
+    items: ({ s }) => [
+      {
+        id: "emulators",
+        words: EMULATORS_WORDS,
+        keywords: EMULATORS_KEYWORDS,
+        icon: UsersIcon,
+        run: () => s.openDialog("emulators"),
       },
     ],
   },

@@ -4,6 +4,9 @@
 // the newest release, so the page names no version and is the same in every environment.
 
 import {
+  AUTHOR_PROFILE,
+  DCT3_EMULATOR,
+  DCT3_SOURCE,
   DESKTOP_DOWNLOAD,
   PHONE_VOTE,
   RELEASES,
@@ -24,6 +27,13 @@ export const VOTE = PHONE_VOTE;
 
 /** The roadmap, on GitHub (`@ngfxe/brand/project`, beside the vote as the app links it). */
 export const ROADMAP = ROADMAP_URL;
+
+/** The DCT-3 emulator and its author's source (`@ngfxe/brand/project`, as the app's top bars link the emulator). */
+export const DCT3 = DCT3_EMULATOR;
+export const DCT3_AUTHOR_SOURCE = DCT3_SOURCE;
+
+/** The project's author's profile (`@ngfxe/brand/project`), where the foot's credit links. */
+export const AUTHOR_PAGE = AUTHOR_PROFILE;
 
 /** The licence's text in the repository (the Mozilla Public License 2.0). */
 export const LICENCE = `${REPOSITORY}/blob/main/LICENSE`;

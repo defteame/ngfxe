@@ -1687,5 +1687,178 @@ export function uiScenes({ page, opt, url, withQuery }) {
     };
   }
 
-  return { kit, audit: auditPages, touchUi, jank, toasts, motion, rings, ringRoom, scheme, pressFill, offerRoom };
+  /** `other-emulators`: *Try other emulators* on Home (`../src/features/emulators`), on the demo core. Under a mouse
+   *  (1440 × 900) the top bar's button opens its dialog by a click and by the keyboard (Enter on the focused button):
+   *  its title, the DCT-3 emulator's card, and its two links, each a new tab (`target="_blank"`, no referrer) named
+   *  whole for a screen reader, its words what a reader sees; the focus inside as it opens; Escape closes it and the
+   *  keyboard is back on the button. Under a finger (600 and 360 px wide) the button, or the Settings menu's item where
+   *  the bar has no room for it (an action sheet), opens it too, and Close at its foot closes it, the button taking
+   *  the focus back (a sheet's row leaves it to the page, as for every dialog the sheet opens). Nothing is fetched from
+   *  the links' sites. */
+  async function otherEmulators() {
+    const rows = [];
+    const SITE = "https://retro-phone.com/";
+    const SOURCE = "https://github.com/djr-747/nokia-dct3-emulator";
+    const WANT = [
+      [
+        SITE,
+        "_blank",
+        "noreferrer",
+        "Open retro-phone.com, the DCT-3 emulator's site (opens in a new tab)",
+        "Open retro-phone.com",
+      ],
+      [SOURCE, "_blank", "noreferrer", "DCT-3 emulator's source on GitHub (opens in a new tab)", "Source on GitHub"],
+    ];
+    /** The dialog as the page has it: its title, its cards' names, its links (address, target, rel, whole name,
+     *  words), whether the focus is inside, and what has it; null while it is not open. */
+    const READ = `(() => {
+      const d = document.querySelector("[data-emulators-dialog]");
+      if (!d || d.getAttribute("data-state") !== "open") return null;
+      const a = document.activeElement;
+      return {
+        title: d.querySelector('[data-slot="dialog-title"]')?.textContent ?? null,
+        cards: [...d.querySelectorAll("[data-other-emulator] h3")].map((h) => h.textContent),
+        links: [...d.querySelectorAll("a[href]")].map((l) => [
+          l.getAttribute("href"),
+          l.getAttribute("target"),
+          l.getAttribute("rel"),
+          l.getAttribute("aria-label"),
+          l.textContent,
+        ]),
+        inside: d.contains(a),
+        focused: a ? (a.getAttribute("aria-label") ?? a.textContent ?? "").trim() : null,
+      };
+    })()`;
+    /** Where the button is: in the bar (shown), else away in the Settings menu. */
+    const BUTTON_SHOWN = `(() => {
+      const b = document.querySelector('header [data-project-link="emulators"]');
+      return !!b && b.getClientRects().length > 0;
+    })()`;
+    const ON_BUTTON = `document.activeElement === document.querySelector('header [data-project-link="emulators"]')`;
+    const ON_SETTINGS = `document.activeElement === document.querySelector('header button[aria-label="Settings"]')`;
+    const opened = (p) => until(() => p.eval(READ), 10000, "the other emulators' dialog");
+    const gone = (p) =>
+      until(
+        async () => ((await p.eval(`!!document.querySelector("[data-emulators-dialog]")`)) ? null : true),
+        5000,
+        "the dialog closed",
+      );
+    const right = (d) =>
+      d !== null &&
+      d.title === "Other emulators" &&
+      JSON.stringify(d.cards) === JSON.stringify(["DCT-3 emulator"]) &&
+      JSON.stringify(d.links) === JSON.stringify(WANT);
+    const ready = (p) =>
+      until(async () => ((await state(p))?.phase === "ready" ? true : null), 60000, "the app's Home");
+    const key = async (p, k, code, vk) => {
+      // Enter carries its character, as a keyboard's does: a button takes it as a press
+      const text = k === "Enter" ? { text: "\r", unmodifiedText: "\r" } : {};
+      await p.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, ...text });
+      await p.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk });
+      await sleep(400);
+    };
+    // the links' sites never asked for: any request to them is a fault here
+    const asked = [];
+    const watchOut = async (b, p) => {
+      b.cdp.on((msg) => {
+        if (msg.method !== "Network.requestWillBeSent" || msg.sessionId !== p.sessionId) return;
+        const u = msg.params.request?.url ?? "";
+        if (u.startsWith(SITE) || u.startsWith("https://github.com/")) asked.push(u);
+      });
+      await p.send("Network.enable", {});
+    };
+    {
+      const { b, p } = await open(false);
+      try {
+        await watchOut(b, p);
+        await ready(p);
+        // a click: the dialog opens, its links right, the focus inside; Escape, and the keyboard is on the button
+        await press(p, false, 'header [data-project-link="emulators"]');
+        const clicked = await opened(p);
+        await escape(p);
+        await gone(p);
+        const back = await p.eval(ON_BUTTON);
+        rows.push({
+          where: "1440, mouse, a click",
+          ok: right(clicked) && clicked.inside && back,
+          dialog: clicked,
+          back,
+        });
+        // the keyboard: Enter on the focused button opens it, the focus inside; Tab stays inside; Escape, and back
+        await p.eval(`document.querySelector('header [data-project-link="emulators"]').focus(); true`);
+        await key(p, "Enter", "Enter", 13);
+        const typed = await opened(p);
+        const tabbed = [];
+        for (let i = 0; i < 4; i++) {
+          await key(p, "Tab", "Tab", 9);
+          tabbed.push(await p.eval(READ));
+        }
+        const kept = tabbed.every((t) => t !== null && t.inside);
+        const reached = tabbed.map((t) => t?.focused ?? null);
+        const both = WANT.every(([, , , name]) => reached.includes(name));
+        await escape(p);
+        await gone(p);
+        const backK = await p.eval(ON_BUTTON);
+        rows.push({
+          where: "1440, mouse, the keyboard",
+          ok: right(typed) && typed.inside && kept && both && backK,
+          dialog: typed,
+          reached,
+          back: backK,
+        });
+      } finally {
+        await b.close();
+      }
+    }
+    for (const width of [600, 360]) {
+      const { b, p } = await page({ at: demo(), viewport: { ...PHONE, width } });
+      try {
+        await watchOut(b, p);
+        await ready(p);
+        const inBar = await p.eval(BUTTON_SHOWN);
+        if (inBar) await press(p, true, 'header [data-project-link="emulators"]');
+        else {
+          await press(p, true, 'header button[aria-label="Settings"]');
+          const at = await settledCentre(p, '[data-item="emulators"]');
+          await tap(p, at);
+          await sleep(450);
+        }
+        const d = await opened(p);
+        // Close at its foot, a finger's
+        const close = await settledCentre(p, '[data-emulators-dialog] [data-slot="dialog-footer"] button', "Close");
+        await tap(p, close);
+        await gone(p);
+        const back = await p.eval(inBar ? ON_BUTTON : ON_SETTINGS);
+        rows.push({
+          where: `${width}, finger, ${inBar ? "the bar" : "the Settings menu"}`,
+          ok: right(d) && (back || !inBar),
+          dialog: d,
+          back,
+        });
+      } finally {
+        await b.close();
+      }
+    }
+    return {
+      ok: rows.length === 4 && rows.every((r) => r.ok) && asked.length === 0,
+      checks: { each_way_opens_it: rows.every((r) => r.ok), nothing_fetched_from_the_sites: asked.length === 0 },
+      rows,
+      ...(asked.length ? { asked } : {}),
+    };
+  }
+
+  return {
+    kit,
+    audit: auditPages,
+    touchUi,
+    jank,
+    toasts,
+    motion,
+    rings,
+    ringRoom,
+    scheme,
+    pressFill,
+    offerRoom,
+    otherEmulators,
+  };
 }

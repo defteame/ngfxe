@@ -59,6 +59,7 @@ import {
   SlidersHorizontalIcon,
   SmartphoneIcon,
   UploadIcon,
+  UsersIcon,
   VoteIcon,
   WavesIcon,
   WifiIcon,
@@ -67,6 +68,7 @@ import {
 import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../../../model/guide/quickGuide";
 import { PRIVACY_TITLE } from "../../../model/privacy/notice";
 import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
+import { EMULATORS_WORDS } from "../../../model/emulators/words";
 import { ROADMAP_WORDS, VOTE_WORDS } from "../../../model/vote/words";
 import {
   createCommandService,
@@ -1091,7 +1093,7 @@ const PHONE: readonly PhoneRegistration[] = [
     // the project's pages, one group: in a browser the landing site beside a hosted app (same tab: leaving asks first
     // while the phone runs) and the source on GitHub (a new tab); on both hosts the vote for the next phone and the
     // roadmap, outside pages (a new tab, and on the desktop the system's browser: the desktop app's window hands every
-    // new window to it)
+    // new window to it), and *Try other emulators* (its dialog of other people's emulators' links)
     id: "links",
     menu: "Help",
     kind: "actions",
@@ -1143,6 +1145,14 @@ const PHONE: readonly PhoneRegistration[] = [
         external: true,
         run: () => {
           window.open(ROADMAP_URL, "_blank", "noopener,noreferrer");
+        },
+      },
+      {
+        id: "emulators",
+        words: EMULATORS_WORDS,
+        icon: UsersIcon,
+        run: () => {
+          ctx.s.openDialog("emulators");
         },
       },
     ],

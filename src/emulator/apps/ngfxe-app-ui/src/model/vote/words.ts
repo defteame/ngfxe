@@ -2,7 +2,7 @@
 // The vote for the next phone and the roadmap (`@ngfxe/brand/project`'s addresses), as the app names them: Home's card
 // (`../../features/home/VoteCard.tsx`), its question and its two links, and Help's two items. A link's whole name, for
 // a screen reader, starts with its words and says where it goes and how it opens: a new tab in a browser, the system's
-// browser from the desktop app.
+// browser from the desktop app (the other emulators' links too, `../emulators/words.ts`).
 
 import { REPOSITORY_HOST } from "@ngfxe/brand/project";
 
@@ -23,7 +23,13 @@ export const ROADMAP_HOST = REPOSITORY_HOST;
 /** Home's card's close button, which hides the card for good. */
 export const VOTE_CLOSE = "Close";
 
+/** How an outside page opens, as a link's whole name ends: a new tab in a browser, the system's browser from the
+ *  desktop app. */
+export function opensIn(desktop: boolean): string {
+  return `(opens in ${desktop ? "your browser" : "a new tab"})`;
+}
+
 /** A link's whole name for a screen reader: its words first, where it is, and how it opens. */
 export function outsideName(words: string, host: string, desktop: boolean): string {
-  return `${words}, on ${host} (opens in ${desktop ? "your browser" : "a new tab"})`;
+  return `${words}, on ${host} ${opensIn(desktop)}`;
 }

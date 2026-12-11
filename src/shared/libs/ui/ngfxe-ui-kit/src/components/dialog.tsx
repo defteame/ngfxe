@@ -104,6 +104,8 @@ function footOrder(children: ReactNode, stacked: boolean): ReactNode[] {
 /** A dialog's width outside a sheet (a phone-shaped window's sheet is the window's width, or the bottom sheet's on a
  *  phone turned). */
 const DIALOG_SIZES = {
+  /** a few lines and their links (a card or two) */
+  small: "max-w-md",
   /** a form's or a question's */
   default: "max-w-lg",
   /** a question with room for its choices' words */
@@ -120,6 +122,7 @@ const DIALOG_SIZES = {
 
 /** Each size's width on a phone turned on its side, capped by the window less its gutters. */
 const LANDSCAPE_SIZES = {
+  small: "phone:landscape:max-w-[min(28rem,calc(100vw-2*var(--spacing-pad)))]",
   default: "phone:landscape:max-w-[min(32rem,calc(100vw-2*var(--spacing-pad)))]",
   question: "phone:landscape:max-w-[min(34rem,calc(100vw-2*var(--spacing-pad)))]",
   wide: "phone:landscape:max-w-[min(36rem,calc(100vw-2*var(--spacing-pad)))]",

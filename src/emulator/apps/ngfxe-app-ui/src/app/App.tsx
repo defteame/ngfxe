@@ -32,6 +32,7 @@ import { DesktopUpdate } from "../features/update";
 import { ImageSourceDialog } from "../features/image-source";
 import { NoticesDialog } from "../features/notices";
 import { StorageDialog } from "../features/storage";
+import { OtherEmulatorsDialog } from "../features/emulators";
 
 import { ThemeProvider } from "@ngfxe/ui-kit/ThemeProvider";
 import { Toasts } from "./Toasts";
@@ -136,6 +137,7 @@ function AppBody() {
   const sourceOpen = useOpenedOnce(useApp((s) => s.dialog === "image-source"));
   const storageOpen = useOpenedOnce(useApp((s) => s.dialog === "storage"));
   const noticesOpen = useOpenedOnce(useApp((s) => s.dialog === "notices"));
+  const emulatorsOpen = useOpenedOnce(useApp((s) => s.dialog === "emulators"));
   const diagnosticsOpen = useOpenedOnce(useApp((s) => s.dialog === "diagnostics"));
   const filesOpen = useOpenedOnce(useApp((s) => s.filesOpen !== null));
   const exportOpen = useOpenedOnce(useApp((s) => s.exportOpen !== null));
@@ -290,6 +292,7 @@ function AppBody() {
       {sourceOpen ? <ImageSourceDialog /> : null}
       {storageOpen ? <StorageDialog /> : null}
       {noticesOpen ? <NoticesDialog /> : null}
+      {emulatorsOpen ? <OtherEmulatorsDialog /> : null}
       <Toasts />
       <Installable />
       <DesktopUpdate />

@@ -1071,6 +1071,7 @@ features-catalogue fast
 features-assembly-without-lle fast
 features-assembly-with-tiku fast
 features-tiku-trials fast
+features-tiku-alike fast
 features-model-names-with-tiku fast
 features-chip-names-with-tiku fast
 features-skins-with-tiku fast

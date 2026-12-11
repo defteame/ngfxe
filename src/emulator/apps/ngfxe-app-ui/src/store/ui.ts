@@ -43,7 +43,8 @@ export type DialogName =
   | "image-source"
   | "storage"
   | "guide"
-  | "notices";
+  | "notices"
+  | "emulators";
 
 /** The running phone's menu's sections, top to bottom, at most one open (its header closes it): what is done and set
  *  first (Actions, the phone's own files where they can be read, Configuration, Keyboard, Snapshots), then what is read

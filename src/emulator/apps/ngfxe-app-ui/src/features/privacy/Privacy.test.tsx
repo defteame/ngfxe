@@ -163,6 +163,7 @@ describe("Privacy where it is asked for", () => {
       "privacy",
       "site",
       "source",
+      "emulators",
     ]);
     // a model's page shows no notice: Privacy among its bar's links, after Guide, its sign and its word
     const user = userEvent.setup();
@@ -270,6 +271,7 @@ describe("the desktop app's privacy", () => {
     expect([...bar.querySelectorAll("[data-project-link]")].map((x) => x.getAttribute("data-project-link"))).toEqual([
       "guide",
       "privacy",
+      "emulators",
     ]);
     await user.click(within(bar).getByRole("button", { name: "Privacy" }));
     const dialog = await screen.findByRole("dialog", { name: "Privacy" });

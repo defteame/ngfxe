@@ -2,6 +2,7 @@
 // The page's own commands as the palette places them (`./paletteCommands.tsx`), and a registration added to the list
 // placed with nothing else to edit.
 
+import { UsersIcon } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { itemsFor, titleOf } from "@ngfxe/ui-kit/registry";
@@ -56,6 +57,15 @@ describe("the page's commands", () => {
     // the notices said lately, whole, from anywhere
     page?.items.find((i) => i.id === "notices")?.run();
     expect(h.store.getState().dialog).toBe("notices");
+    h.store.getState().closeDialog();
+    // *Try other emulators* under Help, from anywhere, found by the phones it is for too; it opens its dialog
+    const emulators = placed.find((g) => g.id === "emulators");
+    expect(emulators?.menu).toBe("Help");
+    expect(emulators?.items.map((i) => [i.id, i.words])).toEqual([["emulators", "Try other emulators"]]);
+    expect(emulators?.items[0]?.keywords).toEqual(expect.arrayContaining(["dct-3", "retro-phone"]));
+    expect(emulators?.items[0]?.icon).toBe(UsersIcon);
+    emulators?.items[0]?.run();
+    expect(h.store.getState().dialog).toBe("emulators");
   });
 
   it("places a registration added to the list, with nothing else to edit", async () => {

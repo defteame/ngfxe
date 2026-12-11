@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { PHONE_VOTE, ROADMAP_URL } from "@ngfxe/brand/project";
+import { DCT3_EMULATOR, DCT3_SOURCE, PHONE_VOTE, ROADMAP_URL } from "@ngfxe/brand/project";
 import { DESKTOP_DOWNLOAD, LICENCE, OTHER_DOWNLOADS, REPOSITORY, WINDOWS_PORTABLE } from "./release";
 import { appOf, ENVS, envOf, LOCAL_APP, targetsFor, type Env } from "./targets";
 
@@ -30,9 +30,14 @@ describe("the landing page's links", () => {
         otherDownloads: "https://github.com/defteame/ngfxe/releases/latest",
         source: "https://github.com/defteame/ngfxe",
         licence: "https://github.com/defteame/ngfxe/blob/main/LICENSE",
+        // who made ngfxe: the foot's credit
+        author: "https://github.com/defteame",
         // the vote for the next phone and the roadmap: the addresses the app's Help opens too
         vote: PHONE_VOTE,
         roadmap: ROADMAP_URL,
+        // the DCT-3 emulator, as the app's top bars link it, and its author's source
+        dct3: DCT3_EMULATOR,
+        dct3Author: DCT3_SOURCE,
       });
     }
     // what each environment's file says: the hosted apps' own origins, and locally the preview's app
