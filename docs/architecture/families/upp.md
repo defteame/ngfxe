@@ -144,7 +144,8 @@ ngfxe run /path/to/nhm7-v06.04.fls --sim mini --net off --steps 145M --screensho
 The pairing selects `nhm7-0801` automatically. With the test SIM and the Lead3 running its own firmware, v06.04
 shows the Nokia hands animation and reaches the standby screen with **Menu** and **Names** by 145 million steps.
 That run completed 26 LCD DMA transfers of 503 bytes and recorded no CPU traps. The observed active display window
-still shows an artefact at its right edge. Factory package operation remains unverified.
+still shows an artefact at its right edge. The factory currently refuses the archived NHM-7 v06.04 installer [C:run].
+The Internet row's menu scenarios still need a reproducible factory image.
 
 With `--sim none --steps 300M`, the empty holder reaches **Insert SIM**. The 84 × 48 raster matches the DCT4 reference
 capture pixel for pixel, including the right-edge artefact. That run completed seven LCD DMA transfers with no CPU
