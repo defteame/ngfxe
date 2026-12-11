@@ -725,6 +725,8 @@ fn filemanager(die: &[u8]) -> Result<(usize, String, String, usize), Failed> {
     Ok((files.entries().len(), list, objects, bad.len()))
 }
 
+const FM_DIE_MEDIA: [&str; 3] = ["r3/work/ucp.win", "r3/work/stageA.nor", "r3/final.nor"];
+
 fn fm_dies(ck: &mut Checks) -> Result<(), Failed> {
     let rows = golden(FM_DIES, 2);
     let cache = dies_root().map_err(fail)?;
@@ -735,11 +737,11 @@ fn fm_dies(ck: &mut Checks) -> Result<(), Failed> {
         .map(|(_, b)| b.id)
         .collect();
     for b in build_names() {
-        if !reference.contains(&b.as_str()) && !cache.join(&b).join("r3/work/ucp.win").is_file() {
+        if !reference.contains(&b.as_str()) && !cache.join(&b).join(FM_DIE_MEDIA[0]).is_file() {
             continue;
         }
-        let ucp = std::fs::read(cache.join(&b).join("r3/work/ucp.win")).map_err(fail)?;
-        for die_rel in ["r3/work/stageA.nor", "r3/final.nor"] {
+        let ucp = std::fs::read(cache.join(&b).join(FM_DIE_MEDIA[0])).map_err(fail)?;
+        for &die_rel in &FM_DIE_MEDIA[1..] {
             let path = cache.join(&b).join(die_rel);
             let die = std::fs::read(&path).map_err(fail)?;
             let (files, list, objects, bad) = filemanager(&die)?;
@@ -933,26 +935,29 @@ fn main() {
         &[TARGETS[0]],
         pmm_read,
     ));
-    let dies = dies_root();
-    if dies.as_ref().is_ok_and(|d| d.join("rh20-0408").is_dir()) {
-        trials.push(Trial::test(
-            "pm readings: the FileManager of the six builds' dies",
-            move || {
-                let mut ck = Checks::new("fm dies");
-                fm_dies(&mut ck)?;
-                ck.finish()
-            },
-        ));
-    } else if let Err(e @ CacheError::Usage(_)) = dies {
-        trials.push(trial::no_die(
-            "pm readings: the FileManager of the six builds' dies",
-            &e,
-        ));
-    } else {
-        trials.push(trial::absent(
-            "pm readings: the FileManager of the six builds' dies",
+    let name = "pm readings: the FileManager of the six builds' dies";
+    match dies_root() {
+        Ok(cache) => {
+            let missing = ngfxe_catalogue::CATALOGUE
+                .reference()
+                .builds()
+                .flat_map(|(_, b)| FM_DIE_MEDIA.map(|rel| cache.join(b.id).join(rel)))
+                .find(|path| !path.is_file());
+            if let Some(path) = missing {
+                trials.push(trial::absent(name, &format!("factory media {}", path.display())));
+            } else {
+                trials.push(Trial::test(name, || {
+                    let mut ck = Checks::new("fm dies");
+                    fm_dies(&mut ck)?;
+                    ck.finish()
+                }));
+            }
+        }
+        Err(e @ CacheError::Usage(_)) => trials.push(trial::no_die(name, &e)),
+        Err(_) => trials.push(trial::absent(
+            name,
             "ngfxe's dies (NGFXE_CACHE's dies/, `ngfxe factory build`)",
-        ));
+        )),
     }
     trials.push(trial::root_trial(
         "pm readings: every PPM and UCP of the corpus walked",
