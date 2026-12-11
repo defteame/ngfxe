@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! HAGAR 5 on the NHM-7's RF bus. The 8310 v06.04 DSP writes 16 data bits per transaction through the SCU
-//! and the MFI's timed programs [C:run]. Register 8 tunes the PLL, register 2 selects the band and register 13
-//! is programmed at the receive window's gain changes [D]. The other observed writes are kept as register state.
+//! and the MFI's timed programs \[C:run\]. Register 8 tunes the PLL, register 2 selects the band and register 13
+//! is programmed at the receive window's gain changes \[D\]. The other observed writes are kept as register state.
 //!
 //! Nokia's NHM-7 System Module (Issue 2, pp.31, 34–36) describes a 400 kHz PLL comparison clock, a divide-by-four LO
-//! in EGSM900 and divide-by-two in DCS1800 [R]. The DSP's scan exhausts both bands when the divider is unpacked with
-//! the HAGAR offset below [D]. The receive-gain mapping uses the firmware's nine gain settings and the manual's
-//! 10 dB baseband steps [D]. Analogue settling and absolute gain remain unmeasured.
+//! in EGSM900 and divide-by-two in DCS1800 \[R\]. The DSP's scan exhausts both bands when the divider is unpacked with
+//! the HAGAR offset below \[D\]. The receive-gain mapping uses the firmware's nine gain settings and the manual's
+//! 10 dB baseband steps \[D\]. Analogue settling and absolute gain remain unmeasured.
 
 use core::fmt;
 
@@ -24,10 +24,10 @@ pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("rf.hagar", 2);
 /// The RF-bus register whose words select the receive band and participate in receive mode changes.
 pub const REG_BAND: u8 = 2;
 
-/// Register-2 words issued by the timed receive programme for the tracking phase [C:run].
+/// Register-2 words issued by the timed receive programme for the tracking phase \[C:run\].
 pub const RX_TRACKING_WORDS: [u32; 2] = [0x1054, 0x082A];
 
-/// Extra receive sample periods from the strobe in a timed programme with a tracking word [S, fitted].
+/// Extra receive sample periods from the strobe in a timed programme with a tracking word \[S, fitted\].
 pub const RX_TRACKING_DELAY: u64 = 16;
 
 const REG_SYNTH: usize = 8;
@@ -60,7 +60,7 @@ pub struct Hagar {
 }
 
 impl Hagar {
-    /// Drives the reset input. Asserting it clears the register file [S].
+    /// Drives the reset input. Asserting it clears the register file \[S\].
     pub fn set_reset(&mut self, asserted: bool) {
         if asserted && !self.in_reset {
             self.regs = [0; REG_COUNT];
@@ -123,7 +123,7 @@ impl Hagar {
     }
 
     /// The uplink selected by the DSP's transmit schedule. A programme leaving the paired downlink divider in
-    /// place uses that channel [S]. During paging access the DSP explicitly tunes to the uplink [C:run].
+    /// place uses that channel \[S\]. During paging access the DSP explicitly tunes to the uplink \[C:run\].
     #[must_use]
     pub fn transmit_tuned(&self) -> Option<(Band, u16)> {
         let band = self.band()?;
@@ -160,9 +160,9 @@ impl Hagar {
     }
 }
 
-/// Receiver gain for a full AGC setting [D]. The DSP's nine-word table orders the settings. Nokia's system module
+/// Receiver gain for a full AGC setting \[D\]. The DSP's nine-word table orders the settings. Nokia's system module
 /// gives a 10 dB baseband increment, a further 10 dB step in the offset stages and 25/30 dB LNA steps. The split
-/// across the setting words is provisional [S]. The preceding control writes hold the last full setting [S].
+/// across the setting words is provisional \[S\]. The preceding control writes hold the last full setting \[S\].
 #[must_use]
 pub const fn gain_db(band: Band, word: u16) -> Option<i32> {
     let bb = match word & !1 {

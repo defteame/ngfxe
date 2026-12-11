@@ -80,7 +80,7 @@ impl LleDevs {
         }
     }
 
-    /// The CTSI's compare clocks the SCU's scheduled frame onto the HAGAR bus [C:run].
+    /// The CTSI's compare clocks the SCU's scheduled frame onto the HAGAR bus \[C:run\].
     pub(crate) fn scheduled_rf_write(&mut self, now: u64, fx: &mut Effects) {
         if matches!(&self.rf.die, Some(rf::RfDie::Hagar(_))) {
             self.before_rf_write(now, fx);

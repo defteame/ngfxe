@@ -144,7 +144,7 @@ impl Uem {
     }
 
     /// Whether the FM receiver's sound is routed to the outputs. The early UEM uses the MIC3 route in `AudioCtrlR`,
-    /// UEMK_EDGE clears bits 13–8, and UEMEK selects input 7 on device 2's `0x16` [C:run, D].
+    /// UEMK_EDGE clears bits 13–8, and UEMEK selects input 7 on device 2's `0x16` \[C:run, D\].
     #[must_use]
     pub fn fm_route(&self) -> bool {
         match self.uemek() {

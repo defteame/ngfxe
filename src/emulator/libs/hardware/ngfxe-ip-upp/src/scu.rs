@@ -5,7 +5,7 @@
 //! the transfers: a DSP write of `SCUAR` with its start bit sends a frame to the RF die behind the unit's port
 //! ([`RfBusTarget`]; the node puts its RF die there), and a read's answer lands in the data registers.
 //! The scheduled write registers supply a frame at the CTSI's serial compare on the HAGAR bus
-//! [C:run on NHM-7, D: the encoding].
+//! \[C:run on NHM-7, D: the encoding\].
 //!
 //! Where it is \[S\]: at `0x06010700` (DSP ports `0x8380`–`0x838A`), the window the node's block table calls `RxM`. By
 //! size SCU and RxM are one unordered pair over `{0x06010600, 0x06010700}` \[D\]; two facts order it:
@@ -152,8 +152,8 @@ impl Scu {
     }
 
     /// Sends the scheduled write at a CTSI serial compare. The NHM-7 schedules 16-bit register 8 writes as
-    /// 0x1E48 and leaves the slot idle with zero [C:run]. This fits a register in bits 4–0, the write flag in
-    /// bit 6 and the data length less one in bits 13–9 [D].
+    /// 0x1E48 and leaves the slot idle with zero \[C:run\]. This fits a register in bits 4–0, the write flag in
+    /// bit 6 and the data length less one in bits 13–9 \[D\].
     pub fn scheduled_write(&self, bus: &mut impl RfBusTarget) {
         let word = self.latches.peek(SCAR);
         if word & 0x40 != 0 {

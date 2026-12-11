@@ -18,7 +18,7 @@
 //!   66-row table byte for byte the 6220's 06.34's \[C:fw\].
 //!
 //! * [`Backend::Uem44`]: the early UEM has the UEMK register map. Its keypad light uses a direct four-bit level
-//!   in DriverPWMR [D: the firmware's writes and level conversion].
+//!   in DriverPWMR \[D: the firmware's writes and level conversion\].
 //!
 //! UEMCLite has five modes (`NO_SUPPLY`, `ACTING_DEAD`, `ACTIVE`, `SLEEP`, `CHARGING`, RM-74 p.166-167 \[C\]) and no
 //! backup-battery input, so it would need a separate backend, not this one with a count changed. Its register map is

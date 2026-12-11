@@ -98,7 +98,7 @@ pub mod audio {
     /// audio write \[C:run: `--uem-log` over the radio and two calls\].
     pub const FM_ROUTE_MASK: u16 = 0x3F00;
     /// The early UEM's FM route selects MIC3 (MicSel zero) and enables bit 14. The stock radio menu writes
-    /// `0x30F9` → `0x70F9` → `0x72AC` on opening the route [C:run].
+    /// `0x30F9` → `0x70F9` → `0x72AC` on opening the route \[C:run\].
     pub const FM_ROUTE_EARLY_MASK: u16 = 0x4C00;
     /// The early UEM's MIC3 route enabled, in [`FM_ROUTE_EARLY_MASK`].
     pub const FM_ROUTE_EARLY: u16 = 0x4000;

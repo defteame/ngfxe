@@ -22,7 +22,7 @@
 //! through the accessory ring buffer, 16 words each way, fed by BRAIN DMA channel 1. TX words leave at the IRBRSR
 //! byte-time. Once a CPU write has armed it (a TX flush disarms), the TX DMA request is asserted while fewer than two
 //! words are queued. With IRCSR bit 1 (8-bit TX), the CPU supplies its byte in the high half and BRAIN DMA supplies
-//! its byte in the low half [C:run: IrLAP discovery reply on the early UPP8M]. RX bytes from the far end are packed into
+//! its byte in the low half \[C:run: IrLAP discovery reply on the early UPP8M\]. RX bytes from the far end are packed into
 //! words (the first in the high half, or one a word with IRCSR bit 0), and the RX request is asserted while a word
 //! waits. A received IRFER byte (0xC1) completes a half-filled word or, alone, never reaches the ring. The IR RX net
 //! fires per RX entry, and the frame end's once the ring has drained. Nothing leaves or arrives unless SIR is on,
