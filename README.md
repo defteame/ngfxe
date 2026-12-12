@@ -145,6 +145,8 @@ ngfxe stands on the work of emulator authors, the people who took Nokia's phones
 projects whose code, tests and tools it uses. [NOTICE](NOTICE) and [LICENSING.md](LICENSING.md) are the legal record;
 the apps show the music's and the pictures' credits under *Help* › *Credits and licences*.
 
+Nokia 8310 support was contributed by djr-747 ([pull request #110](https://github.com/defteame/ngfxe/pull/110)).
+
 ### Code and data in ngfxe
 
 | Source | How it's used |
