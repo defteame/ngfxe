@@ -58,6 +58,48 @@ pub static TIMING_1V8_BURST_128M: NorTiming = NorTiming {
     ),
 };
 
+const EARLY_UPP_NOR: &str = "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up";
+
+/// The early UPP board's 64 Mbit NOR. The provisional erase map follows the
+/// reference model's 64 KiB command units. The physical parameter sectors and
+/// write timing have not been measured.
+pub static NOR_4341207: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_341_207, EARLY_UPP_NOR),
+    desc: Fact::c("FLASH NMP DCT4 64MBIT", EARLY_UPP_NOR),
+    vendor_die: Fact::Unknown("the 64 Mbit part's vendor marking has not been read"),
+    nor: Some(&NorDie {
+        title: "64 Mbit x16 burst NOR (4341207)",
+        jedec: Fact::s(
+            JedecId {
+                mfr: 0x0001,
+                dev: 0x227E,
+                ext: 0x0010,
+            },
+            EARLY_UPP_NOR,
+        ),
+        geometry: &NorGeometry {
+            title: "64 Mbit x16 burst NOR",
+            regions: Fact::s(
+                &[NorRegion {
+                    first_off: 0,
+                    sector_bytes: 0x1_0000,
+                    count: 128,
+                }],
+                EARLY_UPP_NOR,
+            ),
+            total_bytes: Fact::c(0x0080_0000, EARLY_UPP_NOR),
+            bank_bytes: Fact::s(0x0010_0000, EARLY_UPP_NOR),
+        },
+        timing: &NorTiming {
+            program_ns: Fact::s(11_500, EARLY_UPP_NOR),
+            erase_us: Fact::s(700_000, EARLY_UPP_NOR),
+            erase_small_us: Fact::s(200_000, EARLY_UPP_NOR),
+            suspend_ns: Fact::s(20_000, EARLY_UPP_NOR),
+        },
+    }),
+    ram: None,
+};
+
 /// The NOR die of the K5U28818TM combo (the "M-die").
 ///
 /// Its triple is 00EC/22F0/00E4 \[S\]. Every build of its product accepts 00EC/22F0/00E4, 00EC/22F8/7011 and

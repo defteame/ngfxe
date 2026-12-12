@@ -192,14 +192,32 @@ impl BootRom {
 
     /// A ROM with the measured service table, or with `legacy` (`--bootrom-legacy`) the documented 04.08 stubs.
     #[must_use]
-    pub fn for_node(legacy: bool) -> BootRom {
+    pub fn for_node(legacy: bool, thumb_return: bool) -> BootRom {
         let mut rom = BootRom::new();
         if legacy {
             rom.add_legacy_entries();
         } else {
             rom.add_upp8m_services();
         }
+        if thumb_return {
+            rom.preserve_thumb_returns();
+        }
         rom
+    }
+
+    // Callers on early UPP enter with MOV LR, PC; BX Rs. LR is even, so an
+    // interworking return would resume their Thumb instruction stream in ARM.
+    fn preserve_thumb_returns(&mut self) {
+        const MOV_PC_LR: u16 = 0x46F7;
+        for i in 0..self.nentry as usize {
+            let e = self.entry[i];
+            let return_at = match e.svc {
+                Service::RetR0 => (e.addr & !1) - BASE,
+                Service::Memmove => e.body_off + e.body_len - 2,
+                Service::RetConst => e.body_off + 2,
+            };
+            self.emit16(return_at, MOV_PC_LR);
+        }
     }
 
     /// The laid image (the ROM region's bytes).
@@ -489,6 +507,7 @@ impl Visit for BootRomState<'_> {
 mod tests {
     use super::*;
     use alloc::string::String;
+    use alloc::vec::Vec;
 
     /// Undeclared ROM is a trap, not a NOP: every halfword, the last included, is `0xDEFF`.
     #[test]
@@ -564,7 +583,7 @@ mod tests {
     /// The laid image: traps everywhere, the jump table's branches, the bodies, the status constant.
     #[test]
     fn the_service_table_is_laid_as_recorded() {
-        let rom = BootRom::for_node(false);
+        let rom = BootRom::for_node(false, false);
         assert_eq!(rom.entries().len(), 9);
         let img = rom.image();
         // an undeclared slot traps (k = 1: 0x00840002)
@@ -586,8 +605,27 @@ mod tests {
     }
 
     #[test]
+    fn early_upp_services_return_without_exchange() {
+        let standard = BootRom::for_node(false, false);
+        let early = BootRom::for_node(false, true);
+        let changed: Vec<_> = early
+            .image()
+            .chunks_exact(2)
+            .zip(standard.image().chunks_exact(2))
+            .enumerate()
+            .filter(|(_, (early, standard))| early != standard)
+            .map(|(i, (early, standard))| {
+                assert_eq!(early, [0x46, 0xF7]);
+                assert_eq!(standard, BX_LR);
+                2 * i
+            })
+            .collect();
+        assert_eq!(changed, [0x0E, 0x10, 0x12, 0x14, 0x16, 0x1A, 0x1E, 0x12C, 0x132]);
+    }
+
+    #[test]
     fn an_undeclared_entry_is_announced_once_and_counted_always() {
-        let mut rom = BootRom::for_node(false);
+        let mut rom = BootRom::for_node(false, false);
         let mut fx = Effects::default();
         assert!(!rom.observe(0x0100_0000, &mut fx));
         assert!(rom.observe(0x0084_0001, &mut fx));
@@ -609,7 +647,7 @@ mod tests {
 
     #[test]
     fn the_section_has_the_recorded_size_and_round_trips() {
-        let mut rom = BootRom::for_node(false);
+        let mut rom = BootRom::for_node(false, false);
         rom.entry[0].calls = 7;
         rom.undeclared[0] = 0x0084_0004;
         rom.n_undeclared = 1;
@@ -625,7 +663,7 @@ mod tests {
         .unwrap();
         // 16 (image) + 8 + 8 + 9 × 48 + 4 + 4 + 8: 476 bytes with no undeclared entry, 480 with one
         assert_eq!(bytes.len(), 480);
-        let mut back = BootRom::for_node(false);
+        let mut back = BootRom::for_node(false, false);
         ngfxe_emu_state::load(
             SECTION.name,
             &mut BootRomState {
@@ -639,7 +677,7 @@ mod tests {
         assert_eq!(back.undeclared(), &[0x0084_0004]);
         assert_eq!(back.traps(), 3);
         // another ROM is another machine
-        let mut legacy = BootRom::for_node(true);
+        let mut legacy = BootRom::for_node(true, false);
         let limg = *legacy.image();
         assert!(
             ngfxe_emu_state::load(

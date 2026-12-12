@@ -49,6 +49,10 @@ impl Ctsi {
         let rest = k - first;
         o.incs = 1 + rest / per;
         o.mtpcr = (u64::from(self.mtplr) - rest % per) as u16;
+        if self.mt_start.0 == Some(false) {
+            o.incs = 0;
+            return o;
+        }
         o.mtcr = ((u32::from(self.mtcr) + (o.incs % 0x10000) as u32) & 0xFFFF) as u16;
         let mut dist = u64::from(self.mtitr.wrapping_sub(self.mtcr));
         if dist == 0 {
@@ -341,7 +345,11 @@ impl Ctsi {
             0 => 0x10000,
             d => u64::from(d),
         };
-        let r_match = first.saturating_add(clock::mul_sat(dist - 1, per));
+        let r_match = if self.mt_start.0 == Some(false) {
+            u64::MAX
+        } else {
+            first.saturating_add(clock::mul_sat(dist - 1, per))
+        };
         // the sleep clock's next arrival or load
         let (to_arrival, to_load) = self.scc_distances(&h.tdma);
         // the first tick at which the timer or the sleep clock acts, or the call timer's period

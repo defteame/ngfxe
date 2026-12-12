@@ -90,6 +90,7 @@ fn kept_options() -> SessionOptions {
 /// key, a settings message, the host's answer to the internet port, a snapshot load and a supplied input).
 fn kept_log() -> (ReplayHeader, Vec<ReplayRecord>) {
     let header = ReplayHeader {
+        headset_jack: false,
         options: kept_options(),
         start_media: vec![(MediaSlot(String::from("nor")), [0x44; 32])],
         rtc: Some(RtcState {
@@ -557,9 +558,9 @@ fn a_log_with_a_kept_sim_card_is_format_18() {
 
 /// The newest formats (options 7, replay 18), and each fixture's format number.
 #[test]
-fn the_formats_are_options_6_and_7_and_replay_10_to_18() {
-    assert_eq!((OPTIONS_FORMAT, REPLAY_FORMAT), (7, 18));
-    assert_eq!(Saved::ReplayLog.format(), 18);
+fn the_formats_are_options_6_and_7_and_replay_10_to_19() {
+    assert_eq!((OPTIONS_FORMAT, REPLAY_FORMAT), (7, 19));
+    assert_eq!(Saved::ReplayLog.format(), 19);
     assert_eq!(LOG_17[4..6], 17u16.to_le_bytes(), "the fixture is format 17");
     assert_eq!(LOG_14[4..6], 14u16.to_le_bytes(), "the fixture is format 14");
     assert_eq!(LOG_15[4..6], 15u16.to_le_bytes(), "the fixture is format 15");
@@ -1079,11 +1080,11 @@ fn a_refusal_says_why() {
     assert_eq!(
         say(Saved::ReplayLog, 9),
         "the replay log is of format 9, from before the first release; this build reads formats \
-         10 to 18"
+         10 to 19"
     );
     assert_eq!(
-        say(Saved::ReplayLog, 19),
-        "the replay log is of format 19, a newer build's; this build reads formats 10 to 18"
+        say(Saved::ReplayLog, 20),
+        "the replay log is of format 20, a newer build's; this build reads formats 10 to 19"
     );
 }
 
@@ -1141,6 +1142,26 @@ fn a_plug_is_written_as_format_10_wrote_it() {
     );
     assert_eq!(PlugAt::new("sim", "sim-card").recorded(), Some(2));
     assert_eq!(PlugAt::new("sim", "charger").recorded(), None);
+}
+
+#[test]
+fn a_dedicated_headset_jack_is_recorded_in_format_19() {
+    use ngfxe_emu_proto::{PlugAction, PlugAt};
+
+    let (mut header, _) = kept_log();
+    header.headset_jack = true;
+    let record = ReplayRecord {
+        epoch: 0,
+        step: 4_096,
+        entry: ReplayEntry::Command(Command::Plug {
+            what: PlugAt::new("headset-jack", "headset"),
+            action: PlugAction::In,
+        }),
+    };
+    let log = log_of(&header, core::slice::from_ref(&record));
+    assert_eq!(log[4..6], 19u16.to_le_bytes());
+    assert!(log.ends_with(&[0x00, 0x80, 0x20, 0x00, 0x02, 0x08, 0x01]));
+    assert_eq!(decode_replay(&log).unwrap(), (header, vec![record]));
 }
 
 /// The internet port's methods and failures and the relay's failures: each variant by its position in postcard and

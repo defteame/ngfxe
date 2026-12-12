@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A board's [`Connector`]s, the sockets a person plugs something into (the Pop-Port, a DC charging jack, the SIM
-//! holder), and the [`Accessory`]s each takes.
+//! A board's [`Connector`]s, the sockets a person plugs something into, and the [`Accessory`]s each takes.
+//! A single physical assembly can contain several independently used sockets.
 //!
 //! **Ids are final once given**: replay logs, scenarios and the app name them. Connectors are `pop-port`,
-//! `charger-jack` (a separate charging plug) and `sim`; accessories `charger`, `headset`, `sim-card`, literals in a
-//! family's products crate (`shared::accessories`). Both are kebab-case ([`is_id`]).
+//! `charger-jack`, `headset-jack`, `sim` and `cover`. Accessories include `charger`, `headset` and `sim-card`,
+//! literals in a family's products crate (`shared::accessories`). Both are kebab-case ([`is_id`]).
 //!
 //! **A connector's points** ([`ConnectorPoint`]) are the lines behind it: a companion pin ([`PointAt::Companion`], a
 //! [`CompanionPin`]; [`UemPin`] on UEM boards) or a host port ([`PointAt::Port`], the FBUS UART). The catalogue checks
@@ -45,6 +45,8 @@ pub enum ConnectorKind {
     PopPort,
     /// A DC charging socket.
     DcJack,
+    /// A wired-headset socket with its own plug, analogue audio and headset detection.
+    HeadsetJack,
     /// The SIM card holder.
     SimHolder,
     /// A functional cover's contacts: a bus the phone drives, an interrupt line and a switched supply (the 3220's five
@@ -58,6 +60,7 @@ impl ConnectorKind {
         match self {
             ConnectorKind::PopPort => "pop-port",
             ConnectorKind::DcJack => "dc-jack",
+            ConnectorKind::HeadsetJack => "headset-jack",
             ConnectorKind::SimHolder => "sim-holder",
             ConnectorKind::FunctionalCover => "functional-cover",
         }
@@ -67,7 +70,7 @@ impl ConnectorKind {
     pub const fn inside(self) -> &'static str {
         match self {
             ConnectorKind::SimHolder => "in the holder",
-            ConnectorKind::PopPort | ConnectorKind::DcJack => "plugged in",
+            ConnectorKind::PopPort | ConnectorKind::DcJack | ConnectorKind::HeadsetJack => "plugged in",
             ConnectorKind::FunctionalCover => "fitted",
         }
     }

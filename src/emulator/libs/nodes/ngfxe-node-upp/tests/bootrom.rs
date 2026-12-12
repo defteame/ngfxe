@@ -9,7 +9,7 @@ use ngfxe_node_upp::UppNode;
 use ngfxe_node_upp::bootrom::{BASE, BODY_BASE};
 use ngfxe_node_upp::fabric::By;
 use ngfxe_node_upp::inspect::Insides as _;
-use support::{lay, node, ram, reset_cpu, step, words};
+use support::{halves, lay, node, ram, reset_cpu, step, words};
 
 /// Where the programs are laid.
 const ENTRY: u32 = 0x0000_1000;
@@ -71,6 +71,31 @@ fn a_real_call_returns() {
     let e = rom.entries().iter().find(|e| e.addr == 0x0084_000F).expect("the entry");
     assert!(e.calls >= 1, "and the call must be counted");
     assert_eq!(rom.traps(), 0, "a declared entry must not trap");
+}
+
+#[test]
+fn nhm7_rom_call_with_an_even_link_returns_to_thumb() {
+    let mut m = node("nhm7-0801", 0x0100_0100);
+    lay(&mut m, ENTRY, &words(&[0xE12F_FF12])); // ARM bx r2
+    lay(
+        &mut m,
+        ENTRY + 4,
+        &halves(&[
+            0x46FE, // Thumb mov lr, pc (even address of the movs below)
+            0x4718, // bx r3
+            0x2755, // movs r7, #0x55 (must execute in Thumb state)
+            0xE7FE, // b .
+        ]),
+    );
+    reset_cpu(&mut m, ENTRY);
+    let (cpu, _) = m.cpu_and_fab();
+    cpu.set_gpr(2, ENTRY + 5);
+    cpu.set_gpr(3, 0x0084_000F);
+    for _ in 0..8 {
+        step(&mut m);
+    }
+    assert_eq!(gpr(&m, 7), 0x55);
+    assert_eq!(m.fab().rom().traps(), 0);
 }
 
 /// Each service is Thumb code run by the core and returns the recorded values.

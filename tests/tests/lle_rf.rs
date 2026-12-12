@@ -23,6 +23,7 @@
 //! field and the band plans' dividers.
 
 use ngfxe_node_upp::inspect::Insides as _;
+use ngfxe_node_upp::lle::rf::RfDie;
 use ngfxe_tests::rf;
 
 use ngfxe_mdi::mdit;
@@ -109,7 +110,10 @@ fn one_build(build: &str, long: bool, c: &mut Checks) -> Result<(), Failed> {
     let n = upp(&mut a);
     let steps = n.fab().ctx().steps;
     let l = n.fab().devs().lle().unwrap();
-    let h = l.rf.helgo.clone().ok_or_else(|| fail("the board fits no RF die"))?;
+    let Some(RfDie::Helgo(h)) = &l.rf.die else {
+        return Err(fail("the board fits no Helgo die"));
+    };
+    let h = h.as_ref().clone();
     let dbus = l.rf.dbus.clone();
     // the FSMs' RF-bus writes, which the die takes beside the SCU's frames: the RX FSM's (the band and the gains a
     // receive window's program sends, `ngfxe_ip_upp::mfi::fsm`) and the TX FSM's, which the DSP starts at its RF

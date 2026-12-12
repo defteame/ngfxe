@@ -354,7 +354,7 @@ impl Uem {
         Ok(Uem {
             backend,
             uemek: match backend {
-                Backend::UemkEdge => None,
+                Backend::UemkEdge | Backend::Uem44 => None,
                 Backend::Uemek => Some(Uemek::new()),
             },
             reg: [0; NREGS],

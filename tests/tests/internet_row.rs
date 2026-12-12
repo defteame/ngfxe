@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use ngfxe_catalogue::CATALOGUE;
-use ngfxe_desc::FamilyStatus;
+use ngfxe_desc::{BuildStatus, FamilyStatus};
 use ngfxe_scenarios::defs::Status;
 use ngfxe_scenarios::job::decode;
 use ngfxe_scenarios::{defs, report, shards};
@@ -146,8 +146,9 @@ fn end_of(b: &TestBuild, dsp: &str, scenario: &str) -> Option<u64> {
     }
 }
 
-/// The row has cells for every product of a supported family, and each cell its scenario's script for the build's menu
-/// set, a golden hash for each checkpoint and a measured end. A phone added without them fails here, before any run.
+/// The row has cells for every product with a trialled build in a supported family. Each cell needs its scenario's
+/// script for the build's menu set, a golden hash for each checkpoint and a measured end. A product whose board can
+/// run imported firmware still needs a reproducible build before it can enter this row.
 fn every_product_has_its_cells(c: &mut Checks) -> Result<(), Failed> {
     let builds = row_builds();
     let d = ngfxe_tests::scn::definitions().map_err(fail)?;
@@ -157,7 +158,11 @@ fn every_product_has_its_cells(c: &mut Checks) -> Result<(), Failed> {
         .iter()
         .filter(|f| f.status == FamilyStatus::Supported)
     {
-        for p in f.products {
+        for p in f
+            .products
+            .iter()
+            .filter(|p| p.builds.iter().any(|b| b.status != BuildStatus::Unverified))
+        {
             c.ok(
                 &format!("{}: a build the trials run on, with a menu set", p.designator),
                 builds.iter().any(|b| std::ptr::eq(b.product, *p)),

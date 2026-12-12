@@ -156,6 +156,18 @@ pub static UEMK_4_4: CompanionPart = CompanionPart {
     facts: CompanionFacts::Uem(UEMK_FACTS),
 };
 
+/// D200 on NHM-7 PWB issue 13.2, with the early UEM's keypad PWM.
+pub static UEM_4370805: CompanionPart = CompanionPart {
+    id: "uem-4370805",
+    title: "UEM v4.4 TFBGA168 (4370805)",
+    nokia_code: Fact::c(4_370_805, "doc:LA5 parts list issue 13.2, p.26"),
+    model: Fact::d(
+        ModelKey("uem-4.4"),
+        "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up",
+    ),
+    facts: CompanionFacts::Uem(UEMK_FACTS),
+};
+
 /// The UEMEK's loops, in the firmware's order: the UEMK's seven, except that EARDATA → MICDATA is enabled by the second
 /// device's `0x18` bit 3 set and its `0x16` bits 13–15 cleared (the UEMK uses `AudioBiasR` bit 3). The UEMEK builds'
 /// loop test saves `0x15` bits 6–7, `0x16` bits 13–15 and `0x18` bit 3, sets `0x16`'s three to 0 and `0x18` bit 3 to 1,

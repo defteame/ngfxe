@@ -63,12 +63,12 @@ pub(crate) fn post(a: &mut Audio, src: SourceId, from: u64, pcm: &[i16]) {
 /// board has the receiver, the phone is on and the power chip routes the receiver to the outputs
 /// (`ngfxe_pmic_uem::Uem::fm_route`).
 fn fm_station(d: &Devs) -> Option<(usize, SourceId)> {
-    let fm = *d.tuner.as_ref()?.tuner.registers();
+    let fm = d.tuner.as_ref()?;
     let src = d.outputs.fm_source()?;
     if !d.uem.fm_route() {
         return None;
     }
-    Some((air::playing_at(&fm)?, src))
+    Some((fm.playing()?, src))
 }
 
 /// Streams the FM station onto the buzzer's source. Its programme is a function of the guest's time alone, played at

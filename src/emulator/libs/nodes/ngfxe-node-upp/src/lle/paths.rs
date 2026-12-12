@@ -6,6 +6,8 @@
 use super::*;
 use ngfxe_bts::Network;
 use ngfxe_ip_upp::mfi::fsm::Raised;
+use ngfxe_part_rf::hagar;
+use rf::RfDie;
 
 impl LleDevs {
     /// The device phase's codec path at machine tick `now`, after the CTSI's tick. For each frame the interface ended
@@ -62,7 +64,20 @@ impl LleDevs {
         net: Option<&mut dyn Network>,
         fx: &mut Effects,
     ) {
-        self.mfi.rx.follow(now, enabled, strobes);
+        let rx = &mut self.mfi.rx;
+        let was_open = rx.open;
+        rx.follow(now, enabled, strobes);
+        // The timed programme selects the receive phase before the strobe. Keep its event and CTSI timing
+        // on the strobe and delay the MFI's first sample when the programme includes the tracking write.
+        if !was_open
+            && rx.open
+            && matches!(&self.rf.die, Some(RfDie::Hagar(_)))
+            && hagar::RX_TRACKING_WORDS
+                .iter()
+                .any(|&word| self.mfi.fsm.rf_writes(0, mfi::fsm::TX_BASE, hagar::REG_BAND, word))
+        {
+            rx.start = now.saturating_add(hagar::RX_TRACKING_DELAY * rx.period);
+        }
         self.mfi.fsm.strobe(strobes, now);
         // the window's close sends a waiting RX run on (`ngfxe_ip_upp::mfi::fsm`)
         self.mfi.fsm.rx_window(self.mfi.rx.open, now);
@@ -101,9 +116,8 @@ impl LleDevs {
 
     /// The device phase's transmit path at machine tick `now`, after the receive path: the MFI's TX side takes its
     /// window's samples and follows the window (`line` and `CTSIRTC` bit 2, `enabled`). With the network on, a closed
-    /// window's burst goes to the network's receiver (`ngfxe_bts::Bts::hear_uplink`) on the uplink of the channel the
-    /// RF die receives (`die_tune`) \[S: the measured TX programs (RM-37 03.10, RH-20 04.08) write no divider\]. The TX
-    /// FSM saw the line first ([`LleDevs::tx_line`]).
+    /// window's burst goes to the network's receiver (`ngfxe_bts::Bts::hear_uplink`) on the uplink paired with the
+    /// RF die's selected channel. The TX FSM saw the line first ([`LleDevs::tx_line`]).
     pub(crate) fn tx(&mut self, now: u64, line: bool, enabled: bool, net: Option<(&mut dyn Network, &mut Effects)>) {
         // taken when the FIFO's request is due, when the window closes, or before a DSP write to the MFI; never
         // earlier (as for the receive path)
@@ -119,7 +133,11 @@ impl LleDevs {
         let (Some((net, fx)), Some(c)) = (net, self.cell.as_deref_mut()) else {
             return;
         };
-        let tuned = self.rf.helgo.as_ref().and_then(|h| die_tune(h, &self.mfi.fsm));
+        let tuned = match &self.rf.die {
+            Some(RfDie::Helgo(h)) => helgo_tune(h, &self.mfi.fsm),
+            Some(RfDie::Hagar(h)) => h.transmit_tuned(),
+            None => None,
+        };
         let layout = *c.bts.layout();
         let arfcn = match (tuned, cell_carrier(layout.arfcn)) {
             (Some(t), Some(cc)) if t == cc => layout.arfcn,
@@ -234,8 +252,9 @@ impl LleDevs {
                 .saturating_sub(r.lead)
                 .min(start_of(r.blocks) + per - 1);
             let n = usize::try_from(last + 1 - first).unwrap_or(0);
-            let (tuned, gain) = match self.rf.helgo.as_ref() {
-                Some(h) => (die_tune(h, &self.mfi.fsm), h.gain()),
+            let (tuned, gain) = match &self.rf.die {
+                Some(RfDie::Helgo(h)) => (helgo_tune(h, &self.mfi.fsm), h.gain()),
+                Some(RfDie::Hagar(h)) => (h.tuned(), h.gain()),
                 None => (None, None),
             };
             let layout = *c.bts.layout();
@@ -276,7 +295,7 @@ impl LleDevs {
 /// the RX program's last register-2 word (`Helgo::transmit_tuned`). The receive path needs this too \[C:run\]: the
 /// later generation starts its TX FSM before the receive window of the frame it transmits in (RH-37 06.22, entry
 /// `0x43`), and tuning by the word itself heard a quiet carrier in every frame that sent a PDCH block.
-fn die_tune(h: &ngfxe_part_rf::Helgo, fsm: &mfi::Fsm) -> Option<(ngfxe_part_rf::helgo::Band, u16)> {
+fn helgo_tune(h: &ngfxe_part_rf::Helgo, fsm: &mfi::Fsm) -> Option<(ngfxe_part_rf::Band, u16)> {
     let band = ngfxe_part_rf::helgo::REG_BAND;
     let transmit_word = h.reg(band).is_some_and(|w| {
         fsm.rf_writes(mfi::fsm::TX_BASE, mfi::fsm::TX_END, band, w) && !fsm.rf_writes(0, mfi::fsm::TX_BASE, band, w)

@@ -1313,6 +1313,7 @@ mod tests {
         );
         assert_eq!(o.machine.dsp, ngfxe_emu_proto::options::DspChoice::Hle);
         let header = ngfxe_emu_proto::ReplayHeader {
+            headset_jack: false,
             options: o.clone(),
             start_media: Vec::new(),
             rtc: None,

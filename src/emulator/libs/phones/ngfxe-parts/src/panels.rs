@@ -20,6 +20,13 @@ const RAM_AMAZON: Fact<CellSize> = Fact::d(
      132-cell controllers (survey:boards); survey:dossiers (a 130 x 130 glass)",
 );
 
+/// The DCT4 page-addressed monochrome module's six 84-byte pages (84 × 48
+/// visible bits). The controller keeps packed bytes rather than colour cells.
+const RAM_MONO_84X48: Fact<CellSize> = Fact::c(
+    CellSize { w: 84, h: 48 },
+    "prior:work; dct4 display capture: 84 x 48 active raster, six page-major 84-byte banks",
+);
+
 /// An LDS172-class controller (LCD-TYPE `0x16`, driver `hw_lcd_color_lds172.c`).
 pub static LDS172: PanelPart = PanelPart {
     id: "lds172",
@@ -56,6 +63,19 @@ pub static AMAZON_4850833: PanelPart = PanelPart {
          survey:boards",
     ),
     ram: RAM_AMAZON,
+};
+
+/// Nokia's 84 × 48 page-addressed monochrome controller used by the DCT4
+/// NHM-7 family. The model key names the controller behaviour, not a
+/// particular glass vendor.
+pub static DISPLAY_MONO_84X48: PanelPart = PanelPart {
+    id: "display-mono-84x48",
+    title: "84 x 48 page-addressed monochrome display controller",
+    model: Fact::c(
+        ModelKey("display-mono-84x48"),
+        "prior:work; dct4 display capture: 0xB0..0xB7 page, 0x10..0x1F/0x00..0x0F column and 504-byte refresh",
+    ),
+    ram: RAM_MONO_84X48,
 };
 
 /// The TIKU EDGE boards' display module 4850339 with its Sharp panel: a 130 × 130 glass, 128 × 128 shown, 65K colours,

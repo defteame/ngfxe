@@ -21,11 +21,13 @@
 //! The IrDA data path [C use, D model]: the firmware does all SIR framing in software, and the silicon moves bytes
 //! through the accessory ring buffer, 16 words each way, fed by BRAIN DMA channel 1. TX words leave at the IRBRSR
 //! byte-time. Once a CPU write has armed it (a TX flush disarms), the TX DMA request is asserted while fewer than two
-//! words are queued. RX bytes from the far end are packed into words (the first in the high half, or one a word with
-//! IRCSR bit 0), and the RX request is asserted while a word waits. A received IRFER byte (0xC1) completes a
-//! half-filled word or, alone, never reaches the ring. The IR RX net fires per RX entry, and the frame end's once the
-//! ring has drained. Nothing leaves or arrives unless SIR is on, the ring is routed to IR and the transceiver is
-//! powered (the board's SD line, [`Accif::ir_power`]). With IRCSR bit 3 clear the receiver hears the phone's own LED.
+//! words are queued. With IRCSR bit 1 (8-bit TX), the CPU supplies its byte in the high half and BRAIN DMA supplies
+//! its byte in the low half \[C:run: IrLAP discovery reply on the early UPP8M\]. RX bytes from the far end are packed into
+//! words (the first in the high half, or one a word with IRCSR bit 0), and the RX request is asserted while a word
+//! waits. A received IRFER byte (0xC1) completes a half-filled word or, alone, never reaches the ring. The IR RX net
+//! fires per RX entry, and the frame end's once the ring has drained. Nothing leaves or arrives unless SIR is on,
+//! the ring is routed to IR and the transceiver is powered (the board's SD line, [`Accif::ir_power`]). With IRCSR
+//! bit 3 clear the receiver hears the phone's own LED.
 //!
 //! Every interrupt is raised from [`Accif::tick`], outside any register callback, on the nets the node wires
 //! ([`AccifNets`]). The host sides ([`Accif::host_send`] and kin) are the world outside the phone (the FBUS cable's PC,

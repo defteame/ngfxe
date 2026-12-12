@@ -63,7 +63,7 @@ fn uemek_identity() {
     assert_eq!(k.name(), "UEMEK");
     assert_eq!(k.model_key(), "uemek");
     assert_eq!(Backend::from_model_key("uemek"), Some(k));
-    assert_eq!(Backend::ALL, [Backend::UemkEdge, Backend::Uemek]);
+    assert_eq!(Backend::ALL, [Backend::UemkEdge, Backend::Uemek, Backend::Uem44]);
     assert_eq!(k.second_device(), Some(2));
     assert_eq!(k.adc_slots(), 15);
     assert_eq!(k.version_r(), 0x0190);

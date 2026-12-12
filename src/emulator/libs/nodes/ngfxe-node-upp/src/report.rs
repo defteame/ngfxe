@@ -186,18 +186,29 @@ impl UppNode {
                 "NONE (TESTIF stays scratch)"
             }
         ));
-        let mut mem = format!(
-            "memory    NOR {} MiB answering {:04X}/{:04X}/{:04X}{}; {} {} KiB at 0x{:08X}, window 0x{:08X} bytes",
-            f.flash_bytes >> 20,
-            jedec.0,
-            jedec.1,
-            jedec.2,
-            if flash_id_given { " (--flash-id)" } else { "" },
-            if f.sram_kind == 1 { "UtRAM" } else { "SRAM" },
-            f.sram_device_bytes >> 10,
-            f.sram.base,
-            f.sram.bytes
-        );
+        let mut mem = if f.sram.bytes == 0 {
+            format!(
+                "memory    NOR {} MiB answering {:04X}/{:04X}/{:04X}{}; no external RAM",
+                f.flash_bytes >> 20,
+                jedec.0,
+                jedec.1,
+                jedec.2,
+                if flash_id_given { " (--flash-id)" } else { "" },
+            )
+        } else {
+            format!(
+                "memory    NOR {} MiB answering {:04X}/{:04X}/{:04X}{}; {} {} KiB at 0x{:08X}, window 0x{:08X} bytes",
+                f.flash_bytes >> 20,
+                jedec.0,
+                jedec.1,
+                jedec.2,
+                if flash_id_given { " (--flash-id)" } else { "" },
+                if f.sram_kind == 1 { "UtRAM" } else { "SRAM" },
+                f.sram_device_bytes >> 10,
+                f.sram.base,
+                f.sram.bytes
+            )
+        };
         if let Some(p) = package {
             let _ = write!(
                 mem,

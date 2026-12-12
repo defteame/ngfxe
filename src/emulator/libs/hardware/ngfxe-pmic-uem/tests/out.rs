@@ -16,6 +16,30 @@ fn zeroed() -> Uem {
 }
 
 #[test]
+fn the_early_uem_drives_klight_from_its_pwm_alone() {
+    let mut u = Uem::new(Backend::Uem44, 1_000_000).unwrap();
+    for (word, level) in [(0x0000, 0), (0x0080, 53), (0x00F0, 100), (0x0000, 0)] {
+        u.reg[0x0F] = word;
+        assert_eq!(u.lights().klight, level);
+    }
+}
+
+#[test]
+fn the_early_uem_routes_fm_through_mic3() {
+    let mut u = Uem::new(Backend::Uem44, 1_000_000).unwrap();
+    for (word, routed) in [
+        (0, false),
+        (0x30F9, false),
+        (0x70F9, true),
+        (0x72AC, true),
+        (0x7CAC, false),
+    ] {
+        u.reg[ngfxe_pmic_uem::reg::AUDIO_CTRL] = word;
+        assert_eq!(u.fm_route(), routed, "AudioCtrlR={word:#06x}");
+    }
+}
+
+#[test]
 fn the_outputs_decode_the_register_file() {
     let mut u = zeroed();
 

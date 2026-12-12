@@ -247,7 +247,7 @@ fn the_parallel_table_is_apart() {
         );
     }
     for p in &PANELS {
-        assert_eq!(p.cmds, CmdSet::Serial, "{}", p.name);
+        assert!(matches!(p.cmds, CmdSet::Serial | CmdSet::Mono), "{}", p.name);
     }
     for p in &PARALLEL_PANELS {
         assert_eq!(p.cmds, CmdSet::Parallel, "{}", p.name);

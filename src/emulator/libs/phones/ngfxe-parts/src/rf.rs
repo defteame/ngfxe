@@ -14,6 +14,21 @@
 
 use ngfxe_desc::{Fact, ModelKey, RfPart};
 
+/// HAGAR 5 (N600) on the NHM-7 board.
+pub static HAGAR5_4370781: RfPart = RfPart {
+    name: "HAGAR 5",
+    nokia_code: Fact::c(4_370_781, "doc:LA5 parts list, EDMS issue 13.2"),
+    model: Fact::s(
+        ModelKey("hagar5"),
+        "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up",
+    ),
+    version: Fact::s(0, "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up"),
+    tx_lead: Some(Fact::s(
+        62,
+        "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up",
+    )),
+};
+
 /// The family's model (`ngfxe-part-rf`'s `helgo`).
 const MODEL: Fact<ModelKey> = Fact::s(
     ModelKey("helgo"),

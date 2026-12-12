@@ -454,6 +454,11 @@ fn the_table_of_record_is_exact() {
     // parts the reference board lacks: the 3220's functional cover, fitted, and the 5140's compass
     declared.extend(cover_decls(true).iter().map(|d| d.parts.leaf));
     declared.extend(compass_decls().iter().map(|d| d.parts.leaf));
+    let nhm7 = facts("nhm7-0801");
+    let hagar = decls(&nhm7, DspSetup::Lle);
+    assert!(names(&hagar).contains(&"rf.hagar"));
+    assert!(!names(&hagar).contains(&"rf.helgo"));
+    declared.extend(hagar.iter().map(|d| d.parts.leaf));
     // an identified accessory at the Pop-Port, fitted
     declared.extend(accessory_decls(true).iter().map(|d| d.parts.leaf));
     let leaves: BTreeSet<&str> = sections::FLAT.iter().map(|r| r.0).collect();

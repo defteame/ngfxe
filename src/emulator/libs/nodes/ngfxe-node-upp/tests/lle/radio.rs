@@ -3,6 +3,7 @@
 //! LLE mode's radio: the receive path, the RF front end, the RX FSM and the cell's air.
 
 use ngfxe_node_upp::inspect::Insides as _;
+use ngfxe_node_upp::lle::rf::RfDie;
 
 use super::*;
 
@@ -141,7 +142,7 @@ fn the_serial_units_reach_the_rf_die_and_the_uems_dbus_target() {
     let _ = rf(&mut n, addr, 16, data);
     let _ = rf(&mut n, 2 << 1, 16, 0x6801);
     let _ = rf(&mut n, 22 << 1, 22, 0x000C_5C00);
-    let h = n.fab().devs().lle().unwrap().rf.helgo.as_ref().unwrap();
+    let h = die(&n);
     assert_eq!(h.tuned(), Some((Band::Gsm900, 37)));
     assert_eq!(h.reg(22), Some(0x000C_5C00), "22 bits");
     assert_eq!((h.transfers(), h.n_width), ((3, 1), 0));
@@ -168,7 +169,7 @@ fn the_serial_units_reach_the_rf_die_and_the_uems_dbus_target() {
     let mut b = node(&bf, &lle_options(), false);
     carry(&mut n, &mut b);
     assert_eq!(sections_of(&mut n), sections_of(&mut b));
-    let hb = b.fab().devs().lle().unwrap().rf.helgo.as_ref().unwrap();
+    let hb = die(&b);
     assert_eq!(hb.tuned(), Some((Band::Gsm900, 37)));
 }
 
@@ -180,7 +181,7 @@ fn genio_6_resets_the_rf_die() {
     let mut n = node(&bf, &lle_options(), false);
     let (addr, data) = ngfxe_part_rf::helgo::synth_transfer(9214);
     let _ = rf(&mut n, addr, 16, data);
-    let helgo = |n: &UppNode| n.fab().devs().lle().unwrap().rf.helgo.clone().unwrap();
+    let helgo = die;
     assert_eq!(helgo(&n).synth_n(), Some(9214));
     n.fab_mut().write(By::Cpu(MCU_PC), 2, PUP_SET, 1 << 6);
     assert!(helgo(&n).in_reset);
@@ -292,7 +293,10 @@ fn window_program(n: &mut UppNode, band: u32, gain: u32) {
 
 /// The RF die as it stands.
 fn die(n: &UppNode) -> ngfxe_part_rf::Helgo {
-    n.fab().devs().lle().unwrap().rf.helgo.clone().unwrap()
+    let Some(RfDie::Helgo(h)) = &n.fab().devs().lle().unwrap().rf.die else {
+        panic!("the board fits Helgo");
+    };
+    h.as_ref().clone()
 }
 
 /// The RX FSM (`ngfxe_ip_upp::mfi::fsm`): `MFIFSMCR` bit 10 starts it and sends the band at once, the gains reach the
@@ -357,6 +361,34 @@ fn take_blocks(n: &mut UppNode, count: usize) -> Vec<Vec<ngfxe_um::iq::Iq>> {
         let _ = steps(n, 1);
     }
     out
+}
+
+/// The NHM-7's SCU tunes the HAGAR PLL and its MFI writes the band and gain on the same RF bus.
+#[test]
+fn the_nhm7_hears_the_cell_through_hagar() {
+    let bf = facts("nhm7-0801");
+    for (word, delay) in [(0x9054, 0), (0x1054, 16)] {
+        let mut n = node(&bf, &lle_options(), false);
+        let _ = rf(&mut n, 8 << 1, 16, 0x49C2);
+        entry(&mut n, 0, rf_entry(2, word));
+        entry(&mut n, 1, rf_entry(13, 0x8019));
+        dsp_wr(&mut n, P_FSMCR, 0x0400);
+        dsp_wr(&mut n, P_FTCLR, 4_999);
+        dsp_wr(&mut n, P_RTR, 200);
+        dsp_wr(&mut n, P_RTCSR, 1);
+        let open = |n: &UppNode| n.fab().devs().lle().unwrap().mfi.rx.open;
+        let strobe = step_until(&mut n, 20_000, open).expect("the window opens");
+        let samples = &n.fab().devs().lle().unwrap().mfi.rx;
+        assert_eq!(samples.start, strobe + delay * samples.period, "{word:#06x}");
+        let _ = take_blocks(&mut n, 4);
+        let l = n.fab().devs().lle().unwrap();
+        let Some(RfDie::Hagar(h)) = &l.rf.die else {
+            panic!("the board fits HAGAR");
+        };
+        assert_eq!(h.tuned(), Some((ngfxe_part_rf::Band::Gsm900, 62)));
+        let rx = &l.cell.as_ref().unwrap().rx;
+        assert!(rx.n_burst >= 64 && rx.n_quiet == 0, "{rx:?}");
+    }
 }
 
 /// The cell's air (`ngfxe_node_upp::lle::air::CellAir`): a window on the die's carrier (ARFCN 62 of GSM900, the default

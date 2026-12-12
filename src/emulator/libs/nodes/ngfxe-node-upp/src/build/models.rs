@@ -24,15 +24,15 @@ pub(super) fn fabric(
         None => stores.add_zeroed("dspwin", bf.dspwin.bytes as usize),
     };
     let sram = stores.add_zeroed("sram", bf.sram.bytes as usize);
-    let mdi_store = mdi::store_of(&mdi_layout(o)?, &mut stores);
+    let mdi_store = mdi::store_of(&mdi_layout(bf, o)?, &mut stores);
     let w51 = stores.add_zeroed("w-05100000", 0x1000);
     let w70 = stores.add_zeroed("w-07000000", 0x2000);
     let nor_store = stores.add_zeroed("nor", bf.flash_bytes as usize);
-    let rom = BootRom::for_node(o.bootrom_legacy);
+    let rom = BootRom::for_node(o.bootrom_legacy, bf.boot_rom_thumb_return);
     let rom_store = stores.add("bootrom", Box::from(&rom.image()[..]));
     // one arena for the MCU's memories, owned by the NOR: the translator's soft TLB reaches each as an offset from one
-    // base, and each store still saves on its own. All three are zeroed, so nothing is copied (the NOR's image comes
-    // at its attach)
+    // base, and each store still saves on its own. PDRAM and the optional SRAM are zeroed, so nothing is copied (the
+    // NOR's image comes at its attach)
     stores
         .make_arena_zeroed(nor_store, &[pdram, sram])
         .map_err(|e| err(format!("the MCU's arena: {e:?}")))?;
@@ -65,7 +65,7 @@ pub(super) fn fabric(
         dr4t: None,
         st: StepCache::default(),
         run: RunnerPart::new(),
-        power: Power::new(bf.machine_hz, entry),
+        power: Power::with_external_ram(bf.machine_hz, entry, bf.sram.bytes != 0),
         // bound to --signatures' landmarks, if any
         panic: Panic::from_landmarks(o.landmarks.as_ref()),
         rom,
@@ -146,7 +146,7 @@ fn models(
         let layout = d.mdi.layout;
         // a build without LLE mode compiles these blocks out, the megacell's among them
         d.lle = Some(lle::build(|| {
-            Ok::<_, NodeRefusal>(crate::lle::LleDevs::new(
+            let mut dsp = crate::lle::LleDevs::new(
                 LLE_DSP,
                 ram,
                 layout,
@@ -157,7 +157,9 @@ fn models(
                 rf,
                 cell,
                 dma_map,
-            ))
+            );
+            dsp.codec.enabled = bf.codec_enabled_at_reset;
+            Ok::<_, NodeRefusal>(dsp)
         })?);
     }
     Ok(d)
@@ -166,23 +168,25 @@ fn models(
 /// LLE mode's RF front end ([`crate::lle::rf`]): the board's RF die if fitted, its reset input at the line's present
 /// level, and the UEM's DBUS target.
 fn lle_rf(bf: &BoardFacts, pup: &Pup) -> Result<crate::lle::rf::LleRf, NodeRefusal> {
-    use ngfxe_part_rf::{Helgo, HelgoConfig, helgo};
+    use crate::lle::rf::{LleRf, RfDie};
+    use ngfxe_part_rf::{Helgo, HelgoConfig, hagar, helgo};
     let rf = lle_fact(bf.rf.as_ref())?;
-    Ok(match rf {
-        Some(r) if r.model != helgo::MODEL_KEY => {
+    let Some(r) = rf else {
+        return Ok(LleRf::new(None, None));
+    };
+    let die = match r.model {
+        helgo::MODEL_KEY => RfDie::Helgo(Box::new(Helgo::new(&HelgoConfig { version: r.version }))),
+        hagar::MODEL_KEY => RfDie::Hagar(Box::default()),
+        _ => {
             return Err(err(format!(
                 "--dsp lle: no model `{}` in this build for the RF die {}",
                 r.model, r.part
             )));
         }
-        Some(r) => {
-            let mut h = Helgo::new(&HelgoConfig { version: r.version });
-            let line = u32::from(r.reset_genio);
-            h.set_reset(pup.out(line) == r.reset_active_high);
-            crate::lle::rf::LleRf::new(Some(h), Some((line, r.reset_active_high)))
-        }
-        None => crate::lle::rf::LleRf::new(None, None),
-    })
+    };
+    let mut front_end = LleRf::new(Some(die), Some((u32::from(r.reset_genio), r.reset_active_high)));
+    front_end.resample(pup);
+    Ok(front_end)
 }
 
 /// The MFI's transmit lead in LLE mode: the RF die's, else `ngfxe_ip_upp::mfi::tx::FIRST_SAMPLE`.
@@ -196,7 +200,9 @@ fn lle_tx_lead(bf: &BoardFacts) -> Result<u64, NodeRefusal> {
 /// The CTSI, the PLLs, the CBUS master's event, the companion and its watchdog event.
 fn chip_a(bf: &BoardFacts, o: &UppOptions, cx: &mut Ctx) -> Result<Box<ChipA>, NodeRefusal> {
     let hz = bf.machine_hz;
-    let ctsi = Ctsi::build(&wiring::ctsi(hz), cx.now).map_err(|_| err("the CTSI's clock divider is zero"))?;
+    let mut ctsi_config = wiring::ctsi(hz);
+    ctsi_config.timer_start_on_reload = bf.timer_start_on_reload;
+    let ctsi = Ctsi::build(&ctsi_config, cx.now).map_err(|_| err("the CTSI's clock divider is zero"))?;
     let pll_params = wiring::plls(PLL_SETTLE_TICKS);
     // LLE mode: each PLL with its DSP side, the DSP domain's rate from the die's formula at DSPPLL's lock
     // (`ngfxe_ip_upp::pll::Pll::dsp_domain`)
@@ -366,7 +372,7 @@ fn parts(
     let bwire = BatteryWire::new(bf.ichar_on, bf.draw_ma);
 
     // --- the DSP, the MDI -----------------------------------------------------------------------------------------
-    let mdi_win = MdiWin::new(&wiring::mdi(o.irq_deliver).with_layout(mdi_layout(o)?));
+    let mdi_win = MdiWin::new(&wiring::mdi(o.irq_deliver).with_layout(mdi_layout(bf, o)?));
     mdi_win.reset_cursors(stores.bytes_mut(mdi_store));
     let mut dsp = HleDsp::new(hz);
     dsp.set_log(o.dsp_log);
@@ -528,12 +534,12 @@ fn compass(bf: &BoardFacts) -> Result<Option<Box<ngfxe_part_sensor::Magic>>, Nod
 /// # Errors
 ///
 /// A layout that does not close (`ngfxe_mdi::Layout::of`); the HLE under another layout.
-pub(super) fn mdi_layout(o: &UppOptions) -> Result<ngfxe_mdi::Layout, NodeRefusal> {
-    let Some(f) = o.mailbox.as_ref() else {
-        return Ok(ngfxe_mdi::Layout::RINGS_250_250);
-    };
-    let layout = ngfxe_mdi::Layout::of(f.m2d_slots, f.d2m_slots, f.cursors, f.frame_counter, f.window)
-        .map_err(|why| err(format!("the DSP program's MDI layout: {why}")))?;
+pub(super) fn mdi_layout(bf: &BoardFacts, o: &UppOptions) -> Result<ngfxe_mdi::Layout, NodeRefusal> {
+    let mut layout = ngfxe_mdi::Layout::RINGS_250_250;
+    if let Some(f) = o.mailbox.as_ref() {
+        layout = ngfxe_mdi::Layout::of(f.m2d_slots, f.d2m_slots, f.cursors, f.frame_counter, f.window)
+            .map_err(|why| err(format!("the DSP program's MDI layout: {why}")))?;
+    }
     if layout != ngfxe_mdi::Layout::RINGS_250_250 && matches!(o.dsp, DspSetup::Hle | DspSetup::Shadow) {
         return Err(err(format!(
             "the DSP program lays out the MDI with a d2m ring of {} (its cursors at +0x{:03X}): the stand-in knows the \
@@ -541,6 +547,12 @@ pub(super) fn mdi_layout(o: &UppOptions) -> Result<ngfxe_mdi::Layout, NodeRefusa
             layout.d2m_slots,
             layout.cursors - ngfxe_mdi::WIN_BASE
         )));
+    }
+    if let Some(bytes) = bf.api_ram_bytes {
+        if bytes > ngfxe_mdi::MAX_API_BYTES {
+            return Err(err("the board's API RAM is larger than the supported MDI aperture"));
+        }
+        layout.api_bytes = layout.api_bytes.max(bytes);
     }
     Ok(layout)
 }

@@ -66,12 +66,19 @@ pub(super) fn map_view(fab: &mut Fab, bf: &BoardFacts, plan: Option<&Plan>) -> R
             fab.d.banks = lle::part(BankWindows::new(big, small, &p.map.bank_moves));
         }
     }
-    for r in first.into_iter().chain([
-        ram("sram", bf.sram.base, bf.sram.bytes, ids.sram, 0, false),
+    let mut regions = first;
+    // The UPP RAM chip select is open on boards with internal PDRAM only (for example NHM-7). Keep the store as a
+    // zero-length arena member so existing StoreIds and state layouts remain stable, but do not expose a zero-sized
+    // bus region: accesses to the absent chip must take the normal unmapped/open-bus path.
+    if bf.sram.bytes != 0 {
+        regions.push(ram("sram", bf.sram.base, bf.sram.bytes, ids.sram, 0, false));
+    }
+    regions.extend([
         mdi::region_of(&fab.d.mdi.layout, ids.mdi),
         ram("w-05100000", 0x0510_0000, 0x1000, ids.w51, 0, false),
         ram("w-07000000", 0x0700_0000, 0x2000, ids.w70, 0, false),
-    ]) {
+    ]);
+    for r in regions {
         let name = r.name;
         fab.view
             .add(r, &fab.stores)

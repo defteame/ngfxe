@@ -3,9 +3,9 @@
 //! SCU, the serial control unit: the serial master of the RF bus to the RF die \[S: `SCUAR/LDR/HDR` address and data,
 //! `HW_RFBusAccessCompleteInt`\], as the DSP drives it in LLE mode. It is named latches ([`crate::lle::Latches`]) plus
 //! the transfers: a DSP write of `SCUAR` with its start bit sends a frame to the RF die behind the unit's port
-//! ([`RfBusTarget`]; the node puts `ngfxe-part-rf`'s Helgo there), and a read's answer lands in the data registers.
-//! The scheduled command registers (`SCUSC*`, the CTSI's `SCSBFTCR` compare's) stay latches: no measured run arms the
-//! compare \[C\].
+//! ([`RfBusTarget`]; the node puts its RF die there), and a read's answer lands in the data registers.
+//! The scheduled write registers supply a frame at the CTSI's serial compare on the HAGAR bus
+//! \[C:run on NHM-7, D: the encoding\].
 //!
 //! Where it is \[S\]: at `0x06010700` (DSP ports `0x8380`–`0x838A`), the window the node's block table calls `RxM`. By
 //! size SCU and RxM are one unordered pair over `{0x06010600, 0x06010700}` \[D\]; two facts order it:
@@ -43,6 +43,7 @@ use ngfxe_emu_core::{Access, Ctx, Effects, MasterId, ResetKind, Width};
 use ngfxe_emu_state::{Visit, Visitor};
 
 use crate::lle::{Class, LatchBlock, LatchReg, Latches, SerialPort, reg};
+use crate::uif::cbus::width_mask;
 
 /// The block's first MCU byte \[C\] (the firmware's access-control table); that it is SCU's is \[S\].
 pub const BASE: u32 = 0x0601_0700;
@@ -62,6 +63,12 @@ pub const LDR: u32 = 0x004;
 pub const HDR: u32 = 0x006;
 /// `SCUDLR`'s offset.
 pub const DLR: u32 = 0x008;
+/// The scheduled command's address and length.
+pub const SCAR: u32 = 0x00C;
+/// The high bits of a scheduled command's data.
+pub const SCHDR: u32 = 0x00E;
+/// The low 16 bits of a scheduled command's data.
+pub const SCLDR: u32 = 0x010;
 /// The unit's serial frame: `SCUAR` with its start bit, `SCUDLR`, `SCUHDR`:`SCULDR`.
 pub const PORT: SerialPort = SerialPort {
     ar: AR,
@@ -101,9 +108,9 @@ pub const REGS: [LatchReg; 11] = [
     reg(0x006, "SCUHDR", Class::Rw),
     reg(0x008, "SCUDLR", Class::Rw),
     reg(0x00A, "SCURALR", Class::Rw),
-    reg(0x00C, "SCUSCAR", Class::Rw),
-    reg(0x00E, "SCUSCHDR", Class::Rw),
-    reg(0x010, "SCUSCLDR", Class::Rw),
+    reg(SCAR as u16, "SCUSCAR", Class::Rw),
+    reg(SCHDR as u16, "SCUSCHDR", Class::Rw),
+    reg(SCLDR as u16, "SCUSCLDR", Class::Rw),
     reg(0x012, "SCUTXSIORDR", Class::Ro),
     reg(0x014, "SCURXSIORDR", Class::Ro),
 ];
@@ -143,6 +150,19 @@ impl Scu {
         self.latches
             .send_frame(&PORT, a, value, |addr, bits, data| bus.transfer(addr, bits, data));
     }
+
+    /// Sends the scheduled write at a CTSI serial compare. The NHM-7 schedules 16-bit register 8 writes as
+    /// 0x1E48 and leaves the slot idle with zero \[C:run\]. This fits a register in bits 4–0, the write flag in
+    /// bit 6 and the data length less one in bits 13–9 \[D\].
+    pub fn scheduled_write(&self, bus: &mut impl RfBusTarget) {
+        let word = self.latches.peek(SCAR);
+        if word & 0x40 != 0 {
+            let addr = ((word & 0x1F) << 1) as u8;
+            let bits = ((word >> 9) & 0x1F) as u8 + 1;
+            let data = (self.latches.peek(SCHDR) << 16) | self.latches.peek(SCLDR);
+            let _ = bus.transfer(addr, bits, data & width_mask(bits));
+        }
+    }
 }
 
 impl Visit for Scu {
@@ -153,7 +173,7 @@ impl Visit for Scu {
 
 impl Device for Scu {
     // The transfers take no time: their time at the RF bus's 13 MHz (≈ 1.7 µs for 22 bits) and
-    // HW_RFBusAccessCompleteInt are L2's. The scheduled command (SCUSC*, the CTSI's SCSBFTCR) is not modelled.
+    // HW_RFBusAccessCompleteInt are L2's. Only writes are modelled for scheduled commands.
     const FIDELITY: Fidelity = Fidelity {
         device: "SCU",
         rung: Rung::L1,

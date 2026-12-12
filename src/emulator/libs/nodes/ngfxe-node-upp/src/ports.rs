@@ -28,10 +28,10 @@ use ngfxe_part_audio::{Audio, Mic, SourceId};
 use ngfxe_part_camera::CamHwa;
 use ngfxe_part_display::Lcd;
 use ngfxe_part_input::{Cover, Pins};
-use ngfxe_part_wireless::{Tea5767, TunerConfig, air};
+use ngfxe_part_wireless::{Tea5767, TunerConfig, air, tea5757::Tea5757};
 
 use crate::accline::{AccLineFit, Vout};
-use crate::board::FmFacts;
+use crate::board::{FmFacts, FmModel};
 use ngfxe_part_power::{Battery, BatteryWire};
 use ngfxe_part_sim::{MiniSim, SimCard};
 use ngfxe_pmic_uem::{ChargeSwitch, Transfer, Uem, UemPorts};
@@ -194,13 +194,11 @@ pub fn cover_lines(c: &mut Cover, p: CoverPins, pup: &mut Pup, now: u64, fx: &mu
     pup.drive(int, l.fcint, fx);
 }
 
-/// The FM tuner (`ngfxe_part_wireless::Tea5767`, the board's N356) on three GenIO pins, behind the pin kit's
-/// three-wire decoder. The boards wire no enable to its bus, so the bus is held on \[D: the boards attach the receiver
-/// by its three lines alone, `ngfxe_desc`'s `UppPoint::Genio3Wire`\].
+/// The FM tuner on the board's GenIO pins.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TunerPins {
     /// The part.
-    pub tuner: Tea5767,
+    pub(crate) tuner: FmTuner,
     /// W/R's GenIO pin.
     pub wr: u32,
     /// CLOCK's.
@@ -209,28 +207,45 @@ pub struct TunerPins {
     pub data: u32,
 }
 
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) enum FmTuner {
+    Tea5757 { tuner: Tea5757, status: u32 },
+    Tea5767(Tea5767),
+}
+
 impl TunerPins {
     /// The tuner of `f` on `pup`'s pins, its registers cleared and DATA driven into `pup`.
     #[must_use]
     pub(crate) fn new(f: FmFacts, pup: &mut Pup) -> TunerPins {
-        let cfg = TunerConfig {
-            write_level: f.write_level,
-            enable_level: true,
-            status: f.status,
-            air: air::read_frame,
-        };
         let (wr, clk, data) = (u32::from(f.wr), u32::from(f.clk), u32::from(f.data));
         let lines = Lines {
             wr: pup.out(wr),
             clk: pup.out(clk),
             data: pup.out(data),
         };
-        let t = TunerPins {
-            tuner: Tea5767::new(&cfg, lines, cfg.enable_level),
-            wr,
-            clk,
-            data,
+        let tuner = match f.model {
+            FmModel::Tea5757 {
+                status_pin,
+                reference_hz,
+            } => {
+                let mut tuner = Tea5757::new(reference_hz);
+                tuner.observe(lines);
+                FmTuner::Tea5757 {
+                    tuner,
+                    status: u32::from(status_pin),
+                }
+            }
+            FmModel::Tea5767 { write_level, status } => {
+                let cfg = TunerConfig {
+                    write_level,
+                    enable_level: true,
+                    status,
+                    air: air::read_frame,
+                };
+                FmTuner::Tea5767(Tea5767::new(&cfg, lines, cfg.enable_level))
+            }
         };
+        let t = TunerPins { tuner, wr, clk, data };
         t.drive(pup);
         t
     }
@@ -253,14 +268,32 @@ impl TunerPins {
             clk: pup.out(self.clk),
             data: pup.out(self.data),
         };
-        self.tuner.edge(role, lines, fx);
+        match &mut self.tuner {
+            FmTuner::Tea5757 { tuner, .. } => tuner.observe(lines),
+            FmTuner::Tea5767(tuner) => tuner.edge(role, lines, fx),
+        };
         self.drive(pup);
     }
 
     /// DATA into the PUP: driven while the chip answers a read frame, released in a write frame, at the level of the
     /// bit the decoder holds.
     fn drive(&self, pup: &mut Pup) {
-        pup.set_input(self.data, self.tuner.drive().is_some(), self.tuner.bus.out);
+        match &self.tuner {
+            FmTuner::Tea5757 { tuner, status } => {
+                let data = tuner.data();
+                pup.set_input(self.data, data.is_some(), data.unwrap_or(false));
+                pup.set_input(*status, true, tuner.mo_st());
+            }
+            FmTuner::Tea5767(tuner) => pup.set_input(self.data, tuner.drive().is_some(), tuner.bus.out),
+        }
+    }
+
+    /// The programme index of the currently audible station.
+    pub(crate) fn playing(&self) -> Option<usize> {
+        match &self.tuner {
+            FmTuner::Tea5757 { tuner, .. } => tuner.playing(),
+            FmTuner::Tea5767(tuner) => air::playing_at(tuner.registers()),
+        }
     }
 
     /// The tuner's `fm3wire:` report line: frames, registers and, tuned to a station, which one and whether it plays.
@@ -269,8 +302,18 @@ impl TunerPins {
     ///
     /// The writer's.
     pub(crate) fn report(&self, f: &mut dyn fmt::Write) -> fmt::Result {
-        let b = &self.tuner.bus;
-        let r = self.tuner.registers();
+        let tuner = match &self.tuner {
+            FmTuner::Tea5757 { tuner, .. } => {
+                let (reg, writes, reads) = tuner.report();
+                return writeln!(
+                    f,
+                    "fm3wire: TEA5757 write-frames={writes} read-frames={reads} reg={reg:07X}"
+                );
+            }
+            FmTuner::Tea5767(tuner) => tuner,
+        };
+        let b = &tuner.bus;
+        let r = tuner.registers();
         write!(
             f,
             "fm3wire: write-frames={} short={} read-frames={} reg={:02X} {:02X} {:02X} {:02X} {:02X}",
@@ -779,8 +822,10 @@ mod tests {
         wr: 8,
         clk: 11,
         data: 12,
-        write_level: true,
-        status: [0, 0],
+        model: FmModel::Tea5767 {
+            write_level: true,
+            status: [0, 0],
+        },
     };
 
     /// Moves GenIO `pin`'s latch to `level` and tells the tuner, as the PUP tells its second pin observer.
@@ -817,7 +862,10 @@ mod tests {
         }
         set(&mut t, &mut pup, 12, false, &mut fx);
         set(&mut t, &mut pup, 8, false, &mut fx);
-        assert_eq!(t.tuner.registers(), &PRESENCE);
+        let FmTuner::Tea5767(tuner) = &t.tuner else {
+            panic!("wrong tuner")
+        };
+        assert_eq!(tuner.registers(), &PRESENCE);
         let mut read = [0u8; 5];
         for k in 0..40 {
             read[k / 8] = (read[k / 8] << 1) | u8::from(pup.level(12));

@@ -182,7 +182,7 @@ pub struct UifCodec {
     /// The five registers' latches, `UIFCTDB` first: what a write left, what the MCU reads.
     #[whole]
     pub reg: [u16; REGS],
-    /// The MCU has started the interface: `UIFCRCR`'s [`RUN_BITS`].
+    /// The interface enable, from the die's reset behavior or `UIFCRCR`'s [`RUN_BITS`].
     #[state]
     pub enabled: bool,
     /// The companion's codec is powered, as the node last saw it: either path.
