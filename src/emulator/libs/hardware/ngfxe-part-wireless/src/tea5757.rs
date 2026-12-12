@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Philips TEA5757 FM tuning and serial interface. The 25-bit register, rising-edge
-//! transfers, and dual-purpose MO/ST output follow the Philips product specification,
-//! tables 2–6 and figures 3–4 (26 August 1999). The virtual FM stations settle immediately.
+//! Philips TEA5757 FM tuning and serial interface. The 25-bit register, rising-edge transfers, and dual-purpose MO/ST
+//! output follow the Philips product specification, tables 2–6 and figures 3–4 (26 August 1999) \[R\]. The virtual FM
+//! stations settle immediately.
 
 use core::num::NonZeroU32;
 

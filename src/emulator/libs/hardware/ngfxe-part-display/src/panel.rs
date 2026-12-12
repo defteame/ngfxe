@@ -10,9 +10,8 @@
 //! Nokia's LCD-TYPE id in an entry's comment selects a driver and is never sent by the panel \[C\]. The model takes the
 //! pixel format from the driver's COLMOD command, not from the panel.
 
-/// The command table a panel's controller answers ([`crate::cmds`]): one for
-/// the four DCS controllers and one page-addressed monochrome controller on
-/// the 9-bit serial link, another for the 8-bit parallel port's. An opcode of
+/// The command table a panel's controller answers ([`crate::cmds`]): one for the four DCS controllers and one
+/// page-addressed monochrome controller on the 9-bit serial link, another for the 8-bit parallel port's. An opcode of
 /// one family is an unknown command to the other.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CmdSet {
@@ -20,10 +19,8 @@ pub enum CmdSet {
     Serial,
     /// The parallel port's controllers: [`PARALLEL_PANELS`].
     Parallel,
-    /// The DCT4 84 × 48 page-addressed monochrome controllers.
-    ///
-    /// These are still reached through the UPP's 9-bit serial link, but do
-    /// not speak the DCS command family used by the colour panels.
+    /// The DCT4 84 × 48 page-addressed monochrome controllers: on the UPP's 9-bit serial link too, but not speaking the
+    /// DCS command family of the colour panels.
     Mono,
 }
 
@@ -148,10 +145,9 @@ pub static PANELS: [PanelDesc; 5] = [
         ptl_end_exclusive: false,
         cmds: CmdSet::Serial,
     },
-    // Nokia's 84 × 48 page-addressed monochrome module (the DCT4 8310
-    // family).  Its controller has no useful read-back in the measured
-    // stream; commands select one of six 8-row pages and a 7-bit column,
-    // while data bytes carry one vertical bank of pixels.
+    // Nokia's 84 × 48 page-addressed monochrome module (the DCT4 8310 family). Its controller has no useful read-back
+    // in the measured stream [C:run]; commands select one of six 8-row pages and a 7-bit column, while data bytes carry
+    // one vertical bank of pixels.
     PanelDesc {
         name: "display-mono-84x48",
         id_readable: false,

@@ -350,9 +350,8 @@ impl Lcd {
         matches!(self.panel.cmds, CmdSet::Mono)
     }
 
-    /// The packed byte behind a monochrome page and column. The existing
-    /// controller RAM remains the backing store so colour snapshots retain
-    /// their exact section layout; mono uses its first six 84-cell rows.
+    /// The packed byte behind a monochrome page and column. The existing controller RAM remains the backing store so
+    /// colour snapshots retain their exact section layout; mono uses its first six 84-cell rows.
     #[must_use]
     pub fn mono_page_byte(&self, page: u16, col: u16) -> u8 {
         if !self.is_mono() || page >= MONO_PAGES || col >= MONO_PAGE_BYTES {
@@ -810,9 +809,8 @@ pub(crate) fn h_colmod(s: &mut Lcd, ix: u16, v: u8) {
     }
 }
 
-/// A command on the page-addressed monochrome controller. The controller's
-/// command byte carries the selected page or one nibble of the column; the
-/// values are ranges rather than a DCS register with operands.
+/// A command on the page-addressed monochrome controller. The controller's command byte carries the selected page or
+/// one nibble of the column; the values are ranges rather than a DCS register with operands.
 pub(crate) fn h_mono_command(s: &mut Lcd) {
     match s.cur_op {
         op @ 0xB0..=0xB7 => {
@@ -844,10 +842,9 @@ pub(crate) fn h_mono_command(s: &mut Lcd) {
     }
 }
 
-/// One packed 1bpp byte on the page-addressed monochrome controller. Bit 0
-/// is the first (top) row in the selected 8-row page. Bytes advance across
-/// the 84 columns and then to the next of six pages, as in the measured
-/// continuous 504-byte refresh.
+/// One packed 1bpp byte on the page-addressed monochrome controller. Bit 0 is the first (top) row in the selected 8-row
+/// page. Bytes advance across the 84 columns and then to the next of six pages, as in the measured continuous 504-byte
+/// refresh \[C:run\].
 pub(crate) fn h_mono_data(s: &mut Lcd, _ix: u16, v: u8) {
     let page = s.wr_page;
     let col = s.wr_col;

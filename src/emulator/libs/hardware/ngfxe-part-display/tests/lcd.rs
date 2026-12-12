@@ -448,11 +448,10 @@ fn test_lcd_detect() {
     assert_eq!(g.lcd.col_end, 129, "the third operand changed nothing");
 }
 
-/// The DCT4 84 x 48 panel is a page-addressed 1bpp stream, not a DCS
-/// controller: commands select a page and column nibbles, then each data
-/// byte supplies eight vertical pixels (bit 0 at the top).
+/// The DCT4 84 x 48 panel is a page-addressed 1bpp stream, not a DCS controller: commands select a page and column
+/// nibbles, then each data byte supplies eight vertical pixels (bit 0 at the top).
 #[test]
-fn mono_page_stream_is_rendered_without_changing_color_state() {
+fn mono_page_stream_is_rendered_without_changing_colour_state() {
     let panel = panel_by_name("display-mono-84x48").unwrap();
     assert_eq!(panel.cmds, CmdSet::Mono);
     assert!(cmd_spec_in(CmdSet::Mono, 0xB0).is_some());
@@ -467,8 +466,8 @@ fn mono_page_stream_is_rendered_without_changing_color_state() {
     };
     let mut lcd = Lcd::new(panel, &view).unwrap();
 
-    // Power-on is a white, display-off glass. The first refresh selects
-    // page 0, column 0x44, and puts one dark dot at its top row.
+    // Power-on is a white, display-off glass. The first refresh selects page 0, column 0x44, and puts one dark dot at
+    // its top row.
     assert_eq!(lcd.glass_pixel(0, 0), 0x0FFF);
     lcd.write(false, 0xB0);
     lcd.write(false, 0x14);
@@ -484,8 +483,8 @@ fn mono_page_stream_is_rendered_without_changing_color_state() {
     assert_eq!(lcd.view_pixel(0, 0x44), 1);
     assert!(lcd.row_driven(0));
 
-    // A native refresh is a continuous six-page, 504-byte transfer. It
-    // advances across 84 columns and wraps to the next page (and back).
+    // A native refresh is a continuous six-page, 504-byte transfer. It advances across 84 columns and wraps to the next
+    // page (and back).
     lcd.write(false, 0xB1);
     lcd.write(false, 0x10);
     lcd.write(false, 0x00);
@@ -494,23 +493,22 @@ fn mono_page_stream_is_rendered_without_changing_color_state() {
     }
     assert_eq!(lcd.mono_page_byte(0, MONO_W - 1), 0xF7);
     assert_eq!((lcd.wr_page, lcd.wr_col), (1, 0));
-    // Restore the witness byte after the full wrap so inversion can be
-    // checked against a known set bit.
+    // Restore the witness byte after the full wrap so inversion can be checked against a known set bit.
     lcd.write(false, 0xB0);
     lcd.write(false, 0x14);
     lcd.write(false, 0x04);
     lcd.write(true, 0x01);
 
-    // INVON swaps the two glass levels; display-off returns the white
-    // background. Neither operation loses the packed RAM byte.
+    // INVON swaps the two glass levels; display-off returns the white background. Neither operation loses the packed
+    // RAM byte.
     lcd.write(false, 0xA7);
     assert_eq!(lcd.glass_pixel(0, 0x44), 0x0FFF);
     lcd.write(false, 0xAE);
     assert_eq!(lcd.glass_pixel(0, 0x44), 0x0FFF);
     assert_eq!(lcd.mono_page_byte(0, 0x44), 0x01);
 
-    // The packed page bytes, cursor and display state all travel through the
-    // existing lcd section without adding fields to the colour snapshot.
+    // The packed page bytes, cursor and display state all travel through the existing lcd section without adding
+    // fields to the colour snapshot.
     let bytes = save("lcd", &mut lcd).unwrap();
     let mut twin = Lcd::new(panel, &view).unwrap();
     load("lcd", &mut twin, &bytes).unwrap();

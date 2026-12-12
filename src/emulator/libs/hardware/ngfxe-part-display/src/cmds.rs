@@ -86,14 +86,11 @@ pub mod op {
     /// Read ID3.
     pub const RDDID3: u8 = 0xDC;
 
-    /// The monochrome controller's first page-select command. Values
-    /// `MONO_PAGE..MONO_PAGE + 5` select pages 0..5.
+    /// The monochrome controller's first page-select command: `MONO_PAGE..MONO_PAGE + 5` select pages 0..5.
     pub const MONO_PAGE: u8 = 0xB0;
-    /// The monochrome controller's high-column command base. Values
-    /// `MONO_COL_HI..MONO_COL_HI + 0x0F` select column bits 4..7.
+    /// The monochrome controller's high-column command base: `MONO_COL_HI..MONO_COL_HI + 0x0F` select column bits 4..7.
     pub const MONO_COL_HI: u8 = 0x10;
-    /// The monochrome controller's low-column command base. Values
-    /// `MONO_COL_LO..MONO_COL_LO + 0x0F` select column bits 0..3.
+    /// The monochrome controller's low-column command base: `MONO_COL_LO..MONO_COL_LO + 0x0F` select column bits 0..3.
     pub const MONO_COL_LO: u8 = 0x00;
     /// Monochrome display off.
     pub const MONO_DISPOFF: u8 = 0xAE;
@@ -273,10 +270,9 @@ const PARALLEL_ENTRIES: &[CmdSpec] = &[
     inert(op::VND_32, "VND_32", 4), // 01 01 82 82 [C:fw]
 ];
 
-/// The page-addressed monochrome table. The column and page commands are
-/// ranges, so one entry represents each range and the handler reads the
-/// original opcode from `Lcd::cur_op`. A selected page/column leaves the
-/// controller accepting the following D/C=1 bytes as packed display data.
+/// The page-addressed monochrome table. The column and page commands are ranges, so one entry represents each range and
+/// the handler reads the original opcode from `Lcd::cur_op`. A selected page/column leaves the controller accepting the
+/// following D/C=1 bytes as packed display data.
 const MONO_ENTRIES: &[CmdSpec] = &[
     l1(
         op::MONO_COL_LO,

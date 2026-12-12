@@ -24,10 +24,10 @@ pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("rf.hagar", 2);
 /// The RF-bus register whose words select the receive band and participate in receive mode changes.
 pub const REG_BAND: u8 = 2;
 
-/// Register-2 words issued by the timed receive programme for the tracking phase \[C:run\].
+/// Register-2 words issued by the timed receive program for the tracking phase \[C:run\].
 pub const RX_TRACKING_WORDS: [u32; 2] = [0x1054, 0x082A];
 
-/// Extra receive sample periods from the strobe in a timed programme with a tracking word \[S, fitted\].
+/// Extra receive sample periods from the strobe in a timed program with a tracking word \[S, fitted\].
 pub const RX_TRACKING_DELAY: u64 = 16;
 
 const REG_SYNTH: usize = 8;
@@ -122,7 +122,7 @@ impl Hagar {
         Some((band, arfcn(band, rx)?))
     }
 
-    /// The uplink selected by the DSP's transmit schedule. A programme leaving the paired downlink divider in
+    /// The uplink selected by the DSP's transmit schedule. A program leaving the paired downlink divider in
     /// place uses that channel \[S\]. During paging access the DSP explicitly tunes to the uplink \[C:run\].
     #[must_use]
     pub fn transmit_tuned(&self) -> Option<(Band, u16)> {

@@ -205,8 +205,8 @@ impl BootRom {
         rom
     }
 
-    // Callers on early UPP enter with MOV LR, PC; BX Rs. LR is even, so an
-    // interworking return would resume their Thumb instruction stream in ARM.
+    // Callers on early UPP enter with MOV LR, PC; BX Rs. LR is even, so an interworking return would resume their Thumb
+    // instruction stream in ARM.
     fn preserve_thumb_returns(&mut self) {
         const MOV_PC_LR: u16 = 0x46F7;
         for i in 0..self.nentry as usize {

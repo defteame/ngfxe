@@ -2,9 +2,9 @@
 
 //! The backends: which register model serves a companion part.
 //!
-//! A backend models the register map and the behaviour the firmware drives. The
-//! power-mode count is part of the identity, not a parameter: UEM, UEMK, UEMEK and UEME have seven modes, UEMCLite five
-//! that are not a subset of the seven \[C\].
+//! A backend models the register map and the behaviour the firmware drives. The power-mode count is part of the
+//! identity, not a parameter: UEM, UEMK, UEMEK and UEME have seven modes, UEMCLite five that are not a subset of the
+//! seven \[C\].
 //!
 //! * [`Backend::UemkEdge`]: the UEMK_EDGE register model, 32 CBUS registers behind device 1, seven power modes, a
 //!   backup cell, the 10-bit ADC over 14 multiplexer slots. It serves both UEMK parts, UEMK_EDGE (Nokia code 4370959)

@@ -14,8 +14,7 @@ use ngfxe_desc::{
 use ngfxe_products_upp::shared::accessories as accessory;
 
 /// Every registered board keeps the rules and its pinned connector IDs. Each pin accessory finds the plug key the
-/// window presses for it. A shell,
-/// fitted when the phone is made, finds none.
+/// window presses for it. A shell, fitted when the phone is made, finds none.
 #[test]
 fn every_registered_board_keeps_the_rules() {
     let mut n = 0;

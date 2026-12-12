@@ -67,8 +67,8 @@ impl LleDevs {
         let rx = &mut self.mfi.rx;
         let was_open = rx.open;
         rx.follow(now, enabled, strobes);
-        // The timed programme selects the receive phase before the strobe. Keep its event and CTSI timing
-        // on the strobe and delay the MFI's first sample when the programme includes the tracking write.
+        // The timed program selects the receive phase before the strobe. Keep its event and CTSI timing
+        // on the strobe and delay the MFI's first sample when the program includes the tracking write.
         if !was_open
             && rx.open
             && matches!(&self.rf.die, Some(RfDie::Hagar(_)))

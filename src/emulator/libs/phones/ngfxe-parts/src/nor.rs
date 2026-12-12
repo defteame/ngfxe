@@ -60,9 +60,8 @@ pub static TIMING_1V8_BURST_128M: NorTiming = NorTiming {
 
 const EARLY_UPP_NOR: &str = "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up";
 
-/// The early UPP board's 64 Mbit NOR. The provisional erase map follows the
-/// reference model's 64 KiB command units. The physical parameter sectors and
-/// write timing have not been measured.
+/// The early UPP board's 64 Mbit NOR. The provisional erase map follows the reference model's 64 KiB command units.
+/// The physical parameter sectors and write timing have not been measured.
 pub static NOR_4341207: MemPackage = MemPackage {
     nokia_code: Fact::c(4_341_207, EARLY_UPP_NOR),
     desc: Fact::c("FLASH NMP DCT4 64MBIT", EARLY_UPP_NOR),
