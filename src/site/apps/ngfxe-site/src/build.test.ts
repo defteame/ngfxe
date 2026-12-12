@@ -74,8 +74,11 @@ describe("the landing site's build", () => {
         licence: t.licence,
         notice: "NOTICE.txt",
         notices: "THIRD-PARTY-NOTICES.txt",
+        author: t.author,
         vote: t.vote,
         roadmap: t.roadmap,
+        dct3: t.dct3,
+        "dct3-author": t.dct3Author,
       });
       expect(html).toContain(`<title>${WORDS.title}</title>`);
       expect(html).toContain(WORDS.tryIt);
@@ -106,8 +109,9 @@ describe("the landing site's build", () => {
       // no choice to read): its mode and its colour scheme dark alone
       expect(html).toMatch(/<html[^>]*\sdata-mode="dark"/);
       expect(html).toContain('<meta name="color-scheme" content="dark" />');
-      // light with the outline in it: some 23.3 KB, and 2.4 KB more for the top bar's two links and their arrows
-      expect(html.length).toBeLessThan(26_500);
+      // light with the outline in it: some 23.3 KB, 2.4 KB more for the vote's and the roadmap's links and their arrows,
+      // 1.7 KB for the DCT-3 line and its two links, and 0.4 KB for the foot's credit
+      expect(html.length).toBeLessThan(28_500);
       // nothing fetched from another site: every address the page and its stylesheet load is its own folder's
       const css = site.filter((f) => f.endsWith(".css")).map((f) => readFileSync(join(out, f), "utf8"));
       // (a link is followed by a person, not loaded: the anchors are left out)

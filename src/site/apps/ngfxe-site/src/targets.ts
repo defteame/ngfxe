@@ -2,10 +2,20 @@
 // Where the landing page's links go, for the environment it is built for (`local`, `dev` or `prod`: Vite's `--mode`,
 // else `NGFXE_ENV`, else `local`). The environment's file (`deploy/env/<env>.json`, which the app's environment also
 // comes from) names the app's origin as `app`: *Web app* opens it, *Try it now* its `try/6220`. The local file names
-// none; its app is `npm run preview`'s. The downloads, the source, the licence, the vote and the roadmap are the same
-// everywhere (`release.ts`).
+// none; its app is `npm run preview`'s. The downloads, the source, the licence, the vote, the roadmap and the DCT-3
+// emulator are the same everywhere (`release.ts`).
 
-import { DESKTOP_DOWNLOAD, LICENCE, OTHER_DOWNLOADS, REPOSITORY, ROADMAP, VOTE } from "./release.ts";
+import {
+  AUTHOR_PAGE,
+  DCT3,
+  DCT3_AUTHOR_SOURCE,
+  DESKTOP_DOWNLOAD,
+  LICENCE,
+  OTHER_DOWNLOADS,
+  REPOSITORY,
+  ROADMAP,
+  VOTE,
+} from "./release.ts";
 
 /** The environments a site is built for. */
 export const ENVS = ["local", "dev", "prod"] as const;
@@ -30,9 +40,14 @@ export interface Targets {
   /** The source, then the licence. */
   source: string;
   licence: string;
-  /** The vote for the next phone and the roadmap (the top bar's, each in a new tab). */
+  /** The project's author's profile (the foot's credit). */
+  author: string;
+  /** The vote for the next phone and the roadmap (under the ways in, each in a new tab). */
   vote: string;
   roadmap: string;
+  /** The DCT-3 emulator and its author's source (the DCT-3 line's, under the ways in). */
+  dct3: string;
+  dct3Author: string;
 }
 
 /** The environment a build is for: Vite's mode when it names one (`--mode dev`), else `given` (`NGFXE_ENV`), else
@@ -79,7 +94,10 @@ export function targetsFor(env: Env, file: unknown): Targets {
     otherDownloads: OTHER_DOWNLOADS,
     source: REPOSITORY,
     licence: LICENCE,
+    author: AUTHOR_PAGE,
     vote: VOTE,
     roadmap: ROADMAP,
+    dct3: DCT3,
+    dct3Author: DCT3_AUTHOR_SOURCE,
   };
 }

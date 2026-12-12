@@ -8,7 +8,7 @@ import { CONFIG_ITEMS, type Skin } from "@ngfxe/core";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { createMockCore } from "../../core/mock";
+import { createMockCore, type MockOptions } from "../../core/mock";
 import { NO_FEEL, type Feel } from "../../core/haptics";
 import type { DspMode, Face, PhoneOptions } from "../../core/types";
 import { dspAllowed, dspOfferOf, runsFullyOf } from "../../model/library/models";
@@ -81,8 +81,13 @@ const h0 = (): Harness => {
   return shownIn;
 };
 
-async function form(mode: ConfigMode, feel: Feel = NO_FEEL, options: Partial<PhoneOptions> = {}) {
-  const h = await started(undefined, undefined, { feel });
+async function form(
+  mode: ConfigMode,
+  feel: Feel = NO_FEEL,
+  options: Partial<PhoneOptions> = {},
+  mock: MockOptions = { tickMs: 20 },
+) {
+  const h = await started(mock, undefined, { feel });
   shownIn = h;
   // the running phone's connectors are its status's
   if (mode === "running") {
@@ -111,6 +116,15 @@ async function form(mode: ConfigMode, feel: Feel = NO_FEEL, options: Partial<Pho
 }
 
 describe("the configuration form", () => {
+  it("says where the choices for every phone are kept: this browser, or this computer in the desktop app", async () => {
+    const line = () => document.querySelector("[data-config-browser] > p")?.textContent;
+    await form("stopped");
+    expect(line()).toBe("In this browser, for every phone");
+    cleanup();
+    await form("stopped", NO_FEEL, {}, { tickMs: 20, desktop: true });
+    expect(line()).toBe("On this computer, for every phone");
+  });
+
   it("says at PC tools' top what it is for, before a switch for each link", async () => {
     const doc = await form("stopped");
     const pc = doc.querySelector<HTMLElement>('[data-config-section="pc"]');

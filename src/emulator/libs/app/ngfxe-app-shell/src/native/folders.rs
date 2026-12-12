@@ -13,6 +13,10 @@
 //! Those are an installed program's. A portable copy keeps all three in its `data\` beside the program
 //! ([`Roots::portable`]: the data root that folder, `config\` and `dies\` in it), and `--data DIR` under `DIR`
 //! ([`Roots::under`]: `data/`, `config/`, `dies/`); `ngfxe_host::portable::home` decides which ([`Roots::of_home`]).
+//!
+//! The desktop app's window keeps its web view's profile in the same home, in [`WEBVIEW`] ([`Roots::webview`]):
+//! `DIR/webview/` beside the roots, a portable copy's `data\webview\` inside its data root; an installed program's
+//! where the web view keeps it for the program. Its files are the web view's, never ngfxe's data.
 
 use std::path::{Path, PathBuf};
 
@@ -30,7 +34,15 @@ pub struct Roots {
     pub config: PathBuf,
     /// The die caches to list, in order.
     pub caches: Vec<PathBuf>,
+    /// Where the desktop app's window keeps its web view's profile, where the home holds it ([`WEBVIEW`]: beside the
+    /// roots under `--data`, inside the data root in a portable copy); `None` in the user's folders, where the web view
+    /// keeps its own under the program's identifier. The web view's files, never ngfxe's data: *Storage…* neither
+    /// counts nor clears them.
+    pub webview: Option<PathBuf>,
 }
+
+/// The folder of a data home that holds the desktop app's web view profile ([`Roots::webview`]).
+pub const WEBVIEW: &str = "webview";
 
 impl Roots {
     /// The host's roots: the user's folders, `NGFXE_CACHE` for the die cache.
@@ -48,27 +60,31 @@ impl Roots {
             data,
             config,
             caches: vec![cache.join(layout::DIES)],
+            webview: None,
         })
     }
 
-    /// Roots under one folder (tests, `--data`): `data/`, `config/`, `dies/`.
+    /// Roots under one folder (tests, `--data`): `data/`, `config/`, `dies/`, the web view's profile in `webview/`.
     #[must_use]
     pub fn under(dir: &Path) -> Roots {
         Roots {
             data: dir.join("data"),
             config: dir.join(layout::CONFIG),
             caches: vec![dir.join(layout::DIES)],
+            webview: Some(dir.join(WEBVIEW)),
         }
     }
 
     /// A portable copy's roots in its data folder `dir` beside the program: the data root is the folder itself (its
-    /// `phones/`, `images/`, `dsp-xlat/`), with `config/` and `dies/` in it.
+    /// `phones/`, `images/`, `dsp-xlat/`), with `config/` and `dies/` in it, and the web view's profile in `webview/`,
+    /// where every portable copy has kept it.
     #[must_use]
     pub fn portable(dir: &Path) -> Roots {
         Roots {
             data: dir.to_path_buf(),
             config: dir.join(layout::CONFIG),
             caches: vec![dir.join(layout::DIES)],
+            webview: Some(dir.join(WEBVIEW)),
         }
     }
 
@@ -547,6 +563,28 @@ mod tests {
         }
         assert!(r.caches.iter().all(|c| c.starts_with(&d)));
         assert_eq!(Roots::of_home(&Home::Given(d.clone())).unwrap(), Roots::under(&d));
+    }
+
+    /// The window's web view profile where the home is a folder: beside the roots under `--data`, in a portable copy's
+    /// data folder where every copy has kept it (its page's own settings in it); none in the user's folders, where the
+    /// web view keeps its own.
+    #[test]
+    fn the_web_view_keeps_its_profile_in_the_home_where_the_home_is_a_folder() {
+        use ngfxe_host::portable::Home;
+        let d = PathBuf::from("home");
+        let given = Roots::of_home(&Home::Given(d.clone())).unwrap();
+        let profile = d.join("webview");
+        assert_eq!(given.webview.as_ref(), Some(&profile));
+        let roots = [&given.data, &given.config].into_iter().chain(&given.caches);
+        assert!(roots.into_iter().all(|r| !profile.starts_with(r)), "outside every root");
+        let copy = d.join("data");
+        assert_eq!(
+            Roots::of_home(&Home::Beside(copy.clone())).unwrap().webview,
+            Some(copy.join("webview"))
+        );
+        if let Ok(user) = Roots::of_home(&Home::User) {
+            assert_eq!(user.webview, None);
+        }
     }
 
     #[test]

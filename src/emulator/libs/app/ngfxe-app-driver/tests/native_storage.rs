@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 
 use ngfxe_app_driver::native::{NativeCore, Options, Outlet, Roots};
 use ngfxe_app_proto::protocol::PROTOCOL;
+use ngfxe_host::portable::Home;
 use ngfxe_testkit::scratch::TempDir;
 use serde_json::{Value, json};
 
@@ -34,8 +35,8 @@ impl Outlet for Tap {
     fn frame(&self, _message: Vec<u8>) {}
 }
 
-/// The first event `pick` takes, within `limit`.
-fn until(rx: &Receiver<Value>, what: &str, limit: Duration, pick: impl Fn(&Value) -> bool) -> Value {
+/// The first event `pick` takes, within `limit` (`pick` sees each event before it).
+fn until(rx: &Receiver<Value>, what: &str, limit: Duration, mut pick: impl FnMut(&Value) -> bool) -> Value {
     let t = Instant::now();
     loop {
         match rx.recv_timeout(limit.saturating_sub(t.elapsed())) {
@@ -73,6 +74,9 @@ fn storage_says_what_is_kept_removes_the_leftovers_and_clears_it_all() {
     put(&roots.config.join("keymap.ini"), 20);
     put(&dies.join(".partial/x.nor.gz.part"), 600);
     std::fs::create_dir_all(dies.join("rh20-0634")).unwrap();
+    // the window's web view profile, beside the roots under a named folder: never counted nor cleared
+    let profile = roots.webview.clone().unwrap().join("EBWebView/Default/Preferences");
+    put(&profile, 50);
     let (tx, rx) = channel();
     let core = NativeCore::start(Options::new(roots.clone(), false), Arc::new(Tap(Mutex::new(tx)))).unwrap();
     let send = |c: Value| core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());
@@ -109,4 +113,73 @@ fn storage_says_what_is_kept_removes_the_leftovers_and_clears_it_all() {
     assert_eq!(s["parts"], json!([]), "{s}");
     assert!(!roots.phones().join("mine").exists());
     assert!(!roots.config.join("keymap.ini").exists());
+    assert!(profile.exists());
+}
+
+/// A portable copy keeps everything in its `data\` folder beside the program, the desktop app's web view profile too
+/// (`data\webview\`, `Roots::webview`, where the window keeps it): WebView2's own files, held open while the window
+/// is up. *Storage…* counts ngfxe's files alone and names the data folder once; *Clear all data* leaves the profile be.
+#[test]
+fn a_portable_copy_neither_counts_nor_clears_its_web_view_profile() {
+    let scratch = TempDir::new("native-storage-portable").expect("a scratch directory");
+    let d = scratch.path().join("data");
+    let roots = Roots::of_home(&Home::Beside(d.clone())).unwrap();
+    // where every portable copy has kept it: its page's own settings stay with it
+    let profile = roots.webview.clone().unwrap();
+    assert_eq!(profile, d.join("webview"));
+    put(&roots.phones().join("mine/media/upp.nor"), 1000);
+    put(&roots.phones().join("mine/phone.toml"), 10);
+    put(&roots.config.join("keymap.ini"), 20);
+    let prefs = profile.join("EBWebView/Default/Preferences");
+    let log = profile.join("EBWebView/Default/Local Storage/leveldb/000003.log");
+    put(&prefs, 4000);
+    put(&log, 500);
+    // the window holds its profile's files open, sharing no delete, as WebView2 does
+    #[cfg(windows)]
+    let held = {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&log)
+            .unwrap()
+    };
+    let (tx, rx) = channel();
+    let core = NativeCore::start(Options::new(roots.clone(), false), Arc::new(Tap(Mutex::new(tx)))).unwrap();
+    let send = |c: Value| core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());
+    let long = Duration::from_secs(120);
+    send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    until(&rx, "the library", long, |e| {
+        e["type"] == "library" && e["busy"] == false
+    });
+
+    send(json!({ "type": "storage" }));
+    let s = until(&rx, "the storage", long, |e| e["type"] == "storage");
+    let counted = (bytes(&s, "phones"), bytes(&s, "other"), s["folders"].clone());
+
+    send(json!({ "type": "clear_data" }));
+    let mut said = Vec::new();
+    let s = until(&rx, "the storage after clearing", long, |e| {
+        if e["type"] == "notice" && e["error"] == true {
+            said.push(e["text"].as_str().unwrap_or_default().to_owned());
+        }
+        e["type"] == "storage"
+    });
+    let cleared = (
+        s["parts"].clone(),
+        roots.phones().join("mine").exists(),
+        said,
+        prefs.exists() && log.exists(),
+    );
+    assert_eq!(
+        (counted, cleared),
+        (
+            (1010, 0, json!([d.display().to_string()])),
+            (json!([]), false, Vec::<String>::new(), true)
+        ),
+        "(phones, other, folders) counted; (parts, the phone left, errors said, the profile whole) after clearing"
+    );
+    #[cfg(windows)]
+    drop(held);
 }

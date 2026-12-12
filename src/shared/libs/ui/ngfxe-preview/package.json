@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/preview",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "What a phone's file is, in words and pictures: its kind, its facts, its thumbnail and its preview",
   "license": "MPL-2.0",
@@ -21,8 +21,8 @@
     "check": "npm run typecheck && npm run static && npm run test"
   },
   "dependencies": {
-    "@ngfxe/host-web": "0.4.2",
-    "@ngfxe/ui-kit": "0.4.2",
+    "@ngfxe/host-web": "0.4.3",
+    "@ngfxe/ui-kit": "0.4.3",
     "lucide-react": "1.48.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"

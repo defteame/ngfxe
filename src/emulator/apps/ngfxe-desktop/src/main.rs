@@ -18,8 +18,9 @@
 //! - **Folders**, decided by `ngfxe_host::portable::home`: under `--data DIR` (`NGFXE_DESKTOP_DATA`): `data/`,
 //!   `config/`, `dies/` and the web view's profile in `webview/`. A portable copy (`portable.txt` beside the program, or
 //!   `--portable`) keeps the same in `data\` beside the program. Otherwise the user's folders (`%LOCALAPPDATA%\ngfxe`,
-//!   `%APPDATA%\ngfxe`, the die caches) and Tauri's own web view profile. A portable copy that cannot write its folder
-//!   asks first ([`unwritable`]). The page shows the folder and changes a portable copy's setting for the next start
+//!   `%APPDATA%\ngfxe`, the die caches) and Tauri's own web view profile. The profile is the web view's, never counted
+//!   nor cleared by *Storage…* (`Roots::webview`). A portable copy that cannot write its folder asks first
+//!   ([`unwritable`]). The page shows the folder and changes a portable copy's setting for the next start
 //!   (`data_home`, `data_home_keep`).
 //! - **Command line** ([`USAGE`]): an IMAGE is added to the flash images and switched on with the options given (the
 //!   app's `?power=KEY` and its parameters). The emulator's other options are `ngfxe run`'s.
@@ -571,21 +572,18 @@ fn unwritable(why: &str) -> bool {
     }
 }
 
-/// The folders of the data home `found` and the web view's profile (none: Tauri's,
-/// `%LOCALAPPDATA%\<identifier>\EBWebView`); none when the person chooses to quit ([`unwritable`]).
+/// The folders of the data home `found` and the web view's profile, the roots' own (`Roots::webview`, which *Storage…*
+/// neither counts nor clears; none: Tauri's, `%LOCALAPPDATA%\<identifier>\EBWebView`); none when the person chooses
+/// to quit ([`unwritable`]).
 fn folders(found: &portable::Found) -> Result<Option<(Roots, Option<PathBuf>)>, String> {
-    match &found.home {
-        portable::Home::Given(d) | portable::Home::Beside(d) => {
-            Ok(Some((Roots::of_home(&found.home)?, Some(d.join("webview")))))
-        }
-        portable::Home::User => Ok(Some((Roots::of_home(&found.home)?, None))),
-        portable::Home::Unwritable { dir, why } => {
-            if !unwritable(&format!("{}: {why}", dir.display())) {
-                return Ok(None);
-            }
-            Ok(Some((Roots::of_home(&found.home)?, None)))
-        }
+    if let portable::Home::Unwritable { dir, why } = &found.home
+        && !unwritable(&format!("{}: {why}", dir.display()))
+    {
+        return Ok(None);
     }
+    let roots = Roots::of_home(&found.home)?;
+    let webview = roots.webview.clone();
+    Ok(Some((roots, webview)))
 }
 
 /// The app's window: in the page's last theme and titled as the page ([`look`]), its web view's profile in `webview`
@@ -845,6 +843,31 @@ mod tests {
             "{}",
             path.display()
         );
+    }
+
+    /// The window's web view profile is the roots' own, which *Storage…* neither counts nor clears: in a portable
+    /// copy's data folder, where every copy has kept it; beside the roots under `--data`; Tauri's in the user's folders.
+    #[test]
+    fn the_window_keeps_its_profile_where_the_roots_say() {
+        use super::portable::{Found, Home};
+        let d = PathBuf::from("copy").join("data");
+        let of = |home: Home| {
+            super::folders(&Found {
+                home,
+                marker: None,
+                keep: None,
+            })
+            .unwrap()
+            .unwrap()
+        };
+        let (roots, webview) = of(Home::Beside(d.clone()));
+        assert_eq!(webview, Some(d.join("webview")));
+        assert_eq!(webview, roots.webview);
+        let (roots, webview) = of(Home::Given(d.clone()));
+        assert_eq!(webview, Some(d.join("webview")));
+        assert_eq!(webview, roots.webview);
+        let (roots, webview) = of(Home::User);
+        assert_eq!((webview, roots.webview), (None, None));
     }
 
     #[test]

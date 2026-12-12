@@ -122,7 +122,7 @@ import { useStageRoom } from "../../shared/layout/room";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { baseName } from "../../shared/lib/text";
 import { hostCan } from "../../store/can";
-import { useApp, useAppStore, usePicks } from "../../store/context";
+import { useApp, useAppStore, usePicks, useWhere } from "../../store/context";
 import { itemOf } from "../../store/phones";
 import type { LiveKind, LiveSide } from "../../store/state";
 import { CreditsLink } from "../credits";
@@ -475,6 +475,8 @@ export function ConfigForm({
   const vibraLook = useApp((s) => s.vibraLook);
   const vibraBuzz = useApp((s) => s.vibraBuzz);
   const vibraBuzzLevel = useApp((s) => s.vibraBuzzLevel);
+  // where the page keeps these choices, for every phone: this browser, or this computer in the desktop app
+  const here = useWhere().onHere;
   // the note under the Feel choices: an iPhone's tick, and the buzz without the sound
   const feelWords = [feelLine(feel), o.sound ? null : BUZZ_SOUND_OFF].filter((w) => w !== null).join(" ");
   const room = useStageRoom(menu);
@@ -1480,7 +1482,8 @@ export function ConfigForm({
             )}
           </Row>
         )}
-        {/* this browser's choices, for every phone, under their own line */}
+        {/* the choices kept where the page keeps its own (this browser, or this computer in the desktop app), for
+            every phone, under their own line */}
         <div
           role="group"
           aria-labelledby={f("browser-l")}
@@ -1489,7 +1492,7 @@ export function ConfigForm({
         >
           <Separator />
           <p id={f("browser-l")} className="text-note text-muted-foreground">
-            In this browser, for every phone
+            {`${here.charAt(0).toUpperCase()}${here.slice(1)}`}, for every phone
           </p>
           {moreLooks}
           <Row id="haptics" label="Feel" labelId={f("haptics-l")}>

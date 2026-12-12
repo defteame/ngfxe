@@ -41,17 +41,22 @@ describe("the app's command service", () => {
     expect(at(ctx(home))).toEqual(["Start new", "Start", "Phone instances", "Go to", "Help", "Appearance"]);
     const p = await phone();
     expect(at(ctx(p))).toEqual(["Phone", "Emulator", "View", "Help", "Appearance"]);
-    // the quick guide under Help in both, once, and first under a running phone's
+    // the quick guide under Help in both, once, and first under a running phone's; *Try other emulators* after it in
+    // both, once (the page's own, as the top bars' button)
     const help = (c: Ctx) => APP_COMMANDS.placed("palette", c).filter((g) => g.menu === "Help");
-    expect(help(ctx(home)).flatMap((g) => g.items.map((i) => i.words))).toEqual(["Quick guide"]);
+    expect(help(ctx(home)).flatMap((g) => g.items.map((i) => i.words))).toEqual(["Quick guide", "Try other emulators"]);
     expect(help(ctx(p))[0]?.items.map((i) => i.words)).toEqual(["Quick guide"]);
-    expect(
-      help(ctx(p))
-        .flatMap((g) => g.items.map((i) => i.words))
-        .filter((w) => w === "Quick guide"),
-    ).toHaveLength(1);
+    for (const once of ["Quick guide", "Try other emulators"])
+      expect(
+        help(ctx(p))
+          .flatMap((g) => g.items.map((i) => i.words))
+          .filter((w) => w === once),
+      ).toHaveLength(1);
     expect(APP_COMMANDS.execute("guide", contextNow(p.store), "palette")).toBe(true);
     expect(p.store.getState().dialog).toBe("guide");
+    p.store.getState().closeDialog();
+    expect(APP_COMMANDS.execute("emulators", contextNow(p.store), "palette")).toBe(true);
+    expect(p.store.getState().dialog).toBe("emulators");
   });
 
   it("offers no id twice at once, in any placement, at Home or while a phone runs, wide or narrow", async () => {

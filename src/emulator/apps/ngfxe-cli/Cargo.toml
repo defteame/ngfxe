@@ -17,9 +17,11 @@ name = "ngfxe"
 path = "src/main.rs"
 
 [features]
-# The `tiku` family, in bring-up, in no default bundle: `ngfxe factory build <build>` lays a TIKU bring-up die by name
-# and `ngfxe factory publish` refuses it. Selects crates, never behaviour.
-tiku = ["ngfxe-catalogue/tiku", "ngfxe-emu-session/tiku"]
+# The `tiku` family, in bring-up, in no default bundle: `ngfxe factory build <build>` lays a TIKU bring-up die by name,
+# `--installer` builds one from a person's own package, and `ngfxe factory publish` refuses it; `ngfxe files` names its
+# phones. The family in every crate the desktop app's `tiku` reaches (`features-tiku-alike`). Selects crates, never
+# behaviour.
+tiku = ["ngfxe-catalogue/tiku", "ngfxe-emu-session/tiku", "ngfxe-app-shell/tiku", "ngfxe-emu-factory/tiku"]
 
 [dev-dependencies]
 # a published folder over HTTP for `images fetch`'s tests; the writer the program's streams are kept in

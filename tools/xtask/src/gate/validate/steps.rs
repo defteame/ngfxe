@@ -333,6 +333,14 @@ pub(super) static STEPS: &[Row] = &[
             "the tiku family's boot trial does not build, or a leg that needs no firmware fails",
         ),
     ),
+    // the programs built with the tiku family take it in every crate they share (each one's features as cargo resolves
+    // them for it alone): a crate's part of the family one program lacks shows here, not in a person's hands
+    Row::new(
+        "features-tiku-alike",
+        "check-features: the programs built with the tiku family take it in every crate they share",
+        In::Fast,
+        Run::Step(super::features::tiku_alike_step),
+    ),
     // another profile's xtask: the running program's own file is in use
     Row::new(
         "features-model-names-with-tiku",

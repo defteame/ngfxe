@@ -4,13 +4,17 @@
 //! removal (both hosts' rules: [`ngfxe_app_shell::storage_use`]), and everything removed (*Clear all data*). The data
 //! folder's files keep their names (`phones/…`, `images/…`, `dsp-xlat/…`), the configuration's are `config/…` (its
 //! `skins/` and `skin-drafts/` their own), and this app's die cache's `dies/…`; a root inside another (the die cache
-//! inside the data folder) is listed once. A die cache this app only reads is neither listed nor touched.
+//! inside the data folder, a portable copy's `config\` and `dies\` in its data folder) is listed once, and named once
+//! among the folders. A die cache this app only reads is neither listed nor touched, nor is the window's web view
+//! profile where the home holds it (`Roots::webview`: a portable copy's `data\webview\`): the web view's files, held
+//! open while the window is up, never ngfxe's data.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use ngfxe_app_model::store::layout::{CONFIG, DIES, SKIN_DRAFTS, SKINS};
 use ngfxe_app_proto::protocol::{Event, StorageUse};
+use ngfxe_app_shell::native::folders::Roots;
 use ngfxe_app_shell::storage_use::{self, Dies, Listing};
 use ngfxe_emu_proto::factory::PARTIAL;
 
@@ -25,6 +29,26 @@ fn roots(c: &Core) -> Vec<(PathBuf, &'static str)> {
     v
 }
 
+/// What may lie in a root but is not this app's to count or clear: the window's web view profile.
+fn not_ours(r: &Roots) -> Vec<PathBuf> {
+    r.webview.iter().cloned().collect()
+}
+
+/// The folders *Storage…* names: each root once, and one inside another only as part of it.
+fn shown(roots: &[(PathBuf, &'static str)]) -> Vec<String> {
+    roots
+        .iter()
+        .enumerate()
+        .filter(|(i, (p, _))| {
+            !roots
+                .iter()
+                .enumerate()
+                .any(|(j, (o, _))| if o == p { j < *i } else { p.starts_with(o) })
+        })
+        .map(|(_, (p, _))| p.display().to_string())
+        .collect()
+}
+
 /// The layout's name of an entry `name` at the top of a root named `top`.
 fn named(top: &str, name: &str) -> String {
     match top {
@@ -34,18 +58,21 @@ fn named(top: &str, name: &str) -> String {
     }
 }
 
-/// Every file and folder of `roots` (module head), by the layout's names, and each name's place on disk.
-fn listing(roots: &[(PathBuf, &'static str)]) -> (Listing, Vec<(String, PathBuf)>) {
+/// Every file and folder of `roots` (module head), by the layout's names, and each name's place on disk; nothing of
+/// `apart` (what is not this app's: [`not_ours`]).
+fn listing(roots: &[(PathBuf, &'static str)], apart: &[PathBuf]) -> (Listing, Vec<(String, PathBuf)>) {
     let others: Vec<PathBuf> = roots.iter().map(|(p, _)| p.clone()).collect();
     let mut l = Listing::default();
     let mut places = Vec::new();
     for (root, top) in roots {
+        // another root is listed as its own; what is not this app's, nowhere
+        let skip = |p: &Path| apart.iter().any(|a| a == p) || others.iter().any(|o| o != root && o == p);
         let Ok(entries) = std::fs::read_dir(root) else {
             continue;
         };
         let mut todo: Vec<(String, PathBuf)> = entries
             .flatten()
-            .filter(|e| !others.iter().any(|o| o != root && *o == e.path()))
+            .filter(|e| !skip(&e.path()))
             .map(|e| (named(top, &e.file_name().to_string_lossy()), e.path()))
             .collect();
         while let Some((name, path)) = todo.pop() {
@@ -54,6 +81,7 @@ fn listing(roots: &[(PathBuf, &'static str)]) -> (Listing, Vec<(String, PathBuf)
                     todo.extend(
                         inner
                             .flatten()
+                            .filter(|e| !skip(&e.path()))
                             .map(|e| (format!("{name}/{}", e.file_name().to_string_lossy()), e.path())),
                     );
                 }
@@ -78,7 +106,7 @@ impl Core {
 
     /// The folders listed and their leftovers: a download's part stays while a download is under way.
     fn leftovers_now(&self) -> (Listing, Vec<(String, PathBuf)>, Vec<String>) {
-        let (l, places) = listing(&roots(self));
+        let (l, places) = listing(&roots(self), &not_ours(&self.roots));
         let images: BTreeSet<String> = self.found.images.iter().map(|i| i.slug()).collect();
         let downloading = self.images.premade.transfers().values().any(|t| t.running());
         let partial = format!("{DIES}/{PARTIAL}");
@@ -93,7 +121,7 @@ impl Core {
     fn tell_storage(&self) {
         let (l, _, left) = self.leftovers_now();
         let mut u: StorageUse = storage_use::use_of(&l, &left);
-        u.folders = roots(self).into_iter().map(|(p, _)| p.display().to_string()).collect();
+        u.folders = shown(&roots(self));
         u.busy = self.storage_busy();
         self.post(&Event::Storage(Box::new(u)));
     }
@@ -117,15 +145,20 @@ impl Core {
     }
 
     /// `clear_data`: everything in the roots removed (not while a phone runs), the library listed again, then the use
-    /// told; what does not go is said.
+    /// told; what does not go is said. The window's web view profile stays ([`not_ours`]).
     pub(super) fn clear_data(&mut self) {
         if self.storage_busy().is_none() {
+            let apart = not_ours(&self.roots);
             let mut kept = Vec::new();
             for (root, _) in roots(self) {
                 let Ok(entries) = std::fs::read_dir(&root) else {
                     continue;
                 };
                 for e in entries.flatten() {
+                    // the web view's, or what holds it
+                    if apart.iter().any(|a| a.starts_with(e.path())) {
+                        continue;
+                    }
                     if let Err(why) = remove(&e.path()) {
                         kept.push(format!("{}: {why}", e.path().display()));
                     }
@@ -181,7 +214,7 @@ mod tests {
         put(&dies.join(".partial/x.nor.gz.part"), 6);
         std::fs::create_dir_all(dies.join("ab12-0200")).unwrap();
         let roots = [(data, ""), (config, CONFIG), (dies, DIES)];
-        let (l, places) = listing(&roots);
+        let (l, places) = listing(&roots, &[]);
         let names: Vec<&str> = l.files.iter().map(|(p, _)| p.as_str()).collect();
         assert_eq!(
             names,
@@ -202,5 +235,56 @@ mod tests {
             let (_, at) = places.iter().find(|(n, _)| n == p).unwrap();
             assert!(at.exists(), "{p}: {}", at.display());
         }
+    }
+
+    /// A portable copy's web view profile, in its data folder, is neither listed nor a leftover.
+    #[test]
+    fn a_portable_copy_s_web_view_profile_is_not_listed() {
+        let t = TempDir::new("storage-webview").unwrap();
+        let r = Roots::portable(&t.path().join("data"));
+        put(&r.phones().join("mine/phone.toml"), 3);
+        let profile = r.webview.clone().unwrap();
+        put(&profile.join("EBWebView/Default/Preferences"), 7);
+        std::fs::create_dir_all(profile.join("EBWebView/Default/Cache")).unwrap();
+        let roots = [
+            (r.data.clone(), ""),
+            (r.config.clone(), CONFIG),
+            (r.caches[0].clone(), DIES),
+        ];
+        let (l, places) = listing(&roots, &not_ours(&r));
+        assert_eq!(l.files, [("phones/mine/phone.toml".to_owned(), Some(3))]);
+        assert_eq!(l.folders, ["phones", "phones/mine"]);
+        assert!(places.iter().all(|(_, at)| !at.starts_with(&profile)));
+        assert_eq!(leftovers(&l, &BTreeSet::new(), Dies::Shared), Vec::<String>::new());
+        // what it was before: the profile counted as the data folder's own
+        let (all, _) = listing(&roots, &[]);
+        assert!(all.files.iter().any(|(p, _)| p.starts_with("webview/")));
+    }
+
+    /// *Kept in* names each root once, one inside another only as part of it: a portable copy its data folder, an
+    /// installed copy its two folders (the die cache in the data folder), `--data DIR` its three.
+    #[test]
+    fn the_folders_kept_in_are_each_named_once() {
+        let at = |parts: &[&str]| parts.iter().fold(PathBuf::from("x"), |p, s| p.join(s));
+        let words = |ps: &[PathBuf]| ps.iter().map(|p| p.display().to_string()).collect::<Vec<_>>();
+        let copy = [
+            (at(&["data"]), ""),
+            (at(&["data", CONFIG]), CONFIG),
+            (at(&["data", DIES]), DIES),
+        ];
+        assert_eq!(shown(&copy), words(&[at(&["data"])]));
+        let installed = [
+            (at(&["local", "ngfxe"]), ""),
+            (at(&["roaming", "ngfxe"]), CONFIG),
+            (at(&["local", "ngfxe", DIES]), DIES),
+        ];
+        assert_eq!(
+            shown(&installed),
+            words(&[at(&["local", "ngfxe"]), at(&["roaming", "ngfxe"])])
+        );
+        let given = [(at(&["data"]), ""), (at(&[CONFIG]), CONFIG), (at(&[DIES]), DIES)];
+        assert_eq!(shown(&given), words(&[at(&["data"]), at(&[CONFIG]), at(&[DIES])]));
+        let twice = [(at(&["data"]), ""), (at(&["data"]), CONFIG)];
+        assert_eq!(shown(&twice), words(&[at(&["data"])]));
     }
 }
