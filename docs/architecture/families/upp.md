@@ -64,11 +64,10 @@ complete in the early boot probe. The v1.1 profile uses that convention. The ROM
 placeholder shared with the other UPP profiles.
 
 The LA5 HW 8.01–8.02 board uses the UEMK_EDGE register model for its UEM v4.4, the LK5 key matrix and an 84 × 48
-page-addressed panel.
-The power key must be held through startup. The catalogue gives the BLB-2 battery a capacity of 750 mAh.
-The board's BSI reading of 414 comes from a 68 kΩ BLB-2 resistor and a
-100 kΩ pull-up on a ten-bit ADC. The panel exposes the 84 × 48 window written by v06.04. The complete glass alignment
-and the precise controller variant remain open.
+page-addressed panel. The power key must be held through startup. The catalogue gives the BLB-2 battery a capacity of
+750 mAh. The board's BSI reading of 414 comes from a 68 kΩ BLB-2 resistor and a 100 kΩ pull-up on a ten-bit ADC. The
+panel exposes the 84 × 48 window written by v06.04. The complete glass alignment and the precise controller variant
+remain open.
 
 The LA5 HW 8.01–8.02 board fits HAGAR 5 at N600 (part 4370781, LA5 parts list issue 13.2).
 The NHM-7 schematic routes its RF bus to the UPP and reset to GenIO 6. The v06.04 scan supplies the measurements
@@ -83,18 +82,18 @@ With the v06.04 image and a test SIM, the DSP ranked the cell's carrier first, d
 system-information messages and requested random access [C:run]. The DSP's access burst keeps the downlink divider.
 With the first-generation Helgo lead (118 quarter bits), fitting the captured 8310 waveform found the access
 burst's training sequence 56 quarter bits late, with a 24.94 dB fit [C:run]. The board's model uses a lead of
-62 quarter bits [S]. The receive programme after Immediate Assignment writes register 2 with a tracking word
-(`0x1054` in EGSM900, the form of the band word with bit 15 clear). The common-channel programme sends its corresponding
-write through the SCU [C:run]. When the timed programme includes a tracking word, the model delays the MFI's
-first sample by eight symbols [S]. The handset then decodes Location Updating Accept and Channel Release from a
+62 quarter bits [S]. The receive program after Immediate Assignment writes register 2 with a tracking word
+(`0x1054` in EGSM900, the form of the band word with bit 15 clear). The common-channel program sends its corresponding
+write through the SCU [C:run]. When the timed program includes a tracking word, the model delays the MFI's first
+sample by eight symbols [S]. The handset then decodes Location Updating Accept and Channel Release from a
 cold boot. The BTS decoded 41 uplink bursts with zero losses through the release [C:run]. The bare image lacks the
 102- and 98-byte receiver calibration records requested at startup.
 
 During idle wake, the DSP loads a synthesiser initialisation value via the MFI, then queues the serving carrier in
 SCU's scheduled registers [C:run]. The CTSI's serial compare clocks the queued divider onto the RF bus. For an
-access burst in response to paging, the DSP schedules the corresponding uplink frequency [C:run].
-On virtual cell 001-01 at ARFCN 62, the phone sends and receives text messages with acknowledgements. Incoming and outgoing
-calls reach the full-rate traffic channel, connect, exchange speech frames and release [C:run].
+access burst in response to paging, the DSP schedules the corresponding uplink frequency [C:run]. On virtual cell
+001-01 at ARFCN 62, the phone sends and receives text messages with acknowledgements. Incoming and outgoing calls
+reach the full-rate traffic channel, connect, exchange speech frames and release [C:run].
 With GPRS enabled, v06.04 completes GMM attach and activates a PDP context on the `internet` APN. Its WAP browser
 renders the virtual operator's home page at `http://10.64.0.1` [C:run]. The gateway address is `10.64.0.1`.
 
@@ -144,19 +143,19 @@ ngfxe run /path/to/nhm7-v06.04.fls --sim mini --net off --steps 145M --screensho
 ```
 
 The pairing selects `nhm7-0801` automatically. With the test SIM and the Lead3 running its own firmware, v06.04
-shows the Nokia hands animation and reaches the standby screen with **Menu** and **Names** by 145 million steps.
-That run completed 26 LCD DMA transfers of 503 bytes and recorded no CPU traps. The observed active display window
-still shows an artefact at its right edge. The factory currently refuses the archived NHM-7 v06.04 installer [C:run].
-The Internet row's menu scenarios still need a reproducible factory image.
+shows the Nokia hands animation and reaches the idle screen with *Menu* and *Names* by 145 million steps. That run
+completed 26 LCD DMA transfers of 503 bytes and recorded no CPU traps. The observed active display window still shows
+an artefact at its right edge. The factory currently refuses the archived NHM-7 v06.04 installer [C:run]. The internet
+row's menu scenarios still need a reproducible factory image.
 
-With `--sim none --steps 300M`, the empty holder reaches **Insert SIM**. The 84 × 48 raster matches the DCT4 reference
+With `--sim none --steps 300M`, the empty holder reaches *Insert SIM*. The 84 × 48 raster matches the DCT4 reference
 capture pixel for pixel, including the right-edge artefact. That run completed seven LCD DMA transfers with no CPU
 traps.
 
-With the test SIM, `--keys 160M:lsk:2M --steps 190M` opens the main menu and displays **Messages**.
-To use WAP, run with `--sim mini --net plmn=001-01,arfcn=62,gprs=1,internet=operator`. The operator sends the profile
-in two SMS messages after registration. Wait for **Service settings received** and choose *Options › Save* to
-activate it. Open *Services › Home* or hold **0** from standby, then set the phone's clock and date when prompted.
+With the test SIM, `--keys 160M:lsk:2M --steps 190M` opens the main menu and displays *Messages*. To use WAP, run with
+`--sim mini --net plmn=001-01,arfcn=62,gprs=1,internet=operator`. The operator sends the profile in two text messages
+after registration. Wait for *Service settings received* and choose *Options › Save* to activate it. Open
+*Services › Home* or hold 0 on the idle screen, then set the phone's clock and date when prompted.
 The saved profile activates a PDP context on `internet` and renders the operator's welcome page [C:run].
 To set up a profile by hand, open *Services › Settings* and edit the active service settings.
 Select *GPRS*, use `http://10.64.0.1` as the homepage, `internet` as the access point and `10.64.0.1` as the gateway IP.
