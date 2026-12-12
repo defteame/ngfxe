@@ -36,6 +36,10 @@ catalogue judges every board.
 Their boards, builds and each build's state are the products crate's; the catalogue's tests hold each to its catalog
 folder through the lists `cargo xtask catalog gen` writes (`ngfxe-catalogue`'s `tests/product_catalog/`).
 
+The 8310 is registered for its bring-up ([below](#early-upp-bring-up)) with no build yet. The apps hold it back
+(`ngfxe_catalogue::held`) until a build of it is tested, runs at real time and passes the internet row; the command
+line runs a person's own image of it.
+
 ## What the next phones need
 
 What a phone of the family still needs is in [hardware coverage](../hardware-coverage.md): its cost class, and what

@@ -13,6 +13,7 @@
 //! - [`dsp`]: the DSP slots as firmware data.
 //! - [`support`]: the table of what this ngfxe runs and builds, as the apps show it.
 //! - [`ids`]: product slugs, build ids and die ids.
+//! - [`held`]: the models the apps hold back until they run at real time.
 //! - [`lights`], [`connectors`], [`composition()`]: a board's lights, connectors and paired components held to their
 //!   rules.
 //! - [`caps`]: the content caps indexes, which link no catalogue.
@@ -34,6 +35,7 @@ pub mod dsp;
 pub mod face;
 pub mod fitted;
 pub mod hash;
+pub mod held;
 pub mod ids;
 pub mod lights;
 mod list;

@@ -3,9 +3,10 @@
 //! What this ngfxe runs and builds, per model and hardware revision
 //! (`docs/architecture/phones-as-data.md#the-catalogue`): the models, their boards, whether this build models each, and
 //! each registered build the factory makes from a person's firmware package, with the package's files. A family being
-//! brought up has no row: a person is offered only what boots. The desktop's core sends the table to the page as it
-//! is; `cargo xtask gen ts` writes it for the browser (`@ngfxe/core`'s `generated/firmware.json`) with no factory,
-//! session or translator. `ngfxe_app_proto::support` is the protocol's view of it, field for field.
+//! brought up has no row: a person is offered only what boots. Nor has a model the apps hold back until it runs at
+//! real time (`crate::held`). The desktop's core sends the table to the page as it is; `cargo xtask gen ts` writes it
+//! for the browser (`@ngfxe/core`'s `generated/firmware.json`) with no factory, session or translator.
+//! `ngfxe_app_proto::support` is the protocol's view of it, field for field.
 //!
 //! **The package's files**: the data package installer (an InstallShield set in its PE overlay; in the EMEA/APAC 9.x
 //! packages a solid `.dpc` inside it), from which the MCU image is decrypted, and the Phoenix product file (`.pm`) the
@@ -450,8 +451,9 @@ fn dies(b: &Build, rule: Option<&PackageRule>) -> Vec<DieSupport> {
         .collect()
 }
 
-/// The table over `catalogue`: every product with a board its families model (none of a family being brought up), its
-/// revisions, and the builds the factory makes of it (those whose package a step of one of its families lays).
+/// The table over `catalogue`: every product with a board its families model (none of a family being brought up, nor a
+/// model the apps hold back: `crate::held::HELD_FROM_APPS`), its revisions, and the builds the factory makes of it
+/// (those whose package a step of one of its families lays).
 #[must_use]
 pub fn table_of(catalogue: &Catalogue) -> Support {
     let mut models = Vec::new();
@@ -459,7 +461,8 @@ pub fn table_of(catalogue: &Catalogue) -> Support {
         .families
         .iter()
         .filter(|f| f.status != FamilyStatus::Bringup)
-        .flat_map(|f| f.products);
+        .flat_map(|f| f.products)
+        .filter(|p| !crate::held::held_from_apps(p.designator));
     for p in offered {
         let revisions = revisions_of(catalogue, p);
         if !revisions.iter().any(|r| r.runs) {
