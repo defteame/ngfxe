@@ -3,87 +3,116 @@
 # ngfxe
 
 ngfxe is an emulator of Nokia DCT-4 (and beyond) phones. It runs each phone's own firmware, unmodified, on emulated
-hardware, both processors included: the ARM main processor and the Lead3 DSP, which does the phone's sound, speech and
-radio. The DSP is emulated in full (LLE): the phone's own DSP code runs on ngfxe's own emulation of the Lead3. The
-operator's network is emulated too: calls, text and multimedia messages, push-to-talk and the internet go over an
-emulated radio link to an emulated base station, and the phone's own GSM and GPRS software runs unchanged. One Rust core
-runs in the browser and on the desktop. Beside the emulator are firmware tools that read Nokia's DCT-3, DCT-4 and BB5
-firmware packages, and a product catalog of those three generations of Nokia's phones. A lot of ngfxe's work is
-inspired by [nokia-dct3-emulator](https://github.com/djr-747/nokia-dct3-emulator) by djr-747.
+hardware, in the browser and on the desktop. Try it at [ngfxe.com](https://ngfxe.com).
 
-ngfxe is built to take more of Nokia's hardware. Each chip is modelled on its own, with its processors and devices, and
-a phone is put together from the chips it has, so new chips can be added and combined, with several processors of
-different kinds in one phone. The aim is to cover as many Nokia phones as possible: DCT-4 today, TIKU next, and later
-WD2 and BB5.
+A lot of ngfxe's work is inspired by [nokia-dct3-emulator](https://github.com/djr-747/nokia-dct3-emulator) by djr-747,
+who also contributed ngfxe's Nokia 8310 support.
+
+<p><img src="docs/images/desktop-6220.png" alt="ngfxe's desktop app running a Nokia 6220, its main menu open on Applications" width="65%"> <img src="docs/images/phone-6220.png" alt="ngfxe in a phone's browser running a Nokia 6220, its camera showing a live picture" width="30%"></p>
+
+- Both processors are emulated: the ARM main processor and the Lead3 DSP, which does the phone's sound, speech and
+  radio. The DSP is emulated in full (LLE): the phone's own DSP code runs on ngfxe's own emulation of the Lead3.
+- The operator's network is emulated too. Calls, text and multimedia messages, push-to-talk and the internet go over
+  an emulated radio link to an emulated base station, and the phone's own GSM and GPRS software runs unchanged.
+- One Rust core is behind both the web app and the desktop app.
+- ngfxe is built to take more of Nokia's hardware. Each chip is modelled on its own, with its processors and devices,
+  and a phone is put together from the chips it has, so new chips can be added and combined, with several processors of
+  different kinds in one phone. The aim is to cover as many Nokia phones as possible: DCT-4 today, TIKU next, and later
+  WD2 and BB5.
+- Beside the emulator are firmware tools that read Nokia's DCT-3, DCT-4 and BB5 firmware packages, and a product
+  catalog of those three generations of Nokia's phones.
 
 No firmware is included in the repository. You provide your own: Nokia's Phoenix data package installers (.exe),
 opened but never run or installed, or the unpacked firmware files.
 
-<p><img src="docs/images/desktop-6220.png" alt="ngfxe's desktop app running a Nokia 6220, its main menu open on Applications" width="65%"> <img src="docs/images/phone-6220.png" alt="ngfxe in a phone's browser running a Nokia 6220, its camera showing a live picture" width="30%"></p>
-
 ## What runs today
 
-ngfxe runs five Nokia phones today, all of the DCT-4 generation, on the UPP chip: the 6220, 6610i, 3220, 5140 and
-7250i. Each is tested end to end on the firmware builds named below. Other builds of these phones may run too,
-untested. [The phones' page](docs/reference/phones.md) has what each one supports, feature by feature.
+ngfxe runs five Nokia phones today, all of the DCT-4 generation, on the UPP chip. Each is tested end to end on the
+firmware builds named below. Other builds of these phones may run too, untested.
 
 ![ngfxe's desktop app at Home, the five phones it runs: the Nokia 3220, 5140, 6220, 6610i and 7250i](docs/images/desktop-home.png)
 
-- On every one of them: start-up, menus, keys and screen, lights, tones and ringtones, calls with voice, text and
-  multimedia messages, the browser and Java apps over GPRS, the camera, PC tools over the cable (FBUS), the SIM,
-  charger and accessories, and snapshots.
-- A phone's photos, tones, apps and other files, and its contacts, messages, calendar and calls, can be looked at, saved and
-  exported ([phone content](docs/guide/phone-content.md)).
-- Nokia 6220 (RH-20), builds 04.08 and 06.34: the DSP in full or the faster stand-in (HLE); FM radio, infrared.
-- Nokia 6610i (RM-37), builds 03.10, 04.10, 04.20 and 04.40: the DSP in full or the faster stand-in (HLE); FM radio,
-  infrared.
-- Nokia 3220 (RH-37), build 06.22: the DSP in full; the Fun Shell cover (partial); no FM radio or infrared.
-- Nokia 5140 (NPL-5), build 03.17: the DSP in full; FM radio, infrared, torch, compass, thermometer, push-to-talk (the
-  emulated operator's), the GPS shell (partial: no GPS answers).
-- Nokia 7250i (NHL-4JX), build 05.41: the DSP in full; FM radio, infrared.
+| Phone | Tested builds | DSP | Also |
+|---|---|---|---|
+| Nokia 6220 (RH-20) | 04.08, 06.34 | in full, or the faster stand-in (HLE) | FM radio, infrared |
+| Nokia 6610i (RM-37) | 03.10, 04.10, 04.20, 04.40 | in full, or the faster stand-in (HLE) | FM radio, infrared |
+| Nokia 3220 (RH-37) | 06.22 | in full | the Fun Shell cover (partial) |
+| Nokia 5140 (NPL-5) | 03.17 | in full | FM radio, infrared, torch, compass, thermometer, push-to-talk (the emulated operator's), the GPS shell (partial: no GPS answers) |
+| Nokia 7250i (NHL-4JX) | 05.41 | in full | FM radio, infrared |
+
+On every one of them:
+
+- start-up, menus, keys and screen, lights, tones and ringtones;
+- calls with voice, text and multimedia messages;
+- the browser and Java apps over GPRS;
+- the camera;
+- PC tools over the cable (FBUS);
+- the SIM, charger and accessories;
+- snapshots;
+- the phone's content: its photos, tones, apps and other files, and its contacts, messages, calendar and calls, can be
+  looked at, saved and exported ([phone content](docs/guide/phone-content.md)).
+
+Notes:
+
+- None of these phones has Bluetooth, and the 3220 has no FM radio or infrared.
 - In the web app, PC tools reach the cable and infrared through `ngfxe bridge`, a program you run on your computer
-  ([how](docs/guide/running-ngfxe.md#bridge)). The desktop app needs nothing more.
-- None of these phones has Bluetooth.
+  ([how](docs/guide/running-ngfxe.md#bridge)). The desktop app needs no bridge.
 - The operator's own pages and multimedia messages always work. Pages from the web come through the hosted site's
   gateway in the web app, and through your own connection in the desktop app.
 - The DSP is emulated in full on every phone. On the 6220 and the 6610i a faster stand-in (HLE) can replace it, for
   slower computers. The stand-in has no speech codec: ngfxe plays a call's far-end sound (a tune, music on hold, the
-  echo test) to the earpiece itself, your microphone is heard only as the echo test's echo, and the voice recorder
-  records silence.
-- Next: TIKU phones (the 6230 and 6230i likely first), other DCT-4 phones, and WD2 Symbian phones.
+  echo test) to the earpiece itself, your microphone is heard only as the echo test's echo, and the 6220's voice
+  recorder records silence.
 
-What each model simplifies is in [the known limitations](docs/reference/known-limitations.md).
+[The phones' page](docs/reference/phones.md) has what each one supports, feature by feature.
+[The known limitations](docs/reference/known-limitations.md) say what is simplified.
+
+### In the works
+
+| Phone | Where it stands |
+|---|---|
+| Nokia 6230 (RH-12) | In progress. ngfxe's first TIKU phone. |
+| Nokia 7610 (RH-51) | After the 6230. ngfxe's first WD2 Symbian phone. |
+| Nokia 8310 (NHM-7) | Being brought up. Contributed by djr-747 in [pull request #110](https://github.com/defteame/ngfxe/pull/110); [the bring-up notes](docs/architecture/families/upp.md#early-upp-bring-up) say what works so far. Not in the apps yet. |
+
+The apps will offer the 8310 once ngfxe can build its flash image from Nokia's package, it has a skin, and its build
+passes the same tests as the five above, real-time speed included. More TIKU phones, other DCT-4 phones and WD2 Symbian
+phones follow.
 
 ## Roadmap and voting
 
-What's being worked on and what comes next is on [the roadmap board](https://github.com/users/defteame/projects/2). The
-Nokia 6230 is in progress, and the Nokia 7610 comes after it. After that, phones are chosen by votes, by how much new
-work each needs, and by personal interest: [vote for the next phone](https://strawpoll.com/r/ow8f868A). Votes guide the
-order; they don't decide it.
+What's being worked on and what comes next is on [the roadmap board](https://github.com/users/defteame/projects/2).
+After the 6230 and the 7610, the next phones are chosen by votes, by how much new work each needs, and by personal
+interest: [vote for the next phone](https://strawpoll.com/r/ow8f868A). Votes guide the order; they don't decide it.
 
 Found a problem or have an idea? [Open an issue](https://github.com/defteame/ngfxe/issues/new/choose), in English
 please.
 
 ## Run it
 
-- In a browser: open [ngfxe.com](https://ngfxe.com) and choose *Web app*. It needs a current browser: Chrome or
-  Edge 96, Firefox 114 or Safari 16.4, or later.
-- On Windows (64-bit): download `ngfxe-windows-x64-portable.zip` from
-  [the latest release](https://github.com/defteame/ngfxe/releases/latest), unzip it and run `ngfxe-desktop.exe`.
-  Nothing to install: it keeps its data in the folder beside it. Windows may warn before it runs, as the program is not
-  signed. `ngfxe.exe`, beside it, is the command line. There are no macOS or Linux builds yet; they will come later.
+In a browser: open [ngfxe.com](https://ngfxe.com) and choose *Web app*. It needs a current browser: Chrome or Edge 96,
+Firefox 114 or Safari 16.4, or later.
+
+On Windows (64-bit): download `ngfxe-windows-x64-portable.zip` from
+[the latest release](https://github.com/defteame/ngfxe/releases/latest), unzip it and run `ngfxe-desktop.exe`.
+
+- Nothing to install: it keeps its data in the folder beside it.
+- Windows may warn before it runs, as the program is not signed.
+- `ngfxe.exe`, beside it, is the command line.
+- There are no macOS or Linux builds yet; they will come later.
 
 The release also has the firmware studio, `ngfxe-fw-studio-windows-x64-portable.zip`, which shows what is inside a
 firmware package; it runs no phone.
 
-Your first phone: on *Home*, under *Start new*, choose a phone. On its page:
+### Your first phone
 
-- *New from firmware files* takes the files of the phone's firmware package (*What files can I use?* lists them) and
-  builds the phone's flash image on your computer;
-- *New from flash image* lists the flash images you have, and pre-built ones where a registry offers them (the web
-  app lists ngfxe's registry; the desktop app once you turn it on).
-
-*Start* asks the new phone's name and runs it.
+1. On *Home*, under *Start new*, choose a phone.
+2. On its page, choose where its flash image comes from:
+   - *New from flash image* lists the flash images you have, and pre-built ones where a registry offers them (the web
+     app lists ngfxe's registry; the desktop app once you turn it on);
+   - *New from firmware files* takes the files of the phone's firmware package (*What files can I use?* lists them)
+     and builds the phone's flash image on your computer.
+3. *Start* asks the new phone's name and runs it.
 
 ## Build it
 
