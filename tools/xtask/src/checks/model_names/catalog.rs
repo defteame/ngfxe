@@ -23,9 +23,13 @@ pub(super) const CATALOG: &[Entry] = &[
     n("0660", Hwid, CATALOG_SOURCE), // dct4/6230-rh12
     n("0700", Hwid, CATALOG_SOURCE), // dct4/6230-rh12
     n("0701", Hwid, CATALOG_SOURCE), // dct4/6030-rm74, dct4/6030b-rm225
+    n("0702", Hwid, CATALOG_SOURCE), // dct4/8310-nhm7
     n("0720", Hwid, CATALOG_SOURCE), // dct4/6230-rh12
     n("0772", Hwid, CATALOG_SOURCE), // dct4/1100-rh18, dct4/1100-rh38
     n("0782", Hwid, CATALOG_SOURCE), // dct4/1100-rh18, dct4/1100-rh38
+    n("0800", Hwid, CATALOG_SOURCE), // dct4/8310-nhm7
+    n("0801", Hwid, CATALOG_SOURCE), // dct4/8310-nhm7
+    n("0802", Hwid, CATALOG_SOURCE), // dct4/8310-nhm7
     n("0881", Hwid, CATALOG_SOURCE), // dct4/1100-rh18, dct4/1100-rh38
     n("0882", Hwid, CATALOG_SOURCE), // dct4/1100-rh18, dct4/1100-rh38
     n("0891", Hwid, CATALOG_SOURCE), // dct4/1100-rh18

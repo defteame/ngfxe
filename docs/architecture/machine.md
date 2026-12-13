@@ -226,7 +226,7 @@ in the bytes a file holds.
 
 ### Options and replay logs
 
-The replay log (magic `NGRL`, format 18, `REPLAY_FORMAT`; formats 10 to 18 are read) opens with a header in
+The replay log (magic `NGRL`, `REPLAY_FORMAT` 19, formats 10 to 19 are read) opens with a header in
 [postcard](https://github.com/jamesmunns/postcard) (a compact binary encoding of Rust data). The header pins the
 options (`SessionOptions`), the SHA-256 of each start medium and host blob, the real-time clock's state and the
 behaviour number. Then comes one record per command, keyed `(epoch, step)`; a snapshot load adds one to the epoch. The

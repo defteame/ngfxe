@@ -18,3 +18,11 @@ pub static TEA5767HN: FmPart = FmPart {
     write_level: WRITE_LEVEL_HIGH,
     status: STATUS_NO_STATION,
 };
+
+/// Philips TEA5757, Nokia code 4341023, fitted at N356 on the LA5.
+pub static TEA5757: FmPart = FmPart {
+    name: "TEA5757",
+    nokia_code: Fact::c(4_341_023, "doc:LA5 parts list issue 13.2 p.26"),
+    write_level: Fact::c(1, "doc:Philips TEA5757, 1999-08-26, fig.4"),
+    status: Fact::Unknown("the TEA5757 reports tuning and stereo on MO/ST"),
+};

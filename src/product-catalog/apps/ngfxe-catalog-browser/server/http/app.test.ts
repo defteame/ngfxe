@@ -17,18 +17,22 @@ let root: string;
 let base: string;
 const lines: string[] = [];
 
-beforeAll(async () => {
-  root = copyOfFixture();
-  // a drawn lead and back (300 x 600 WebPs)
-  addPhotos(root, "dct4/a100-za1");
-  sharePhoto(root, "dct4/a110-za2", "ZA-1");
+function startFixture(log: (line: string) => void): Promise<Running> {
   // port 0: the system picks a free port; a walk every 100 ms, so the test does not depend on notifications
   const config = configOf(
     ["--catalog", root, "--pictures", picturesOf(root), "--port", "0", "--no-watch", "--poll", "100"],
     {},
   );
   if (config === "help") throw new Error("help");
-  running = await start({ ...config, dist: join(tempDir(), "no-dist") }, (line) => lines.push(line));
+  return start({ ...config, dist: join(tempDir(), "no-dist") }, log);
+}
+
+beforeAll(async () => {
+  root = copyOfFixture();
+  // a drawn lead and back (300 x 600 WebPs)
+  addPhotos(root, "dct4/a100-za1");
+  sharePhoto(root, "dct4/a110-za2", "ZA-1");
+  running = await startFixture((line) => lines.push(line));
   base = running.url.replace(/\/$/, "");
 });
 
@@ -317,7 +321,8 @@ describe("the server's answers", () => {
 
   it("follows at most 64 event streams at once", async () => {
     const { request } = await import("node:http");
-    const url = new URL(base);
+    const limited = await startFixture(() => undefined);
+    const url = new URL(limited.url);
     /** Opens a stream on its own connection: its status, and the request to end it by. */
     const open = () =>
       new Promise<{ status: number; end: () => void }>((done, fail) => {
@@ -327,14 +332,14 @@ describe("the server's answers", () => {
         }).on("error", fail);
         req.end();
       });
-    const streams = await Promise.all(Array.from({ length: 64 }, open));
     try {
+      const streams = await Promise.all(Array.from({ length: 64 }, open));
       expect(streams.every((s) => s.status === 200)).toBe(true);
       const more = await open();
       more.end();
       expect(more.status).toBe(503);
     } finally {
-      for (const s of streams) s.end();
+      await limited.stop();
     }
   });
 

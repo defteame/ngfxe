@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! UPP8M silicon revisions (L4), by die marking, with their core, DSP and self-test facts: v3.01B2, v3.5 (in the
-//! 144-ball and the 173-ball package) and v2.2.
+//! 144-ball and the 173-ball package), v2.2 and v1.1.
 //!
 //! The literals name no handset; a board picks one by reference. Facts equal on every die are still written per die:
 //! each is measured per die, with its own evidence, and is not a rule of the family.
@@ -375,6 +375,10 @@ pub static UPP8M_V3_01B2: SiliconRev = SiliconRev {
         genio_pins: GENIO_PINS,
         genio_float_level: GENIO_FLOAT_HIGH,
         testif_lines: Fact::Known(&TESTIF_LINES_UPP8M, TESTIF_EV),
+        boot_rom_thumb_return: None,
+        timer_start_on_reload: None,
+        codec_enabled_at_reset: None,
+        api_ram_bytes: None,
     }),
 };
 
@@ -427,6 +431,10 @@ pub static UPP8M_V3_5: SiliconRev = SiliconRev {
         genio_pins: GENIO_PINS,
         genio_float_level: GENIO_FLOAT_HIGH,
         testif_lines: Fact::Known(&TESTIF_LINES_UPP8M, TESTIF_EV),
+        boot_rom_thumb_return: None,
+        timer_start_on_reload: None,
+        codec_enabled_at_reset: None,
+        api_ram_bytes: None,
     }),
 };
 
@@ -515,6 +523,10 @@ pub static UPP8M_V3_5_PBGA173: SiliconRev = SiliconRev {
                  survey:boards (the pairing [D], lines 12-14's order [S])",
             ),
         ),
+        boot_rom_thumb_return: None,
+        timer_start_on_reload: None,
+        codec_enabled_at_reset: None,
+        api_ram_bytes: None,
     }),
 };
 
@@ -555,5 +567,59 @@ pub static UPP8M_V2_2: SiliconRev = SiliconRev {
         genio_pins: GENIO_PINS,
         genio_float_level: GENIO_FLOAT_HIGH,
         testif_lines: Fact::Known(&TESTIF_LINES_UPP8M, TESTIF_EV),
+        boot_rom_thumb_return: None,
+        timer_start_on_reload: None,
+        codec_enabled_at_reset: None,
+        api_ram_bytes: None,
+    }),
+};
+
+const EARLY_UPP: &str = "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up";
+
+const LEAD3_V1_1: DspFacts = DspFacts {
+    interface: Fact::c(DspInterface::Mdi, EARLY_UPP),
+    ..LEAD3_V2_2
+};
+
+/// UPP8M v1.1, the early 144-ball revision.
+pub static UPP8M_V1_1: SiliconRev = SiliconRev {
+    id: "upp8m-v1.1",
+    title: "UPP8M v1.1 (F741987A C05; 4370815)",
+    soc: SocKind::Upp,
+    marking: Fact::c("F741987A C05", EARLY_UPP),
+    nokia_code: Fact::c(4_370_815, EARLY_UPP),
+    process: Fact::Unknown("the parts list specifies the marking, not the process"),
+    package: Fact::c("UBGA144", EARLY_UPP),
+    cores: &[ARM7TDMI_BE32],
+    dsps: &[LEAD3_V1_1],
+    facts: SocFacts::Upp(UppRevFacts {
+        asic_id: Fact::s(0x0120, EARLY_UPP),
+        pdram: Fact::d(PDRAM_1MIB, EARLY_UPP),
+        dsp_window: Fact::s(
+            MemWindow {
+                base: 0x007F_FF00,
+                bytes: 0x100,
+            },
+            EARLY_UPP,
+        ),
+        flash_cs0: Fact::c(0x0100_0000, EARLY_UPP),
+        flash_raw_alias: Fact::c(0x0900_0000, EARLY_UPP),
+        entry: Fact::c(
+            EntryRule {
+                branch_at: 0x0100_0100,
+                pc_at_branch: 0x0100_0108,
+            },
+            EARLY_UPP,
+        ),
+        genio_pins: Fact::s(48, EARLY_UPP),
+        genio_float_level: Fact::s(1, EARLY_UPP),
+        testif_lines: Fact::s(&TESTIF_LINES_UPP8M, EARLY_UPP),
+        boot_rom_thumb_return: Some(Fact::d(true, EARLY_UPP)),
+        timer_start_on_reload: Some(Fact::s(true, EARLY_UPP)),
+        codec_enabled_at_reset: Some(Fact::d(
+            true,
+            "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up (UIF audio frames in the 06.04 startup tone)",
+        )),
+        api_ram_bytes: Some(Fact::d(0x1000, EARLY_UPP)),
     }),
 };

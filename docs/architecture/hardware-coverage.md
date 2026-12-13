@@ -467,8 +467,8 @@ product types completed and knows nothing of effort.
 | the MAD family | F | 30 | 30 | 0 | ngfxe-products-mad, ngfxe-node-mad, ngfxe-ip-mad (design:architecture): designed, and built at the family's start, last in the order of the generations (scope:order); the code holds the family's slug (FamilySlug::Mad) and its SoC line's vocabulary (SocKind::Mad) |
 | CCONT | P | 28 | 28 | 0 | ngfxe-pmic-ccont: CCONT alone, on the MAD's serial bus beside the display (design:architecture; at the family's start) |
 | COBBA | P | 28 | 28 | 0 | ngfxe-part-audio::cobba: the audio codec and the radio's converters, one chip beside the PMIC (the parallel COBBA_GJ, the serial COBBA_GJP) (design:architecture; at the family's start) |
-| monochrome 84 x 48 | P | 23 | 23 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
-| HAGAR 5 | P | 16 | 16 | 0 | ngfxe-part-rf, a module of its own beside helgo behind the one RF die seam (design:architecture: design:upp-rf); DCT-3's HAGAR is the same module over the MAD's serial bus (design:architecture) |
+| monochrome 84 x 48 | P | 23 | 23 | 0 | ngfxe-part-display, the remaining controllers sized from their panel facts (design:displays) |
+| HAGAR 5 | P | 16 | 16 | 0 | ngfxe-part-rf::hagar: earlier revisions with their register evidence, and the DCT-3 bus connection (design:architecture; design:upp-rf) |
 | MAD2WD1 | F | 16 | 16 | 0 | ngfxe-node-mad: a SiliconRev row of the MAD line, a revision per block of ngfxe-ip-mad (design:architecture; at the family's start, last in the order of the generations) |
 | CRFU and SUMMA / PLUSSA | P | 12 | 12 | 0 | ngfxe-part-rf, a module beside hagar over the MAD's serial bus (design:architecture; at the family's start) |
 | a serial EEPROM | P | 12 | 12 | 0 | ngfxe-part-mem::eeprom, a new module; where the flash stands in for one it is a region of the NOR (design:architecture; design:media, at the family's start) |
@@ -527,12 +527,12 @@ An order that completes the most product types soonest. Over the 30 product type
 | UPP2M v2.x | R | 12 | 11 | 0 | ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data) |
 | raw sensor modules on CCP (TCM8100MD, TCM8002MD, VV6652) | P | 10 | 10 | 0 | ngfxe-part-camera::sensor behind the compact camera port's block, ngfxe-ip-wd2::ccp (survey:tiku-wd2) |
 | TLV320AIC23B audio codec | N | 10 | 9 | 0 | ngfxe-part-audio, on the node that carries it (ngfxe-node-omap1, ngfxe-node-da250); on the 5510 it is behind the mu4 peer and has no model (design:architecture; design:multi-node, design:aux-nodes) |
-| HAGAR 5 | P | 10 | 5 | 0 | ngfxe-part-rf, a module of its own beside helgo behind the one RF die seam (design:architecture: design:upp-rf); DCT-3's HAGAR is the same module over the MAD's serial bus (design:architecture) |
+| HAGAR 5 | P | 10 | 5 | 0 | ngfxe-part-rf::hagar: earlier revisions with their register evidence, and the DCT-3 bus connection (design:architecture; design:upp-rf) |
 | TJA4 Bluetooth module | P | 10 | 10 | 0 | ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2) |
 | UPP_WD2 v3.2 | F | 10 | 10 | 0 | ngfxe-ip-wd2 and ngfxe-node-wd2 (survey:tiku-wd2) |
 | monochrome 96 x 68 | P | 9 | 7 | 1 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
 | UPP4M v3 | R | 9 | 9 | 0 | ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data) |
-| UPP8M v1.x | R | 9 | 4 | 0 | ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data) |
+| UPP8M v1.x | R | 9 | 4 | 0 | ngfxe-node-upp: the v1.4 SiliconRev row and its block revisions (design:soc-as-data) |
 | UPPCosto v1.3 | R | 8 | 6 | 0 | ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data); its radio is inside the die: the item uppcosto-radio, a block of ngfxe-ip-upp |
 | UPPCosto's own radio (DRP2) | P | 8 | 6 | 0 | ngfxe-ip-upp: a block of the die, present by the UPPCosto's revision row; no part on the RF bus (design:architecture; design:soc-as-data) |
 | the SoC's USB function controller (W2FC) | F | 8 | 8 | 0 | ngfxe-ip-omap::w2fc (survey:tiku-wd2) |
@@ -568,11 +568,10 @@ An order that completes the most product types soonest. Over the 30 product type
 | WLAN module | P | 4 | 3 | 0 | ngfxe-part-wireless: a WLAN controller, high-level first, on ngfxe-node-omap1 (design:architecture; at the 9500's start) |
 | TMS320DA250 auxiliary DSP | N | 3 | 3 | 0 | ngfxe-node-da250 on ngfxe-cpu-c55x (design:aux-nodes) |
 | colour 96 x 65 | P | 3 | 2 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
-| monochrome 84 x 48 | P | 3 | 2 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
+| monochrome 84 x 48 | P | 3 | 2 | 0 | ngfxe-part-display, the remaining controllers sized from their panel facts (design:displays) |
 | MADI to the auxiliary music DSP | N | 3 | 3 | 0 | ngfxe-links: a UART link, LinkKind::Uart with the name MADI a field, between the cellular node and ngfxe-node-da250 (design:architecture; design:aux-nodes) |
 | the DA250 auxiliary DSP node | N | 3 | 3 | 0 | ngfxe-node-da250 (design:aux-nodes) |
 | StUF (stacked UPP + flash) | R | 3 | 3 | 0 | ngfxe-node-upp: a SiliconRev row in ngfxe-parts with the stacked flash as its die fit, a revision per block in ngfxe-ip-upp (design:soc-as-data); the flash a fitting of ngfxe-part-mem (design:part-substitution) |
-| TEA5757 AM/FM receiver | P | 3 | 1 | 0 | ngfxe-part-wireless, a receiver module of its own on pins beside tea5767 (survey:tiku-wd2's pattern, survey:tiku-wd2's pin kit) |
 | TIKU v1.2x (WCDMA) | F | 3 | 3 | 0 | ngfxe-node-tiku and ngfxe-ip-tiku, a SiliconRev row; its WCDMA blocks refuse in words and the WCDMA RF set answers identification only: there is no WCDMA world (design:architecture) |
 | TSC2046 touch controller | P | 3 | 3 | 0 | ngfxe-part-input: a touch controller on pins (the pin kit) or at the application node's MicroWire, a pointer of the phone's surface (design:architecture; design:outer-layers; survey:tiku-wd2) |
 | UPP4M v4.3 | R | 3 | 3 | 0 | ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data) |

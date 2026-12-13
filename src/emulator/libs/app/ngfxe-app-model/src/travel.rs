@@ -393,6 +393,7 @@ mod tests {
         });
         o.camera.scene = Some(format!("{HOME}\\cat.jpg"));
         let header = ReplayHeader {
+            headset_jack: false,
             options: o,
             start_media: Vec::new(),
             rtc: None,

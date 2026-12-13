@@ -69,7 +69,7 @@ pub struct CameraFacts {
     pub ce_genio: u8,
 }
 
-/// The FM tuner on three GenIO lines (the TEA5767's W/R, CLOCK and DATA); no enable line on these boards.
+/// The FM tuner's three-wire bus and status interface.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FmFacts {
     /// The GenIO line on W/R.
@@ -78,10 +78,27 @@ pub struct FmFacts {
     pub clk: u8,
     /// The GenIO line on DATA.
     pub data: u8,
-    /// The W/R level that opens a write frame.
-    pub write_level: bool,
-    /// The read frame's status bytes 3 and 4 off the air.
-    pub status: [u8; 2],
+    /// The tuner and its status interface.
+    pub model: FmModel,
+}
+
+/// The FM tuners fitted to UPP boards.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum FmModel {
+    /// The TEA5757's separate MO/ST output.
+    Tea5757 {
+        /// GenIO pin on MO/ST.
+        status_pin: u8,
+        /// External reference clock rate in Hz.
+        reference_hz: core::num::NonZeroU32,
+    },
+    /// The TEA5767 embeds the status in its serial read frame.
+    Tea5767 {
+        /// The W/R level that opens a write frame.
+        write_level: bool,
+        /// The read frame's status bytes 3 and 4 off the air.
+        status: [u8; 2],
+    },
 }
 
 /// The IrDA transceiver on the UPP's IR lines.
@@ -246,13 +263,21 @@ pub struct BoardFacts {
     pub entry_branch_at: u32,
     /// The PC while that branch executes.
     pub entry_pc_at_branch: u32,
+    /// Whether the boot ROM's Thumb services preserve Thumb on return.
+    pub boot_rom_thumb_return: bool,
+    /// Whether the MCU timer's counter starts on a prescaler reload write.
+    pub timer_start_on_reload: bool,
+    /// Whether the UIF codec is enabled from reset, pending a control-register write.
+    pub codec_enabled_at_reset: bool,
+    /// Minimum mapped API RAM bytes, independent of the program's mailbox layout.
+    pub api_ram_bytes: Option<u32>,
     /// What `DSPMIF+0x00` reads.
     pub asic_id: u16,
-    /// The external RAM window the machine backs, which may exceed the part.
+    /// The external RAM window the machine backs, which may exceed the part. A no-external-RAM board has a zero window.
     pub sram: MemWin,
-    /// The RAM part's size.
+    /// The RAM part's size, or zero when the board has no external RAM.
     pub sram_device_bytes: u32,
-    /// The RAM die's kind: 0 SRAM, 1 UtRAM (both plain storage).
+    /// The RAM die's kind: 0 SRAM, 1 UtRAM (both plain storage). Unused when `sram.bytes` is zero.
     pub sram_kind: u8,
     /// The NOR die's size, from its sector map.
     pub flash_bytes: u32,
@@ -448,7 +473,8 @@ fn fitted(part: &Part, what: &'static str) -> Result<Option<PartRef>, Missing> {
     }
 }
 
-/// The memory on the external bus: the NOR die on chip select 0 and the RAM die, its fields as in [`BoardFacts`].
+/// The memory on the external bus: the NOR die on chip select 0 and, when fitted, the RAM die, its fields as in
+/// [`BoardFacts`].
 struct Memory {
     sram: MemWin,
     sram_device_bytes: u32,
@@ -585,6 +611,29 @@ pub fn board_facts(
         flash_raw_alias,
         entry_branch_at: entry.branch_at,
         entry_pc_at_branch: entry.pc_at_branch,
+        boot_rom_thumb_return: u
+            .boot_rom_thumb_return
+            .as_ref()
+            .map(|fact| need(fact, "the boot ROM's Thumb return convention"))
+            .transpose()?
+            .unwrap_or_default(),
+        timer_start_on_reload: u
+            .timer_start_on_reload
+            .as_ref()
+            .map(|fact| need(fact, "when the MCU timer starts"))
+            .transpose()?
+            .unwrap_or_default(),
+        codec_enabled_at_reset: u
+            .codec_enabled_at_reset
+            .as_ref()
+            .map(|fact| need(fact, "the UIF codec's reset enable"))
+            .transpose()?
+            .unwrap_or_default(),
+        api_ram_bytes: u
+            .api_ram_bytes
+            .as_ref()
+            .map(|fact| need(fact, "API RAM bytes"))
+            .transpose()?,
         asic_id,
         sram: mem.sram,
         sram_device_bytes: mem.sram_device_bytes,

@@ -70,6 +70,7 @@ pub const FLAT: &[(&str, &str)] = &[
     ("three_wire", "three_wire"),
     ("audio", "audio"),
     ("rf.helgo", "rf.helgo"),
+    ("rf.hagar", "rf.hagar"),
     ("osmo", "osmo"),
     // the network
     ("net", "net"),

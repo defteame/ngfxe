@@ -89,7 +89,7 @@ fn ueme_is_the_uemeks_map() {
     assert_eq!(Backend::from_model_key("uemek"), Some(Backend::Uemek));
     assert_eq!(
         Backend::ALL,
-        [Backend::UemkEdge, Backend::Uemek],
+        [Backend::UemkEdge, Backend::Uemek, Backend::Uem44],
         "no backend of its own"
     );
     let k = Backend::Uemek;

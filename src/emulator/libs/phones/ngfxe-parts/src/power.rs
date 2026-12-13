@@ -7,6 +7,13 @@ use ngfxe_desc::{BatteryPack, CurrentGaugePart, Ev, Fact, ModelKey};
 /// The internal resistance the battery scenario assumes for a pack (\[S\]: nothing measures it).
 const R_INT_150: Fact<u32> = Fact::s(150, "survey:boards (the scenario needs it and nothing measures it)");
 
+/// BLB-2 Li-ion pack, using the 750 mAh rating in Nokia's 8310 specification.
+pub static BLB2_750MAH: BatteryPack = BatteryPack {
+    name: "BLB-2",
+    capacity_mah: Fact::c(750, "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up"),
+    r_int_mohm: R_INT_150,
+};
+
 /// A BLD-3 Li-ion pack rated 780 mAh (cut-off 3.1 V, charged to 4.2 V), as one system module manual rates it.
 pub static BLD3_780MAH: BatteryPack = BatteryPack {
     name: "BLD-3",

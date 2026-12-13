@@ -346,6 +346,8 @@ pub struct CtsiConfig {
     pub timer_hz: u32,
     /// MTPLR's reset value; 0 keeps the model's default (0x9F).
     pub mtplr_reset: u16,
+    /// Hold the MCU timer counter at zero until the guest loads its prescaler.
+    pub timer_start_on_reload: bool,
     /// The call timer's system clock; 0 keeps the model's default (13 MHz).
     pub sys_hz: u32,
 }
@@ -358,7 +360,20 @@ impl CtsiConfig {
             machine_hz,
             timer_hz: TIMER_INPUT_HZ_DEFAULT,
             mtplr_reset: 0,
+            timer_start_on_reload: false,
             sys_hz: 0,
+        }
+    }
+}
+
+/// The timer start latch is present only on revisions that start on a reload write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+struct TimerStart(Option<bool>);
+
+impl Visit for TimerStart {
+    fn visit(&mut self, v: &mut dyn ngfxe_emu_state::Visitor) {
+        if let Some(started) = &mut self.0 {
+            ngfxe_emu_core::visit::visit_wire::<bool, _>(v, started, "d->mt_started");
         }
     }
 }
@@ -582,6 +597,8 @@ pub struct Ctsi {
     /// CTSIMCUCCSR2/CCCR2's word (storage).
     #[state]
     pub cc2: u16,
+    #[state]
+    mt_start: TimerStart,
 
     // --- not state ---------------------------------------------------------------------------------------------------
     /// The call the running register handler made, for [`Ctsi::write_with`] to make (always `None` at a boundary).
@@ -730,6 +747,7 @@ impl Ctsi {
             mcu_stopped_ticks: 0,
             mcu_stopped_at: 0,
             cc2: 0,
+            mt_start: TimerStart::default(),
             call: None,
             regev: RegEvents { count: 0, ret: 0 },
             lle: None,
@@ -762,6 +780,7 @@ impl Ctsi {
         if cfg.sys_hz != 0 {
             d.sys_hz = cfg.sys_hz;
         }
+        d.mt_start = TimerStart(cfg.timer_start_on_reload.then_some(false));
         d.reset_at(now);
         if cfg.machine_hz != 0 {
             d.set_clock(cfg.machine_hz, cfg.timer_hz)?;
@@ -773,6 +792,7 @@ impl Ctsi {
     /// audit cleared; the board facts (the clock ratio, the input period, MTPLR's reset value, the machine and system
     /// clocks) kept. In LLE mode the DSP half stays attached and resets with the block.
     pub fn reset_at(&mut self, now: u64) {
+        let mt_start = self.mt_start.0.map(|_| false);
         let keep = (
             self.input_period,
             self.mtplr_reset,
@@ -786,6 +806,7 @@ impl Ctsi {
             h.reset();
         }
         *self = Ctsi::zeroed();
+        self.mt_start = TimerStart(mt_start);
         self.lle = lle;
         (self.input_period, self.mtplr_reset, self.machine_hz, self.sys_hz) = (keep.0, keep.1, keep.2, keep.3);
         self.clk_m = if keep.4 != 0 { keep.4 } else { 1 };

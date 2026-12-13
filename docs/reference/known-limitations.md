@@ -25,6 +25,9 @@ unmodified; the shortfalls are in the hardware models and the emulated network a
   vibra, and its screen dims with its light. It has no charger, headset or SIM-out keys yet.
 - The DSP stand-in (high-level emulation, `--dsp hle`) is offered only for the 6220's and the 6610i's builds. Every
   phone's default, and the only mode of the others, runs the DSP's own code (low-level emulation, LLE).
+- The Nokia 8310 (NHM-7, on the early UPP8M v1.1) is still being brought up, and the apps hold it back. No build of it
+  is registered, so the gate runs none and no flash image is built for it. The command line runs a person's own image
+  of it on the DSP's own code; [its bring-up notes](../architecture/families/upp.md#early-upp-bring-up) say what works.
 
 ## By feature
 

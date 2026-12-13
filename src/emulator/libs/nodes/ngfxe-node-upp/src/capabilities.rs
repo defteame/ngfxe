@@ -8,7 +8,7 @@
 use alloc::vec::Vec;
 
 use ngfxe_desc::{Band, CompanionLineage, CoreKind, DspInterface, DspKind, Endian, MegacellKind, SocKind};
-use ngfxe_part_rf::helgo;
+use ngfxe_part_rf::{hagar, helgo};
 use ngfxe_pmic_uem::Backend;
 
 /// The SoC line this crate builds.
@@ -16,7 +16,13 @@ pub const LINE: SocKind = SocKind::Upp;
 
 /// The dies the node's blocks were built and checked against, by `SiliconRev` id. `upp8m-v3.5-pbga173` (the 3220's) is
 /// v3.5's die in its 173-ball package.
-pub const REVISIONS: &[&str] = &["upp8m-v3.01b2", "upp8m-v3.5", "upp8m-v2.2", "upp8m-v3.5-pbga173"];
+pub const REVISIONS: &[&str] = &[
+    "upp8m-v3.01b2",
+    "upp8m-v3.5",
+    "upp8m-v2.2",
+    "upp8m-v3.5-pbga173",
+    "upp8m-v1.1",
+];
 
 /// The MCU core: `ngfxe-cpu-arm`'s ARM7TDMI, big-endian.
 pub const CORES: &[(CoreKind, Endian)] = &[(CoreKind::Arm7tdmi, Endian::Be32)];
@@ -40,13 +46,14 @@ pub fn has_revision(id: &str) -> bool {
 }
 
 /// The part models its builder resolves, by key: the companion's register models, panels, camera accelerators, the RF
-/// die (Helgo, LLE mode only) and the compass (MagIC).
+/// dies (Helgo and HAGAR, LLE mode only) and the compass (MagIC).
 #[must_use]
 pub fn model_keys() -> Vec<&'static str> {
     let mut keys: Vec<&'static str> = Backend::ALL.iter().map(|b| b.model_key()).collect();
     keys.extend(ngfxe_part_display::panel::PANELS.iter().map(|p| p.name));
     keys.extend(ngfxe_part_camera::CAM_PARTS.iter().map(|p| p.id));
     keys.push(helgo::MODEL_KEY);
+    keys.push(hagar::MODEL_KEY);
     keys.push(ngfxe_part_sensor::MODEL_KEY);
     keys
 }
@@ -83,6 +90,7 @@ mod tests {
                 || ngfxe_part_display::panel::panel_by_name(k).is_some()
                 || ngfxe_part_camera::cam_part(k).is_some()
                 || *k == helgo::MODEL_KEY
+                || *k == hagar::MODEL_KEY
                 || *k == ngfxe_part_sensor::MODEL_KEY;
             assert!(answered, "{k}");
         }

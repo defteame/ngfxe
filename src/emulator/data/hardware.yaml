@@ -9,7 +9,7 @@ families:
   - id: "upp"
     generation: "dct4"
     status: "modelled"
-    model: "ngfxe-node-upp, ngfxe-ip-upp, ngfxe-products-upp (the 6220, the 6610i, the 3220, the 5140 and the 7250i)"
+    model: "ngfxe-node-upp, ngfxe-ip-upp, ngfxe-products-upp (the 6220, the 6610i, the 3220, the 5140, the 7250i and the 8310 bring-up)"
     lands_in: null
   - id: "wd2"
     generation: "dct4"
@@ -197,8 +197,10 @@ items:
       - "ngfxe-parts::upp::TESTIF_LINES_UPP8M"
   - id: "upp8m-v1"
     status: "block-revision"
-    model: null
-    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+    model: "UPP8M v1.1 in ngfxe-node-upp and ngfxe-ip-upp for the 8310"
+    lands_in: "ngfxe-node-upp: the v1.4 SiliconRev row and its block revisions (design:soc-as-data)"
+    code:
+      - "ngfxe-parts::upp::UPP8M_V1_1"
   - id: "upp8m-v4"
     status: "block-revision"
     model: null
@@ -495,9 +497,12 @@ items:
       - "ngfxe-pmic-uem::backend::Backend::UemkEdge"
   - id: "uem"
     status: "unknown"
-    model: null
-    lands_in: "ngfxe-pmic-uem: the seven-mode register model with this part's rows, once its descriptor table is compared (design:upp-companions)"
-    note: "until its descriptor table is compared, the class of a product type that carries it is a floor (the item read `reusable` until schema 3)"
+    model: "ngfxe-pmic-uem, Backend::Uem44, for UEM v4.4 (4370805) on the 8310"
+    lands_in: "ngfxe-pmic-uem: the remaining revisions' register rows once their descriptor tables are compared (design:upp-companions)"
+    code:
+      - "ngfxe-parts::uem::UEM_4370805"
+      - "ModelKey:uem-4.4"
+      - "ngfxe-pmic-uem::backend::Backend::Uem44"
   - id: "uemc"
     status: "part-model"
     model: null
@@ -616,8 +621,12 @@ items:
     lands_in: "ngfxe-part-rf, a module of its own beside helgo behind the one RF die seam (design:architecture; design:upp-rf)"
   - id: "hagar"
     status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-rf, a module of its own beside helgo behind the one RF die seam (design:architecture: design:upp-rf); DCT-3's HAGAR is the same module over the MAD's serial bus (design:architecture)"
+    model: "ngfxe-part-rf::hagar for HAGAR 5 (4370781) on the 8310's UPP RF bus"
+    lands_in: "ngfxe-part-rf::hagar: earlier revisions with their register evidence, and the DCT-3 bus connection (design:architecture; design:upp-rf)"
+    code:
+      - "ngfxe-parts::rf::HAGAR5_4370781"
+      - "ModelKey:hagar5"
+      - "ngfxe-part-rf::hagar::Hagar"
   - id: "mjoelner"
     status: "part-model"
     model: null
@@ -695,6 +704,9 @@ items:
     status: "reusable"
     model: null
     lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+    code:
+      - "ngfxe-parts::nor::NOR_4341207"
+    note: "the 8310's die uses the measured boot reply and provisional erase geometry"
   - id: "nor128"
     status: "modelled"
     model: "ngfxe-part-mem::nor; NorDie K5U28818TM, K5N28168TA and GEOM_128M_TOP_BOOT in ngfxe-parts"
@@ -813,8 +825,11 @@ items:
     lands_in: null
   - id: "display-mono-84x48"
     status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+    model: "ngfxe-part-display: the 8310's page-addressed window on the UPP's UIF link"
+    lands_in: "ngfxe-part-display, the remaining controllers sized from their panel facts (design:displays)"
+    code:
+      - "ngfxe-parts::panels::DISPLAY_MONO_84X48"
+      - "ModelKey:display-mono-84x48"
   - id: "display-mono-84x24"
     status: "part-model"
     model: null
@@ -1080,9 +1095,12 @@ items:
       - "ngfxe-node-upp::ports::TunerPins"
       - "ngfxe-part-wireless::tea5767::Tea5767"
   - id: "tea5757"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-wireless, a receiver module of its own on pins beside tea5767 (survey:tiku-wd2's pattern, survey:tiku-wd2's pin kit)"
+    status: "modelled"
+    model: "ngfxe-part-wireless::tea5757, on the UPP node's serial GenIO and MO/ST pins with the board's reference clock"
+    lands_in: null
+    code:
+      - "ngfxe-parts::fm::TEA5757"
+      - "ngfxe-part-wireless::tea5757::Tea5757"
   - id: "tea5761"
     status: "part-model"
     model: null
@@ -1108,6 +1126,8 @@ items:
     code:
       - "ngfxe-parts::ir::CIM_50M5A"
       - "ngfxe-part-wireless::cim50m5a::Cim50m5a"
+      - "ngfxe-parts::ir::TFDU5102"
+    note: "the 8310's TFDU5102 uses its shut-down pin and the UPP's ACCIF infrared path"
   - id: "usb-isp1182"
     status: "part-model"
     model: null
@@ -1339,9 +1359,11 @@ items:
     model: null
     lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
   - id: "battery-blb2"
-    status: "reusable"
-    model: null
-    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+    status: "modelled"
+    model: "BatteryPack BLB2_750MAH in ngfxe-parts with ngfxe-part-power::battery"
+    lands_in: null
+    code:
+      - "ngfxe-parts::power::BLB2_750MAH"
   - id: "battery-bmc3"
     status: "reusable"
     model: null

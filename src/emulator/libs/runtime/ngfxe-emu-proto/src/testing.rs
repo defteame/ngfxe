@@ -746,6 +746,7 @@ pub fn event_variant(e: &Event) -> u64 {
 /// A replay log's header: the options, up to two start media and four blobs, an RTC and a machine behaviour or none.
 pub fn header(g: &mut G) -> ReplayHeader {
     ReplayHeader {
+        headset_jack: false,
         options: options(g),
         start_media: g.vec(2, |g| (MediaSlot(g.s()), g.hash())),
         rtc: g.opt(G::rtc),

@@ -95,11 +95,10 @@ pub(crate) fn cache_low() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use std::ffi::OsString;
-    use std::path::Path;
 
     use ngfxe_testkit::scratch::TempDir;
 
-    use super::{LOW, gate_tmp, system_drive_low};
+    use super::gate_tmp;
 
     /// The gate's temporary folder: the variable's, else beside the target directory (the lanes' `<target>-tmp`); in a
     /// git tree (beside the checkout's own `target`, or the variable naming a folder in one) refused, with the folder.
@@ -133,6 +132,10 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_folder_on_a_full_system_drive_is_warned_of() {
+        use std::path::Path;
+
+        use super::{LOW, system_drive_low};
+
         let env = |v: &str| (v == "SystemDrive").then(|| OsString::from("C:"));
         let low = |_: &Path| Some(12_300_000_000);
         let room = |_: &Path| Some(LOW + 1);

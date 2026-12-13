@@ -40,7 +40,7 @@ toy-soc	ape	ape.space	-	space	-	-	1	ngfxe_emu_bus::state	133	faf3f0483b623f7b	cm
 toy-soc	ape	ape.timer	-	timer	-	-	1	ngfxe_emu_testkit::phone	2	4f00f16110c4a909	cmt+ape	*
 upp	-	audio	-	audio	-	-	1	ngfxe_part_audio::mixer	466	4d49a0f8daf2eb9f	*	*
 upp	-	battery	-	battery	-	-	1	ngfxe_part_power::battery	10	671edd4c990e1c48	*	hle+all,lle+all
-upp	-	camera	-	camera	-	-	2	ngfxe_part_camera::camhwa	59	85606aba72f1b774	*	*
+upp	-	camera	-	camera	-	-	2	ngfxe_part_camera::camhwa	59	85606aba72f1b774	nhl4jx-1040,nhl4jx-1455,nhl4jx-1465,npl5-r1,rh20-0901,rh20-0910,rh20-0913,rh37-6253,rm37	*
 upp	-	cpu	mcu	arm	-	-	4	ngfxe_cpu_arm::mgba::state	126	d8a3585fed56062d	*	*
 upp	-	ctx	-	ctx	-	-	2	ngfxe_emu_core::ctx	18	7b0a0facb004311c	*	*
 upp	-	dsp	dsp	hle	-	-	10	ngfxe_dsp_hle_mdi::hle::state	410	c221a8abd17c5831	*	hle,hle+all
@@ -53,7 +53,8 @@ upp	-	lead3.page.0800	-	lead3.page	0800	-	1	ngfxe_ip_lead3::pages	35	411514058ea
 upp	-	lead3.page.2800	-	lead3.page	2800	-	1	ngfxe_ip_lead3::pages	35	411514058ea78132	*	lle,lle+all,shadow
 upp	-	lead3.page.3800	-	lead3.page	3800	-	1	ngfxe_ip_lead3::pages	35	411514058ea78132	*	lle,lle+all,shadow
 upp	-	lead3.rhea	-	lead3.rhea	-	-	1	ngfxe_ip_lead3::rhea	15	3a3a6f22a6e118a8	*	lle,lle+all,shadow
-upp	-	lead3.space	-	lead3.space	-	-	4	ngfxe_subsys_lead3::instance::state	299	eb73083f3dd8c78a	*	lle,lle+all,shadow
+upp	-	lead3.space	-	lead3.space	-	-	4	ngfxe_subsys_lead3::instance::state	299	2d4a54f3dbf36309	nhm7-0801	lle,lle+all,shadow
+upp	-	lead3.space	-	lead3.space	-	-	4	ngfxe_subsys_lead3::instance::state	299	eb73083f3dd8c78a	nhl4jx-1040,nhl4jx-1455,nhl4jx-1465,npl5-r1,rh20-0901,rh20-0910,rh20-0913,rh37-6253,rm37	lle,lle+all,shadow
 upp	-	magic	-	magic	-	-	1	ngfxe_part_sensor::magic	12	aa57f3f5848986cb	npl5-r1	*
 upp	-	mdi	-	mdi	-	-	1	ngfxe_ip_upp::mdi	16	40fd3f5ae566f9c0	*	*
 upp	-	mdi.irq	-	mdi.irq	-	-	1	ngfxe_ip_upp::mdi::irq	4	6f8d1afbc1cae598	*	lle,lle+all,shadow
@@ -74,12 +75,15 @@ upp	-	outputs	-	outputs	-	-	1	ngfxe_node_upp::outputs	28	ba2cb2ed2f01b218	*	*
 upp	-	panic	-	panic	-	-	1	ngfxe_emu_instruments::panic	19	3fcc7c9670539d57	*	*
 upp	-	polldet	-	polldet	-	-	2	ngfxe_emu_instruments::polldet	15	069703b5cd27e6bc	*	*
 upp	-	power	-	power	-	-	2	ngfxe_node_upp::power	9	b89741e6ef22b233	*	*
-upp	-	rf.helgo	-	rf.helgo	-	-	2	ngfxe_part_rf::helgo	13	7397fd9c702af77b	*	lle,lle+all,shadow
+upp	-	rf.hagar	-	rf.hagar	-	-	2	ngfxe_part_rf::hagar	8	54c9bfcd8e082809	nhm7-0801	lle,lle+all,shadow
+upp	-	rf.helgo	-	rf.helgo	-	-	2	ngfxe_part_rf::helgo	13	7397fd9c702af77b	nhl4jx-1040,nhl4jx-1455,nhl4jx-1465,npl5-r1,rh20-0901,rh20-0910,rh20-0913,rh37-6253,rm37	lle,lle+all,shadow
 upp	-	sim.card	-	sim.card	-	-	1	ngfxe_part_sim::card	21	d837c5ac150fdde0	*	*
 upp	-	sim.minisim	-	sim.minisim	-	-	1	ngfxe_part_sim::minisim	200	ad524d1299b60601	*	*
+upp	-	space	-	space	-	-	1	ngfxe_emu_bus::state	371	80494943dec73cba	nhm7-0801	hle,hle+all,null
 upp	-	space	-	space	-	-	1	ngfxe_emu_bus::state	381	1a93f37319dac9ed	nhl4jx-1465,npl5-r1,rh20-0913,rh37-6253	hle,hle+all,null
 upp	-	space	-	space	-	-	1	ngfxe_emu_bus::state	381	3765047b4856bb85	nhl4jx-1040,nhl4jx-1455,rm37	hle,hle+all,null
 upp	-	space	-	space	-	-	1	ngfxe_emu_bus::state	381	aef79a984f39c92b	rh20-0901,rh20-0910	hle,hle+all,null
+upp	-	space	-	space	-	-	1	ngfxe_emu_bus::state	389	10c28634acd9ccfd	nhm7-0801	lle,lle+all,shadow
 upp	-	space	-	space	-	-	1	ngfxe_emu_bus::state	399	1202fdc15cb96fca	rh20-0901,rh20-0910	lle,lle+all,shadow
 upp	-	space	-	space	-	-	1	ngfxe_emu_bus::state	399	1cc33167b666e7ce	nhl4jx-1465,npl5-r1,rh20-0913,rh37-6253	lle,lle+all,shadow
 upp	-	space	-	space	-	-	1	ngfxe_emu_bus::state	399	9a0259c5455a8b88	nhl4jx-1040,nhl4jx-1455,rm37	lle,lle+all,shadow
@@ -94,7 +98,8 @@ upp	-	upp.cbus	-	cbus	-	-	1	ngfxe_ip_upp::uif::cbus	40	082455e840c80b5a	*	*
 upp	-	upp.cdma.lle	-	cdma	-	lle	1	ngfxe_ip_upp::cdma	26	6d2eb5156096d8fc	*	lle,lle+all,shadow
 upp	-	upp.coder.lle	-	coder	-	lle	1	ngfxe_ip_upp::coder	15	73e642494b2d28eb	*	lle,lle+all,shadow
 upp	-	upp.coder.unit	-	coder	-	unit	1	ngfxe_ip_upp::coder	17	5ba0640b8106af41	*	lle,lle+all,shadow
-upp	-	upp.ctsi	-	ctsi	-	-	1	ngfxe_ip_upp::ctsi	67	d1bb7909b21f2533	*	*
+upp	-	upp.ctsi	-	ctsi	-	-	1	ngfxe_ip_upp::ctsi	67	d1bb7909b21f2533	nhl4jx-1040,nhl4jx-1455,nhl4jx-1465,npl5-r1,rh20-0901,rh20-0910,rh20-0913,rh37-6253,rm37	*
+upp	-	upp.ctsi	-	ctsi	-	-	1	ngfxe_ip_upp::ctsi	68	e21e073e0c466a5f	nhm7-0801	*
 upp	-	upp.ctsi.dsp	-	ctsi	-	dsp	2	ngfxe_ip_upp::ctsi::dsp	32	b109678e356029f7	*	lle,lle+all,shadow
 upp	-	upp.dspmif	-	dspmif	-	-	1	ngfxe_ip_upp::dspmif	8	16ed751ace4f8f6a	*	*
 upp	-	upp.dspmif.lle	-	dspmif	-	lle	1	ngfxe_ip_upp::dspmif	12	ee02f297f856c536	*	lle,lle+all,shadow
@@ -122,6 +127,7 @@ upp	-	upp.scu.lle	-	scu	-	lle	1	ngfxe_ip_upp::scu	20	ff1a088f7dc85ae1	*	lle,lle+
 upp	-	upp.simif	-	simif	-	-	1	ngfxe_ip_upp::simif	34	404cb5330732b0e8	*	*
 upp	-	upp.sti.lle	-	sti	-	lle	1	ngfxe_ip_upp::sti	12	384bdea323bfbdef	*	lle,lle+all,shadow
 upp	-	upp.stwire	-	stwire	-	-	2	ngfxe_ip_upp::stwire	4	7ac838d4ac46e2e7	*	*
+upp	-	upp.tea5757	-	tea5757	-	-	1	ngfxe_part_wireless::tea5757	7	02bf8dd086d618ab	nhm7-0801	*
 upp	-	upp.testif.lle	-	testif	-	lle	1	ngfxe_ip_upp::testif	2	ae3c74d9a2da377d	*	lle,lle+all,shadow
 upp	-	upp.uem	-	uem	-	-	2	ngfxe_pmic_uem::consts	79	d54d5d877a28e8d9	*	*
 upp	-	upp.uem.dbus	-	uem	-	dbus	1	ngfxe_pmic_uem::dbus	5	c81d228da47ceaa8	*	lle,lle+all,shadow
@@ -213,6 +219,11 @@ order	nhl4jx-1040,nhl4jx-1455,nhl4jx-1465,rh20-0901,rh20-0910,rh20-0913,rm37	hle
 order	nhl4jx-1040,nhl4jx-1455,nhl4jx-1465,rh20-0901,rh20-0910,rh20-0913,rm37	lle+all	83	machine ctx space upp upp.ctsi upp.ctsi.dsp upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.pll.DSPPLL.lle upp.pll.MCUPLL.lle upp.pll.ACCPLL.lle upp.bootrom upp.cbus upp.uem upp.uif upp.pup upp.stwire upp.testif.lle upp.simif upp.brain upp.resetpath upp.sti.lle upp.accif upp.accif.lle upp.ebusc upp.lead3mmi upp.lead3mmi.lle upp.dspmif upp.dspmif.lle upp.scratch upp.rhea upp.coder.lle upp.rxm.lle upp.scu.lle upp.mfi.lle upp.cdma.lle lead3.rhea lead3.page.0800 lead3.dma lead3.page.2800 lead3.page.3800 upp.coder.unit upp.mfi.rx mfi.air upp.mfi.fsm upp.mfi.tx mfi.cell rf.helgo upp.uem.dbus upp.rf.net upp.uif.codec nor lcd camera battery sim.card sim.minisim tea5767 three_wire mdi mdi.sm mdi.irq lead3.space lead3.io lead3 lead3.agent net net.ota net.ip net.inet net.poc net.mms net.relay net.air osmo polldet panic audio outputs power runner cpu
 order	nhl4jx-1040,nhl4jx-1455,nhl4jx-1465,rh20-0901,rh20-0910,rh20-0913,rm37	lle,shadow	76	machine ctx space upp upp.ctsi upp.ctsi.dsp upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.pll.DSPPLL.lle upp.pll.MCUPLL.lle upp.pll.ACCPLL.lle upp.bootrom upp.cbus upp.uem upp.uif upp.pup upp.stwire upp.testif.lle upp.simif upp.brain upp.resetpath upp.sti.lle upp.accif upp.accif.lle upp.ebusc upp.lead3mmi upp.lead3mmi.lle upp.dspmif upp.dspmif.lle upp.scratch upp.rhea upp.coder.lle upp.rxm.lle upp.scu.lle upp.mfi.lle upp.cdma.lle lead3.rhea lead3.page.0800 lead3.dma lead3.page.2800 lead3.page.3800 upp.coder.unit upp.mfi.rx mfi.air upp.mfi.fsm upp.mfi.tx mfi.cell rf.helgo upp.uem.dbus upp.rf.net upp.uif.codec nor lcd camera sim.card sim.minisim tea5767 three_wire mdi mdi.sm mdi.irq lead3.space lead3.io lead3 lead3.agent net net.air osmo polldet panic audio outputs power runner cpu
 order	nhl4jx-1040,nhl4jx-1455,nhl4jx-1465,rh20-0901,rh20-0910,rh20-0913,rm37	null	39	machine ctx space upp upp.ctsi upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.bootrom upp.cbus upp.uem upp.uif upp.pup upp.stwire upp.simif upp.brain upp.resetpath upp.accif upp.ebusc upp.lead3mmi upp.dspmif upp.scratch nor lcd camera sim.card sim.minisim tea5767 three_wire mdi net osmo polldet panic audio outputs power runner cpu
+order	nhm7-0801	hle	37	ctx space upp upp.ctsi upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.bootrom upp.cbus upp.uem upp.uif upp.pup upp.stwire upp.simif upp.brain upp.resetpath upp.accif upp.ebusc upp.lead3mmi upp.dspmif upp.scratch nor lcd sim.card sim.minisim upp.tea5757 mdi dsp net osmo polldet panic audio outputs power runner cpu
+order	nhm7-0801	hle+all	44	ctx space upp upp.ctsi upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.bootrom upp.cbus upp.uem upp.uif upp.pup upp.stwire upp.simif upp.brain upp.resetpath upp.accif upp.ebusc upp.lead3mmi upp.dspmif upp.scratch nor lcd battery sim.card sim.minisim upp.tea5757 mdi dsp net net.ota net.ip net.inet net.poc net.mms net.relay osmo polldet panic audio outputs power runner cpu
+order	nhm7-0801	lle+all	81	machine ctx space upp upp.ctsi upp.ctsi.dsp upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.pll.DSPPLL.lle upp.pll.MCUPLL.lle upp.pll.ACCPLL.lle upp.bootrom upp.cbus upp.uem upp.uif upp.pup upp.stwire upp.testif.lle upp.simif upp.brain upp.resetpath upp.sti.lle upp.accif upp.accif.lle upp.ebusc upp.lead3mmi upp.lead3mmi.lle upp.dspmif upp.dspmif.lle upp.scratch upp.rhea upp.coder.lle upp.rxm.lle upp.scu.lle upp.mfi.lle upp.cdma.lle lead3.rhea lead3.page.0800 lead3.dma lead3.page.2800 lead3.page.3800 upp.coder.unit upp.mfi.rx mfi.air upp.mfi.fsm upp.mfi.tx mfi.cell rf.hagar upp.uem.dbus upp.rf.net upp.uif.codec nor lcd battery sim.card sim.minisim upp.tea5757 mdi mdi.sm mdi.irq lead3.space lead3.io lead3 lead3.agent net net.ota net.ip net.inet net.poc net.mms net.relay net.air osmo polldet panic audio outputs power runner cpu
+order	nhm7-0801	lle,shadow	74	machine ctx space upp upp.ctsi upp.ctsi.dsp upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.pll.DSPPLL.lle upp.pll.MCUPLL.lle upp.pll.ACCPLL.lle upp.bootrom upp.cbus upp.uem upp.uif upp.pup upp.stwire upp.testif.lle upp.simif upp.brain upp.resetpath upp.sti.lle upp.accif upp.accif.lle upp.ebusc upp.lead3mmi upp.lead3mmi.lle upp.dspmif upp.dspmif.lle upp.scratch upp.rhea upp.coder.lle upp.rxm.lle upp.scu.lle upp.mfi.lle upp.cdma.lle lead3.rhea lead3.page.0800 lead3.dma lead3.page.2800 lead3.page.3800 upp.coder.unit upp.mfi.rx mfi.air upp.mfi.fsm upp.mfi.tx mfi.cell rf.hagar upp.uem.dbus upp.rf.net upp.uif.codec nor lcd sim.card sim.minisim upp.tea5757 mdi mdi.sm mdi.irq lead3.space lead3.io lead3 lead3.agent net net.air osmo polldet panic audio outputs power runner cpu
+order	nhm7-0801	null	37	machine ctx space upp upp.ctsi upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.bootrom upp.cbus upp.uem upp.uif upp.pup upp.stwire upp.simif upp.brain upp.resetpath upp.accif upp.ebusc upp.lead3mmi upp.dspmif upp.scratch nor lcd sim.card sim.minisim upp.tea5757 mdi net osmo polldet panic audio outputs power runner cpu
 order	npl5-r1	hle	41	ctx space upp upp.ctsi upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.bootrom upp.cbus upp.uem upp.uem.uemek upp.uif upp.pup upp.stwire upp.simif upp.brain upp.resetpath upp.accif upp.ebusc upp.lead3mmi upp.dspmif upp.scratch nor lcd camera sim.card sim.minisim magic tea5767 three_wire mdi dsp net osmo polldet panic audio outputs power runner cpu
 order	npl5-r1	hle+all	48	ctx space upp upp.ctsi upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.bootrom upp.cbus upp.uem upp.uem.uemek upp.uif upp.pup upp.stwire upp.simif upp.brain upp.resetpath upp.accif upp.ebusc upp.lead3mmi upp.dspmif upp.scratch nor lcd camera battery sim.card sim.minisim magic tea5767 three_wire mdi dsp net net.ota net.ip net.inet net.poc net.mms net.relay osmo polldet panic audio outputs power runner cpu
 order	npl5-r1	lle+all	85	machine ctx space upp upp.ctsi upp.ctsi.dsp upp.pll.DSPPLL upp.pll.MCUPLL upp.pll.ACCPLL upp.pll.DSPPLL.lle upp.pll.MCUPLL.lle upp.pll.ACCPLL.lle upp.bootrom upp.cbus upp.uem upp.uem.uemek upp.uif upp.pup upp.stwire upp.testif.lle upp.simif upp.brain upp.resetpath upp.sti.lle upp.accif upp.accif.lle upp.ebusc upp.lead3mmi upp.lead3mmi.lle upp.dspmif upp.dspmif.lle upp.scratch upp.rhea upp.coder.lle upp.rxm.lle upp.scu.lle upp.mfi.lle upp.cdma.lle lead3.rhea lead3.page.0800 lead3.dma lead3.page.2800 lead3.page.3800 upp.coder.unit upp.mfi.rx mfi.air upp.mfi.fsm upp.mfi.tx mfi.cell rf.helgo upp.uem.dbus upp.rf.net upp.uif.codec nor lcd camera battery sim.card sim.minisim magic tea5767 three_wire mdi mdi.sm mdi.irq lead3.space lead3.io lead3 lead3.agent net net.ota net.ip net.inet net.poc net.mms net.relay net.air osmo polldet panic audio outputs power runner cpu

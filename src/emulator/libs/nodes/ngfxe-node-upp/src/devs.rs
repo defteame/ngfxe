@@ -314,6 +314,7 @@ impl Devs {
     /// The CTSI's access `a` with its ports: a write of `value`, or a read.
     #[inline(always)]
     fn ctsi_io(&mut self, a: &Access, value: Option<u32>, fx: &mut Effects) -> u32 {
+        let serial_compares = self.ctsi.serial_compares();
         let mut p = ctsi::Ports {
             ack: KbdAck(&mut self.uif),
             sim_clock: SimClock {
@@ -323,12 +324,23 @@ impl Devs {
             regevent: DspEvent(&mut self.dsp),
             resetpath: &mut self.resetpath.latch,
         };
-        match value {
+        let value = match value {
             Some(v) => {
                 self.ctsi.write_with(a, v, fx, &mut p);
                 0
             }
             None => self.ctsi.read_with(a, fx, &mut p),
+        };
+        self.after_ctsi_serial_compare(serial_compares, ngfxe_ip_upp::clock::ticks(a.time), fx);
+        value
+    }
+
+    /// A CTSI tick or access can bring the TDMA engine to a serial compare.
+    pub(crate) fn after_ctsi_serial_compare(&mut self, before: u32, now: u64, fx: &mut Effects) {
+        if self.ctsi.serial_compares() != before
+            && let Some(lle) = self.lle.as_deref_mut()
+        {
+            lle.scheduled_rf_write(now, fx);
         }
     }
 

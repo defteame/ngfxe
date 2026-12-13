@@ -711,8 +711,8 @@ mod tests {
                 .collect();
             assert_eq!(window, f.plugs, "{}", b.id);
             // what each key is for, as the protocol carries it: the phone's power button, headset button and plugs find
-            // the keys the board gives those functions (on these boards, the keys so named); every board has its power
-            // button, and the plugs all four or none (none on a board whose node does not read them yet)
+            // the keys the board gives those functions (on these boards, the keys so named). Every board has its
+            // power button, and each board supplies the accessory keys it wires.
             use ngfxe_app_proto::face::KeyFunction;
             assert_eq!(face.functions.len(), face.names.len(), "{}", b.id);
             let pad = ngfxe_catalogue::face::keypad(b).expect("a keypad");
@@ -729,7 +729,7 @@ mod tests {
                 assert_eq!(face.key_with(function).is_some(), given, "{}: {name}", b.id);
                 functions += usize::from(given);
             }
-            assert!(functions == 5 || functions == 1, "{}", b.id);
+            assert!(face.key_with(KeyFunction::Power).is_some(), "{}", b.id);
             assert_eq!(
                 face.functions.iter().filter(|f| !f.is_empty()).count(),
                 functions,

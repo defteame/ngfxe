@@ -27,9 +27,11 @@ pub const OPTIONS_FORMAT: u16 = 7;
 pub const REPLAY_MAGIC: [u8; 4] = *b"NGRL";
 /// The newest replay-log format. Bump it when a replay type or [`SessionOptions`] changes shape, and read the old one
 /// into the new. The writer takes the oldest format that holds the log ([`encode_replay_header`]); formats below 10
-/// are refused ([`Saved::oldest`]). A log may hold the records of every format up to its own. Format 18 adds the kept
-/// SIM card among the header's start media ([`SIM_SLOT`]): an older build would start the phone with a new card.
-pub const REPLAY_FORMAT: u16 = 18;
+/// are refused ([`Saved::oldest`]). A log may hold the records of every format up to its own. Format 19 adds the
+/// dedicated headset jack to the supported plug records.
+pub const REPLAY_FORMAT: u16 = 19;
+/// Format 18 adds the kept SIM card among the header's start media ([`SIM_SLOT`]).
+const REPLAY_KEPT_SIM: u16 = 18;
 /// The slot the kept SIM card's contents are pinned under in the header's start media, as the session is given them.
 pub const SIM_SLOT: &str = "sim";
 /// Format 17 adds the relay's answers ([`Command::RelayAnswer`], the internet port's
@@ -123,7 +125,7 @@ fn pop_port_on(o: &SessionOptions) -> bool {
 /// The connector an identified accessory is fitted at, and plugged into.
 const POP_PORT: &str = "pop-port";
 
-/// Whether a log's session started with a kept SIM card: it is written as [`REPLAY_FORMAT`].
+/// Whether a log's session started with a kept SIM card: it is written as [`REPLAY_KEPT_SIM`] or later.
 fn sim_kept(h: &ReplayHeader) -> bool {
     h.start_media.iter().any(|(s, _)| s.0 == SIM_SLOT)
 }
@@ -137,8 +139,9 @@ fn relay_on(o: &SessionOptions) -> bool {
 
 /// The start of a replay log: [`REPLAY_MAGIC`], its format and the header. The format is the oldest that holds the
 /// log: 10 for a session with nothing fitted, no push-to-talk, no built-in sounds, no internet for the phone and a new
-/// SIM card; otherwise 18 with a kept SIM card, 17 with the relay, 16 with the Pop-Port fitted, 15 with the internet for the phone, 13 with the built-in
-/// sounds, 12 with push-to-talk, else 11.
+/// SIM card; otherwise 19 with a dedicated headset jack, 18 with a kept SIM card, 17 with the relay, 16 with
+/// the Pop-Port fitted, 15 with the internet for the phone, 13 with the built-in sounds, 12 with push-to-talk,
+/// else 11.
 ///
 /// # Errors
 /// [`ProtoError::Encode`] if postcard refuses the value (it does not).
@@ -150,13 +153,15 @@ pub fn encode_replay_header(header: &ReplayHeader) -> Result<Vec<u8>, ProtoError
     let relay = relay_on(&header.options);
     let sim = sim_kept(header);
     match wire6::HeaderV10Ref::of(header) {
-        Some(v10) if !poc && !mms && !sounds && !sim => {
+        Some(v10) if !poc && !mms && !sounds && !sim && !header.headset_jack => {
             out.extend_from_slice(&REPLAY_UNFITTED.to_le_bytes());
             postcard::to_extend(&v10, out)
         }
         _ => {
-            let format = if sim {
+            let format = if header.headset_jack {
                 REPLAY_FORMAT
+            } else if sim {
+                REPLAY_KEPT_SIM
             } else if relay {
                 REPLAY_RELAY
             } else if pop_port_on(&header.options) {
@@ -185,7 +190,7 @@ pub fn encode_replay_record(record: &ReplayRecord) -> Result<Vec<u8>, ProtoError
     postcard::to_allocvec(record).map_err(|_| ProtoError::Encode)
 }
 
-/// A replay log's header as formats 11 to 18 write it, and the bytes after it. An option value this build does not know
+/// A replay log's header as formats 11 to 19 write it, and the bytes after it. An option value this build does not know
 /// is refused by the option's name. Not inlined: the two header readers keep separate frames.
 #[inline(never)]
 fn replay_header(rest: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
@@ -230,7 +235,11 @@ pub fn split_replay(bytes: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
     };
     let (format, rest) = format_prefix(rest)?;
     match format {
-        REPLAY_FORMAT | REPLAY_RELAY | REPLAY_PLUG | REPLAY_OTA | REPLAY_MMS | REPLAY_SOUNDS | REPLAY_POC
+        REPLAY_FORMAT => replay_header(rest).map(|(mut header, records)| {
+            header.headset_jack = true;
+            (header, records)
+        }),
+        REPLAY_KEPT_SIM | REPLAY_RELAY | REPLAY_PLUG | REPLAY_OTA | REPLAY_MMS | REPLAY_SOUNDS | REPLAY_POC
         | REPLAY_FITTED => replay_header(rest),
         REPLAY_UNFITTED => replay_header_10(rest),
         _ => Err(ProtoError::Format(Saved::ReplayLog, format)),

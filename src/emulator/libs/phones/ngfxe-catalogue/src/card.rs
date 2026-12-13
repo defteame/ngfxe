@@ -164,7 +164,7 @@ mod tests {
     use super::*;
     use crate::CATALOGUE;
 
-    /// Every registered board has a card with a 16 MiB die at `0x01000000` and its display modules, the pinned default
+    /// Every registered board has a card with its NOR at `0x01000000` and its display modules, the pinned default
     /// first.
     #[test]
     fn every_registered_board_has_a_card() {
@@ -173,7 +173,9 @@ mod tests {
             let c = board_card(b.id).expect("a card");
             assert_eq!(c.board_id, b.id);
             assert!(!c.board_title.is_empty() && !c.silicon_id.is_empty() && !c.companion_id.is_empty());
-            assert_eq!((c.flash_base, c.flash_bytes), (0x0100_0000, 0x0100_0000), "{}", b.id);
+            assert_eq!(c.flash_base, 0x0100_0000, "{}", b.id);
+            let flash_bytes = if b.id == "nhm7-0801" { 0x0080_0000 } else { 0x0100_0000 };
+            assert_eq!(c.flash_bytes, flash_bytes, "{}", b.id);
             // the default display module is the one a phone made on this board pins
             let pinned = crate::fitted::alternatives(b)
                 .into_iter()

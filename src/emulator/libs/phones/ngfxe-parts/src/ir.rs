@@ -12,6 +12,12 @@ pub static RPM960_H7E3A: IrPart = IrPart {
     nokia_code: Fact::c(4_860_121, "survey:boards (N350)"),
 };
 
+/// Vishay's TFDU5102 infrared transceiver.
+pub static TFDU5102: IrPart = IrPart {
+    name: "TFDU5102",
+    nokia_code: Fact::c(4_860_101, "doc:LA5 parts list issue 13.2, p.26"),
+};
+
 /// Vishay's CIM-50M5A, the TIKU EDGE boards' IrDA transceiver (N350): 1.8 V logic, to 115.2 kbit/s and 1.152 Mbit/s.
 pub static CIM_50M5A: IrPart = IrPart {
     name: "CIM-50M5A",

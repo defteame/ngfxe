@@ -146,18 +146,25 @@ fn end_of(b: &TestBuild, dsp: &str, scenario: &str) -> Option<u64> {
     }
 }
 
-/// The row has cells for every product of a supported family, and each cell its scenario's script for the build's menu
-/// set, a golden hash for each checkpoint and a measured end. A phone added without them fails here, before any run.
+/// The row has cells for every product of a supported family the apps offer (`ngfxe_catalogue::support::table`: one
+/// that runs and that the apps do not hold back, `ngfxe_catalogue::held`), and each cell its scenario's script for the
+/// build's menu set, a golden hash for each checkpoint and a measured end. A phone offered without them fails here,
+/// before any run; a phone the apps hold back enters the row when it is offered.
 fn every_product_has_its_cells(c: &mut Checks) -> Result<(), Failed> {
     let builds = row_builds();
     let d = ngfxe_tests::scn::definitions().map_err(fail)?;
     let g = shards::load_repo(&repo_root()).map_err(fail)?;
+    let apps = ngfxe_catalogue::support::table();
     for f in CATALOGUE
         .families
         .iter()
         .filter(|f| f.status == FamilyStatus::Supported)
     {
-        for p in f.products {
+        for p in f
+            .products
+            .iter()
+            .filter(|p| apps.models.iter().any(|m| m.product == p.designator))
+        {
             c.ok(
                 &format!("{}: a build the trials run on, with a menu set", p.designator),
                 builds.iter().any(|b| std::ptr::eq(b.product, *p)),

@@ -260,6 +260,7 @@ pub(crate) enum Sec {
     MfiCell,
     /// LLE: the RF die on the SCU's bus, when fitted.
     RfHelgo,
+    RfHagar,
     /// LLE: the UEM's DBUS target.
     UemDbus,
     /// LLE: the RF front end's wires.

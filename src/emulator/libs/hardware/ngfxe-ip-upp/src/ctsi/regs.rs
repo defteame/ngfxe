@@ -225,6 +225,10 @@ impl Ctsi {
         // Sync first, so the old divider applies to the time already elapsed.
         self.sync(clock::ticks(a.time), fx);
         self.mtplr = v as u16;
+        if let Some(started) = &mut self.mt_start.0 {
+            *started = true;
+            self.mtpcr = self.mtplr;
+        }
     }
 
     pub(super) fn mtitr_rd(&mut self, _: &Access, _: &mut Effects) -> u32 {

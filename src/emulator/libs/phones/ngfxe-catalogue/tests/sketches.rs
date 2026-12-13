@@ -312,6 +312,14 @@ fn support_today(catalogue: &Catalogue, b: &Board) -> Result<(), String> {
     if t.models.iter().flat_map(|m| &m.revisions).any(|r| r.board == b.id) {
         return Ok(());
     }
+    // a board of a model the apps hold back (`ngfxe_catalogue::held`) has no row, by design
+    let held = |p: &Product| ngfxe_catalogue::held::held_from_apps(p.designator);
+    if catalogue
+        .products()
+        .any(|p| held(p) && p.boards.iter().any(|x| x.id == b.id))
+    {
+        return Ok(());
+    }
     let why = modelled(b)
         .err()
         .unwrap_or_else(|| String::from("it runs, yet no model lists it"));

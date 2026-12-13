@@ -32,6 +32,7 @@ pub mod products {
     //! The products of this family, one module each: a folder (`src/products/<slug>/`), or a file where nothing is
     //! beside it (a sketch).
     pub mod nhl4jx;
+    pub mod nhm7;
     pub mod npl5;
     pub mod rh20;
     pub mod rh37;
@@ -42,6 +43,7 @@ pub mod products {
 #[rustfmt::skip]
 pub static PRODUCTS: &[&Product] = &[
     &products::nhl4jx::PRODUCT,
+    &products::nhm7::PRODUCT,
     &products::npl5::PRODUCT,
     &products::rh20::PRODUCT,
     &products::rh37::PRODUCT,
@@ -53,6 +55,7 @@ pub static PRODUCTS: &[&Product] = &[
 #[rustfmt::skip]
 pub static MACHINE_DIGESTS: &[ngfxe_desc::DigestPins] = &[
     ngfxe_desc::DigestPins::recorded(include_str!("products/nhl4jx/machine-digests.tsv")),
+    ngfxe_desc::DigestPins::recorded(include_str!("products/nhm7/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/npl5/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/rh20/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/rh37/machine-digests.tsv")),
@@ -71,7 +74,7 @@ pub static FAMILY: Family = Family {
 };
 
 /// What the `upp` family's crates model (the assembly's feature `upp`): the node crate `ngfxe-node-upp` (the
-/// assembly's `node-upp`) with the UPP line and the four UPP8M dies it has a revision row for (v3.5 in two packages);
+/// assembly's `node-upp`) with the UPP line and the UPP8M dies it has a revision row for (v3.5 in two packages);
 /// `ngfxe-cpu-arm`'s ARM7TDMI; `ngfxe-ip-lead3`'s Lead3 megacell around `ngfxe-cpu-c55x`'s Lead3 phase 2+; the
 /// stand-in `ngfxe-dsp-hle-mdi` in the MDI slot; `ngfxe-pmic-uem` for the UEM lineage; the companion, panel, camera
 /// accelerator and RF die models the node's builder knows; Helgo's three bands (900 for both GSM 900s); the DCT-4 lay
@@ -79,7 +82,13 @@ pub static FAMILY: Family = Family {
 /// assembly's test holds the node crate's tables to it.
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Upp],
-    silicon: &["upp8m-v3.01b2", "upp8m-v3.5", "upp8m-v2.2", "upp8m-v3.5-pbga173"],
+    silicon: &[
+        "upp8m-v3.01b2",
+        "upp8m-v3.5",
+        "upp8m-v2.2",
+        "upp8m-v3.5-pbga173",
+        "upp8m-v1.1",
+    ],
     cores: &[(CoreKind::Arm7tdmi, Endian::Be32)],
     megacells: &[MegacellKind::Lead3],
     dsps: &[DspKind::Lead3],
@@ -87,13 +96,16 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     companions: &[CompanionLineage::Uem],
     models: &[
         ModelKey("uemk-edge"),
+        ModelKey("uem-4.4"),
         ModelKey("uemek"),
         ModelKey("lds172"),
         ModelKey("x4"),
         ModelKey("sed15g10ito"),
+        ModelKey("display-mono-84x48"),
         ModelKey("amazon"),
         ModelKey("stv0900-3"),
         ModelKey("helgo"),
+        ModelKey("hagar5"),
         ModelKey("magic"),
     ],
     bands: &[Band::Pgsm900, Band::Egsm900, Band::Dcs1800, Band::Pcs1900],

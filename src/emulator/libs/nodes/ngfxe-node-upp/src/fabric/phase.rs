@@ -112,6 +112,7 @@ impl Fab {
     /// The CTSI's tick at `now` (only the DSP's registered event bound), then a drain.
     #[inline(always)]
     fn ctsi_tick(&mut self, now: u64) {
+        let serial_compares = self.d.ctsi.serial_compares();
         {
             let mut ports = ctsi::Ports {
                 ack: (),
@@ -121,6 +122,7 @@ impl Fab {
             };
             self.d.ctsi.tick(now, &mut self.cx.fx, &mut ports);
         }
+        self.d.after_ctsi_serial_compare(serial_compares, now, &mut self.cx.fx);
         self.drain();
     }
 

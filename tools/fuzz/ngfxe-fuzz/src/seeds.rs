@@ -190,6 +190,7 @@ pub fn proto() -> Vec<Vec<u8>> {
 /// Replay logs: a default header and key records.
 pub fn replay_log() -> Vec<Vec<u8>> {
     let header = ReplayHeader {
+        headset_jack: false,
         options: SessionOptions::default(),
         start_media: Vec::new(),
         rtc: None,

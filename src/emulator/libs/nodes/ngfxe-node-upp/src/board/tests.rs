@@ -15,7 +15,7 @@ use ngfxe_desc::{
     LinkKind, MemPackage, ModelKey, Node, NorDie, Part, PartRef, PmicInput, RamDie, RamKind, SiliconRev, SocFacts,
 };
 
-use super::{KeyLine, Missing, NOR_MAX_REGIONS, board_facts};
+use super::{FmModel, KeyLine, Missing, NOR_MAX_REGIONS, board_facts};
 
 /// A resolved board: the board, its step node, the node's silicon, its first companion.
 type Resolved = (&'static Board, &'static Node, &'static SiliconRev, &'static Companion);
@@ -138,6 +138,32 @@ fn every_registered_upp_board_builds() {
             );
         }
     }
+}
+
+/// A UPP board with only its NOR fitted is valid: the chip-select window for external RAM is open, not a refusal.
+#[test]
+fn a_board_without_external_ram_has_no_ram_facts() {
+    let (b, n, s, c) = base();
+    let n = map_parts(n, |p| {
+        if !at(p, |q| matches!(q, UppPoint::ExtRam { .. })) {
+            return p;
+        }
+        let attach: Vec<Attach> = p
+            .attach
+            .iter()
+            .copied()
+            .filter(|a| !matches!(a, Attach::Upp(UppPoint::ExtRam { .. })))
+            .collect();
+        leak(Part {
+            attach: Box::leak(attach.into_boxed_slice()),
+            ..*p
+        })
+    });
+    let f = board_facts(b, n, s, c).expect("a board may omit external RAM");
+    assert_eq!(f.sram, super::MemWin { base: 0, bytes: 0 });
+    assert_eq!(f.sram_device_bytes, 0);
+    assert_eq!(f.sram_kind, super::RAM_SRAM);
+    assert!(f.memory_package.is_none());
 }
 
 /// Every registered UPP board's clock graph states the node's time base (the master clock, and the step as the
@@ -333,7 +359,14 @@ fn the_wiring_follows_the_nets_and_the_tuner_its_part() {
     let (b, n, s, c) = base();
     let fm = board_facts(b, n, s, c).map(|f| f.fm);
     if let Ok(Some(f)) = fm {
-        assert_eq!((f.wr, f.clk, f.data, f.write_level), (8, 11, 12, true));
+        assert_eq!((f.wr, f.clk, f.data), (8, 11, 12));
+        assert_eq!(
+            f.model,
+            FmModel::Tea5767 {
+                write_level: true,
+                status: [0, 0]
+            }
+        );
     }
     let bare = leak(Node { links: &[], ..*n });
     assert_eq!(

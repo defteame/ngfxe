@@ -22,6 +22,28 @@ fn timer_clock_is_a_parameter() {
 }
 
 #[test]
+fn timer_can_wait_for_a_guest_reload_after_reset() {
+    let mut f = Fix::timer("ctsi-timer-start-on-reload");
+    let mut config = ctsi::CtsiConfig::machine(T_MACHINE_HZ);
+    config.timer_hz = T_INPUT_HZ;
+    config.timer_start_on_reload = true;
+    f.ctsi = Ctsi::build(&config, 0).unwrap();
+    f.ctx.now = 2 * DIV * T_PERIOD;
+    assert_eq!(f.rd16(ctsi::MTCR), 0);
+    f.wr16(ctsi::MTPLR, 3);
+    f.wr16(ctsi::MTITR, 1);
+    assert_eq!(f.rd16(ctsi::MTPCR), 3);
+    f.ctx.now += 3 * T_PERIOD;
+    assert_eq!(f.rd16(ctsi::MTCR), 0);
+    f.ctx.now += T_PERIOD;
+    assert_eq!(f.rd16(ctsi::MTCR), 1);
+    assert_eq!(f.ctsi.n_match, 1);
+    f.reset();
+    f.ctx.now += 2 * DIV * T_PERIOD;
+    assert_eq!(f.rd16(ctsi::MTCR), 0);
+}
+
+#[test]
 fn timer_prescaler_divides_by_160() {
     let mut f = Fix::timer("ctsi-timer-160");
     let (mut mismatches, mut seen_reload, mut seen_zero) = (0, 0, 0);

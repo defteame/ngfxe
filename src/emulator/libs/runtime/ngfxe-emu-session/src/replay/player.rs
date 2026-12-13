@@ -157,6 +157,7 @@ mod tests {
 
     fn header(machine_behaviour: Option<u32>) -> ReplayHeader {
         ReplayHeader {
+            headset_jack: false,
             options: SessionOptions::default(),
             start_media: Vec::new(),
             rtc: None,

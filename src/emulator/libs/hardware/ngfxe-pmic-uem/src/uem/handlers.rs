@@ -197,7 +197,7 @@ impl Uem {
             self.adc_result = 0;
             self.n_adc_bad_channel = self.n_adc_bad_channel.wrapping_add(1);
             match self.backend {
-                Backend::UemkEdge => fx.print(
+                Backend::UemkEdge | Backend::Uem44 => fx.print(
                     Stream::Stderr,
                     format_args!(
                         "[uem] CBCtrlR started a conversion on channel {ch}; only 0..{} exist (HW_AD_HOOK = 13)",

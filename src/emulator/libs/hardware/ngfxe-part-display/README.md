@@ -6,10 +6,11 @@ LCD controllers and panels: command sets, panel RAM, the glass and its RGB888 re
 the UPP and TIKU nodes fit the panel a board names.
 
 - `Lcd`: the controller (DCS decoder, 132 × 132 RAM, read-back, reset line) and the glass it lights, rendered as RGB888
-  for screenshots and screen hashes.
-- `cmds`: the DCS opcodes and the serial and parallel command tables.
-- `geometry`: the four display layers and `LcdView`, the cells the glass shows.
-- `panel`: the panels by the names a board's part list uses (`lds172`, `x4`, `sed15g10ito`, `amazon`, and the parallel
-  port's `lr38860` and `seiko-4850339`).
+  for screenshots and screen hashes. The DCT4 page-addressed monochrome model uses the same fixed state backing while
+  exposing its 84 × 48 packed-bit glass.
+- `cmds`: the DCS, page-addressed monochrome, serial and parallel command tables.
+- `geometry`: the four colour display layers, the DCT4 84 × 48 constants and `LcdView`, the cells the glass shows.
+- `panel`: the panels by the names a board's part list uses (`lds172`, `x4`, `sed15g10ito`, `amazon`,
+  `display-mono-84x48`, and the parallel port's `lr38860` and `seiko-4850339`).
 - `parallel`: the 8-bit 8080-style transport of the TIKU boards' panels, with its `lcd.bus` section.
 - `state`: the `lcd` and `lcd.te` sections.

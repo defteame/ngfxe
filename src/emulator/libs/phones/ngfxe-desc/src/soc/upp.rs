@@ -70,6 +70,15 @@ pub struct UppRevFacts {
     pub genio_float_level: Fact<u8>,
     /// The TESTIF connection-test lines, in the firmware's table order.
     pub testif_lines: Fact<&'static [TestifLine]>,
+    /// Whether the public ROM's Thumb services preserve Thumb on return even when LR is even.
+    /// `None` keeps the interworking return used by the existing UPP profiles.
+    pub boot_rom_thumb_return: Option<Fact<bool>>,
+    /// Whether the MCU timer's counter starts on the first prescaler reload write.
+    pub timer_start_on_reload: Option<Fact<bool>>,
+    /// Whether the UIF codec interface is enabled from reset, before a write to its control register.
+    pub codec_enabled_at_reset: Option<Fact<bool>>,
+    /// The minimum extent of the MCU's API RAM aperture, when it extends beyond the mailbox cells.
+    pub api_ram_bytes: Option<Fact<u32>>,
 }
 
 /// An attachment point of a UPP node: where a board part meets the die, with its board-side wiring (which GenIO line,
@@ -128,6 +137,21 @@ pub enum UppPoint {
         /// Data.
         data: Fact<u8>,
     },
+    /// A three-wire FM receiver with a separate tune/stereo output and external reference.
+    FmWithStatus {
+        /// W/R (write/read select).
+        wr: Fact<u8>,
+        /// Serial clock.
+        clk: Fact<u8>,
+        /// Serial data.
+        data: Fact<u8>,
+        /// Tune/stereo output.
+        status: Fact<u8>,
+        /// Reference-clock output from CTSI.
+        reference: Fact<u8>,
+        /// Rate in Hz of the reference used for tuning.
+        reference_hz: Fact<u32>,
+    },
 }
 
 impl UppPoint {
@@ -158,7 +182,7 @@ impl UppPoint {
             UppPoint::CameraSensor => Role::CameraSensor,
             UppPoint::Ir { .. } => Role::Ir,
             UppPoint::RfBus { .. } => Role::RfBus,
-            UppPoint::Genio3Wire { .. } => Role::Fm,
+            UppPoint::Genio3Wire { .. } | UppPoint::FmWithStatus { .. } => Role::Fm,
             UppPoint::Cbus { .. } => Role::Sensor,
         }
     }
@@ -172,17 +196,31 @@ digest_fields!(EntryRule { branch_at => "branch-at", pc_at_branch => "pc-at-bran
 
 digest_fields!(TestifLine { line => "line", genio => "genio", upp_in => "upp-in", pin => "pin" });
 
-digest_fields!(UppRevFacts {
-    asic_id => "asic-id",
-    pdram => "pdram",
-    dsp_window => "dsp-window",
-    flash_cs0 => "flash-cs0",
-    flash_raw_alias => "flash-raw-alias",
-    entry => "entry",
-    genio_pins => "genio-pins",
-    genio_float_level => "genio-float-level",
-    testif_lines => "testif-lines",
-});
+impl DigestRecord for UppRevFacts {
+    fn entries(&self, w: &mut DigestWriter<'_>) {
+        w.field("asic-id", &self.asic_id);
+        w.field("pdram", &self.pdram);
+        w.field("dsp-window", &self.dsp_window);
+        w.field("flash-cs0", &self.flash_cs0);
+        w.field("flash-raw-alias", &self.flash_raw_alias);
+        w.field("entry", &self.entry);
+        w.field("genio-pins", &self.genio_pins);
+        w.field("genio-float-level", &self.genio_float_level);
+        w.field("testif-lines", &self.testif_lines);
+        if self.boot_rom_thumb_return.as_ref().and_then(Fact::value) == Some(true) {
+            w.field("boot-rom-thumb-return", &true);
+        }
+        if self.timer_start_on_reload.as_ref().and_then(Fact::value) == Some(true) {
+            w.field("timer-start-on-reload", &true);
+        }
+        if self.codec_enabled_at_reset.as_ref().and_then(Fact::value) == Some(true) {
+            w.field("codec-enabled-at-reset", &true);
+        }
+        if let Some(bytes) = &self.api_ram_bytes {
+            w.field("api-ram-bytes", bytes);
+        }
+    }
+}
 
 impl DigestRecord for UppPoint {
     fn entries(&self, w: &mut DigestWriter<'_>) {
@@ -228,6 +266,22 @@ impl DigestRecord for UppPoint {
                 w.field("wr", wr);
                 w.field("clk", clk);
                 w.field("data", data);
+            }
+            UppPoint::FmWithStatus {
+                wr,
+                clk,
+                data,
+                status,
+                reference,
+                reference_hz,
+            } => {
+                w.variant("fm-with-status");
+                w.field("wr", wr);
+                w.field("clk", clk);
+                w.field("data", data);
+                w.field("status", status);
+                w.field("reference", reference);
+                w.field("reference_hz", reference_hz);
             }
         }
     }

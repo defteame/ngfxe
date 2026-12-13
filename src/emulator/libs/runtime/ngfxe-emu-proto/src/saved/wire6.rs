@@ -168,6 +168,7 @@ impl<'a> HeaderV10Ref<'a> {
 impl From<HeaderV10> for ReplayHeader {
     fn from(v: HeaderV10) -> ReplayHeader {
         ReplayHeader {
+            headset_jack: false,
             options: v.options.into(),
             start_media: v.start_media,
             rtc: v.rtc,

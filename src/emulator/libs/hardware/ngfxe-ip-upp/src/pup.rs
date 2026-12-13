@@ -360,6 +360,11 @@ impl Pup {
         self.reg[(MBUS_SR >> 1) as usize] = v as u16;
     }
 
+    /// The MBUS command starts on bit 15. Until transfer timing is modelled, it is complete at readback.
+    fn wr_mcr2(&mut self, _: &Access, _: &mut Effects, v: u32) {
+        self.reg[(MBUS_CR2 >> 1) as usize] = v as u16 & !0x8000;
+    }
+
     /// A read with the board wired. The table dispatches, then a STATUS or MBUS SR read's value passes through the
     /// board's filter here; nothing runs between the reader and the filter, so the access keeps its order.
     ///
@@ -528,7 +533,7 @@ const SLOTS: [Slot<Pup>; NREGS] = [
     slot(ESR, "PUPGENIOESR", Rung::L0, Pup::rd_latch, Pup::wr_latch),
     slot(PISR1, "PUPGENIOPISR1", Rung::L0, Pup::rd_latch, Pup::wr_latch),
     slot(PISR2, "PUPGENIOPISR2", Rung::L0, Pup::rd_latch, Pup::wr_latch),
-    slot(MBUS_CR2, "PUPMBUSUSARTCR2", Rung::L0, Pup::rd_latch, Pup::wr_latch),
+    slot(MBUS_CR2, "PUPMBUSUSARTCR2", Rung::L1, Pup::rd_latch, Pup::wr_mcr2),
     slot(MBUS_SR, "PUPMBUSUSARTSR", Rung::L0, Pup::rd_msr, Pup::wr_msr),
     slot(0x20, "PUPMBUSUSARTCR1", Rung::L0, Pup::rd_latch, Pup::wr_latch),
     slot(0x22, "PUPMBUSUSARTDR", Rung::L0, Pup::rd_latch, Pup::wr_latch),
