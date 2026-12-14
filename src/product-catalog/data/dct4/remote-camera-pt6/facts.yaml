@@ -3,9 +3,9 @@ schema: 7
 summary:
   designator: "PT-6"
   aliases: []
-  model: "PT-6"
+  model: "Remote Camera"
   names:
-    - "PT-6"
+    - "Remote Camera"
   generation: "dct4"
   family: "wd2"
   nodes:
@@ -17,7 +17,7 @@ summary:
   pmic: []
   dsp: "Lead3, MDI (WD2 boot)"
   ui: "Symbian OS 6.1 (Series60/0.9 token)"
-  announced: null
+  announced: "2004-09-23"
   released: null
   form_factor: null
   line: null
@@ -26,7 +26,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 2
   packages: 4
   mcu_sw_versions: 18
   first_version: "3.20"
@@ -112,7 +112,41 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/remote-camera-pt6/lead.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2005*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/*"
+    image_url: "https://web.archive.org/web/20051020165103id_/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/jpeg/PT_6.jpg"
+    date_read: "2026-12-10"
+    sha256: "518658a09ef8cf370f237edc9d540eab55b777e9b9530ea57de26ba5014eb8b3"
+    bytes: 29968
+    width: 367
+    height: 550
+    file_sha256: "480583baf01aa6eb906e673a9b05a2b5116a7365ee1f5b71dd74c08f5733b40f"
+    file_bytes: 7838
+    file_width: 367
+    file_height: 550
+    note: "the camera on its stand, the front at an angle, white ground; the camera is the Nokia Remote Camera, whose user guide (2005) names its product PT-6 in its declaration of conformity; the press picture PT_6 as Nokia Switzerland's press pool kept it (2005)"
+  - file: "dct4/remote-camera-pt6/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2006*/http://nds2.photos.nokia.com/press/photo/accessories/zip/*"
+    image_url: "https://web.archive.org/web/20060106173823id_/http://nds2.photos.nokia.com:80/press/photo/accessories/zip/PT_6_outdoor.zip"
+    date_read: "2026-12-10"
+    sha256: "d1a6bed7ee7907fa129fe8d47f754865a72efd449e231faf968b5f8e72fae64a"
+    bytes: 4187306
+    width: 3600
+    height: 3238
+    file_sha256: "aa7a4b7829cf1fec4c4f151d48c6d12d988d92e6063d50c59af0bfe8d3e9adb4"
+    file_bytes: 18026
+    file_width: 800
+    file_height: 720
+    note: "the camera under its outdoor shield on a wall bracket, the front at an angle, white ground; the JPEG of the press photo bank's high-resolution ZIP PT_6_outdoor (2006); Nokia Switzerland's press pool and the later press bank kept smaller copies"
 
 identity:
   designator:
@@ -133,9 +167,12 @@ identity:
     evidence: "[U]"
     note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
   names:
-    value: "the packages' installers title it 'Phone Data Package'; no document or image read names a marketing model"
-    evidence: "[C:fw]"
-    source: "census:dct3 the DCT-3 folder; reading:dct3"
+    - value: "Nokia Remote Camera: its user guide (issue 2, 2005) names the product PT-6 in its declaration of conformity"
+      evidence: "[W]"
+      source: "http://nds1.nokia.com/phones/files/guides/Nokia_Remote_Camera_UG_en.pdf (http://web.archive.org/web/20050318120323/http://nds1.nokia.com:80/phones/files/guides/Nokia_Remote_Camera_UG_en.pdf), read 2026-12-10"
+    - value: "the packages' installers title it 'Phone Data Package'; no image read names a marketing model"
+      evidence: "[C:fw]"
+      source: "census:dct3 the DCT-3 folder; reading:dct3"
   relations:
     value: "a camera with a GSM engine, not a handset: its packages ('Phone Data Package') carry UPP_WD2 cores with a Symbian 6.1 ROM, Bluetooth and camera settings"
     evidence: "[C:fw] [D]"
@@ -149,13 +186,18 @@ identity:
     evidence: "[C:fw]"
     source: "census:dct3 the DCT-3 folder"
   announced:
-    value: null
-    evidence: "[U]"
-    note: "no source found that states it — the catalog names no marketing model for this type (a camera with a GSM engine); it is probably the Nokia Remote Camera, which Nokia's interim report of 14 October 2004 lists among the third quarter's announcements — not attached as a date until a source ties the name to PT-6"
+    - value: "2004-09-23"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200409/961577_5.html (http://web.archive.org/web/20040923130837/http://press.nokia.com/PR/200409/961577_5.html), read 2026-12-10"
+      note: "Nokia's release, Helsinki: 'Nokia today announced a wireless home monitoring solution with an integrated motion detector, the Nokia Remote Camera'; expected to become available in the fourth quarter of 2004 in Europe, the Middle East and Asia-Pacific, at an expected retail price of EUR 450; the name is PT-6's by its user guide (the catalog: identity.names)"
+    - value: "2004-Q3"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200410/964184_5.html (http://web.archive.org/web/20041016014138/http://press.nokia.com/PR/200410/964184_5.html), read 2026-12-10"
+      note: "Nokia's report of the third quarter of 2004: 'In addition, Nokia announced the Nokia Remote Camera, the Nokia Wireless GPS Module and a range of wireless Bluetooth headsets and in-car communication kits'"
   released:
     value: null
     evidence: "[U]"
-    note: "no source found that states it — the catalog names no marketing model for this type (a camera with a GSM engine); it is probably the Nokia Remote Camera, which Nokia's interim report of 14 October 2004 lists among the third quarter's announcements — not attached as a date until a source ties the name to PT-6"
+    note: "no source found that states it: Nokia's release of 23 September 2004 expected it in the fourth quarter of 2004 (the catalog: identity.announced), and Nokia's reports of the fourth quarter of 2004 and the first of 2005 do not name it"
   dates:
     value: null
     evidence: "[U]"
@@ -373,6 +415,7 @@ open_questions:
     - question: "what the product is and what it carries: no document of it is in the collection"
       closes_by: "documents"
       source: "reading:dct3"
+      answer: "what it is: the Nokia Remote Camera, by its user guide (issue 2, 2005), a camera with a motion detector that sends its pictures and video clips as multimedia messages or e-mail (the catalog: identity.names); what it carries stays open, for no service document of it is in the collection"
 
 sources:
   readings:

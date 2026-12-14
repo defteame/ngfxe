@@ -622,6 +622,36 @@ fn a_phone_s_files_show_at_once() {
     assert!(r.host.delivered.lock().unwrap().is_empty());
 }
 
+/// A phone's NOR read off the chip, its MCU stored scrambled, is told by its MCU's own identity and opens to `@die`:
+/// its flash image, a phone's, whose files show as any phone's.
+#[test]
+fn a_nor_read_off_the_chip_opens_to_its_flash_image() {
+    let mut r = rig(desktop_caps());
+    r.open_phone("read.bin");
+    r.send(r#"{"type":"select","path":"read.bin"}"#);
+    let s = r.last_selection().unwrap();
+    let format = s
+        .record
+        .info
+        .as_ref()
+        .and_then(|i| i.format.as_ref())
+        .map(|f| f.id.clone());
+    assert_eq!(format.as_deref(), Some(ngfxe_fw_proto::phone::DCT4_NOR_STORED));
+    let id = s.identify.value.expect("identified");
+    let version = id.mcu.map(|m| m.identity);
+    assert!(
+        matches!(&version, Some(ngfxe_fw_proto::identify::IdentityFacts::Found { version, .. }) if version == "z9.99"),
+        "{version:?}"
+    );
+    assert_eq!(id.pack.map(|p| p.kind).as_deref(), Some("language"));
+    assert_eq!(s.image, None, "the NOR as read is no flash image itself");
+    assert_eq!(r.labels()[1], "Flash image");
+    r.send(r#"{"type":"select","path":"read.bin!/@die"}"#);
+    assert_eq!(r.last_selection().unwrap().image.as_deref(), Some("read.bin!/@die"));
+    let f = r.last_files().unwrap();
+    assert_eq!(f.stores[0].files, 1);
+}
+
 /// No line of the log, the status, a job, a diagnostic or an error holds a name of the person's.
 #[test]
 fn no_line_names_a_person_s_file() {

@@ -926,6 +926,10 @@ export const STEPS: readonly {
     min: 1.16,
     max: 1.3,
   },
+  // a chosen value's tint, on a row and on a card, in every hue: a step the eye sees on each mode's grounds (a dark
+  // ground swallows a tint a light one shows), never a fill
+  { step: "selected", ground: ["background", "card", "popover"], min: 1.1, max: 1.6 },
+  { step: "selected-card", rest: "card", ground: ["card"], min: 1.1, max: 1.6 },
   // the filled actions' steps: their own words' colour laid over their fill, the same tier as every other hover
   { step: "primary-hover", rest: "primary", ground: ["background", "card", "popover"], min: 1.12, max: 1.18 },
   {

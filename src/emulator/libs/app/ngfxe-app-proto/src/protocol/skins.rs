@@ -56,6 +56,39 @@ pub struct SkinPackage {
     /// The picture a card shows: its first picture look's front view (`front.webp`), when it has one.
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub front: Option<String>,
+    /// Its pictures' credits (its picture looks' views', then its models'), each once, in the package's order: whose
+    /// each is and on what terms, as *Credits and notices* lists them; none where it records none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub pictures: Option<Vec<PictureCredit>>,
+}
+
+/// A picture's credit as a package's manifest gives it (`ngfxe_skin::v5::Rights`): whose it is, its licence or its
+/// publisher's terms, and where it was published.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PictureCredit {
+    /// Whose it is, as a credit line names it, with its year where known (`Nokia press image, 2003`).
+    pub credit: String,
+    /// Its licence, an SPDX identifier (`CC-BY-4.0`), where it has one.
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub licence: Option<String>,
+    /// Its publisher's terms, word for word, where given: with no licence, the picture is a press picture.
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub terms: Option<String>,
+    /// Where it was published, best first.
+    pub sources: Vec<PictureSource>,
+}
+
+/// Where a picture was published: its address, and a saved copy of it (a web archive's) where the manifest names one.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PictureSource {
+    /// The address it was published at.
+    pub url: String,
+    /// A saved copy of it.
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub archive: Option<String>,
 }
 
 /// A look of a package as the library lists it: its id, title, kind, the dot a chip shows, its front picture and where

@@ -1687,8 +1687,8 @@ export function uiScenes({ page, opt, url, withQuery }) {
     };
   }
 
-  /** `other-emulators`: *Try other emulators* on Home (`../src/features/emulators`), on the demo core. Under a mouse
-   *  (1440 × 900) the top bar's button opens its dialog by a click and by the keyboard (Enter on the focused button):
+  /** `other-emulators`: *Try other projects* on Home (`../src/features/emulators`), on the demo core. Under a mouse
+   *  (1440 × 900) the top bar's link opens its dialog by a click and by the keyboard (Enter on the focused link):
    *  its title, the DCT-3 emulator's card, and its two links, each a new tab (`target="_blank"`, no referrer) named
    *  whole for a screen reader, its words what a reader sees; the focus inside as it opens; Escape closes it and the
    *  keyboard is back on the button. Under a finger (600 and 360 px wide) the button, or the Settings menu's item where
@@ -1736,7 +1736,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
     })()`;
     const ON_BUTTON = `document.activeElement === document.querySelector('header [data-project-link="emulators"]')`;
     const ON_SETTINGS = `document.activeElement === document.querySelector('header button[aria-label="Settings"]')`;
-    const opened = (p) => until(() => p.eval(READ), 10000, "the other emulators' dialog");
+    const opened = (p) => until(() => p.eval(READ), 10000, "the other projects' dialog");
     const gone = (p) =>
       until(
         async () => ((await p.eval(`!!document.querySelector("[data-emulators-dialog]")`)) ? null : true),
@@ -1745,7 +1745,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
       );
     const right = (d) =>
       d !== null &&
-      d.title === "Other emulators" &&
+      d.title === "Other projects" &&
       JSON.stringify(d.cards) === JSON.stringify(["DCT-3 emulator"]) &&
       JSON.stringify(d.links) === JSON.stringify(WANT);
     const ready = (p) =>

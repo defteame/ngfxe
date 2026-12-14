@@ -62,15 +62,21 @@ impl Session {
         let id = self.assembled.id;
         let r = {
             let mut x = ScnSection(self.drivers.scenario.as_deref_mut());
-            self.assembled.machine.restore_with(bytes, &id, "the snapshot", &mut x)
+            // one taken when the die answered the UPP8M v3 pair's other id: tried once more with that id
+            let dsp = &self.options.machine.dsp;
+            crate::die_ids::restore_either(&mut self.assembled, dsp, &id, bytes, "the snapshot", &mut x)
         };
         match r {
-            Ok(_) => {
+            Ok((_, other)) => {
                 self.drivers.events.push(Event::Replay(ReplayRecord {
                     epoch,
                     step: steps,
                     entry: ReplayEntry::Load { sha256: sha256(bytes) },
                 }));
+                if let Some(t) = other {
+                    let line = format!("restored  the snapshot: {}", t.words());
+                    self.drivers.events.push(line_event(steps, Stream::Stdout, line));
+                }
                 self.assembled.machine.retain_inputs(|e| e.from != InputFrom::Session);
                 self.drivers.keys.clear();
                 self.drivers.sound.pcm.clear();

@@ -4591,6 +4591,41 @@ compass: CompassView, };
 export type PickFor = "images" | "folder" | "instance" | "camera" | "mic" | "snapshot" | "content" | "skin" | "skin_folder" | "firmware" | "firmware_folder";
 
 /**
+ * A picture's credit as a package's manifest gives it (`ngfxe_skin::v5::Rights`): whose it is, its licence or its
+ * publisher's terms, and where it was published.
+ */
+export type PictureCredit = {
+/**
+ * Whose it is, as a credit line names it, with its year where known (`Nokia press image, 2003`).
+ */
+credit: string,
+/**
+ * Its licence, an SPDX identifier (`CC-BY-4.0`), where it has one.
+ */
+licence?: string | null,
+/**
+ * Its publisher's terms, word for word, where given: with no licence, the picture is a press picture.
+ */
+terms?: string | null,
+/**
+ * Where it was published, best first.
+ */
+sources: Array<PictureSource>, };
+
+/**
+ * Where a picture was published: its address, and a saved copy of it (a web archive's) where the manifest names one.
+ */
+export type PictureSource = {
+/**
+ * The address it was published at.
+ */
+url: string,
+/**
+ * A saved copy of it.
+ */
+archive?: string | null, };
+
+/**
  * What to run: a probe's request (JSON; every field but `steps` optional). Its options are the few the test boots and
  * speed classes use, as `ngfxe run` reads them.
  */
@@ -5451,7 +5486,12 @@ files: Array<string>,
 /**
  * The picture a card shows: its first picture look's front view (`front.webp`), when it has one.
  */
-front?: string | null, };
+front?: string | null,
+/**
+ * Its pictures' credits (its picture looks' views', then its models'), each once, in the package's order: whose
+ * each is and on what terms, as *Credits and notices* lists them; none where it records none.
+ */
+pictures?: Array<PictureCredit>, };
 
 /**
  * What a row of a view's checklist is.

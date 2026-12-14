@@ -123,115 +123,127 @@ pub(crate) const DCT4: SigRecipe<'static> = SigRecipe {
                       `adr r0`.",
             }],
         },
-        RecipeSig {
-            name: "hw_cbus_ready",
-            kind: Kind::Code,
-            what: "CBUS ready poll: 1024-iteration timeout around `ldrh r0,[cbus,#0x22]; lsls r0,#21`. Anchor \
-                   0x0134B37C in 04.08.",
-            variants: &[
-                Cut {
-                    isa: Isa::Thumb,
-                    donor: "2-firmware/decrypted-siblings/rh20-04.08.bin",
-                    donor_va: 0x0134_B37C,
-                    len: 44,
-                    wild: &[3, 9, 12, 13, 14, 15, 43],
-                    keep: &[],
-                    addend: 0,
-                    lit_off: None,
-                    why: "29 images. Bytes 12-15 are wild as a unit: from 05.15 on, the compiler emits `ldr r5,[pc]` \
-                          BEFORE `lsls r4,r4,#10` instead of after -- a reorder, not an immediate, so only a hole spans \
-                          both orders.",
-                },
-                Cut {
-                    isa: Isa::Thumb,
-                    donor: "2-firmware/decrypted-siblings/6020-RM30-03.52.bin",
-                    donor_va: 0x0109_3244,
-                    len: 36,
-                    wild: &[1, 4, 5, 6, 7, 35],
-                    keep: &[],
-                    addend: 0,
-                    lit_off: None,
-                    why: "1 image: RM-30 drops the leading fast-path `ldrh/lsls/bmi`, so the function is 8 bytes \
-                          shorter at the front. Same tail.",
-                },
-            ],
+        HW_CBUS_READY,
+        DELAY,
+        DELAY_K,
+        CP15_VENEER,
+    ],
+};
+
+/// The DCT-4 set's `hw_cbus_ready`, which the 3220's 06.22 set takes as it is.
+pub(crate) const HW_CBUS_READY: RecipeSig<'static> = RecipeSig {
+    name: "hw_cbus_ready",
+    kind: Kind::Code,
+    what: "CBUS ready poll: 1024-iteration timeout around `ldrh r0,[cbus,#0x22]; lsls r0,#21`. Anchor \
+           0x0134B37C in 04.08.",
+    variants: &[
+        Cut {
+            isa: Isa::Thumb,
+            donor: "2-firmware/decrypted-siblings/rh20-04.08.bin",
+            donor_va: 0x0134_B37C,
+            len: 44,
+            wild: &[3, 9, 12, 13, 14, 15, 43],
+            keep: &[],
+            addend: 0,
+            lit_off: None,
+            why: "29 images. Bytes 12-15 are wild as a unit: from 05.15 on, the compiler emits `ldr r5,[pc]` \
+                  BEFORE `lsls r4,r4,#10` instead of after -- a reorder, not an immediate, so only a hole spans \
+                  both orders.",
         },
-        RecipeSig {
-            name: "delay",
-            kind: Kind::Code,
-            what: "the PDRAM busy-wait body. In 04.08 it lands at RAM 0x24F8, in 06.34 at RAM 0x24A8.",
-            variants: &[
-                Cut {
-                    isa: Isa::Arm,
-                    donor: "2-firmware/decrypted-siblings/rh20-04.08.bin",
-                    donor_va: 0x016E_4CAC,
-                    len: 16,
-                    wild: &[],
-                    keep: &[],
-                    addend: 0,
-                    lit_off: None,
-                    why: "ARM/umull form, 20 images. CP15 veneer at body+0x30.",
-                },
-                Cut {
-                    isa: Isa::Thumb,
-                    donor: "2-firmware/decrypted-siblings/3100-RH19-03.10.bin",
-                    donor_va: 0x0153_466C,
-                    len: 14,
-                    wild: &[],
-                    keep: &[],
-                    addend: 0,
-                    lit_off: None,
-                    why: "Thumb/muls form, the ten short-stub images. CP15 veneer at body+0x14.",
-                },
-            ],
-        },
-        RecipeSig {
-            name: "delay_k",
-            kind: Kind::Literal,
-            what: "the RAM address of delay's calibration word K, read from the routine's literal pool: 0x00035078 in \
-                   04.08 and 0x0005F644 in 06.34, with neither number in the set.",
-            variants: &[
-                Cut {
-                    isa: Isa::Arm,
-                    donor: "2-firmware/decrypted-siblings/rh20-04.08.bin",
-                    donor_va: 0x016E_4CAC,
-                    len: 16,
-                    wild: &[],
-                    keep: &[],
-                    addend: 0,
-                    lit_off: Some(0x2C),
-                    why: "same ARM body; the pointer sits at body+0x2C, loaded by the `ldr r1,[pc,#0x30]` eight bytes \
-                          before the body.",
-                },
-                Cut {
-                    isa: Isa::Thumb,
-                    donor: "2-firmware/decrypted-siblings/3100-RH19-03.10.bin",
-                    donor_va: 0x0153_466C,
-                    len: 14,
-                    wild: &[],
-                    keep: &[],
-                    addend: 0,
-                    lit_off: Some(0x10),
-                    why: "same Thumb body; the pointer sits at body+0x10.",
-                },
-            ],
-        },
-        RecipeSig {
-            name: "cp15_veneer",
-            kind: Kind::Code,
-            what: "Thumb->ARM veneer that drains the write buffer: `bx pc; nop; mcr p15,0,r0,c7,c10,1; mcr \
-                   p15,0,r0,c7,c10,4; bx lr`.",
-            variants: &[Cut {
-                isa: Isa::Arm,
-                donor: "2-firmware/decrypted-siblings/rh20-04.08.bin",
-                donor_va: 0x016E_4CDC,
-                len: 16,
-                wild: &[],
-                keep: &[],
-                addend: 0,
-                lit_off: None,
-                why: "Literal, unmasked, 30/30 -- the one landmark that needs no mask at all.",
-            }],
+        Cut {
+            isa: Isa::Thumb,
+            donor: "2-firmware/decrypted-siblings/6020-RM30-03.52.bin",
+            donor_va: 0x0109_3244,
+            len: 36,
+            wild: &[1, 4, 5, 6, 7, 35],
+            keep: &[],
+            addend: 0,
+            lit_off: None,
+            why: "1 image: RM-30 drops the leading fast-path `ldrh/lsls/bmi`, so the function is 8 bytes \
+                  shorter at the front. Same tail.",
         },
     ],
+};
+
+/// The DCT-4 set's `delay`, which the 3220's 06.22 set takes as it is.
+pub(crate) const DELAY: RecipeSig<'static> = RecipeSig {
+    name: "delay",
+    kind: Kind::Code,
+    what: "the PDRAM busy-wait body. In 04.08 it lands at RAM 0x24F8, in 06.34 at RAM 0x24A8.",
+    variants: &[
+        Cut {
+            isa: Isa::Arm,
+            donor: "2-firmware/decrypted-siblings/rh20-04.08.bin",
+            donor_va: 0x016E_4CAC,
+            len: 16,
+            wild: &[],
+            keep: &[],
+            addend: 0,
+            lit_off: None,
+            why: "ARM/umull form, 20 images. CP15 veneer at body+0x30.",
+        },
+        Cut {
+            isa: Isa::Thumb,
+            donor: "2-firmware/decrypted-siblings/3100-RH19-03.10.bin",
+            donor_va: 0x0153_466C,
+            len: 14,
+            wild: &[],
+            keep: &[],
+            addend: 0,
+            lit_off: None,
+            why: "Thumb/muls form, the ten short-stub images. CP15 veneer at body+0x14.",
+        },
+    ],
+};
+
+/// The DCT-4 set's `delay_k`, which the 3220's 06.22 set takes as it is.
+pub(crate) const DELAY_K: RecipeSig<'static> = RecipeSig {
+    name: "delay_k",
+    kind: Kind::Literal,
+    what: "the RAM address of delay's calibration word K, read from the routine's literal pool: 0x00035078 in \
+           04.08 and 0x0005F644 in 06.34, with neither number in the set.",
+    variants: &[
+        Cut {
+            isa: Isa::Arm,
+            donor: "2-firmware/decrypted-siblings/rh20-04.08.bin",
+            donor_va: 0x016E_4CAC,
+            len: 16,
+            wild: &[],
+            keep: &[],
+            addend: 0,
+            lit_off: Some(0x2C),
+            why: "same ARM body; the pointer sits at body+0x2C, loaded by the `ldr r1,[pc,#0x30]` eight bytes \
+                  before the body.",
+        },
+        Cut {
+            isa: Isa::Thumb,
+            donor: "2-firmware/decrypted-siblings/3100-RH19-03.10.bin",
+            donor_va: 0x0153_466C,
+            len: 14,
+            wild: &[],
+            keep: &[],
+            addend: 0,
+            lit_off: Some(0x10),
+            why: "same Thumb body; the pointer sits at body+0x10.",
+        },
+    ],
+};
+
+/// The DCT-4 set's `cp15_veneer`, which the 3220's 06.22 set takes as it is.
+pub(crate) const CP15_VENEER: RecipeSig<'static> = RecipeSig {
+    name: "cp15_veneer",
+    kind: Kind::Code,
+    what: "Thumb->ARM veneer that drains the write buffer: `bx pc; nop; mcr p15,0,r0,c7,c10,1; mcr \
+           p15,0,r0,c7,c10,4; bx lr`.",
+    variants: &[Cut {
+        isa: Isa::Arm,
+        donor: "2-firmware/decrypted-siblings/rh20-04.08.bin",
+        donor_va: 0x016E_4CDC,
+        len: 16,
+        wild: &[],
+        keep: &[],
+        addend: 0,
+        lit_off: None,
+        why: "Literal, unmasked, 30/30 -- the one landmark that needs no mask at all.",
+    }],
 };

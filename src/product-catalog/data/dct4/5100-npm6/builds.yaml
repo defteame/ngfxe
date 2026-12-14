@@ -10,7 +10,14 @@ library:
     first_version: "03.05"
     last_version: "83.05"
     source: "prior:manifest row 26"
-census_packages: 7
+  - row: null
+    designator: "NPM-6"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "3.02"
+    last_version: "3.02"
+    source: "the second DCT-4 shelf, its packages of the type, every one new to the DCT-4 library's census: census:dct4-other per product type"
+census_packages: 8
 
 flash_ids:
   - "0001:227E"
@@ -25,6 +32,35 @@ flash_ids:
   - "00EC:22FA"
 
 builds:
+  - build: "197c09fb5920318f691bf608a9d55dd1eb6d39a18d8b12f709014c8ee118edb5"
+    version: "3.02"
+    version_source: "identity-block"
+    date: "13-12-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-6"
+      - "NPM-6U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npm6_503.020"
+        size: 5587971
+        sha256: "8dae36041dacaa16ff68362dc1f290cdb073fe9c7ab1c2e3ca3b52d01a7bcfc4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "30fca1bb0d0e33f9f73f70bb0bf867fa12b2680ea6405f4c8e2324032e508187"
+    packages:
+      - file: "NPM-6_dp_v_1_0.exe"
+        size: 25160285
+        sha256: "fff7ff6f31468513f4d1780a86770b1b6ff9edb4bdbfc258fdbf624aee80708c"
   - build: "5af09f358be11df8cee3af8d48808af3fcc223c28bf82fe750b63886aa8c83dc"
     version: "3.05"
     version_source: "identity-block"

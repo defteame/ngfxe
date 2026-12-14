@@ -349,17 +349,19 @@ pub static UPP8M_V3_01B2: SiliconRev = SiliconRev {
     cores: &[ARM7TDMI_BE32],
     dsps: &[LEAD3_V3],
     facts: SocFacts::Upp(UppRevFacts {
-        // Unknown but constrained: the family gate `(id & 0x0FF0) in {0x120, 0x130, 0x140}` (04.08 0x01357604)
-        // and the major/minor gate (major 3, minor < 4 at 0x0139456E) both pass 0x1130 and 0x1131, and no firmware
-        // in the corpus tells them apart; the build's .fls lists 0120 1120 1131 1130 in its 0xD4 token. Never
-        // 0x1120: it fails the major gate and takes the v2 errata branch.
-        asic_id: Fact::Candidates {
-            values: &[
-                (0x1130, Ev::u("survey:boards (the value modelled)")),
-                (0x1131, Ev::d("survey:boards (passes both gates; in the 0xD4 list)")),
-            ],
-            chosen: 0,
-        },
+        // The v3 pair is 0x1131 for v3.0 to v3.1 and 0x1130 for v3.4 and v3.5, by the releases' accepted-id lists
+        // (the containers' 0xD4 token) [C:fw]: the three 2003 releases written for v3.01 dies list 0x1131 alone among
+        // the v3 ids (the 6200's 3.10 of 12-05-03 and 3.11 of 16-09-03 on UPP8M V3.01 4370935, the 3300b's 3.07 of
+        // 02-07-03 on this die), and 0x1130 first appears in the 6220's a4.07 of 10-10-03, as the v3.5 boards came.
+        // Within each version pair the first silicon ends in 1 and its fix in 0, as 0x0121 and 0x0120 do. Both v3 ids
+        // pass 04.08's family gate `(id & 0x0FF0) in {0x120, 0x130, 0x140}` (0x01357604) and its major/minor gate
+        // (major 3, minor < 4 at 0x0139456E). Never 0x1120: it fails the major gate and takes the v2 errata branch.
+        asic_id: Fact::c(
+            0x1131,
+            "census:dct4 (the three 2003 releases written for v3.01 dies list 0x1131 alone among the v3 ids, one of \
+             them on this die; their products' later releases add 0x1130); survey:boards (both v3 ids pass the \
+             04.08 gates)",
+        ),
         pdram: Fact::c(
             PDRAM_1MIB,
             "survey:boards (\"8Mbit (512 x 16bit) PDRAM is integrated\": the service manual p36)",
@@ -394,21 +396,15 @@ pub static UPP8M_V3_5: SiliconRev = SiliconRev {
     cores: &[ARM7TDMI_BE32],
     dsps: &[LEAD3_V3],
     facts: SocFacts::Upp(UppRevFacts {
-        // The flash files written onto v3.5 boards list only 0x1130 or 0x1131 as v3.x ids in their 0xD4 token, so a
-        // v3.5 die answers one of the two [D]; 0x1131 is chosen [S], v3.01B2 having 0x1130 (two revisions, two ids).
-        // 0x1135 (minor >= 4, the other branch of the 0x0139456E gate) stays a candidate [U]. One read of
-        // DSPMIF+0x00 on a unit would settle it.
-        asic_id: Fact::Candidates {
-            values: &[
-                (0x1131, Ev::s("survey:boards")),
-                (
-                    0x1130,
-                    Ev::d("survey:boards (the 0xD4 lists of two builds written onto v3.5 boards)"),
-                ),
-                (0x1135, Ev::u("survey:boards")),
-            ],
-            chosen: 0,
-        },
+        // The flash files written onto v3.5 boards list only 0x1130 and 0x1131 as v3 ids in their 0xD4 token, and
+        // 0x1131 is v3.0 to v3.1's (`UPP8M_V3_01B2`), so a v3.5 die answers 0x1130 [D]: the id that first appears in
+        // October 2003, as the v3.5 boards came. One read of DSPMIF+0x00 on a unit would confirm it.
+        asic_id: Fact::d(
+            0x1130,
+            "census:dct4 (0x1131 is v3.0 to v3.1's by the 2003 releases written for v3.01 dies; 0x1130 first appears \
+             in a release of 10-10-03, and every later v3 release lists both); survey:boards (the 0xD4 lists of two \
+             builds written onto v3.5 boards)",
+        ),
         pdram: Fact::c(
             PDRAM_1MIB,
             "survey:boards (a v3.5 product's system module manual: \"8Mbit (512k x 16bit) PDRAM is \
@@ -465,28 +461,14 @@ pub static UPP8M_V3_5_PBGA173: SiliconRev = SiliconRev {
     // [C:run]
     dsps: &[LEAD3_V3],
     facts: SocFacts::Upp(UppRevFacts {
-        // v3.5's choice; RH-37's builds run past their hardware set-up on it [C:run]. Their containers accept 1130
-        // 1131 2140-2143 (06.22 also 3160 3161, 03.30 also 0120 1120) [C:fw]
-        asic_id: Fact::Candidates {
-            values: &[
-                (
-                    0x1131,
-                    Ev::c(
-                        "survey:dossiers (the five builds it reads run past their hardware set-up on 0x1131); \
-                         the 144-ball v3.5's choice (survey:boards) [S]",
-                    ),
-                ),
-                (
-                    0x1130,
-                    Ev::d(
-                        "survey:boards (the 0xD4 lists of builds written onto v3.5 boards; survey:dossiers \
-                         note 1's too)",
-                    ),
-                ),
-                (0x1135, Ev::u("survey:boards")),
-            ],
-            chosen: 0,
-        },
+        // v3.5's id, the same die in another package. RH-37's containers accept 1130 1131 2140-2143 (06.22 also 3160
+        // 3161, 03.30 also 0120 1120) [C:fw]; 06.22's own id table lists 0x1131 and not 0x1130, so on 0x1130 it
+        // skips the one supply write it makes for its id, which its walk allows [C:fw].
+        asic_id: Fact::d(
+            0x1130,
+            "the 144-ball v3.5's (survey:boards), the same die; survey:dossiers (the 0xD4 lists of the builds \
+             written onto these boards accept both v3 ids)",
+        ),
         pdram: Fact::d(
             PDRAM_1MIB,
             "survey:boards (v3.5's 1 MiB), the same die; survey:dossiers (the system module chapter: \"8 Mbit \
@@ -543,15 +525,15 @@ pub static UPP8M_V2_2: SiliconRev = SiliconRev {
     dsps: &[LEAD3_V2_2],
     facts: SocFacts::Upp(UppRevFacts {
         // The .fls containers of the corpus's two v2.2 products list only 0120 1120 in their 0xD4 token, and the 03.10
-        // image keeps the family gate with no major/minor gate [C]. 0x1120 rather than 0x0120 [S]: every v3 id carries
-        // the leading 1, and 0x0120 reads as the older part. Nothing 03.10 executes tells them apart.
-        asic_id: Fact::Candidates {
-            values: &[
-                (0x1120, Ev::s("survey:boards")),
-                (0x0120, Ev::d("survey:boards (in the 0xD4 list; the older part)")),
-            ],
-            chosen: 0,
-        },
+        // image keeps the family gate with no major/minor gate [C]. 0x0120 is the v1 dies' id, the fix of the pair
+        // whose first silicon is 0x0121 (each version pair's first silicon ends in 1, as v3's 0x1131 does), and the
+        // v1.1 phone's 2002 releases list 0121 0120 1120 [C:fw]; so v2.2 answers 0x1120 [D]. Nothing 03.10 executes
+        // tells them apart.
+        asic_id: Fact::d(
+            0x1120,
+            "survey:boards (the v2 class: 0x0121 and 0x0120 are the v1 pair, 0x1131 and 0x1130 the v3 pair, by the \
+             releases' 0xD4 lists, census:dct4)",
+        ),
         pdram: Fact::s(
             PDRAM_1MIB,
             "survey:boards (the service manual gives no figure; \"UPP8M\" names the 8 Mbit; 03.10 runs in it \

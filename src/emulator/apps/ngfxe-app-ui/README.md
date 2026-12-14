@@ -61,4 +61,4 @@ Every URL the app makes is relative, so it runs from any folder.
   browser scenes (`test/e2e.mjs`, headless Chrome over `tools/browser/cdp.mjs`, or Firefox) run on the mock, the demo
   core and the machine's core with a real die; `tests/tests/web_app.rs` runs them in the default tier.
   `test/desktop-smoke.mjs` and `test/desktop-e2e.mjs` drive the desktop app's web view.
-- A running phone's screenshot is emulator output: keep it outside the repository (the README's one screenshot apart).
+- A running phone's screenshot is emulator output: keep it outside the repository (the README's two screenshots apart).

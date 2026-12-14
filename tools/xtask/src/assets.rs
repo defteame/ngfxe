@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! `assets check --originals <dir>`: the high-resolution sources the repository records as held in **ngfxe-originals**
-//! (a private repository, every picture in Git LFS: `docs/decisions.md#catalog-originals-kept-out`), checked in the
-//! folder given, each by its size and SHA-256.
+//! `assets check --originals <dir>`: the high-resolution sources the repository records as held outside it
+//! (`docs/decisions.md#catalog-originals-kept-out`), checked in `<dir>`, the originals folder, each by its size and
+//! SHA-256.
 //!
-//! **What it reads** (every record of an original ngfxe-originals holds):
+//! **What it reads** (every record of an original the originals folder holds):
 //! - the catalog's pictures (`src/product-catalog/data/<generation>/<folder>/facts.yaml`, `photos`): every entry's
-//!   original at `registry/originals/<generation>/<folder>/<the display copy's stem>-original.<ext>`;
+//!   original at `product-catalog/<generation>/<folder>/<the display copy's stem>-original.<ext>`;
 //! - the built-in skin packages' views (`modules/ngfxe-assets/skins/<package>/skin.json`): each picture's `original`
 //!   at `skins/<package>/<look>-<view>-original.<ext>`; a skin's record gives no byte count, so its original is held
 //!   to its digest alone.
 //!
 //! **What it says**, for each: *present* (at its path, else at another path by its digest, so a picture a skin and the
 //! catalog share is held once), *missing*, *different* (another size or digest), or *not fetched* (a Git LFS pointer:
-//! `git lfs pull` in ngfxe-originals); and it notes the folder's files no record names. Missing, different and not
+//! `git lfs pull` in the originals folder); and it notes the folder's files no record names. Missing, different and not
 //! fetched are findings.
 //!
-//! **Never a step of the gate**: nothing in `validate`, a hook or a test reads ngfxe-originals; this command runs only
-//! when a person names the folder.
+//! **Never a step of the gate**: nothing in `validate`, a hook or a test reads the originals folder; this command runs
+//! only when a person names the folder.
 //!
 //! `assets attribution [--check]` ([`attribution`], a step of the gate) writes the assets' `ATTRIBUTION.tsv` from the
 //! records; `skins take` ([`take`]) writes a corrected skin package back over its built-in, and the attribution with
@@ -39,16 +39,16 @@ use ngfxe_catalog_facts::yaml;
 
 /// The report's name.
 const NAME: &str = "assets check";
-/// ngfxe-originals' folder of the catalog's originals: `registry/originals/<generation>/<folder>/`.
-pub(crate) const REGISTRY: &str = "registry/originals";
+/// Where the catalog's originals are in the originals folder: `product-catalog/<generation>/<folder>/`.
+pub(crate) const REGISTRY: &str = "product-catalog";
 /// What an original's name has before its extension: the display copy's or the view's stem, and this.
 const ORIGINAL: &str = "-original";
 /// A folder's notes, which no record names.
 const README: &str = "README.md";
 
-/// One source the repository records as held in ngfxe-originals: its path there (`/`-separated, from the folder's
-/// root), its recorded SHA-256 and size in bytes (where its record gives one: a skin's gives none), and the record
-/// that names it (for the findings).
+/// One source the repository records as held outside it: its path in the originals folder (`/`-separated, from the
+/// folder's root), its recorded SHA-256 and size in bytes (where its record gives one: a skin's gives none), and the
+/// record that names it (for the findings).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Source {
     pub(crate) at: String,
@@ -87,8 +87,8 @@ pub(crate) struct Recorded {
 /// # Errors
 /// The usage is wrong, the folder is not one, or a record cannot be read.
 pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
-    const USAGE: &str = "usage: cargo xtask assets check --originals <dir> (ngfxe-originals' folder, e.g. \
-                         ../ngfxe-originals) | assets attribution [--check]";
+    const USAGE: &str = "usage: cargo xtask assets check --originals <dir> (the originals folder) | assets \
+                         attribution [--check]";
     if let Some(("attribution", rest)) = rest.split_first().map(|(a, r)| (a.as_str(), r)) {
         return attribution::command(root, rest);
     }
@@ -102,7 +102,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     Ok(check(Path::new(dir), &recorded)?.print())
 }
 
-/// Every source the repository's records name as held in ngfxe-originals: the catalog's, then the built-in skins'.
+/// Every source the repository's records name as held outside it: the catalog's, then the built-in skins'.
 ///
 /// # Errors
 /// A generation's folder or a skin package cannot be listed, or a record cannot be read or parsed.
@@ -153,7 +153,7 @@ pub(crate) fn recorded(root: &Path) -> Result<Recorded> {
 }
 
 /// The sources a product folder's `facts.yaml` records: each picture's original, held outside the repository (its
-/// `original_format`), at `registry/originals/<generation>/<folder>/<the display copy's stem>-original.<ext>`.
+/// `original_format`), at `product-catalog/<generation>/<folder>/<the display copy's stem>-original.<ext>`.
 ///
 /// # Errors
 /// The text is not the catalog's YAML.
@@ -203,7 +203,7 @@ pub(crate) fn catalog_sources(
     Ok((sources, problems))
 }
 
-/// The name a skin view's original has in ngfxe-originals: its own where it is named by the rule
+/// The name a skin view's original has in the originals folder: its own where it is named by the rule
 /// (`<skin>-<view>-original.<ext>`), else the rule's name with its file's extension.
 pub(crate) fn skin_original_name(skin: &str, view: &str, file: &str) -> String {
     let base = file.rsplit('/').next().unwrap_or(file);
@@ -310,14 +310,14 @@ fn judge(path: &Path, s: &Source) -> Result<Standing> {
     })
 }
 
-/// Every source checked in `dir` (ngfxe-originals' folder), and its files no record names listed.
+/// Every source checked in `dir` (the originals folder), and its files no record names listed.
 ///
 /// # Errors
 /// `dir` is not a folder, or a file of it cannot be read.
 pub(crate) fn check(dir: &Path, recorded: &Recorded) -> Result<Report> {
     anyhow::ensure!(
         dir.is_dir(),
-        "--originals {}: not a folder (ngfxe-originals' folder, e.g. ../ngfxe-originals)",
+        "--originals {}: not a folder (the originals folder, which holds product-catalog/ and skins/)",
         dir.display()
     );
     let mut r = Report::new(NAME);
@@ -440,7 +440,7 @@ mod tests {
         );
         let (sources, problems) = catalog_sources("dct4", "1234-rm1", &facts).expect("parsed");
         let at: Vec<(&str, Option<u64>)> = sources.iter().map(|s| (s.at.as_str(), s.bytes)).collect();
-        assert_eq!(at, [("registry/originals/dct4/1234-rm1/lead-original.tif", Some(12))]);
+        assert_eq!(at, [("product-catalog/dct4/1234-rm1/lead-original.tif", Some(12))]);
         assert!(sources.iter().all(|s| s.sha256 == A));
         assert_eq!(problems.len(), 2, "{problems:?}");
         assert!(problems[0].contains("photos[2]") && problems[0].contains("back-original.eps"));
@@ -474,9 +474,9 @@ mod tests {
         at.dedup();
         assert_eq!(at.len(), r.sources.len(), "two records name one path");
         assert!(
-            r.sources.iter().all(
-                |s| s.sha256.len() == 64 && (s.at.starts_with("registry/originals/") || s.at.starts_with("skins/"))
-            )
+            r.sources
+                .iter()
+                .all(|s| s.sha256.len() == 64 && (s.at.starts_with("product-catalog/") || s.at.starts_with("skins/")))
         );
     }
 
@@ -486,12 +486,12 @@ mod tests {
         let dir = scratch.path();
         let (a, c, d, e, f) = (&b"aaaa"[..], &b"cccc"[..], &b"dddd"[..], &b"eeee"[..], &b"ffff"[..]);
         let b = &b"bbbb"[..];
-        put(dir, "registry/originals/dct4/x/a-original.jpg", a);
+        put(dir, "product-catalog/dct4/x/a-original.jpg", a);
         // c: another size; d: the same size, another digest
-        put(dir, "registry/originals/dct4/x/c-original.png", b"cc");
+        put(dir, "product-catalog/dct4/x/c-original.png", b"cc");
         put(dir, "skins/p/d-front-original.tif", b"DDDD");
         // e: not at its path, but held under another name
-        put(dir, "registry/originals/dct4/y/lead-original.jpg", e);
+        put(dir, "product-catalog/dct4/y/lead-original.jpg", e);
         // f: its Git LFS pointer, not fetched
         let pointer = format!(
             "version https://git-lfs.github.com/spec/v1\noid sha256:{}\nsize {}\n",
@@ -500,14 +500,14 @@ mod tests {
         );
         put(dir, "skins/p/f-front-original.jpg", pointer.as_bytes());
         // what no record names, and what is never a source
-        put(dir, "registry/originals/dct4/z/stray-original.eps", b"zz");
-        put(dir, "registry/originals/README.md", b"# notes");
+        put(dir, "product-catalog/dct4/z/stray-original.eps", b"zz");
+        put(dir, "product-catalog/README.md", b"# notes");
         put(dir, ".gitattributes", b"*.jpg filter=lfs");
         put(dir, ".git/lfs/objects/aa/bb/x", b"an object");
         let recorded = of(vec![
-            source("registry/originals/dct4/x/a-original.jpg", a),
-            source("registry/originals/dct4/x/b-original.jpg", b),
-            source("registry/originals/dct4/x/c-original.png", c),
+            source("product-catalog/dct4/x/a-original.jpg", a),
+            source("product-catalog/dct4/x/b-original.jpg", b),
+            source("product-catalog/dct4/x/c-original.png", c),
             source("skins/p/d-front-original.tif", d),
             source("skins/p/e-front-original.jpg", e),
             source("skins/p/f-front-original.jpg", f),
@@ -526,7 +526,7 @@ mod tests {
         let notes = r.notes.join("\n");
         assert!(
             notes.contains(
-                "skins/p/e-front-original.jpg: present by its digest at registry/originals/dct4/y/lead-original.jpg"
+                "skins/p/e-front-original.jpg: present by its digest at product-catalog/dct4/y/lead-original.jpg"
             ),
             "{notes}"
         );
@@ -538,7 +538,7 @@ mod tests {
             "{notes}"
         );
         assert!(
-            notes.contains("registry/originals/dct4/z/stray-original.eps: no record names it"),
+            notes.contains("product-catalog/dct4/z/stray-original.eps: no record names it"),
             "{notes}"
         );
         assert!(!notes.contains("README") && !notes.contains(".git"), "{notes}");
@@ -579,10 +579,10 @@ mod tests {
         let scratch = TempDir::new("originals-clean").expect("scratch");
         let dir = scratch.path();
         let (a, b) = (&b"one"[..], &b"two"[..]);
-        put(dir, "registry/originals/dct4/x/lead-original.jpg", a);
+        put(dir, "product-catalog/dct4/x/lead-original.jpg", a);
         put(dir, "skins/p/main-front-original.tif", b);
         let recorded = of(vec![
-            source("registry/originals/dct4/x/lead-original.jpg", a),
+            source("product-catalog/dct4/x/lead-original.jpg", a),
             source("skins/p/main-front-original.tif", b),
         ]);
         let r = check(dir, &recorded).expect("checked");

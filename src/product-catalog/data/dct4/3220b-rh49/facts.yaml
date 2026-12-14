@@ -29,10 +29,10 @@ summary:
   display_in: "1.5"
   battery_mah: 760
   photos: 21
-  packages: 0
-  mcu_sw_versions: null
-  first_version: null
-  last_version: null
+  packages: 3
+  mcu_sw_versions: 5
+  first_version: "03.60"
+  last_version: "04.60"
   census: "joined"
   builds: 15
   documents: "full"
@@ -310,9 +310,13 @@ firmware:
     source: "census:dct4 per product type; the census of 2026-10-08"
     note: "a build is a distinct plaintext; a shared build counts under each type it serves"
   library:
-    value: "no package in the library"
-    evidence: "[C]"
-    source: "prior:manifest row 51"
+    - value: "no package in the library"
+      evidence: "[C]"
+      source: "prior:manifest row 51"
+    - value: "3 packages on its shelf 3220b RH-49.zip (their product-type files name it): RH-49dp_v_1.00__mcu03.60.exe, RH-49dp_v_1.10__mcu03.60.exe, RH-49dp_v_2.00__mcu04.54.exe; they carry the builds 03.60, 04.54, 04.58, 04.59, 04.60"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type (its package records); the census of 2026-10-08"
+      note: "the record's manifest does not count them"
   versions:
     value: "03.30, 03.35, 03.37, 03.60, 04.30, 04.54, 04.58, 04.59, 04.60, 04.80, 04.94, 05.10, 05.50, 05.90, 06.22"
     evidence: "[C:fw]"

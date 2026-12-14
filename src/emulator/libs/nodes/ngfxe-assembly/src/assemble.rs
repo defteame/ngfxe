@@ -237,6 +237,24 @@ impl Assembled {
         crate::behaviour(self.resolved.node.silicon.soc).expect("the node crate that built the machine is linked")
     }
 
+    /// The id the UPP node's die answers (`ngfxe_node_upp::UppNode::die_id`); `None` on a machine without one.
+    #[must_use]
+    pub fn die_id(&self) -> Option<u16> {
+        self.machine
+            .nodes()
+            .iter()
+            .find_map(AnyNode::upp)
+            .map(ngfxe_node_upp::UppNode::die_id)
+    }
+
+    /// The UPP node's die answers `id` for the rest of the session (`ngfxe_node_upp::UppNode::answer_die_id`): a
+    /// snapshot saved before the UPP8M v3 pair's correction restores with the id it was saved with
+    /// (`ngfxe_catalogue::corrections`). False on a machine without a UPP node.
+    pub fn answer_die_id(&mut self, id: u16) -> bool {
+        let node = self.machine.nodes_mut().iter_mut().find_map(AnyNode::upp_mut);
+        node.map(|n| n.answer_die_id(id)).is_some()
+    }
+
     /// The board's name for the slot the image was laid in (`upp.nor`).
     #[must_use]
     pub fn image_slot(&self) -> String {

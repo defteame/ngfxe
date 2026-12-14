@@ -3,15 +3,15 @@
 // Home as the other pages have it (← Home, `../../chrome/BarCrumb.tsx`, with no title: the phone's name is in the bar's
 // middle; Home asks as Stop asks) and, after a rule, the phone's menus (`../menu/MenuBar.tsx`; on a tablet the same
 // menus as sheets); in its middle the phone's name (a click opens its Configuration) and its state (the only place it
-// shows); at its right the links (Guide, Privacy, the website, the source, *Try other emulators*) and, after a rule,
-// the palette's hint and Settings. Where the menu is a sheet over the page, its toggle leads the bar. As the bar
-// narrows (container queries) *Try other emulators*' name gives way first (under a 108 rem bar, a window of about
-// 1750 px, where it would crowd the phone's name or push it off the window's centre), then the other links' names,
-// then the palette's field, Guide under 896 px (the Help menu has it: it takes no other part's room), then the website
-// and source (the Help menu has them); where it still has no room, measured (`../../chrome/giveWay.ts`), Guide first,
-// then Home's word, the palette's hint (Ctrl+K opens it), *Overrides*, the environment's name and Privacy (the palette
-// has it). The name shows whole or not at all (`./nameRoom.ts`); left out, its state's badge stays, clickable, the
-// name its tooltip with the model, firmware and speed.
+// shows); at its right the links (Guide, Privacy, Credits, the website, the source, *Try other projects*), each its
+// words alone, and, after a rule, the palette's hint and Settings. Where the menu is a sheet over the page, its toggle
+// leads the bar. As the bar narrows (container queries) the links give way whole, each in its Help menu: *Try other
+// projects* first (under a 108 rem bar, a window of about 1750 px, where it would crowd the phone's name or push it off
+// the window's centre), then the website and the source under 80 rem, Credits under 64 rem and Guide under 56 rem;
+// where it still has no room, measured (`../../chrome/giveWay.ts`), Credits first, then Guide, Home's word, the
+// palette's hint (Ctrl+K opens it), *Overrides*, the environment's name and Privacy (the palette has it). The name
+// shows whole or not at all (`./nameRoom.ts`); left out, its state's badge stays, clickable, the name its tooltip with
+// the model, firmware and speed.
 
 import { PanelLeftIcon } from "lucide-react";
 import { memo, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -39,9 +39,9 @@ import { phoneState, STATE_TONE } from "./phoneState";
 import { boxOf, useToastBand } from "../stage/toastBands";
 import type { ToastBox } from "@ngfxe/ui-kit/components/sonner";
 
-/** How many of the bar's parts may give way where it has no room (`useGiveWay`), in order: Guide, Home's word, the
- *  palette's hint, *Overrides*, the environment's name, Privacy. */
-const GIVE_WAY = 6;
+/** How many of the bar's parts may give way where it has no room (`useGiveWay`), in order: Credits, Guide, Home's word,
+ *  the palette's hint, *Overrides*, the environment's name, Privacy. */
+const GIVE_WAY = 7;
 
 /** Running, Paused, Starting or Stopped by a failure, as a badge beside the phone's name. */
 function StatePill({ phone }: { phone: PhoneSession }) {
@@ -270,9 +270,9 @@ export function PhoneTopBar({
       <div ref={lead} className="flex min-w-0 items-center gap-1">
         {toggle ? <MenuToggle shown={shown} /> : null}
         <span className="mr-1.5">
-          <Brand badgesAway={Math.max(0, away - 3)} />
+          <Brand badgesAway={Math.max(0, away - 4)} />
         </span>
-        <WayHome worded={away < 2} />
+        <WayHome worded={away < 3} />
         <Separator orientation="vertical" length="short" className="mr-1 ml-0.5" />
         {touch ? <TouchMenus /> : <MenuBar />}
       </div>
@@ -286,21 +286,23 @@ export function PhoneTopBar({
         <Name phone={phone} shows={shows} />
       </div>
       <div ref={trail} className="flex min-w-0 shrink-0 items-center justify-end gap-1.5">
-        {/* *Try other emulators*' long name goes first, under a 108 rem bar (the grid, 24 px narrower than the
-            window: a window of about 1750 px): shown below that, it crowds the phone's state against Guide (21 px at
-            1720), pushes the name off the window's centre (62 px at 1600) or out of the bar (1280 to 1440 px); the
-            others' under 80 rem */}
+        {/* *Try other projects*' long words go first, under a 108 rem bar (the grid, 24 px narrower than the window:
+            a window of about 1750 px): shown below that, they crowd the phone's state against Guide, push the name off
+            the window's centre or out of the bar; then the others, each whole */}
         <ProjectLinks
-          away="@max-3xl:hidden"
-          guideAway="@max-4xl:hidden"
-          named="@max-7xl:hidden"
-          emulatorsNamed="@max-[108rem]:hidden"
+          hidden={{
+            emulators: "@max-[108rem]:hidden",
+            site: "@max-7xl:hidden",
+            source: "@max-7xl:hidden",
+            credits: "@max-5xl:hidden",
+            guide: "@max-4xl:hidden",
+          }}
+          shown={{ credits: away < 1, guide: away < 2 }}
           rule="hidden"
-          after={away < 6 ? "" : "@max-3xl:hidden"}
-          guide={away < 1}
-          privacy={away < 6}
+          after={away < GIVE_WAY ? "" : "@max-3xl:hidden"}
+          privacy={away < GIVE_WAY}
         />
-        <span className={cn("flex", away >= 3 && "hidden")}>
+        <span className={cn("flex", away >= 4 && "hidden")}>
           <PaletteHint {...hint} from="7xl" />
         </span>
         <ThemeMenu />

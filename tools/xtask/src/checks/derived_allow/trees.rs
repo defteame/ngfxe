@@ -77,7 +77,7 @@ pub(super) fn self_test_tree(
          [{mask}]}}",
         id("grey-left.webp", "webp", cutout),
         id("grey-left-original.tif", "tiff", original)
-            .replace("\"format\"", "\"held\": \"ngfxe-originals\", \"format\"")
+            .replace("\"format\"", "\"held\": \"the originals folder\", \"format\"")
     );
     let press = "\"credit\": \"a press image\", \"sources\": [{\"url\": \"https://example.org/p.tif\"}]";
     let phone = format!(

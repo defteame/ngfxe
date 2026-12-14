@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 4
   packages: 26
   mcu_sw_versions: 5
   first_version: "04.56"
@@ -114,7 +114,78 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2680-slide-rm392/lead.webp"
+    original_format: "gif"
+    view: "front"
+    pose: "closed"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090207000736/http://europe.nokia.com/find-products/devices/nokia-2680-slide"
+    image_url: "https://web.archive.org/web/20081116093837id_/http://www.nokia.ca/PRODUCT_METADATA_0/Products/Phones/2000-series/2680_slide/images/2680_slide_main_phoneimage.gif"
+    date_read: "2026-12-09"
+    sha256: "7f1cd7c23ec874231afa886d9ec205db0f838e717f7629d11b9485ec56846ec1"
+    bytes: 25638
+    width: 136
+    height: 300
+    file_sha256: "b1447b128723a1ba12270f128aaf4c56797e7d84ad4c0a6a3ddb703e780b998b"
+    file_bytes: 4956
+    file_width: 136
+    file_height: 300
+    note: "black, closed, front on, white ground; the product picture of Nokia's 2680 slide pages (2008-2009)"
+  - file: "dct4/2680-slide-rm392/angled-slide-open.webp"
+    original_format: "gif"
+    view: "angled"
+    pose: "slide-open"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090205190521/http://europe.nokia.com/find-products/devices/nokia-2680-slide/specifications"
+    image_url: "https://web.archive.org/web/20081126035309id_/http://www.nokia.ca/PRODUCT_METADATA_0/Products/Phones/2000-series/2680_slide/images/2680_slide_specs_phoneimage.gif"
+    date_read: "2026-12-09"
+    sha256: "2536894e0587142c662e08c587e74dfc9220b29bc25123acbb7c9377a0487cf4"
+    bytes: 26831
+    width: 136
+    height: 300
+    file_sha256: "3321f676010eb5c80d1c7327ab2bdebedcdf2c1fac446d315666d219ba1f9029"
+    file_bytes: 6746
+    file_width: 136
+    file_height: 300
+    note: "slid open at an angle, white ground; the picture of the specifications page of Nokia's 2680 slide pages (2008-2009)"
+  - file: "dct4/2680-slide-rm392/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120326232233/http://www.developer.nokia.com/Devices/Device_specifications/2680_slide/"
+    image_url: "https://web.archive.org/web/20120329043838id_/http://www.developer.nokia.com/Devices/Device_specifications/2680_slide/2680_slide_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "6f283332ceee9118ad5be962a1941a35815b69263794f7a1f38440e4c872f65f"
+    bytes: 10523
+    width: 302
+    height: 189
+    file_sha256: "6c6ba8bbd53b4f1dce10d48ec00e67c4804ee3b312767ef7790d38127e20f343"
+    file_bytes: 4662
+    file_width: 302
+    file_height: 189
+    note: "two phones, one closed front on, one slid open at an angle, white ground; Nokia Developer's device picture of the 2680 slide (2012), its 70 px detail squares left out"
+  - file: "dct4/2680-slide-rm392/front-slide-open.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "slide-open"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080405120458/http://www.nokia.com/A4136001?newsid=1205731"
+    image_url: "https://web.archive.org/web/20160217212104id_/http://hugin.info/3009/R/1205704/247802.jpg"
+    date_read: "2026-12-09"
+    sha256: "5826ab6212857ac4fcaea82d2a53cdce2e2f369f021f04e1e357f53b3893bc18"
+    bytes: 39934
+    width: 113
+    height: 170
+    file_sha256: "995241a0ea88c8e95220fc0c4f0d46b76019d8214f9aa3e9760df33fbd1760f8"
+    file_bytes: 2200
+    file_width: 113
+    file_height: 170
+    note: "slid open, front on, pale blue-grey ground; the picture of the 2680 slide in Nokia's press release of 2 April 2008, served by Nokia's news distributor (Hugin); only this small copy is archived"
 
 identity:
   designator:

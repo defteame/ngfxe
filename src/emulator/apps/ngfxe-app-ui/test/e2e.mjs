@@ -22,7 +22,7 @@
 // On the demo core (`?core=demo`, the query replaced; no die):
 //   kit, audit, touch-ui, jank, toasts, motion, rings, scheme, press-fill, ring-room, offer-room  the design system
 //            (`./e2e-ui.mjs`)
-//   other-emulators  *Try other emulators*' dialog by a click, a key and a finger, its links (`./e2e-ui.mjs`)
+//   other-emulators  *Try other projects*' dialog by a click, a key and a finger, its links (`./e2e-ui.mjs`)
 //   log-burst  a burst of 500 log lines a tick for 10 s (`?core=demo&logs=N`): no exception, the demo's ticks at ≥ 50 %
 //            of their rate, the log's tail the latest lines; first, the desktop's stage and status bar (one line, its
 //            network item opening Status and its speed item Actions, the phone's box unchanged)

@@ -32,6 +32,7 @@ export function useReadyMade(product: string): { rows: ImageOfferRow[]; why: str
       loading: false,
     };
   }
-  if (rows.length === 0) return { rows, why: "None in the registry yet.", loading: false };
+  // said of the registry's own (pre-built) images, so a list of imported ones under it is not read as none
+  if (rows.length === 0) return { rows, why: "No pre-built flash images yet.", loading: false };
   return { rows, why: null, loading: false };
 }

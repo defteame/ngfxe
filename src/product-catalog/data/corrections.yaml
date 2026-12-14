@@ -224,8 +224,8 @@ locked_shelves:
   - shelf: "6276.zip"
     packages: 1
     product_types: []
-    note: "no service document was read and no source names its type designator"
-    source: "census:dct4 out-of-scope packages"
+    note: "no service document was read and no source names its type designator; by its contents a 6275 (RM-154) package [D]: its directory lists BL200V0300.nep, BL200V0300.lba and the rest at the names and sizes of the files the second shelf's 6275 set holds unpacked beside its own 6276NB package (CDR_BL200V0300_6276NB_01), a TIKU flash file that accepts 1051 1052 2051 as the 6275's builds do, of the 6275's non-R-UIM line BL200, whose BL200V0400 build names RM-154; the BL200V0300 image's own identity block is not read. The DCT-3 collection holds the same package"
+    source: "census:dct4 out-of-scope packages; census:dct4-other the 6275 sets"
   - shelf: "8280.zip"
     packages: 6
     product_types:
@@ -335,6 +335,14 @@ locked_shelves:
       - "RM-96"
       - "RM-193"
     source: "census:dct3 what did not open, the DCT-3 folder; reading:dct3"
+  - shelf: "the second DCT-4 shelf (loose CDMA NFP archives)"
+    packages: 6
+    product_types:
+      - "RH-17"
+      - "RH-34"
+      - "RM-11"
+      - "NHP-2AX"
+    source: "census:dct4-other per product type"
 
 family_corrections:
   - family: "tiku"

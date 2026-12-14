@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 5
   packages: 14
   mcu_sw_versions: 5
   first_version: "05.61"
@@ -114,7 +114,93 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/1680-classic-rm394/lead.webp"
+    original_format: "gif"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090125071112/http://europe.nokia.com/find-products/devices/nokia-1680-classic"
+    image_url: "https://web.archive.org/web/20080722190034id_/http://nokia.com.au/PRODUCT_METADATA_0/Products/Phones/1000-series/1680_classic/images/1680_classic_main_phoneimage.gif"
+    date_read: "2026-12-09"
+    sha256: "4f57ffa5bc81e81fbcd531e5eda025cfebf34751c945d9f4087d6d59a148588c"
+    bytes: 23534
+    width: 136
+    height: 300
+    file_sha256: "12fbae2801b65a4a5366fb42db54b2c41970e7a62cd2613bb670516d219f377c"
+    file_bytes: 5496
+    file_width: 136
+    file_height: 300
+    note: "black, front on, white ground; the product picture of Nokia's 1680 classic pages (2008-2009)"
+  - file: "dct4/1680-classic-rm394/angled.webp"
+    original_format: "gif"
+    view: "angled"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090125083738/http://europe.nokia.com/find-products/devices/nokia-1680-classic/specifications"
+    image_url: "https://web.archive.org/web/20080731111550id_/http://nokia.com.au/PRODUCT_METADATA_0/Products/Phones/1000-series/1680_classic/images/1680_classic_specs_phoneimage.gif"
+    date_read: "2026-12-09"
+    sha256: "a0ac109ef87a221e835e4a6820606fdf6f858b2eb47a04848cde6a889b7ccaa3"
+    bytes: 22908
+    width: 136
+    height: 300
+    file_sha256: "e24c31b46aa7d5e45a44f54dff3094829099bac3553a09fe78be9834c98da47c"
+    file_bytes: 5834
+    file_width: 136
+    file_height: 300
+    note: "black, the front at an angle, white ground; the picture of the specifications page of Nokia's 1680 classic pages (2008-2009)"
+  - file: "dct4/1680-classic-rm394/back.webp"
+    original_format: "jpg"
+    view: "back"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090710022302/http://www.nokia.com:80/press/media_resources/photos/devices/showphotos?category=1680c"
+    image_url: "https://web.archive.org/web/20160219194135id_/http://nds3.nokia.com/pressphotos/public/global/devices/1680c/Nokia1680_04_lowres.jpg"
+    date_read: "2026-12-09"
+    terms: "Media Use Only. Copyright © Nokia 2009. These pictures are intended for media use only. The pictures must not be altered in any way."
+    sha256: "0c303de9ac4d406daaff9e526ed86fdf21b2025f1ee88a394ff7482558e964ef"
+    bytes: 30994
+    width: 413
+    height: 550
+    file_sha256: "dc598b40c6d417bfd137a2ec59c6e083af53cff09b703a1f0c48c638d57895f2"
+    file_bytes: 7054
+    file_width: 413
+    file_height: 550
+    note: "the back at an angle in pink, the camera at the top, pale blue-grey ground; the press photo bank's low-resolution picture Nokia1680_04, the fourth of the four its 1680 classic page lists; the other three and the high-resolution ZIPs are not archived"
+  - file: "dct4/1680-classic-rm394/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120327180844/http://www.developer.nokia.com/Devices/Device_specifications/1680_classic/"
+    image_url: "https://web.archive.org/web/20120329044055id_/http://www.developer.nokia.com/Devices/Device_specifications/1680_classic/1680classic_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "d2f84131a0d8ce90138740a939bb31cc43d27c48a5b1c81451e8028e8fbefa74"
+    bytes: 10898
+    width: 302
+    height: 189
+    file_sha256: "d7159b4bcc06862fa47ada2f5a29a17add4f6ce537eaa1c2bf03b007d4d42967"
+    file_bytes: 3150
+    file_width: 302
+    file_height: 189
+    note: "two black phones, one front on and one from the back, white ground; Nokia Developer's device picture of the 1680 classic (2012), its 70 px detail squares left out"
+  - file: "dct4/1680-classic-rm394/angled-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080405120458/http://www.nokia.com/A4136001?newsid=1205731"
+    image_url: "https://web.archive.org/web/20251007011801id_/http://hugin.info/3009/R/1205696/247798.jpg"
+    date_read: "2026-12-09"
+    sha256: "6e853af69be7f04085a75dafdd63ccbf61ca142b0a9f4d5028a08929a03f7bbc"
+    bytes: 40892
+    width: 113
+    height: 170
+    file_sha256: "bbf607073ce6318c4db03d0dc1502d136f2e86c0e96c73da94362d082362a6e0"
+    file_bytes: 2346
+    file_width: 113
+    file_height: 170
+    note: "purple, the front at an angle, pale blue-grey ground; the picture of the 1680 classic in Nokia's press release of 2 April 2008, served by Nokia's news distributor (Hugin); only this small copy is archived"
 
 identity:
   designator:

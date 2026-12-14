@@ -33,12 +33,12 @@ summary:
   display_in: null
   battery_mah: 830
   photos: 10
-  packages: 5
+  packages: 8
   mcu_sw_versions: 1
   first_version: "04.03"
   last_version: "04.03"
-  census: "none"
-  builds: null
+  census: "joined"
+  builds: 3
   documents: "partial"
 
 about:
@@ -445,6 +445,10 @@ identity:
     - value: "not settled by the census: no image of this product type was read (no shelf in the library root)"
       evidence: "[C:run]"
       source: "census:dct4 designators the images name"
+    - value: "settled for the 8910 by the second shelf's census: its packages and images name NHM-4"
+      evidence: "[C:fw]"
+      source: "census:dct4-other designators the images name"
+      note: "the 8910's packages name NHM-4 in their product-type files, and the images of 03.59, 04.02 and 04.03 name it; no package or image read names NHM-4N"
   generation:
     value: "dct4"
     evidence: "[D]"
@@ -762,9 +766,13 @@ boards:
 
 firmware:
   census:
-    value: "no package of the library names this product type and no shelf is named for its model"
-    evidence: "[C:run]"
-    source: "census:dct4 designators the images name"
+    - value: "no package of the library names this product type and no shelf is named for its model"
+      evidence: "[C:run]"
+      source: "census:dct4 designators the images name"
+    - value: "3 builds; packages that name the type: ok 5; images by role: data-file 48 loader 52 mcu 3; versions 03.59 to 04.03; dates 03-09-02 to 07-09-04; decryption supported 3"
+      evidence: "[C:fw]"
+      source: "census:dct4-other per product type; the census of 2026-12-09"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
   library:
     - value: "4 packages; 1 MCU SW version, 04.03"
       evidence: "[C]"
@@ -772,16 +780,66 @@ firmware:
     - value: "1 package; no MCU SW version read by the manifest"
       evidence: "[C]"
       source: "prior:manifest row 170, as NHM-4N"
+    - value: "3 packages on the second shelf, every one new to the DCT-4 library's census; 3 MCU SW versions, 03.59 to 04.03"
+      evidence: "[C:fw]"
+      source: "census:dct4-other per product type"
+      note: "the record's 5 packages are flash files of the netmonitor collection the record files under the type (prior:work): nhm4__04.030 in three variants and nhm4__04.03b under NHM-4, and the NHM-4N package; none is a package of the second shelf by name, size or digest, so summary.packages counts each once and is the sum"
   record:
     value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
     evidence: "[C]"
     source: "prior:manifest by family"
     note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.59, 04.02, 04.03"
+    evidence: "[C:fw]"
+    source: "census:dct4-other versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4-other accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4-other core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4-other block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:88BE 0020:88DC 0089:8874 00EC:22F2"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 327420; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4-other DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "46 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+  drivers:
+    value: "34 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; bluetooth ollie; clock pll; display lcd_sed1552; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim, sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "50 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4-other for the catalog"
 
 hardware:
   - item: "upp8m-v1"
-    basis: "documents"
+    basis: "both"
     from:
+      - "firmware.asic_ids"
       - "silicon.main_asic"
   - item: "upp8m-v2"
     basis: "documents"
@@ -822,6 +880,18 @@ hardware:
     basis: "documents"
     from:
       - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bt-driver-ollie"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
 
 open_questions:
   conflicts:
@@ -839,11 +909,12 @@ open_questions:
     - question: "which of NHM-4 (8910) and NHM-4NX (8910i) the netmonitor package named 'NHM-4N' belongs to"
       closes_by: "firmware"
       source: "reading:dct4"
-      answer: "not settled: no image, manifest or path of the library names NHM-4N, NHM-4 or NHM-4NX, and the library root holds no shelf for the 8910 (census:dct4 for the catalog, item 1)"
+      answer: "narrowed: the census of the second shelf reads the 8910's packages naming NHM-4 and the 8910i's naming NHM-4NX; the netmonitor package 'NHM-4N' is not among them"
 
 sources:
   readings:
     - "reading:dct4"
+    - "census:dct4-other"
   record:
     - row: 106
       designator: "NHM-4"

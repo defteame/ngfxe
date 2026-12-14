@@ -3,7 +3,7 @@ designator: "NHL-6U"
 census: "joined"
 
 library: []
-census_packages: 5
+census_packages: 6
 
 flash_ids:
   - "0020:88BE"
@@ -48,6 +48,35 @@ builds:
       - file: "nhl6_314.exe"
         size: 27976994
         sha256: "c72b0c0ac9b2991221fa0c8ae36c58771f31058ce518411ff9d39f9e932d5522"
+  - build: "54ccd9fdefa30d8b1acf9431c1c0c6bc21a6a7a50e8a8a53e255932737492173"
+    version: "4.16"
+    version_source: "identity-block"
+    date: "11-04-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NSB-9"
+      - "NHL-6U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nsb9_04.160"
+        size: 6469955
+        sha256: "b22cea021dd37ccb45128b349dea5af12449b52afa93f1dd12ddc1376c7d4889"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 458764
+        code_id: "c05a1e4d5d778ed2e8b13335139e343427cbf8e05ff2ca94b61070bde902fd19"
+    packages:
+      - file: "NSB-9_dp_v_5_0_MCUSW4_16.exe"
+        size: 10212783
+        sha256: "2753ddaad0f7d9c08875d66f1652ae0ead5718f236cb28a9257843084e9e4575"
   - build: "c21240832ee7a9a2fba3a0d83c0e9a66df39c77ceeb17b10fd9255d2283a36b4"
     version: "4.17"
     version_source: "identity-block"

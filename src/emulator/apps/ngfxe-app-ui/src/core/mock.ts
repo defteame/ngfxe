@@ -51,6 +51,8 @@ export const DEMO_SKIN: SkinPackage = {
   findings: [],
   files: [],
   front: "front.svg",
+  // its drawings' credit, as a package's manifest gives it (*Credits and notices* lists it)
+  pictures: [{ credit: "the demo core, 2026", licence: "CC0-1.0", sources: [] }],
 };
 
 /** The library with sentence-long titles (`skins: "long"`), as the assets' are: beside the demo's own skin, two more

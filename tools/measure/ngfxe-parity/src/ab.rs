@@ -12,7 +12,7 @@
 //! | `dr4t` | the first 6 M steps with `--trace` | the DR4T trace, record for record; stdout, stderr, exit |
 //! | `dsp` | the 400 M-step boot with `--dsp-log --swi-log` | stdout, stderr, exit |
 //! | `scenarios` | every default-tier scenario run ([`scenarios`]) | each phase's stdout, stderr, exit and every file it writes (checkpoint frames, `--nor-out`, `--rtc`); the snapshot starts |
-//! | `plans` (`--long`) | the snapshot plans' runs ([`plans`]: five plans on three builds, the fifteen) | every run's stdout, stderr, exit, snapshots, screenshots, WAV |
+//! | `plans` (`--long`) | the snapshot plans' runs ([`plans`]: five plans on six builds, the thirty) | every run's stdout, stderr, exit, snapshots, screenshots, WAV |
 //!
 //! # How (one layout, two passes)
 //!

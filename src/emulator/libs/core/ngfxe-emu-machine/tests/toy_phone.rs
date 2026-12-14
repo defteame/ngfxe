@@ -1205,3 +1205,43 @@ fn a_machine_with_two_media_writes_version_4_with_its_rows() {
     assert!(format!("{e:?}").contains("toy.snap is a version 3 snapshot; this machine's are version 4"));
     assert_eq!(three.media_rows().count(), 0, "a one-medium machine carries no row");
 }
+
+/// A load into a running machine drops the session's keys still to come, those it had already applied after the
+/// loaded step among them: a page loads held states one after another into one phone, and a key pressed after one
+/// held state's step must not come again after the next load. The script's keys after that step come again, as a
+/// `--snapshot-in` run takes them.
+#[test]
+fn a_load_drops_the_sessions_keys_after_its_step_and_keeps_the_scripts() {
+    let nine = key::DIGIT_0 + 9;
+    let one = key::DIGIT_0 + 1;
+    let by_session = |at: u64, down: bool| InputEvent {
+        from: InputFrom::Session,
+        ..edge(at, nine, down, None)
+    };
+    let presses = |s: &Session, code: u32| {
+        s.applied
+            .iter()
+            .filter(|(_, _, i, _)| matches!(i, Input::Key { id, down: true } if u32::from(*id) == code))
+            .count()
+    };
+    let mut m = machine(phone::toy_phone());
+    m.add_point(10_000, None).unwrap();
+    let mut s = Session::default();
+    let saves = run_to(&mut m, &mut s, 25_000);
+    assert_eq!(saves.len(), 1, "the held state at 10,000");
+    // the session's press at 30,000, applied
+    m.push_input(by_session(30_000, true));
+    m.push_input(by_session(31_000, false));
+    assert!(run_to(&mut m, &mut s, 40_000).is_empty());
+    assert_eq!((presses(&s, nine), presses(&s, one)), (1, 1));
+    // the held state loaded, and the session's own pending keys dropped as the session drops them after a load
+    m.restore(&saves[0].1, &ID, "toy.snap").unwrap();
+    m.retain_inputs(|e| e.from != InputFrom::Session);
+    assert!(run_to(&mut m, &mut s, 60_000).is_empty());
+    assert_eq!(
+        presses(&s, nine),
+        1,
+        "the session's press at 30,000 does not come again after the load"
+    );
+    assert_eq!(presses(&s, one), 2, "the script's press at 20,000 comes again");
+}

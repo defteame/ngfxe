@@ -5,7 +5,8 @@
 //! and banner, its language pack at `+0x8C`, a PMM of two records (`synth::die`'s parts), assembled by the facade as
 //! `ngfxe-fw-write`'s own tests assemble one — and the kit's family-B installer whose InstallShield set carries the
 //! MCU image, the window and a text file. And a made phone's flash image, as its factory left it and with a person's files
-//! on it, whose names all hold one word ([`NAME`]). An opener serves them by name.
+//! on it, whose names all hold one word ([`NAME`]), and one read off the chip, its MCU stored scrambled. An opener
+//! serves them by name.
 
 #![allow(dead_code)]
 
@@ -98,12 +99,29 @@ pub(crate) fn phone(person: bool) -> Vec<u8> {
     .die
 }
 
+/// A phone's flash image with its language pack and a person's picture, as the chip stores it and read off the chip:
+/// its MCU's span enciphered from `+0x84` by the kit's reference cipher.
+#[must_use]
+pub(crate) fn read_off_the_chip() -> Vec<u8> {
+    use ngfxe_testkit::synth::phone::{FileSpec, PhoneSpec, phone};
+    let mut nor = phone(&PhoneSpec {
+        files: vec![FileSpec::new("Gallery/Images/Zanzibar.gif", 0x2_0005, GIF)],
+        window: ppm(),
+        ..PhoneSpec::default()
+    })
+    .die;
+    let end = u32::from_be_bytes([nor[0xFC], nor[0xFD], nor[0xFE], nor[0xFF]]);
+    let span = (end - BASE + 1) as usize;
+    ngfxe_testkit::synth::crypt::encrypt(&mut nor[..span], BASE, 0x51C3, 0x84, &[]);
+    nor
+}
+
 /// Serves named in-memory files as roots (a host path names them).
 pub(crate) struct Files(pub(crate) Vec<(String, Arc<Vec<u8>>)>);
 
 impl Files {
-    /// The die as `synthetic.nor`, the installer as `synthetic.exe`, a person's phone as `phone.nor` and a phone as its
-    /// factory left it as `factory.nor`.
+    /// The die as `synthetic.nor`, the installer as `synthetic.exe`, a person's phone as `phone.nor`, a phone as its
+    /// factory left it as `factory.nor` and a phone read off the chip as `read.bin`.
     #[must_use]
     pub(crate) fn standard() -> Files {
         Files(vec![
@@ -111,6 +129,7 @@ impl Files {
             ("synthetic.exe".to_owned(), Arc::new(installer())),
             ("phone.nor".to_owned(), Arc::new(phone(true))),
             ("factory.nor".to_owned(), Arc::new(phone(false))),
+            ("read.bin".to_owned(), Arc::new(read_off_the_chip())),
         ])
     }
 }

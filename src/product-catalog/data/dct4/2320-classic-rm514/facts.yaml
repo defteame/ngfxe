@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 1
   packages: 0
   mcu_sw_versions: null
   first_version: null
@@ -114,7 +114,24 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2320-classic-rm514/lead.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/20120326153226/http://www.developer.nokia.com/Devices/Device_specifications/2320_classic/"
+    image_url: "https://web.archive.org/web/20120329043303id_/http://www.developer.nokia.com/Devices/Device_specifications/2320_classic/2320_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "ae877f90b316454bdc101ce284bf3b3e4d173cd0334535a5bd4dd4f636a5a18d"
+    bytes: 23766
+    width: 302
+    height: 198
+    file_sha256: "7baf885a2f21e2d0d526993039444a5347f0738904021d38933bf570cf52be86"
+    file_bytes: 4474
+    file_width: 302
+    file_height: 198
+    note: "two black phones, one lying on its side, one front on, white ground; Nokia Developer's device picture of the 2320 classic (2012), the same file as its picture of the 2323 classic; its 70 px detail squares left out; no other Nokia picture of the 2320 classic was found"
 
 identity:
   designator:

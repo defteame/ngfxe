@@ -1,11 +1,45 @@
 // SPDX-License-Identifier: MPL-2.0
 // Where the project lives: its repository, the desktop app's download and the releases' page, as the landing, the app
 // (top bar, Credits, the Source command) and the firmware studio link to them; the vote for the next phone and the
-// roadmap; other people's emulators (the DCT-3 emulator today), which the landing points to and the app's *Try other
-// emulators* lists; and the project's author, as the landing credits them.
+// roadmap; other people's projects (the DCT-3 emulator today), which the landing points to and the app's *Try other
+// projects* lists; and the project's author, as the landing credits them.
 
 /** The project's repository. */
 export const REPOSITORY = "https://github.com/defteame/ngfxe";
+
+/** A piece of a credit's words: their text, and the address they link to where they are a link. */
+export interface CreditPiece {
+  readonly text: string;
+  readonly href?: string;
+}
+
+/** Who contributed a phone or a part of ngfxe, as the README credits them: the line's words, its links in Markdown.
+ *  The app's *Credits and notices* lists them (`creditPieces`); a test holds the README's lines and these the same. */
+export interface Contributor {
+  readonly words: string;
+}
+
+/** The contributors, in the README's order, each its line there word for word. */
+export const CONTRIBUTORS: readonly Contributor[] = [
+  {
+    words:
+      "Nokia 8310 support was contributed by djr-747 ([pull request #110](https://github.com/defteame/ngfxe/pull/110)).",
+  },
+];
+
+/** A credit's words as pieces: each Markdown link (`[words](address)`) its words and address, the text between as it
+ *  is. */
+export function creditPieces(words: string): CreditPiece[] {
+  const out: CreditPiece[] = [];
+  let at = 0;
+  for (const m of words.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
+    if (m.index > at) out.push({ text: words.slice(at, m.index) });
+    out.push({ text: m[1] ?? "", href: m[2] ?? "" });
+    at = m.index + m[0].length;
+  }
+  if (at < words.length) out.push({ text: words.slice(at) });
+  return out;
+}
 
 /** The project's author, as the landing credits them. */
 export const AUTHOR = "defteame";
@@ -34,7 +68,7 @@ export const PHONE_VOTE = "https://strawpoll.com/r/ow8f868A";
 export const ROADMAP_URL = "https://github.com/users/defteame/projects/2";
 
 /** The DCT-3 emulator, retro-phone, for Nokia's DCT-3 phones, which ngfxe does not run: the landing's *Also try* line
- *  links to it and the app's *Try other emulators* lists it (`OTHER_EMULATORS`), a new tab in a browser, the system's
+ *  links to it and the app's *Try other projects* lists it (`OTHER_EMULATORS`), a new tab in a browser, the system's
  *  browser from the desktop app. */
 export const DCT3_EMULATOR = "https://retro-phone.com/";
 
@@ -47,7 +81,7 @@ export const DCT3_AUTHOR = "djr-747";
 /** Its source, where the landing's credit and the app's card of it link. */
 export const DCT3_SOURCE = "https://github.com/djr-747/nokia-dct3-emulator";
 
-/** Another emulator, as the app's *Try other emulators* lists it, a card each: its name, what it runs (a line), its
+/** Another emulator, as the app's *Try other projects* lists it, a card each: its name, what it runs (a line), its
  *  author, its site and its source, each with its host's name, as a link says where it goes. */
 export interface OtherEmulator {
   readonly name: string;
@@ -59,7 +93,7 @@ export interface OtherEmulator {
   readonly sourceHost: string;
 }
 
-/** The emulators the app's *Try other emulators* lists, in its order: the DCT-3 emulator today; another is one more
+/** The projects the app's *Try other projects* lists, in its order: the DCT-3 emulator today; another is one more
  *  item. */
 export const OTHER_EMULATORS: readonly OtherEmulator[] = [
   {

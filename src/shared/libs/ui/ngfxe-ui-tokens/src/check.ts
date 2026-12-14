@@ -209,9 +209,10 @@ export function checkSteps(given: ThemeDefinition): Finding[] {
   for (const mode of MODES) {
     const get = scope(theme, mode, HUES[0]);
     const page = colourOf("background", get);
-    // a step in the hue (the primary action's) in every hue a person can choose; the neutral ones in the first
+    // a step in the hue (the primary action's, a chosen value's tint) in every hue a person can choose; the neutral
+    // ones in the first
     for (const [s, hue] of STEPS.flatMap((s) =>
-      (s.step.startsWith("primary") ? HUES : [HUES[0]]).map((h) => [s, h] as const),
+      (s.step.startsWith("primary") || s.step.startsWith("selected") ? HUES : [HUES[0]]).map((h) => [s, h] as const),
     )) {
       const inHue = scope(theme, mode, hue);
       const step = colourOf(s.step, inHue);

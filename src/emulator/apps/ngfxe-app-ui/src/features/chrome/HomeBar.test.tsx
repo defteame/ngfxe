@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // Home's bar on a page with a way back, over the demo core: the way back keeps its room on a phone-sized window; where
-// the bar is short of room its parts give way in order (`./giveWay.ts`), the tools' words first, the links into the
-// Settings menu, Guide last, never Skin editor, Privacy or the way back (the Settings menu has no Skin editor…: the
-// bar's is in sight at every width, and the palette's opens it too); a phone-shaped window has no keyboard tools. The page test measures the bar by hand; the bars' scenes
+// the bar is short of room its parts give way in order (`./giveWay.ts`), Skin editor's word first, then the links, each
+// whole (a link is its words alone), into the Settings menu, Guide last, never Skin editor, Privacy or the way back
+// (the Settings menu has no Skin editor…: the bar's is in sight at every width, and the palette's opens it too); a
+// phone-shaped window has no keyboard tools. The page test measures the bar by hand; the bars' scenes
 // (`../../../test/skins-page-scenes.mjs`) and the shot matrix show it drawn. Under a finger its tools are 44 px each
 // way.
 
@@ -50,13 +51,17 @@ function measured(room: number, base: number, parts: [string, number][]) {
   });
 }
 
-/** The bar's parts that give way, as a selector of each and what it takes (px), in their order. */
+/** The bar's parts that give way, as a selector of each and what it takes (px), in their order (the website is
+ *  none of a page whose environment names no site). */
 const PARTS: [string, number][] = [
-  ["[data-bar-word]", 60],
-  ["[data-project-away]", 70],
+  ['[data-give-way-part="skins"] [data-bar-word]', 50],
+  ['[data-project-link="emulators"]', 60],
+  ['[data-project-link="source"]', 40],
+  ['[data-project-link="site"]', 50],
   ['[data-env-badge] [title^="Flags overridden"]', 30],
   ["[data-env-badge]", 50],
-  ['[data-project-link="guide"]', 40],
+  ['[data-project-link="credits"]', 30],
+  ['[data-project-link="guide"]', 30],
 ];
 
 afterEach(() => {
@@ -78,24 +83,26 @@ describe("Home's bar with a way back", () => {
     expect(shown(screen.getByRole("button", { name: "Skin editor" }))).toBe(true);
   });
 
-  it("gives way where it has no room, in order: the tools' words, the links, Overrides, the environment's name, Guide, never the Skins tool", async () => {
+  it("gives way where it has no room, in order: Skin editor's word, the links out, Overrides, the environment's name, Credits, Guide, never the Skins tool", async () => {
     const local: EnvFile = { schema: "ngfxe.env/1", env: "local", public: false, overrides: "any" };
     setPage(local, resolveFlags("?flag.skins.editor=on", local, null));
     const skins = () => screen.queryByRole("button", { name: "Skin editor" });
-    const site = () => document.querySelector("[data-project-away]");
+    const link = (l: string) => () => document.querySelector(`[data-project-link="${l}"]`);
     const over = () => screen.queryByTitle("Flags overridden (see Diagnostics)");
     const env = () => screen.queryByText("LOCAL");
-    const guide = () => document.querySelector('[data-project-link="guide"]');
-    const words = () => [...document.querySelectorAll("[data-top-bar] [data-bar-word]")].map(shown);
-    // 460 px of content with every part: each room takes one more part away
+    const word = () => document.querySelector('[data-give-way-part="skins"] [data-bar-word]');
+    // 500 px of content with every part (no website: the environment names none): each room takes parts away, one
+    // level at a time, as far as it must
     for (const [room, away] of [
-      [460, 0],
-      [440, 1],
-      [380, 2],
-      [320, 3],
-      [280, 4],
-      [230, 5],
-      [100, 5],
+      [500, 0],
+      [460, 1],
+      [400, 2],
+      [360, 3],
+      [340, 5],
+      [300, 6],
+      [260, 7],
+      [220, 8],
+      [100, 8],
     ] as const) {
       measured(room, 210, PARTS);
       const { unmount } = renderIn(await started(), <App />);
@@ -103,17 +110,21 @@ describe("Home's bar with a way back", () => {
       await userEvent.setup().click(screen.getByRole("button", { name: "Demo Phone (AB-12)" }));
       await screen.findByRole("button", { name: "Home" });
       expect(document.querySelector("[data-top-bar]")).toHaveAttribute("data-give-way", String(away));
-      // the words all go together: Skin editor's and every link's (their icons stay); while they show, the page's
-      // title keeps its room (the crumb its whole width), so they give way before it does
-      expect(words().every((w) => w === away < 1)).toBe(true);
-      expect(document.querySelector("[data-bar-crumb]")).toHaveClass(away < 1 ? "shrink-0" : "shrink");
-      expect([shown(site()), shown(over()), shown(env()), shown(guide()), shown(skins())]).toEqual([
-        away < 2,
-        away < 3,
-        away < 4,
-        away < 5,
-        true,
-      ]);
+      // Skin editor's word first (its icon stays); the links each whole, never their words alone; while Skin editor's
+      // word and the links out show, the page's title keeps its room (the crumb its whole width), so they give way
+      // before it does
+      expect(shown(word())).toBe(away < 1);
+      expect(document.querySelector("[data-bar-crumb]")).toHaveClass(away < 4 ? "shrink-0" : "shrink");
+      expect([
+        shown(link("emulators")()),
+        shown(link("source")()),
+        shown(over()),
+        shown(env()),
+        shown(link("credits")()),
+        shown(link("guide")()),
+        shown(skins()),
+      ]).toEqual([away < 2, away < 3, away < 5, away < 6, away < 7, away < 8, true]);
+      for (const l of document.querySelectorAll("[data-project-link] [data-bar-word]")) expect(shown(l)).toBe(true);
       // never the way back, nor Privacy
       expect(shown(screen.getByRole("button", { name: "Home" }))).toBe(true);
       expect(shown(screen.getByRole("button", { name: "Privacy" }))).toBe(true);
@@ -159,23 +170,29 @@ describe("Home's bar with a way back", () => {
       "Skin editor",
       "Guide",
       "Privacy",
+      "Credits",
       "GitHub",
-      "Try other emulators",
+      "Try other projects",
     ]);
     for (const w of named) expect(shown(w)).toBe(true);
+    // the links carry no sign: Skin editor's tool keeps its own
+    expect(document.querySelector("[data-project-links] svg")).toBeNull();
+    expect(screen.getByRole("button", { name: "Skin editor" }).querySelector("svg")).not.toBeNull();
   });
 
-  it("keeps Skin editor in sight on a phone's bar at 360 and 390 px, the links giving way into the Settings menu first", async () => {
+  it("keeps Skin editor in sight on a phone's bar at 330 and 390 px, the links giving way whole into the Settings menu first", async () => {
     // Home's bar under a finger, measured by hand: the wordmark, Skin editor, Privacy, Settings and the gaps 240 px;
-    // the words 150, the source 88, Guide 44
+    // Skin editor's word 80, *Try other projects* 120, the source 55, Credits 55, Guide 45 (no website: no site named)
     const phone: [string, number][] = [
-      ["[data-bar-word]", 150],
-      ["[data-project-away]", 88],
-      ['[data-project-link="guide"]', 44],
+      ['[data-give-way-part="skins"] [data-bar-word]', 80],
+      ['[data-project-link="emulators"]', 120],
+      ['[data-project-link="source"]', 55],
+      ['[data-project-link="credits"]', 55],
+      ['[data-project-link="guide"]', 45],
     ];
-    for (const [room, away, source] of [
-      [360, 2, true],
-      [390, 1, false],
+    for (const [room, away, credits] of [
+      [390, 3, false],
+      [330, 7, true],
     ] as const) {
       measured(room, 240, phone);
       const { unmount } = renderIn(await started(), <App />);
@@ -183,13 +200,19 @@ describe("Home's bar with a way back", () => {
       expect(document.querySelector("[data-top-bar]")).toHaveAttribute("data-give-way", String(away));
       expect(shown(screen.getByRole("button", { name: "Skin editor" }))).toBe(true);
       expect(shown(screen.getByRole("button", { name: "Privacy" }))).toBe(true);
-      // the source and *Try other emulators* away from the bar are in the Settings menu; Skin editor never is (the
-      // bar's is in sight)
+      expect(shown(document.querySelector('[data-project-link="guide"]'))).toBe(true);
+      // each link away from the bar is in the Settings menu, its words alone, in the bar's order; Skin editor never is
+      // (the bar's is in sight)
       await userEvent.setup().click(screen.getByRole("button", { name: "Settings" }));
       const menu = await screen.findByRole("menu");
       expect(within(menu).queryByRole("menuitem", { name: "Skin editor…" })).toBeNull();
-      expect(within(menu).queryByRole("menuitem", { name: "GitHub" }) !== null).toBe(source);
-      expect(within(menu).queryByRole("menuitem", { name: "Try other emulators" }) !== null).toBe(source);
+      const inMenu = ["Credits and notices", "GitHub", "Try other projects"].filter(
+        (name) => within(menu).queryByRole("menuitem", { name }) !== null,
+      );
+      expect(inMenu).toEqual(
+        credits ? ["Credits and notices", "GitHub", "Try other projects"] : ["GitHub", "Try other projects"],
+      );
+      for (const name of inMenu) expect(within(menu).getByRole("menuitem", { name }).querySelector("svg")).toBeNull();
       unmount();
       vi.restoreAllMocks();
     }

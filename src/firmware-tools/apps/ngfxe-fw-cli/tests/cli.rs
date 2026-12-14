@@ -4,7 +4,8 @@
 //! are missing.
 //!
 //! - Synthetic: usage and exit codes; `mcu tiku-dsp` and `mcu tiku-chip` on a synthesised TIKU image, and their
-//!   refusal of another kind of image; `fs list`, `extract` and `compare` on a made phone.
+//!   refusal of another kind of image; `fs list`, `extract` and `compare` on a made phone; `die unscramble` and
+//!   `identify` on a made phone's NOR as the chip stores it.
 //! - `identify`, byte for byte: six synthesised inputs (an MCU image, a language pack's Phoenix container and window,
 //!   a content pack's window, a `.pm`, unknown bytes) as `--json` and as text, against `tests/golden/identify.txt`.
 //! - The MCU facts: on every input of `ngfxe-fw-mcu`'s `tests/golden/mcu-facts-ref.tsv` (hash-only, recorded on the
@@ -321,6 +322,63 @@ fn files_verbs() -> Result<(), Failed> {
         &format!("no phone's: {code} {err}"),
         code != 0 && err.contains("whose files can be read"),
     )?;
+    c.finish()
+}
+
+/// `die unscramble` on a made phone's NOR as the chip stores it (its MCU enciphered by the test kit's reference): the
+/// flash image written byte for byte; `identify` tells the NOR by its MCU's identity, its language pack beside; a flash
+/// image in plaintext refused.
+fn unscramble_verb() -> Result<(), Failed> {
+    use ngfxe_testkit::synth::crypt::encrypt;
+    use ngfxe_testkit::synth::die::ppm;
+    use ngfxe_testkit::synth::phone::{PhoneSpec, phone};
+    let mut c = Checks::new("die unscramble");
+    let die = phone(&PhoneSpec {
+        window: ppm(),
+        ..PhoneSpec::default()
+    })
+    .die;
+    let end = u32::from_be_bytes([die[0xFC], die[0xFD], die[0xFE], die[0xFF]]);
+    let span = (end - 0x0100_0000 + 1) as usize;
+    let mut nor = die.clone();
+    encrypt(&mut nor[..span], 0x0100_0000, 0x2B67, 0x84, &[]);
+    let t = TempDir::new("fw-cli-unscramble").map_err(fail)?;
+    let (input, out, again) = (
+        t.path().join("read.bin"),
+        t.path().join("die.nor"),
+        t.path().join("again.nor"),
+    );
+    std::fs::write(&input, &nor).map_err(fail)?;
+    let (i, o, a) = (
+        input.display().to_string(),
+        out.display().to_string(),
+        again.display().to_string(),
+    );
+    let (code, v) = run_json(&["die", "unscramble", &i, "-o", &o])?;
+    c.eq("exit", code, 0)?;
+    c.ok(
+        "the flash image, byte for byte",
+        std::fs::read(&out).map_err(fail)? == die,
+    )?;
+    c.eq("the MCU's span", v["mcu_bytes"].as_u64(), Some(span as u64))?;
+    c.eq("the key's method", v["key"]["method"].as_str(), Some("anchor4"))?;
+    c.eq("the MCU's identity", v["identity"]["product"].as_str(), Some("ZZ-0"))?;
+    let (code, v) = run_json(&["identify", &i])?;
+    c.eq("identify's exit", code, 0)?;
+    let r = &v["records"][0];
+    c.eq("its format", r["format"].as_str(), Some("phone.dct4-nor-stored"))?;
+    c.eq(
+        "its MCU's version",
+        r["mcu"]["identity"]["version"].as_str(),
+        Some("z9.99"),
+    )?;
+    c.eq("its language pack", r["pack"]["kind"].as_str(), Some("language"))?;
+    c.eq(
+        "a flash image in plaintext is refused",
+        run(&["die", "unscramble", &o, "-o", &a]).0,
+        3,
+    )?;
+    c.ok("and nothing written", !again.exists())?;
     c.finish()
 }
 
@@ -746,6 +804,10 @@ fn main() {
         Trial::test(
             "ngfxe-fw: mcu tiku-dsp and tiku-chip on a synthesised TIKU image",
             tiku_verbs,
+        ),
+        Trial::test(
+            "ngfxe-fw: die unscramble and identify on a made phone's NOR as the chip stores it",
+            unscramble_verb,
         ),
     ];
     trials.push(trial::root_trial(

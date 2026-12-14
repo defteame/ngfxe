@@ -172,7 +172,8 @@ Questions and problem reports: [getting help](.github/SUPPORT.md).
 
 ngfxe stands on the work of emulator authors, the people who took Nokia's phones apart two decades ago, and the
 projects whose code, tests and tools it uses. [NOTICE](NOTICE) and [LICENSING.md](LICENSING.md) are the legal record;
-the apps show the music's and the pictures' credits under *Help* › *Credits and licences*.
+the apps show who contributed, the projects below, the music's and the pictures' credits and the software's notices
+under *Credits*, in the top bar.
 
 Nokia 8310 support was contributed by djr-747 ([pull request #110](https://github.com/defteame/ngfxe/pull/110)).
 

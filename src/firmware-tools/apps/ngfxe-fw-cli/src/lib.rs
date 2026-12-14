@@ -15,7 +15,7 @@
 //! | `mcu tiku-chip IMG` | a TIKU image's chip tables as a draft: the blocks and their extents, the interrupt banks and sources, the timers and their clocks, the early pad settings, the pins, the power chip's slots and the flash parts (public) |
 //! | `pm read\|import` | a `.pm` described (never its values); a `.pm` or a virgin store written as an MCU image's flat PMM |
 //! | `fs list\|extract\|compare DIE` | a phone's files in a die: listed, written out, compared with a UCP window |
-//! | `die assemble\|lay` | the static die; the laid die, as `ngfxe run` lays it (`--steps 0 --nor-out`) |
+//! | `die assemble\|lay\|unscramble` | the static die; the laid die, as `ngfxe run` lays it (`--steps 0 --nor-out`); the flash image of a phone's NOR read off the chip, its MCU decrypted as the factory decrypts an installer's and every other byte as read |
 //! | `census [ROOT]` | a library walked: every package opened, every image identified, decrypted in memory where a profile serves it, and probed; JSON lines per package and per image under the census directory, resumable; `--summary` the per-product-type roll-up, `--export` its tab-separated form, `--export-all` the catalog's four exports, `--check` the records against their schema |
 //!
 //! Inputs are host paths, or VFS paths into them (`installer.exe!/@overlay!/Disk1/@is/rh2040pra04.080`). Outputs are

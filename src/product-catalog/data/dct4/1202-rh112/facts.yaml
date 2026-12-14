@@ -26,7 +26,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 5
   packages: 5
   mcu_sw_versions: 4
   first_version: "02.80"
@@ -112,7 +112,96 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/1202-rh112/lead.webp"
+    original_format: "png"
+    view: "front"
+    colour: "midnight black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090201011155/http://www.nokia-asia.com/find-products/products/nokia-1202"
+    image_url: "https://web.archive.org/web/20120229160620id_/http://www.nokia-asia.com/PRODUCT_METADATA_0/Products/Phones/1000-series/1202/images/1202_main_phoneimage.png"
+    date_read: "2026-12-09"
+    sha256: "bac7c33f7d3890f07dd4c6489d6886b6afdddb47f4fd4769971174959dadbac5"
+    bytes: 25155
+    width: 140
+    height: 318
+    file_sha256: "e77f37b012dab8f718cfe6f7a02732e384eb350b3d6fd08b4bdfd3df15d3d7b7"
+    file_bytes: 6032
+    file_width: 140
+    file_height: 318
+    note: "front on, transparent ground; the product picture of Nokia's 1202 pages (2009-2012), whose specifications name the colours Midnight Black and Violet Blue"
+  - file: "dct4/1202-rh112/front-violet-blue.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "violet blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20100524235648/http://www.nokia.co.nz/PRODUCT_METADATA_0/Products/Phones/1000-series/1202/flash/1202_main.swf"
+    image_url: "https://web.archive.org/web/20100524235648id_/http://www.nokia.co.nz/PRODUCT_METADATA_0/Products/Phones/1000-series/1202/flash/1202_main.swf"
+    date_read: "2026-12-09"
+    sha256: "41a765eed0dafde1396eafd26dedfe27289e105a9798f61fa9c094f5ac8290f4"
+    bytes: 11892
+    width: 130
+    height: 300
+    file_sha256: "37be3f00cc156f07ba19770dc0b9706f3e1f84e4394735adb9346da41b386872"
+    file_bytes: 6526
+    file_width: 130
+    file_height: 300
+    note: "front on, black ground; the violet blue front of the Flash presentation of Nokia's 1202 pages (2009-2010), taken out unchanged without its transparency mask"
+  - file: "dct4/1202-rh112/back-violet-blue.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "violet blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20100524235648/http://www.nokia.co.nz/PRODUCT_METADATA_0/Products/Phones/1000-series/1202/flash/1202_main.swf"
+    image_url: "https://web.archive.org/web/20100524235648id_/http://www.nokia.co.nz/PRODUCT_METADATA_0/Products/Phones/1000-series/1202/flash/1202_main.swf"
+    date_read: "2026-12-09"
+    sha256: "9f1e4dfd679d49241c2b124ef3e2f2912ada71b1089007a934b008d2982c7453"
+    bytes: 9423
+    width: 129
+    height: 300
+    file_sha256: "91d012c84db8251c02cdc9451c27a53afc698ce7402b1adcc3224767e2ed79b1"
+    file_bytes: 5962
+    file_width: 129
+    file_height: 300
+    note: "the back square on, black ground; the violet blue back of the Flash presentation of Nokia's 1202 pages, taken out unchanged without its transparency mask"
+  - file: "dct4/1202-rh112/back-midnight-black.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "midnight black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20100524235648/http://www.nokia.co.nz/PRODUCT_METADATA_0/Products/Phones/1000-series/1202/flash/1202_main.swf"
+    image_url: "https://web.archive.org/web/20100524235648id_/http://www.nokia.co.nz/PRODUCT_METADATA_0/Products/Phones/1000-series/1202/flash/1202_main.swf"
+    date_read: "2026-12-09"
+    sha256: "cc787169fbdc8697f44b3d5e99f1fc372ad76b2ac5b151f18503024c9df11044"
+    bytes: 9815
+    width: 129
+    height: 300
+    file_sha256: "de05e473da9d52184743071515ad7e05c1ba3830ac6798fd2f08734ef25ecf97"
+    file_bytes: 6574
+    file_width: 129
+    file_height: 300
+    note: "the back square on, black ground; the midnight black back of the Flash presentation of Nokia's 1202 pages, taken out unchanged without its transparency mask (its black front is the lead's picture)"
+  - file: "dct4/1202-rh112/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081108021145/http://www.nokia.com/A4136001?newsid=1266167"
+    image_url: "https://web.archive.org/web/20120425222445id_/http://hugin.info/3009/R/1266102/278879.jpg"
+    date_read: "2026-12-09"
+    sha256: "b712484af1ae9d57eee64c1d2bb7a9eb0c63a5bf88872bdd8c6f587533596f9c"
+    bytes: 42548
+    width: 113
+    height: 170
+    file_sha256: "8f7808e2b0c77fcb3323e9dd0d383c890473cad13351db8bf1acf1d7e8515ff9"
+    file_bytes: 2422
+    file_width: 113
+    file_height: 170
+    note: "light blue, the front a little turned, the torch screen on the display, white ground; the picture of the 1202 in Nokia's press release of 4 November 2008, served by Nokia's news distributor (Hugin); only this small copy is archived"
 
 identity:
   designator:

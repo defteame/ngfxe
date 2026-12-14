@@ -204,6 +204,18 @@ const WALK_MAX: usize = 20_000;
 /// The most files of a dropped folder looked at for a package's (an installed package holds a few hundred).
 const PACKAGE_LOOK: usize = 2_000;
 
+/// The folder the program came in, where its licence and notices are beside it: the running program's, or on macOS
+/// the one holding its bundle (`ngfxe.app/Contents/MacOS/…`: the zip's files are beside the bundle).
+fn program_folder() -> Option<PathBuf> {
+    let dir = ngfxe_host::portable::program_dir()?;
+    let bundle = dir
+        .ancestors()
+        .find(|a| a.extension().is_some_and(|e| e == "app"))
+        .and_then(Path::parent)
+        .map(Path::to_path_buf);
+    Some(bundle.unwrap_or(dir))
+}
+
 /// A file's extension by its name ([`content::ext_of`]).
 fn ext_of(p: &Path) -> String {
     content::ext_of(&name_of(p))
@@ -347,11 +359,11 @@ fn take_phone(to: &Path, fill: impl FnOnce() -> Result<(), String>) -> Result<()
 }
 
 /// A phone folder's zip written at `to`, a file at a time (as the web's *Export phone instance* makes it: its files under
-/// the folder's name, each as it travels, `ngfxe_app_model::travel`; `history`: its snapshots and replay logs too),
-/// through a temporary moved over it.
-fn zip_folder(dir: &Path, to: &Path, history: bool) -> Result<(), String> {
+/// the folder's name, each as it travels, `ngfxe_app_model::travel`; `history`: its snapshots and replay logs too), and
+/// `first`, the files a phone that never ran adds ([`first_memory`]), through a temporary moved over it.
+fn zip_folder(dir: &Path, to: &Path, history: bool, first: &[(String, Vec<u8>)]) -> Result<(), String> {
     let tmp = ngfxe_host::files::process_tmp(to);
-    let r = zip_into(dir, &tmp, history)
+    let r = zip_into(dir, &tmp, history, first)
         .and_then(|()| std::fs::rename(&tmp, to).map_err(|e| format!("{}: {e}", to.display())));
     if r.is_err() {
         let _ = std::fs::remove_file(&tmp);
@@ -360,7 +372,7 @@ fn zip_folder(dir: &Path, to: &Path, history: bool) -> Result<(), String> {
 }
 
 /// [`zip_folder`]'s archive written into the new file `at`.
-fn zip_into(dir: &Path, at: &Path, history: bool) -> Result<(), String> {
+fn zip_into(dir: &Path, at: &Path, history: bool, first: &[(String, Vec<u8>)]) -> Result<(), String> {
     let refused = |e: std::io::Error| format!("{}: {e}", at.display());
     if let Some(parent) = at.parent() {
         std::fs::create_dir_all(parent).map_err(refused)?;
@@ -380,7 +392,42 @@ fn zip_into(dir: &Path, at: &Path, history: bool) -> Result<(), String> {
         out.write_all(&zip.file(&rel, &b, unix)?).map_err(refused)?;
         out.write_all(&b).map_err(refused)?;
     }
+    for (rel, b) in first {
+        out.write_all(&zip.file(&format!("{}/{rel}", name_of(dir)), b, unix)?)
+            .map_err(refused)?;
+        out.write_all(b).map_err(refused)?;
+    }
     out.write_all(&zip.finish()?).map_err(refused)
+}
+
+/// What the zip of a phone that never ran adds, by its path in the folder: the memory it would start with, its flash
+/// image laid as its first die (`ngfxe_app_shell::startdie::first_die`), so the zip brings the phone back, whole, on a
+/// computer without that image. Nothing for a phone with a memory of its own.
+///
+/// # Errors
+/// Its image does not read, or does not lay: an export without it would bring nothing back.
+fn first_memory(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let d = folders::PhoneDir::new(dir.to_path_buf());
+    if d.has_die() {
+        return Ok(Vec::new());
+    }
+    let Some(record) = super::phones::record_of(&d).filter(|r| !r.image.is_empty()) else {
+        return Ok(Vec::new());
+    };
+    let image = Path::new(&record.image);
+    let bytes = std::fs::read(image).map_err(|e| {
+        format!(
+            "it has never run and its flash image does not read ({}: {e})",
+            image.display()
+        )
+    })?;
+    let die = ngfxe_app_shell::startdie::first_die(&name_of(image), &bytes)?;
+    let rel = d
+        .die()
+        .strip_prefix(dir)
+        .map(|r| r.to_string_lossy().replace('\\', "/"))
+        .map_err(|_| "its memory's place is outside its folder".to_owned())?;
+    Ok(vec![(rel, die)])
 }
 
 impl Core {
@@ -1174,6 +1221,14 @@ impl Core {
             self.dialogs.open_folder(&dir);
             return;
         }
+        // *Credits and notices*': the folder the program came in, its licence and notices beside it
+        if key == ngfxe_app_proto::protocol::PROGRAM_FOLDER {
+            match program_folder() {
+                Some(dir) => self.dialogs.open_folder(&dir),
+                None => self.notice(Notice::error("The program's folder was not found".to_owned())),
+            }
+            return;
+        }
         match self.folder_of(key) {
             Some(dir) => {
                 let _ = std::fs::create_dir_all(&dir);
@@ -1361,7 +1416,10 @@ impl Core {
         let spawned = std::thread::Builder::new()
             .name("ngfxe-export".to_owned())
             .spawn(move || {
-                let r = zip_folder(&dir, &to, history).map(|()| to);
+                // a phone that never ran carries the memory it would start with
+                let r = first_memory(&dir)
+                    .and_then(|first| zip_folder(&dir, &to, history, &first))
+                    .map(|()| to);
                 let _ = me.send(In::Exported(n, r, req));
             });
         if spawned.is_err() {
@@ -1505,7 +1563,7 @@ mod tests {
         folders::write_atomic(&p.join("snapshots").join("snap-1.snap"), b"then").unwrap();
         let to = d.join("out").join("x.zip");
         let held = |history| {
-            zip_folder(&p, &to, history).unwrap();
+            zip_folder(&p, &to, history, &[]).unwrap();
             let files = ngfxe_app_shell::zip::read(&std::fs::read(&to).unwrap()).unwrap();
             files.into_iter().map(|(n, _)| n).collect::<Vec<String>>()
         };

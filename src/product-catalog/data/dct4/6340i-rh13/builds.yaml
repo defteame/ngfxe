@@ -1,6 +1,6 @@
 schema: 7
 designator: "RH-13"
-census: "none"
+census: "joined"
 
 library:
   - row: 5
@@ -10,5 +10,87 @@ library:
     first_version: null
     last_version: null
     source: "prior:manifest row 5"
+  - row: null
+    designator: "RH-13"
+    packages: 3
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the second DCT-4 shelf, its packages of the type, every one new to the DCT-4 library's census: census:dct4-other per product type"
+census_packages: 3
 
-builds: []
+flash_ids: []
+
+builds:
+  - build: "0828796776e234355a0ee412cb79e153103d34433b5bab9e5dfb6218ecd15352"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh_13805.300"
+        size: 5776001
+        sha256: "0828796776e234355a0ee412cb79e153103d34433b5bab9e5dfb6218ecd15352"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "RH-13_dp_v_5.0_mcusw_8.05.3.exe"
+        size: 8461373
+        sha256: "5a4e4acf47cae39b677c8dd471a20a569a2b1904ac008444bb627deb3d4dc49d"
+  - build: "32cb2d876db65712bdf43a3c56d877a89cca4cd5f4066759905c5b5e1a5de337"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh13_a806.100"
+        size: 5778305
+        sha256: "32cb2d876db65712bdf43a3c56d877a89cca4cd5f4066759905c5b5e1a5de337"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "RH-13_dp_v_6.0.exe"
+        size: 7546937
+        sha256: "98116580358082a25bb493044e8417a792971165e7797b746d2bf4cf4c7aa408"
+  - build: "f91b21740c6349822d432790a5dc0976f89b249a6545f8540935270cd28e765e"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh_13803.100"
+        size: 5756827
+        sha256: "f91b21740c6349822d432790a5dc0976f89b249a6545f8540935270cd28e765e"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "rh13_8.03.1.exe"
+        size: 8265050
+        sha256: "d7ba49b5c8df665d69d308063a09bf1d4a82a0e848e076b54e54dd381ce0d8bd"

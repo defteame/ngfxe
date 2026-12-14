@@ -124,7 +124,7 @@ pub(super) fn self_test_today(
         ));
     }
     let got = judge(&View::Memory(today, true), rules, &[(lead_original.as_str(), &pointer)]);
-    if !matches!(got.as_deref(), Ok([Verdict::Refused(w)]) if w.starts_with("photo-original") && w.contains("ngfxe-originals") && w.contains("test-catalog-originals") && w.contains("original_held"))
+    if !matches!(got.as_deref(), Ok([Verdict::Refused(w)]) if w.starts_with("photo-original") && w.contains("the originals folder at `product-catalog/") && w.contains("test-catalog-originals") && w.contains("`sha256`, `bytes`, `width` and `height`"))
     {
         r.fail(format!(
             "records: today: an original's refusal names the rule (photo-original), got {got:?}"

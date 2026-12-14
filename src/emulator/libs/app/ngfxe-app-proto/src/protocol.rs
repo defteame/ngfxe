@@ -74,7 +74,7 @@ mod tests;
 
 pub use self::caps::{Capability, Unavailable};
 pub use self::choices::{DspMode, StoreChoice};
-pub use self::command::{Command, DATA_FOLDER, PhoneCommand};
+pub use self::command::{Command, DATA_FOLDER, PROGRAM_FOLDER, PhoneCommand};
 pub use self::event::{Event, JsonError, MmsPartView};
 pub use self::files::{DragGuess, ImportFor, ImportReport, LeftOut, PickFor};
 pub use self::handle::{PcPhone, SoundAsk};
@@ -87,9 +87,10 @@ pub use self::phone_files::{
 };
 pub use self::probe::{ProbeRequest, ProbeResult, SpeedSwitch};
 pub use self::skins::{
-    SkinAbout, SkinAboutKind, SkinChecked, SkinDraft, SkinDraftDoc, SkinDraftOp, SkinEntry, SkinFaceRow, SkinFileBytes,
-    SkinFileCopy, SkinFinding, SkinLibrary, SkinPackage, SkinRowKind, SkinRowState, SkinShapeAt, SkinShapeKind,
-    SkinSvgExported, SkinSvgImported, SkinSvgOutcome, SkinSvgRow, SkinSvgUnknown, SkinViewRows,
+    PictureCredit, PictureSource, SkinAbout, SkinAboutKind, SkinChecked, SkinDraft, SkinDraftDoc, SkinDraftOp,
+    SkinEntry, SkinFaceRow, SkinFileBytes, SkinFileCopy, SkinFinding, SkinLibrary, SkinPackage, SkinRowKind,
+    SkinRowState, SkinShapeAt, SkinShapeKind, SkinSvgExported, SkinSvgImported, SkinSvgOutcome, SkinSvgRow,
+    SkinSvgUnknown, SkinViewRows,
 };
 pub use self::stats::{AudioGap, AudioStats, CoreStats, DriverStats, SliceParts, TraceRow};
 pub use self::storage::{StorageKind, StoragePart, StorageUse};

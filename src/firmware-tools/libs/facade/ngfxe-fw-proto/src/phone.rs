@@ -18,6 +18,10 @@ use crate::request::ByteRange;
 /// The format id of a DCT-4 phone's whole NOR image: the node whose files and records these are.
 pub const DCT4_NOR: &str = "phone.dct4-nor";
 
+/// The format id of a DCT-4 phone's whole NOR as read off the chip, its MCU in the stored form: its view `@die` is the
+/// flash image made from it, a [`DCT4_NOR`].
+pub const DCT4_NOR_STORED: &str = "phone.dct4-nor-stored";
+
 /// What keeps a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

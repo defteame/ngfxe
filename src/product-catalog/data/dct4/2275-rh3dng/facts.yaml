@@ -323,6 +323,10 @@ firmware:
       evidence: "[C:run]"
       source: "census:dct3 the DCT-3 folder, product types"
       note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+    - value: "its package's directory lists G101V0803.nep (5,769,487 bytes) and G101V0803.ldp (500,471 bytes), the names and sizes of the MCU image and the language file of the 2270's package and of the second shelf's 2270 set, which holds them unpacked; that MCU image decrypts, and its identity block names RH-10, the line's first product (dated 22-07-04), not a type of the 2270 or the 2275"
+      evidence: "[C:fw]"
+      source: "census:dct4 out-of-scope packages (its directory); census:dct4-other the 2270 set"
+      note: "the same names and sizes, not compared digests: the 2275's members are enciphered"
   library:
     value: "1 package; no MCU SW version read by the manifest"
     evidence: "[C]"
@@ -377,12 +381,17 @@ open_questions:
       record: null
       finding: "the general chapter says 'dual-band (PCS and Cell)'; its own parts list carries the PCS chain only"
       source: "reading:dct4"
-  questions: []
+  questions:
+    - question: "whether the 2275's package carries the very MCU image and language file of the 2270's (G101V0803: the same names and sizes)"
+      closes_by: "census"
+      source: "census:dct4-other the 2270 set"
+      answer: "narrowed: the names and sizes agree; the 2275's members are enciphered, so their digests are not read; the 2270 set's image names RH-10, which settles neither type"
 
 sources:
   readings:
     - "reading:dct4"
     - "census:dct4"
+    - "census:dct4-other"
   record:
     - row: 13
       designator: "RH-3DNG"

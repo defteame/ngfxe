@@ -231,7 +231,9 @@ The replay log (magic `NGRL`, `REPLAY_FORMAT` 19, formats 10 to 19 are read) ope
 options (`SessionOptions`), the SHA-256 of each start medium and host blob, the real-time clock's state and the
 behaviour number. Then comes one record per command, keyed `(epoch, step)`; a snapshot load adds one to the epoch. The
 options have a format of their own inside the header (7, `OPTIONS_FORMAT`; 6 in log format 10), and a build writes
-the oldest format that holds the value. `ngfxe run --replay LOG` reproduces an interactive session exactly.
+the oldest format that holds the value. `ngfxe run --replay LOG` reproduces an interactive session exactly. Its RTC
+starts from the state the header pins: the `--rtc` file the options name, which a kept phone keeps on after the
+session, is neither read nor written, and `--rtc` beside `--replay` is refused.
 
 ### Media
 
@@ -256,6 +258,13 @@ removes one that an earlier run left there where nothing was.
 A section of another version is refused, never migrated. A section may be optional, so that a snapshot without it
 still restores: a scenario's section, and the Pop-Port's accessory line (`accline`), which a snapshot of a phone made
 without the line lacks; the node then makes the line as a phone made with it would have it, nothing on it.
+
+One build fact has a second try. Up to 0.4.3 the 6220's, the 3220's and the 5140's UPP8M v3 dies answered the other
+id of their pair; a snapshot of one carries that id, and of the 3220 or the 5140 the configuration hash of the digest
+it was pinned at (`ngfxe-catalogue`'s `corrections`, the five boards). A restore or load the machine refuses on one of
+those boards is tried once more with the die answering the pair's other id, under the header's configuration hash where
+it is the board's from before; that try checks everything the first did. The die keeps the snapshot's id for the rest
+of the session, and a fresh start answers the board's own (`ngfxe-emu-session`'s `die_ids`).
 
 Each node crate declares its machines' behaviour number (`BEHAVIOUR`), raised with every
 [golden move](../../CONTRIBUTING.md#golden-moves) of its machines; the assembly answers a line's and a board's
@@ -307,6 +316,14 @@ moves file that recorded it.
 | 29 | an MMS message's `Date` counts from 1970, as the MMS format does: a message at the default epoch is dated 2026-01-01, not 1996 | [`2026-12-02-mms-date`](../../tests/golden/moves/2026-12-02-mms-date.moves) |
 | 30 | a new downlink TBF waits until the phone has left the last one's T3192: assigned there, the 6220 kept the old TBF's final ack and its page was lost until TCP sent it again; with pages converted, the operator's gateway passes a Java app's descriptor and archive whatever the browser's `Accept` names, so the 5140 and the 3220 download apps; the operator's TCP takes its first round trip from the handshake and keeps its retransmission timer running while data is outstanding, its timeout never shorter than the initial 4 s (RFC 6298; the 6220 in LLE mode acknowledges a page's first segment up to 3.3 s after it went), so a slow page is not sent twice and a segment lost after a partial ACK goes again in time | [`2026-12-04-downlink-t3193`](../../tests/golden/moves/2026-12-04-downlink-t3193.moves) |
 | 31 | the network's own name is "ngfxe" (it was "ngfxe Test Net"), as its short name and the SIM's provider name already were: the phone keeps it in its permanent memory, so the dies, the boots and the starts move, and the idle and settings screens show it; with pages converted, a Java app's HTTP request (no browser `Accept-Charset` and not a picture's types, or over WSP its own `Accept`) gets its answer as served, not made into a page | [`2026-12-04-network-name`](../../tests/golden/moves/2026-12-04-network-name.moves) |
+
+The UPP8M v3 dies' ids corrected (2026-12-10,
+[`2026-12-10-upp-die-ids`](../../tests/golden/moves/2026-12-10-upp-die-ids.moves)) moved the 6220's, the 3220's and the
+5140's runs and left the number at 31: the number is there so that nothing recorded under one behaviour goes on under
+another, and here every recorded snapshot still goes on as it did. Their dies did not move, and a snapshot saved
+before the correction restores with the id it was saved with ([versions](#versions-and-the-behaviour-number)). A
+replay log names no id, so one recorded from power-on before the correction plays back with the corrected id
+([known limitations](../reference/known-limitations.md#by-feature)).
 
 #### The TIKU node's numbers
 

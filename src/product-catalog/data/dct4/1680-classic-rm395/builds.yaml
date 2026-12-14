@@ -1,6 +1,6 @@
 schema: 7
 designator: "RM-395"
-census: "none"
+census: "joined"
 
 library:
   - row: 117
@@ -10,5 +10,56 @@ library:
     first_version: null
     last_version: null
     source: "prior:manifest row 117"
+  - row: null
+    designator: "RM-395"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "05.61"
+    last_version: "05.61"
+    source: "the DCT-4 library, its shelf 1680c RM-395.zip: the packages of the type, which the record's manifest does not count: census:dct4 per product type"
+census_packages: 3
 
-builds: []
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "a90838da14651c95457ced65036fac4f43da71212732878ef35a3120f96df97d"
+    version: "05.61"
+    version_source: "identity-block"
+    date: "18-04-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-394"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm394__05.61.mcusw"
+        size: 10671811
+        sha256: "e4e956a32e5b38e6611e1993fee440d2818d8a4d62ca11429f1a39e35670ee90"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "6ae0ac8554dfc9d8fe49683f5692528b3cd9716ad8f9759332ee35a71c6b3504"
+    packages:
+      - file: "RM-394_dp_00.34__sw-05.61.exe"
+        size: 57811351
+        sha256: "0e00d9a15561786c1a6e394dcdde368bd1a0f381d9488715565a03ac4ea94c7a"
+      - file: "RM-394_dp_00.48_ams_sw-05.61.exe"
+        size: 68674054
+        sha256: "603cb8ba85b70649c29d415bbddb5096c3976d21f09f32091f3d010573aa648a"
+      - file: "RM-395_dp_00.34_ams_sw-05.61.exe"
+        size: 20289170
+        sha256: "fc88ef6d5ff3151e5d937ee14a36add293dfe93351f2c84d906dcd45b57bf21e"

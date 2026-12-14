@@ -1,6 +1,6 @@
 schema: 7
 designator: "NPL-1"
-census: "none"
+census: "joined"
 
 library:
   - row: 101
@@ -10,5 +10,276 @@ library:
     first_version: "07.00"
     last_version: "07.00"
     source: "prior:manifest row 101"
+  - row: null
+    designator: "NPL-1"
+    packages: 9
+    mcu_sw_versions: 9
+    first_version: "4.80"
+    last_version: "7.00"
+    source: "the second DCT-4 shelf, its 10 packages of the type, every one new to the DCT-4 library's census, less 1 the record's row may count already: census:dct4-other per product type"
+census_packages: 9
 
-builds: []
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F2"
+
+builds:
+  - build: "ee3481ded32a69b5cbaf3568d978b64bc7f938fa4c320688e4f252b5d805c665"
+    version: "4.80"
+    version_source: "identity-block"
+    date: "11-07-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npl110_4.800"
+        size: 6260666
+        sha256: "ad37a0b7e2fca72d21bd345db501a1bb1cee2cdb9baebf82875ea93722150402"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "68c22380ec5478d96d032d95758dcdee0628976dd2298d5cce8ebb9bec7cb9a3"
+    packages:
+      - file: "NPL-1dp_v_9.00.exe"
+        size: 20079822
+        sha256: "41518f5aea5d0003e4daa79327b5dc0f72aa8f196b3d39dc7664672731a45793"
+  - build: "4f58edf0ec600e490cf5eab84182e927b9e0abbe716418be153dfd21685990f0"
+    version: "5.10"
+    version_source: "identity-block"
+    date: "11-09-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npl110_5.100"
+        size: 6466462
+        sha256: "895809b13a3c25ac4df328b20d10fda05c77d6bbcc969961fc33e5d7355b1be0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "422e060c5cc941516ffbaaeb255ca05c85f2cfae644aa89d54f1ccbd235f33d7"
+    packages:
+      - file: "NPL-1dp_v_10_00-Nov21-083341.exe"
+        size: 20553098
+        sha256: "2afee7b482f505dba3c9495f9d251e2433bcd83f292c82414443240808925e46"
+  - build: "fed0370a3bc720c4222d33202e660810c76c8d8f45391c74580d30d468289aec"
+    version: "5.20"
+    version_source: "identity-block"
+    date: "09-10-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npl110_5.200"
+        size: 6467082
+        sha256: "445083e0fa046b5a6f57274c65d653ef71263b4922438b5d64142647de794383"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "0eeb5ac9701b4fd446a882e4476b8f31bdbaca91f654e17455f6fde264ffdeaa"
+    packages:
+      - file: "NPL-1dp_v_11.00.exe"
+        size: 8846904
+        sha256: "5e1238c86aa8ccce7eb3a22a55998bd064831509897ee718553f257a3cae7de3"
+  - build: "5363e60b37bdcfe2766cc903d4a1f0b0199f369391b435dcdf1632050b29dcb9"
+    version: "5.22"
+    version_source: "identity-block"
+    date: "15-11-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npl110_5.220"
+        size: 6467074
+        sha256: "dd79f579b07e88dc2318dae20521a07d3cc58cc4185ba7ab22af3b180e11b234"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "277ae39c48e57b4cb78b23a1f76a2f7c9124c2c2d2b8a5c56b898425c8a6ca0a"
+    packages:
+      - file: "npl1_522.exe"
+        size: 19996676
+        sha256: "582c87ee5aa5cb2c61347780fce37247cf014d38af449720515231414cf0f607"
+  - build: "47da775eb857ceaf1d5c83e1e3efd4de3ccf181ca88d6c7b15d08d7eefcad45a"
+    version: "5.50"
+    version_source: "identity-block"
+    date: "03-03-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npl110_5.500"
+        size: 6450708
+        sha256: "bcf500f8faa14736a8b69bd46a2b02013363437a3fd60b1eecbc573898d93b1f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "db0ba3a07002426c53999a46be33b3ce73d4ebdf2d8531741b9d0df02bd19a6e"
+    packages:
+      - file: "NPL-1dp_v_13.00-Apr31-145740.exe"
+        size: 20158336
+        sha256: "2107a7f9dbae815ccf913d598128acfe19ccf5aa60838755cc15f22411131151"
+  - build: "dc37e679d02b4f87fa290111e577c7de84d9db373e50d9cdc6bd7f9711505e2a"
+    version: "5.51"
+    version_source: "identity-block"
+    date: "08-07-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npl110_5.510"
+        size: 6450792
+        sha256: "7be2a6d1d95c2f9fbfb5e3c4d0fd17ece4d4cad12d83703d8eccbdb089086cb5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "22fca32ea57a21bdfaf2f8e2394d9e4f9489a32e82ef30c7f2351cd332112848"
+    packages:
+      - file: "NPL-1dp_v_14.00-Sep14-104637.exe"
+        size: 20745660
+        sha256: "4d388de02048ada96dffa1bd84d6e65293fb80ad8c049ba530b0c95bc51eadc7"
+  - build: "8d46179d53fec0262a791e31ce64f9cca493a127870bcf8a6431fce7427bc793"
+    version: "5.52"
+    version_source: "identity-block"
+    date: "13-04-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npl110_5.520"
+        size: 6450792
+        sha256: "c3b6686782e67f5729fc9a88a5fadea28a2bcc54670777261a686f7e53922c41"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "3f9428a784b0c4acb939565030d35a1debb8054f07fe3958aea4810e71d5f5c3"
+    packages:
+      - file: "npl1_552.exe"
+        size: 19864191
+        sha256: "99011a8c8efb1984f056f7fae6fda95c011b4abb48f71166a5d2c63c5ac3e12e"
+  - build: "f35c1502cc47823d4440cb956f6cb2ff074c2c5b02b774de53e989850446c830"
+    version: "5.60"
+    version_source: "identity-block"
+    date: "06-09-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npl110_5.600"
+        size: 6451264
+        sha256: "ab24d0ff6248de4bb4344e2ffc75c3dbe89555a02bd935acc09218c4236a06ab"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "e969deae827bb0b9adaf2d92e7d7935bf380af5bac3acc63b9809ad5b96256bc"
+    packages:
+      - file: "NPL-1dp_v_16.00_v5.60.exe"
+        size: 19866585
+        sha256: "63d2fb792e6efb1ab46418cd33a8d70b4b27abb3e643898aca00bbaa3d56ca5a"
+  - build: "b544df3ee7022591c1f370b69dcedaf49af373f8cb3d494448b57c95829d7dba"
+    version: "7.00"
+    version_source: "identity-block"
+    date: "04-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npl110_7.000"
+        size: 6452128
+        sha256: "3b25bb485a876c5ec34dca8b567eb6b6cd45d7a89b862e1feea9448f5dd8331a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "3f0f5ba9f9ee06ff688854e8b48ed53ad7bbe439bca33d4a969d5a5e4d67b0b0"
+    packages:
+      - file: "NPL-1dp_v_17.00-Dec10-125255.exe"
+        size: 19891339
+        sha256: "449b19ad52104570fe795e2981647a36fee96f951a321f639d2fe48e0199e7bb"

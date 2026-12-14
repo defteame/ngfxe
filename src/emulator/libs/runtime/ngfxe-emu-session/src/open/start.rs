@@ -18,6 +18,7 @@ fn restore_in(
     if let Some(path) = &o.snapshots.restore {
         let p = path.as_str();
         let mut before = None;
+        let mut other_id = None;
         let r = match &inputs.restore {
             Some(Ok(bytes)) => match dsp_mode_refusal(o, a, bytes, p) {
                 Some(why) => Err(why),
@@ -31,10 +32,9 @@ fn restore_in(
                             .set_identity(identity_list(&id, &o.machine.dsp, a.behaviour()));
                     }
                     let mut x = ScnSection(drv.scenario.as_deref_mut());
-                    let r = a
-                        .machine
-                        .restore_with(bytes, &id, p, &mut x)
-                        .map(|_| ())
+                    // one taken when the die answered the UPP8M v3 pair's other id: tried once more with that id
+                    let r = crate::die_ids::restore_either(a, &o.machine.dsp, &id, bytes, p, &mut x)
+                        .map(|(_, other)| other_id = other)
                         .map_err(|e| match e {
                             ngfxe_emu_machine::LoadError::Refused(v) | ngfxe_emu_machine::LoadError::NoUndo(v) => v.why,
                             ngfxe_emu_machine::LoadError::Broken { refused, .. } => refused.why,
@@ -69,6 +69,9 @@ fn restore_in(
         ));
         if let Some(b) = &before {
             h.always(format!("restored  {p}: {}", b.words()));
+        }
+        if let Some(t) = &other_id {
+            h.always(format!("restored  {p}: {}", t.words()));
         }
         if let Some(line) = drv.scenario.as_deref().and_then(Scenario::restored_line) {
             h.always(line);

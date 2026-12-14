@@ -29,7 +29,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 5
   packages: 1
   mcu_sw_versions: 1
   first_version: "05.45"
@@ -115,7 +115,9 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - same_as: "RM-258"
+    note: "the 2760h, added to the 2760's service manual in 2008: the same casing"
 
 identity:
   designator:

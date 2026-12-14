@@ -4,6 +4,41 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## 0.4.4 — 2026-12-14
+
+- Credits in the app's top bars opens Credits and notices: who contributed, the people and projects ngfxe thanks (as
+  the README names them), the music, each skin's pictures with their credit, licence or terms and source, and the
+  software's notices; the desktop app's Show the files opens the folder they are in.
+- Try other emulators is now Try other projects.
+- The top bars' links are words alone, with no icons. Where a bar has no room for one, it moves into the Settings menu
+  whole.
+- Desktop app: Help has the GitHub row the web app's has; it opens in your browser.
+- Dark mode: a chosen row, card or tab shows a stronger tint, easy to see on the dark ground.
+- Home's vote card and Other projects: their links are words alone, without arrows.
+- Product catalog: every DCT-4 product type has a picture, Nokia's own for 22 more of them, and a type that shows
+  another type's pictures says whose they are. The PT-6 and the DTE-1 go by their names, the Nokia Remote Camera and
+  the Nokia D211.
+- Firmware studio: a phone's NOR read off its chip opens as the phone's flash image, with its files, records and die
+  map, and `ngfxe-fw die unscramble` writes that image.
+- The Nokia 8310 (NHM-7) is being brought up, contributed by djr-747 (#110): its hardware is modelled and the command
+  line runs your own image of it; the apps don't offer it yet.
+- `ngfxe run --replay` replays a kept phone's sessions. It refused them, because the phone's clock file had moved on
+  since; a replay now starts the clock where its log says and leaves the file alone, and `--rtc` beside `--replay` is
+  refused.
+- Export phone instance… of a phone that was made but never started gives a zip that Import phone instance… takes: it
+  carries the memory the phone would start with.
+- A window narrowed to a phone's width while a dialog is open switches to the phone layout at once. Before, the top bar
+  stayed cut at the window's edge until the dialog closed.
+- Loading the same snapshot again into a running phone no longer repeats the keys pressed after it was taken.
+- Personal data exported as tables: a cell that starts with any kind of space before a formula sign is saved as text,
+  so a spreadsheet does not run it.
+- The 3220: an unplanned reset stops a run, as on the other phones, and Rewind works.
+- The 6220, the 3220 and the 5140 report the chip ids their own software lists for their silicon: 0x1131 on the 6220's
+  first boards (UPP8M v3.01B2), 0x1130 on its later boards and on the 3220 and the 5140 (UPP8M v3.5). The two were
+  swapped. Phones you kept start as before, and snapshots of these three phones saved by an earlier version keep
+  restoring: the phone answers the id it was saved with until it is next started afresh. A replay log an earlier
+  version recorded from power-on plays back with the corrected id, and may end elsewhere than its session did.
+
 ## 0.4.3 — 2026-12-11
 
 - Try other emulators: a button in the app's top bars, in Help and in the command palette opens a short list of other

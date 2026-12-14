@@ -110,8 +110,8 @@ pub const PREFIXES: &[Prefix] = &[
     Prefix { id: "NHP", src: "prior:matrix row 336; prior:work (the NMPV slot NHP-2AX)" },
     Prefix { id: "NSM", src: "prior:matrix row 346" },
     Prefix { id: "DTX", src: "prior:matrix row 652" },
-    Prefix { id: "DTE", src: "census:dct3 (DTE-1); the product catalog's dct4/dte-1-dte1" },
-    Prefix { id: "PT", src: "census:dct3 (PT-6); the product catalog's dct4/pt-6-pt6" },
+    Prefix { id: "DTE", src: "census:dct3 (DTE-1); the product catalog's dct4/d211-dte1" },
+    Prefix { id: "PT", src: "census:dct3 (PT-6); the product catalog's dct4/remote-camera-pt6" },
 ];
 
 /// A normalised designator (`RH-20`, `NHL-4U`).

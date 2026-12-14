@@ -409,6 +409,10 @@ items:
     status: "out-of-scope"
     model: null
     lands_in: null
+  - id: "lead3-head-006c"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
   - id: "lead3-head-00ff"
     status: "reusable"
     model: null

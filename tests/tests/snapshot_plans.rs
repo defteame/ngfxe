@@ -1,19 +1,25 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The snapshot plans (`ngfxe_parity::ab::plans::table`), run natively: a restored machine is the machine that was
-//! saved. For each of three builds and each plan, run A goes the whole way, taking a snapshot at each point
-//! (`--snapshot-at`). A new process restores each snapshot and runs to the next point, matching run A over the stretch:
-//! the whole machine state at the next point, the stdout lines (for the last stretch the whole end-of-run report, but
-//! for the process's own files), every screenshot and the WAV samples. Run A carries a rewind ring the restored runs
-//! lack, so taking a capture must change nothing.
+//! saved. For each build whose row samples them (`snapshot_plans`) and each plan, run A goes the whole way, taking a
+//! snapshot at each point (`--snapshot-at`). A new process restores each snapshot and runs to the next point, matching
+//! run A over the stretch: the whole machine state at the next point, the stdout lines (for the last stretch the whole
+//! end-of-run report, but for the process's own files and the run statistics, which each run counts from its own
+//! start: `ngfxe_scenarios::same::STATISTICS`), every screenshot and the WAV samples. Run A carries a rewind ring the
+//! restored runs lack, so taking a capture must change nothing.
 //!
 //! The plans: `life` (boot, a DMA transfer to the panel, a call, power off and on), `erase` (points inside NOR
 //! erases), `scenario` (a scripted user carried in the snapshot). In the rewind cases, `rewind` and `rewind-scenario`,
 //! the ring's capture, restored in a new process, reaches the same failure at the same step and machine, also with a
 //! probe armed (run `B2`).
 //!
-//! Each run is `ngfxe run` in a new process (`cli_runs`) on a die from the in-process factory's cache; a build without
-//! one is skipped loudly. `NGFXE_SNAPSHOT_PLANS=1` runs the trials (the long tier sets it); unset, they are ignored.
+//! On the 6220's builds, `reload keys`: a held state loaded again into a running phone through the session's own path
+//! (the desktop's and a page's, in process): after digits pressed, the same held state loaded with nothing pressed
+//! runs on as a fresh session from it, screen and state.
+//!
+//! Each run is `ngfxe run` in a new process (`cli_runs`), `reload keys` a session in process, on a die from the
+//! in-process factory's cache; a build without one is skipped loudly. `NGFXE_SNAPSHOT_PLANS=1` runs the trials (the
+//! long tier sets it); unset, they are ignored. A plan in [`KNOWN`] fails as it says there until the reason is gone.
 
 #![allow(clippy::print_stdout)]
 
@@ -23,14 +29,21 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use cli_runs::ngfxe;
+use ngfxe_emu_proto::api::Command;
 use ngfxe_parity::ab::plans::table::{self as plans, Capture, Mark, PLANS, Plan, REWIND, RewindCase, RewindRun};
+use ngfxe_scenarios::same;
 use ngfxe_testkit::corpus::Root;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::{self, Failed, Trial};
+use ngfxe_tests::session::Driven;
 use regex::Regex;
 
 /// The long tier's switch.
 const SWITCH: &str = "NGFXE_SNAPSHOT_PLANS";
+
+/// Plans that fail on a build for the reason given, until it is gone: each still runs, and passes only by failing
+/// with exactly the failure given; a pass fails, to take it off.
+const KNOWN: &[(&str, &str, &str, &str)] = &[];
 
 /// The checker's patterns.
 struct Rules {
@@ -88,6 +101,12 @@ fn norm(rules: &Rules, lines: &[&str], run_dir: &Path) -> Vec<String> {
         .filter(|l| !rules.own.is_match(l))
         .map(|l| l.replace(&d, "<run>").replace(&d2, "<run>"))
         .collect()
+}
+
+/// Lines as a restored run's are compared with run A's: the run statistics aside (`same::without_statistics`), which
+/// the restored run counts from the restore and run A from its boot. The machine is held equal by the snapshots.
+fn restored(lines: Vec<String>) -> Vec<String> {
+    same::without_statistics(&lines).0
 }
 
 /// A WAV file's PCM bytes: its `data` chunk, as far as the file goes. Not `ngfxe_host::wav::read`, which refuses a
@@ -238,7 +257,7 @@ fn check_plan(rules: &Rules, build: &str, die: &Path, plan: &Plan, work: &Path) 
             (&lines_a[printed[k].line + 1..printed[k + 1].line], &lb[r0 + 1..j1])
         };
         let mut errs = Vec::new();
-        let (na, nb) = (norm(rules, seg_a, &da), norm(rules, seg_b, &db));
+        let (na, nb) = (restored(norm(rules, seg_a, &da)), restored(norm(rules, seg_b, &db)));
         if na != nb {
             let n = na.len().max(nb.len());
             if let Some(j) = (0..n).find(|&j| na.get(j) != nb.get(j)) {
@@ -400,8 +419,8 @@ fn check_rewind(rules: &Rules, build: &str, die: &Path, case: &RewindCase, work:
                 res.fail(String::from("replay B printed no 'restored' line"));
                 continue;
             };
-            let nb = norm(rules, &lb[r0 + 1..], &d);
-            let na = norm(rules, &lines_a, &da);
+            let nb = restored(norm(rules, &lb[r0 + 1..], &d));
+            let na = restored(norm(rules, &lines_a, &da));
             if nb.is_empty() || na.len() < nb.len() || na[na.len() - nb.len()..] != nb[..] {
                 res.fail(String::from(
                     "replay B did not print what run A printed from the capture on",
@@ -416,6 +435,63 @@ fn check_rewind(rules: &Rules, build: &str, die: &Path, case: &RewindCase, work:
         ));
     }
     Ok(res)
+}
+
+/// The steps from power-on by which a 6220 stands at its idle screen (the plans' scripted user waits for it within
+/// 1.5 G).
+const IDLE: u64 = 1_500_000_000;
+/// The stretch a period runs from the held state: three digits pressed 20 M steps apart, each held 3 M, and their
+/// screen.
+const PERIOD: u64 = 300_000_000;
+
+/// `reload keys` on a 6220: a held state loaded again through the session's own path, the desktop's and a page's (a
+/// running phone given `Command::LoadSnapshot`). The held state at the idle screen is loaded, three digits pressed,
+/// then the same held state loaded again with nothing pressed: the phone must run on as a fresh session runs from it,
+/// its screen and its whole state, nothing pressed after the held state's step coming again. Before the machine
+/// re-derived its key position ahead of the session dropping its pending keys, every such key came again.
+fn check_reload_keys(test: &str, die: &Path) -> Result<(), Failed> {
+    let fail = |why: &str| Failed::from(format!("{test}: {why}"));
+    let state = |d: &mut Driven| -> Result<Vec<u8>, Failed> {
+        d.command(Command::SaveSnapshot);
+        d.saves
+            .last()
+            .map(|(_, s)| s.clone())
+            .ok_or_else(|| fail("no snapshot"))
+    };
+    let mut d = Driven::open(test, die, |_, _| {});
+    d.run_to(IDLE);
+    let held = state(&mut d)?;
+    let at = d.s.steps();
+    d.command(Command::LoadSnapshot(held.clone()));
+    for (i, key) in ["1", "2", "3"].into_iter().enumerate() {
+        d.run_to(at + 10_000_000 + 20_000_000 * i as u64);
+        d.press(key, 3_000_000);
+    }
+    d.run_to(at + PERIOD);
+    let pressed = d.screen();
+    d.command(Command::LoadSnapshot(held.clone()));
+    d.run_to(at + PERIOD);
+    let (again, again_state) = (d.screen(), state(&mut d)?);
+    let mut fresh = Driven::open(test, die, |_, _| {});
+    fresh.command(Command::LoadSnapshot(held));
+    fresh.run_to(at + PERIOD);
+    let (alone, alone_state) = (fresh.screen(), state(&mut fresh)?);
+    if pressed == alone {
+        return Err(fail(
+            "the digits pressed left the screen as a fresh session's: the trial shows nothing",
+        ));
+    }
+    if again != alone {
+        return Err(fail(
+            "loaded again with nothing pressed, its screen is not a fresh session's: the first period's keys came again",
+        ));
+    }
+    if again_state != alone_state {
+        return Err(fail(
+            "loaded again with nothing pressed, its state is not a fresh session's",
+        ));
+    }
+    Ok(())
 }
 
 fn main() {
@@ -457,15 +533,27 @@ fn main() {
                             Ok(res) => res,
                             Err(e) => return work.finish(Err(e)),
                         };
+                        // a known failure fails as it says, and nothing else
+                        let known = KNOWN.iter().find(|(kb, kp, ..)| *kb == b && *kp == plan);
+                        let as_known = known.is_some_and(|(_, _, fail, _)| res.fails == [*fail]);
                         // one report per plan, whole (the plans run side by side)
-                        let mut report = vec![format!(
-                            "{} {b} {plan}",
-                            if res.fails.is_empty() { "PASS" } else { "FAIL" }
-                        )];
+                        let verdict = match (res.fails.is_empty(), as_known) {
+                            (true, _) => "PASS",
+                            (false, true) => "KNOWN",
+                            (false, false) => "FAIL",
+                        };
+                        let mut report = vec![format!("{verdict} {b} {plan}")];
                         report.extend(res.notes.iter().map(|n| format!("    {n}")));
                         report.extend(res.fails.iter().map(|f| format!("    FAIL {f}")));
+                        if let Some((.., why)) = known.filter(|_| as_known) {
+                            report.push(format!("    a known failure: {why}"));
+                        }
                         println!("{}", report.join("\n"));
-                        let r = if res.fails.is_empty() {
+                        let r = if as_known {
+                            Ok(())
+                        } else if res.fails.is_empty() && known.is_some() {
+                            Err(Failed::from(format!("{n}: a known failure passes: take it off KNOWN")))
+                        } else if res.fails.is_empty() {
                             Ok(())
                         } else {
                             Err(Failed::from(format!(
@@ -481,6 +569,19 @@ fn main() {
             };
             trials.push(t.with_kind(Root::Cache.canonical()));
         }
+    }
+    // a held state loaded again through the session's own path, on the 6220's builds
+    for b in plans::builds().into_iter().filter(|b| b.starts_with("rh20-")) {
+        let name = label(b, "reload keys");
+        let die = ngfxe_testkit::corpus::die_or_why(b);
+        let t = match &die {
+            Err(e) => trial::no_die(&name, e),
+            Ok(die) => {
+                let (die, n) = (die.clone(), name.clone());
+                Trial::test(name, move || check_reload_keys(&n, &die)).with_ignored_flag(!on)
+            }
+        };
+        trials.push(t.with_kind(Root::Cache.canonical()));
     }
     trial::run_within_jobs(trials);
 }

@@ -1,6 +1,6 @@
 schema: 7
 designator: "NPE-4"
-census: "none"
+census: "joined"
 
 library:
   - row: 3
@@ -10,5 +10,134 @@ library:
     first_version: "05.10"
     last_version: "05.10"
     source: "prior:manifest row 3"
+  - row: null
+    designator: "NPE-4"
+    packages: 5
+    mcu_sw_versions: 4
+    first_version: "04.20"
+    last_version: "05.10"
+    source: "the second DCT-4 shelf, its 6 packages of the type, every one new to the DCT-4 library's census, less 1 the record's row may count already: census:dct4-other per product type"
+census_packages: 5
 
-builds: []
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "e38e8784199c3cd1f76572f6d0fe45912bed3650ed57217b4299616466ca06c1"
+    version: "04.20"
+    version_source: "identity-block"
+    date: "04-03-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPE-4"
+    asic_ids:
+      - "0120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npe4__04.200"
+        size: 5765821
+        sha256: "4069004bf92d3bf27f0935a58edb91ffe2a986294f196b2f30fa35844fd75508"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "386725cdeb37306c72cd4102c0c5f149ad64181608ac227dbd6ec5ef53e2de3a"
+    packages:
+      - file: "npe4_420.exe"
+        size: 19428896
+        sha256: "48f0df312edbf008acd78869741a09d420464a1b5997608294e1646e4a0a7aaf"
+  - build: "bcde8f1bc52357cd52198e02739e57c236b656e3ee3b6256d0875c2446146ba6"
+    version: "04.31"
+    version_source: "identity-block"
+    date: "19-07-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPE-4"
+    asic_ids:
+      - "0120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npe4__04.310"
+        size: 5779879
+        sha256: "53727f6341abbc1f5118e0761de635db62330b8ed13c6380bb78f517b8b0f315"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "e295df7b2faeafed6b665644966db0b56fe49c6a1478bf3829092fdbdfa85327"
+    packages:
+      - file: "NPE-4mcu531.exe"
+        size: 19889863
+        sha256: "a2c42245ef1b0a7e92fb2ce430415a9db2b84a3f902c2ccd7526116198a5b1e9"
+      - file: "npe4_431.exe"
+        size: 20052315
+        sha256: "d105d09b31ba8b2dd1f861e8f948a874c2dc7bfbc2c2dcee68f560b13bdba938"
+  - build: "c3925f7e600f98f6dc56cecdd402b1313e33c730e4a68fb43145f503c64ff229"
+    version: "05.01"
+    version_source: "identity-block"
+    date: "30-09-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPE-4"
+    asic_ids:
+      - "0120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npe4__05.010"
+        size: 5779659
+        sha256: "cec84771ba08623f500bca2874be4a7fecf71f352bb722f2d3247f176351759f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "84c2874c5be588e461759152f995b2b9bc4382e76ac03c0f376e8aa9c59ef721"
+    packages:
+      - file: "NPE4_dp_v_7_1-Nov21-082708.exe"
+        size: 20067523
+        sha256: "71e0b4d2caa269643f81d0ffe65400049504ac4ff088549cc03a9a1dcb69f55e"
+  - build: "264935c0952abe699611809d830ebcfa3f41bfcac624359109ed47e6b8f8af38"
+    version: "05.10"
+    version_source: "identity-block"
+    date: "30-09-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPE-4"
+    asic_ids:
+      - "0120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npe4__05.100"
+        size: 5780551
+        sha256: "edfff9054d195f809fb5d31aae4dbd49b421d852a1b8a0745f774a4bf6372fad"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "d5b7f226285a74f62e26341fc7767b2c5ab1c4ebfd13a472d2a073e9dfe5dde6"
+    packages:
+      - file: "NPE-4_dp_v_8.00-mcu_V5.10.exe"
+        size: 19495163
+        sha256: "5a3ae774dac5f7b68804d8994f41a579b4ea39f432c7c63242bd53a640fda1df"

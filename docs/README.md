@@ -2,7 +2,8 @@
 
 # Documentation
 
-Where to start. Each crate's `README.md` and its rustdoc (`cargo doc --open`) hold the detail these pages leave out.
+The documentation of ngfxe, for people who run it, host it or work on its code. Start from what you want to do. Every
+page is listed below, by kind.
 
 | To … | Read |
 |---|---|
@@ -12,6 +13,33 @@ Where to start. Each crate's `README.md` and its rustdoc (`cargo doc --open`) ho
 | contribute | [the contributor guide](../CONTRIBUTING.md), then [adding a phone](guide/adding-a-phone.md), [a processor](guide/adding-a-processor.md) or [a skin](guide/adding-a-skin.md) |
 | read or write a file ngfxe uses | [the formats](#formats) |
 | know why something is so | [the decisions](decisions.md) |
+
+Each crate's `README.md` and its rustdoc (`cargo doc --open`) hold the detail these pages leave out.
+
+## Guides
+
+- [Running ngfxe](guide/running-ngfxe.md): the desktop app, the web app and the command line, the firmware you bring,
+  and what you can do with a running phone.
+- [Phone content](guide/phone-content.md): looking at, saving and exporting what a phone holds, and adding files to
+  it.
+- [Hosting ngfxe yourself](guide/self-hosting.md): serving the web app to others, with its gateway.
+- [Adding a phone](guide/adding-a-phone.md): a new phone, a board revision or user hardware.
+- [Adding a processor](guide/adding-a-processor.md): an instruction-set core, and optionally a translator front end
+  for it.
+- [Adding a skin](guide/adding-a-skin.md): from a photograph or a drawing to a skin package.
+- [The skin editor](guide/skin-editor.md): drawing and correcting a skin's outlines on its picture.
+- [Releasing ngfxe](guide/releasing.md): the maintainers' order of work for a release.
+
+## Reference
+
+- [The phones](reference/phones.md): what ngfxe supports on each phone it runs, feature by feature.
+- [The known limitations](reference/known-limitations.md): what ngfxe does not do yet, or does more simply than the
+  phone.
+- [The app's feature flags](reference/flags.md): every flag of the app, and the other names its address may carry.
+- [`ngfxe run`'s flags](reference/cli-flag-map.md): the session's flags, by group.
+- [The gate's environment](reference/environment.md): the `NGFXE_*` variables the gate and the developer commands read
+  and set.
+- [The decisions](decisions.md): the standing decisions behind the design, each with its reason.
 
 ## Architecture
 
@@ -25,16 +53,9 @@ Where to start. Each crate's `README.md` and its rustdoc (`cargo doc --open`) ho
 - [The apps](architecture/apps.md): the command line, the web and desktop apps, skins, content, host links, the
   internet, the studio.
 - [The UI](architecture/ui.md): the design system the apps' pages share, its tokens, its densities and its rules.
+- [The palette](architecture/palette.md): the theme's colours and their contrast ratios, in numbers.
 - [Registries](architecture/registry.md): where the apps' downloads come from, and how they are trusted.
 - [The layout](architecture/repo-layout.md): every folder and crate.
-
-## Guides
-
-- [Running ngfxe](guide/running-ngfxe.md) · [Phone content](guide/phone-content.md) ·
-  [Hosting ngfxe yourself](guide/self-hosting.md) ·
-  [Adding a phone](guide/adding-a-phone.md) · [Adding a processor](guide/adding-a-processor.md) ·
-  [Adding a skin](guide/adding-a-skin.md) · [The skin editor](guide/skin-editor.md) ·
-  [Releasing ngfxe](guide/releasing.md)
 
 ## Formats
 
@@ -48,9 +69,3 @@ Where to start. Each crate's `README.md` and its rustdoc (`cargo doc --open`) ho
 - [Hash folds](formats/hash-folds.md): the hashes goldens hold.
 
 Other formats are described in the rustdoc of the crates that read them.
-
-## Reference
-
-- [The phones](reference/phones.md) · [the known limitations](reference/known-limitations.md) ·
-  [the app's feature flags](reference/flags.md) · [`ngfxe run`'s flags](reference/cli-flag-map.md) ·
-  [the gate's environment](reference/environment.md) · [the decisions](decisions.md)

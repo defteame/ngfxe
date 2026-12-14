@@ -21,22 +21,27 @@ const linkOf = (selector: string) => {
 afterEach(forgetKept);
 
 describe("the view the list opens in", () => {
-  it("opens the products in the photos year by year; an address that says anything, or the person's choice, wins", async () => {
+  it("opens the products in DCT-4 year by year; an address that says anything, or the person's choice, wins", async () => {
     const user = userEvent.setup();
     const root = copyOfFixture();
     addPhotos(root, "dct4/a100-za1");
     addPhotos(root, "dct4/a200-za3");
     const pictured = await catalogOf(root);
-    // the overview's tile, a bare address: the pictured types, grouped by year
+    // the overview's tile, a bare address: every DCT-4 type, pictured or not, grouped by year
     open("/", pictured);
     await user.click(screen.getByRole("link", { name: /Product types\s*12/ }));
     await waitFor(() => expect(address()).toBe("/products"));
     expect(screen.getByRole("radio", { name: "Gallery" }).getAttribute("aria-checked")).toBe("true");
-    expect(cards()).toEqual(["ZA-1", "ZA-3"]);
+    expect(cards()).toEqual(["ZD-7", "ZA-1", "ZA-3", "ZC-5", "ZB-10", "ZE-9"]);
     expect([...document.querySelectorAll("[data-testid=gallery] [data-group]")].map((b) => b.textContent)).toEqual([
-      "Year:20031",
-      "Year:20041",
+      "Year:20033",
+      "Year:20042",
+      "Year:none2",
     ]);
+    // the generation's filter alone: the two pictured types show their pictures, the others their cards without one
+    const pictures = [...document.querySelectorAll<HTMLElement>("[data-card]")].filter((c) => c.querySelector("img"));
+    expect(pictures.map((c) => c.dataset.card)).toEqual(["ZA-1", "ZA-3"]);
+    expect(screen.getByRole("button", { name: /Generation: DCT-4/ })).toBeDefined();
     // an address that says a view, a filter or an open panel is shown as it says
     for (const at of ["/products?view=table", "/products?f.family=upp", "/products?open=ZA-3"]) {
       forgetKept();
@@ -47,7 +52,7 @@ describe("the view the list opens in", () => {
     // a choice of the person's: an example opened, then made the opening view
     const views = async () => user.click(screen.getByRole("button", { name: "Views" }));
     await views();
-    expect(screen.getByTestId("opening").textContent).toBe("Opens in The photos, year by year");
+    expect(screen.getByTestId("opening").textContent).toBe("Opens in DCT-4, year by year");
     await user.click(screen.getByRole("menuitem", { name: /^Along the years, by family/ }));
     await waitFor(() => expect(address()).toBe("/products?view=timeline&group=family"));
     await views();

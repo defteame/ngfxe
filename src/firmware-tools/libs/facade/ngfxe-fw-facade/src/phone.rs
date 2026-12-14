@@ -4,10 +4,11 @@
 //!
 //! - The formats: [`DCT4_NOR`], a DCT-4 phone's whole NOR image, whose views are `@fm` (the FileManager's files),
 //!   `@cnt` (the bytes of the FAT volume in a sector store), `@pmm` (the permanent memory's live records, named
-//!   `<id>/<sub>` and a piece `<id>/<sub>.<n>`), `@window` (the language or content pack) and `@mcu`; and [`FAT`], a FAT
-//!   volume's files. What the flash still holds of what is no more has views of its own, where there is any: `@fm:all` (the
-//!   files with the deleted ones and the older copies), `@pmm:history` and `@cnt:history` (the records and the sectors no
-//!   longer live, by their address).
+//!   `<id>/<sub>` and a piece `<id>/<sub>.<n>`), `@window` (the language or content pack) and `@mcu` (a NOR as read off
+//!   the chip, its MCU in the stored form, is [`crate::nor`]'s, and its view `@die` is such an image); and [`FAT`], a
+//!   FAT volume's files. What the flash still holds of what is no more has views of its own, where there is any:
+//!   `@fm:all` (the files with the deleted ones and the older copies), `@pmm:history` and `@cnt:history` (the records
+//!   and the sectors no longer live, by their address).
 //! - [`tables`]: every file of every store with its facts and its node's path, the records and the pages they are in, every
 //!   file in one zip.
 //! - [`structure`]: what each byte of an image is.
@@ -57,8 +58,6 @@ const ALL: &str = "all";
 /// The argument of a store's view that lists what is no longer live in it.
 const HISTORY: &str = "history";
 
-/// The smallest and the largest NOR chip of these phones.
-const CHIPS: Range<u64> = (4 << 20)..(64 << 20) + 1;
 /// The largest FAT volume read.
 const VOLUME_MAX: u64 = 64 << 20;
 
@@ -342,7 +341,8 @@ impl Format for Dct4Nor {
     }
 
     fn probe(&self, p: &Probe<'_>, out: &mut Vec<Candidate>) {
-        let chip = CHIPS.contains(&p.len) && p.len.is_power_of_two();
+        // a NOR as read, its MCU in the stored form, is `crate::nor`'s: its view `@die` is the image
+        let chip = crate::nor::is_chip(p.len) && !crate::nor::is_stored(p.head, p.len);
         if chip && McuHeader::parse(p.head).is_some_and(|h| h.has_peak() || h.entry_word >> 24 == 0xEA) {
             let head = Some(0..McuHeader::LEN as u64);
             out.push(
@@ -353,7 +353,7 @@ impl Format for Dct4Nor {
     }
 
     fn open(&self, src: &Source, _c: &Candidate, ctx: &OpCtx<'_>) -> Result<Box<dyn Container>, Error> {
-        let image = read_all(src, ctx.limits.node_bytes.min(CHIPS.end), "flash image")?;
+        let image = read_all(src, ctx.limits.node_bytes.min(crate::nor::CHIPS.end), "flash image")?;
         let layout = Layout::of(&image).map_err(|e| unread(self.id(), &e))?;
         let mut out = Dct4Image {
             src: Arc::clone(src),

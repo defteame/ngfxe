@@ -21,7 +21,11 @@ and "DCT4" for phones the hardware matrix calls DCT4.5. It is a field of the pro
 
 **Firmware.** The census (`census:dct4`) read the whole DCT-4 library: a product type's builds are in its
 `builds.yaml`, and what its images say of its hardware stands in its `facts.yaml` beside what the documents say. The
-library's CDMA shelves are locked, so most CDMA product types have no build here.
+library's CDMA shelves are locked, so most CDMA product types have no build here. A second shelf of firmware from
+public archives (`census:dct4-other`) adds the builds of ten GSM and TDMA product types the library lacked (the 6310,
+6310i, 6340, 6340i, 6360, 6510, 6560, 6590, 8910 and 8910i) and a build each to NPM-6, NPM-6U, NSB-9, NHL-6U, RM-13
+and RM-33. Its CDMA sets hold the locked packages unpacked, and the census reads them, but their builds are not
+listed while their identity blocks name the first product of their line (RH-10, RH-27) rather than the phone.
 
 **DCT-4 phones in the other libraries.** The BB5 library holds seven product types whose images are DCT-4's — the
 5030, the 8800, the 8800 Sirocco, the 2600 classic, the 7070 Prism, the 7270 and the 7380 — and the DCT-3 collection
@@ -31,19 +35,19 @@ a GSM engine. A package count that is not the record's is a `library` row with n
 `builds.yaml`.
 
 <!-- @generated begin products-counts: `cargo xtask catalog gen` -->
-223 product types. The firmware census read 785 distinct builds for 164 of them (1039 rows: a shared build is listed under each type it serves); 30 with their packages on locked shelves, 1 with packages and no build read, 28 with no firmware in the library. The record's manifest and the other libraries' listings count 1907 packages.
+223 product types. The firmware census read 824 distinct builds for 176 of them (1086 rows: a shared build is listed under each type it serves); 30 with their packages on locked shelves, 17 with no firmware in the library. The record's manifest and the other libraries' listings count 1963 packages.
 
 | Family | Product types | Car phones and terminals | With an application processor | With an auxiliary DSP | With builds | Build rows |
 |---|---:|---:|---:|---:|---:|---:|
-| `upp` | 180 | 6 | 7 | 2 | 130 | 735 |
+| `upp` | 180 | 6 | 7 | 2 | 142 | 780 |
 | `wd2` | 14 | 1 | 0 | 1 | 14 | 157 |
-| `tiku` | 28 | 0 | 0 | 0 | 19 | 145 |
+| `tiku` | 28 | 0 | 0 | 0 | 19 | 147 |
 | `unknown` | 1 | 1 | 0 | 0 | 1 | 2 |
-| **all** | 223 | 8 | 7 | 3 | 164 | 1039 |
+| **all** | 223 | 8 | 7 | 3 | 176 | 1086 |
 
 Service documents behind the cells: full 179, partial 21, sibling 4, none 19.
 
-Photos: 134 product types with pictures of their own, 571 pictures (Nokia press photo 323, picture from Nokia's site 248); 53 showing a related product type's (`same_as`); 36 none.
+Photos: 156 product types with pictures of their own, 669 pictures (Nokia press photo 342, picture from Nokia's site 327); 67 showing a related product type's (`same_as`).
 <!-- @generated end products-counts -->
 
 Every product type is a row of [`index.yaml`](../index.yaml), which the catalog browser shows as a table; the

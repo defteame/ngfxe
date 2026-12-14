@@ -10,6 +10,13 @@ library:
     first_version: null
     last_version: null
     source: "prior:manifest row 51"
+  - row: null
+    designator: "RH-49"
+    packages: 3
+    mcu_sw_versions: 5
+    first_version: "03.60"
+    last_version: "04.60"
+    source: "the DCT-4 library, its shelf 3220b RH-49.zip: the packages of the type, which the record's manifest does not count: census:dct4 per product type"
 census_packages: 15
 
 flash_ids:

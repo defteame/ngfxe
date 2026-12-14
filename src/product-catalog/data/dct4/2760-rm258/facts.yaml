@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 5
   packages: 19
   mcu_sw_versions: 7
   first_version: "03.62"
@@ -114,7 +114,95 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2760-rm258/lead.webp"
+    original_format: "gif"
+    view: "front"
+    pose: "closed"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090202104651/http://europe.nokia.com:80/find-products/devices/nokia-2760"
+    image_url: "https://web.archive.org/web/20081129032606id_/http://europe.nokia.com/EUROPE_NOKIA_COM_3/Find_and_Compare/2760/img/main_phoneimage.gif"
+    date_read: "2026-12-09"
+    sha256: "7c922b7d714b90882d3a10ba01f5a3878a6e854112cbb8997c50415db3b21604"
+    bytes: 22825
+    width: 171
+    height: 319
+    file_sha256: "ba253613b9d2a5b7d9b2a671f0b1f470d6b4b0230bcafe808963584162b8a91e"
+    file_bytes: 4956
+    file_width: 171
+    file_height: 319
+    note: "champagne, closed, front on, the outer display lit, white ground; the product picture of Nokia Europe's 2760 page (2008-2009); the press photo bank listed four pictures of the 2760, none of them archived"
+  - file: "dct4/2760-rm258/front-open.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "open"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20110612193138/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2760/flash/2760_spec.swf"
+    image_url: "https://web.archive.org/web/20110612193138id_/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2760/flash/2760_spec.swf"
+    date_read: "2026-12-09"
+    sha256: "a6bbc547f029ac9cdb5ea578ccba63c11451c273e466d9b814f1e0fdf6aa78b8"
+    bytes: 23934
+    width: 184
+    height: 640
+    file_sha256: "ae99cba06b29a6e88f0f756fbf01494e1c989570756c0f72949892514547cd6f"
+    file_bytes: 12462
+    file_width: 184
+    file_height: 640
+    note: "champagne, open, front on, black ground; from the Flash presentation of the specifications of Nokia USA's 2760 page (2007-2011), taken out unchanged without its transparency mask"
+  - file: "dct4/2760-rm258/angled-open.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20110612193138/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2760/flash/2760_spec.swf"
+    image_url: "https://web.archive.org/web/20110612193138id_/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2760/flash/2760_spec.swf"
+    date_read: "2026-12-09"
+    sha256: "903fc6e897deb3e9330c586b0405ac003c3f4820e42c544fd358e8147f49259f"
+    bytes: 15945
+    width: 197
+    height: 326
+    file_sha256: "6ca33211dbc60d3ce8661e5ee9a3245a4ebc1753830620188243ac98a1909a7f"
+    file_bytes: 9322
+    file_width: 197
+    file_height: 326
+    note: "champagne, open at an angle, black ground; from the Flash presentation of the specifications of Nokia USA's 2760 page (2007-2011), taken out unchanged without its transparency mask"
+  - file: "dct4/2760-rm258/back.webp"
+    original_format: "jpg"
+    view: "back"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20110612193138/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2760/flash/2760_spec.swf"
+    image_url: "https://web.archive.org/web/20110612193138id_/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2760/flash/2760_spec.swf"
+    date_read: "2026-12-09"
+    sha256: "e291e2e51a2dfb092d0329326f93e843acf3a44f459c34ff8d19625f17f4af33"
+    bytes: 7418
+    width: 179
+    height: 313
+    file_sha256: "c9b2d68415dd440cff4111dbf5ebb652264eb139dbc4f397fdac849763906c7a"
+    file_bytes: 2628
+    file_width: 179
+    file_height: 313
+    note: "the back square on, the presentation's lines and figures of its height and width drawn beside it, black ground; from the Flash presentation of the specifications of Nokia USA's 2760 page (2007-2011), taken out unchanged without its transparency mask"
+  - file: "dct4/2760-rm258/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120326220244/http://www.developer.nokia.com/Devices/Device_specifications/2760/"
+    image_url: "https://web.archive.org/web/20120326221635id_/http://www.developer.nokia.com/Devices/Device_specifications/2760/2760_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "4df29c47c9d537eedb90682623860f0445900358585719536adc7bb1be98020b"
+    bytes: 9020
+    width: 302
+    height: 189
+    file_sha256: "e8ec6df6aa12265d527c9cad63a1d9406c5a29beb81d5c4887909534d8e71ac6"
+    file_bytes: 4334
+    file_width: 302
+    file_height: 189
+    note: "two champagne phones, one open at an angle, one closed at an angle with its outer display, white ground; Nokia Developer's device picture of the 2760 (2012), its 70 px detail squares left out"
 
 identity:
   designator:

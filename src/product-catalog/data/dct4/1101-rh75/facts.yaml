@@ -26,7 +26,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 5
   packages: 3
   mcu_sw_versions: 2
   first_version: "03.05"
@@ -112,7 +112,92 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/1101-rh75/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://europe.nokia.com/EUROPE_NOKIA_COM_3/Find_and_Compare/1101/*"
+    image_url: "https://web.archive.org/web/20060721141726id_/http://europe.nokia.com/EUROPE_NOKIA_COM_3/Find_and_Compare/1101/1101_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "bfebf45a8e5ce5ff9a5b0a8f66eb18211183828926dea008609e962f17901bb1"
+    bytes: 12490
+    width: 312
+    height: 312
+    file_sha256: "7537ab85766ac72bb11fd35d5025cc26651a35d71f0f60648e667aabcd85a775"
+    file_bytes: 6196
+    file_width: 312
+    file_height: 312
+    note: "front on, white ground; the product picture of Nokia Europe's 1101 page (2006); the phone selector of Nokia's sites showed the same picture, smaller (126 px)"
+  - file: "dct4/1101-rh75/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051224152138/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia1101/_Content/_Static_Files/1101_main_flash.swf"
+    image_url: "https://web.archive.org/web/20051224152138id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia1101/_Content/_Static_Files/1101_main_flash.swf"
+    date_read: "2026-12-09"
+    sha256: "7db168557af17ab9692fae6150eff691b260f171c30f4d3ba88e0872c77721e4"
+    bytes: 10554
+    width: 194
+    height: 308
+    file_sha256: "d4d8c888b005118029586871e5e757f3037f87b6f026c448ed12b7fab3a4e7d8"
+    file_bytes: 6932
+    file_width: 194
+    file_height: 308
+    note: "the front at an angle, black ground; one of the two phone pictures of Nokia UK's Flash presentation of the 1101 (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/1101-rh75/back.webp"
+    original_format: "jpg"
+    view: "back"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051224152138/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia1101/_Content/_Static_Files/1101_main_flash.swf"
+    image_url: "https://web.archive.org/web/20051224152138id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia1101/_Content/_Static_Files/1101_main_flash.swf"
+    date_read: "2026-12-09"
+    sha256: "c138d2c7037df24d61895686b97e14937f777a4d13bb512187e41e8101d0785f"
+    bytes: 5986
+    width: 178
+    height: 309
+    file_sha256: "69880fef01f256463ad1d9bb6026ef649f48debcaeeea982b901daee175bc610"
+    file_bytes: 2310
+    file_width: 178
+    file_height: 309
+    note: "the back square on, black ground; the other phone picture of Nokia UK's Flash presentation of the 1101 (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/1101-rh75/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia1101/*"
+    image_url: "https://web.archive.org/web/20051224143927id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia1101/_Content/_Static_Files/main_noflash.jpg"
+    date_read: "2026-12-09"
+    sha256: "5659177ca870e59bd002b9418680eaccbb1c0044ae6864538fa13f63c9a1cbdb"
+    bytes: 63820
+    width: 412
+    height: 324
+    file_sha256: "b3491a7e8b19c4c54a9fb34f06a8c8f5ff5ac68441bdae11870b2110d8e69850"
+    file_bytes: 11030
+    file_width: 412
+    file_height: 324
+    note: "the front at an angle beside the back, pale grey ground, the words 'As good as your word' at the top left; the main picture of Nokia UK's 1101 page for browsers without Flash (2005), the presentation's two pictures together"
+  - file: "dct4/1101-rh75/group-2.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia1101/*"
+    image_url: "https://web.archive.org/web/20051224132219id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia1101/_Content/_Static_Files/1101_express_teaser.jpg"
+    date_read: "2026-12-09"
+    sha256: "d522f70ef9cc5720aad3395314c92a11c51fb74eb57c038a8e77f7a2aac3db1c"
+    bytes: 18410
+    width: 164
+    height: 324
+    file_sha256: "79e806eea6664e5f4ea52ad6201d7f4aa5f2f681e60d09458099175dde1e7a91"
+    file_bytes: 6314
+    file_width: 164
+    file_height: 324
+    note: "phones in Xpress-on covers of several colours in a V, the words 'Make a statement with Nokia Xpress-on covers' under them, grey ground; the covers teaser of Nokia UK's 1101 page (2005)"
 
 identity:
   designator:

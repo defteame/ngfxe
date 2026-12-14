@@ -95,7 +95,7 @@ describe("the way back to the landing site", () => {
       const user = userEvent.setup();
       await user.click(screen.getByRole("menuitem", { name: "Help" }));
       const items = screen.getAllByRole("menuitem").filter((i) => i.closest('[role="menu"]'));
-      // *Try other emulators* last (its dialog, no address), the roadmap and the vote for the next phone before it, each
+      // *Try other projects* last (its dialog, no address), the roadmap and the vote for the next phone before it, each
       // in a new tab; the source on GitHub before them in a browser, in a new tab too; the website before that where
       // there is a site
       const emulators = items.at(-1);
@@ -118,7 +118,7 @@ describe("the way back to the landing site", () => {
       expect(vote?.previousElementSibling).toBe(last);
       const website = items.at(-5);
       if (site === undefined) {
-        expect(website?.textContent).toBe("Credits and licences");
+        expect(website?.textContent).toBe("Credits and notices");
         expect(document.querySelector('[role="menu"] a[data-site-link]')).toBeNull();
       } else {
         expect(website?.textContent).toBe("Website");

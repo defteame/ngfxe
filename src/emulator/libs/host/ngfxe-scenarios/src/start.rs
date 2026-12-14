@@ -8,7 +8,7 @@
 //! of the loop at step S − 1, taken by a second boot with no script running so that it holds the phone alone. Each run
 //! restores it and starts its own script there: its first line, with `settle=0`, is met at once at S, and from there
 //! both runs are the same machine running the same script, poll for poll (`--snapshot-check` checks that line for
-//! line).
+//! line, and the machine at each phase's end).
 //!
 //! The snapshots are cached beside the die (`<dies>/<die id>/r<N>/starts/<key>/`), keyed by the SHA-256 of this
 //! binary, the die's, the landmarks, the machine's options and the first line.

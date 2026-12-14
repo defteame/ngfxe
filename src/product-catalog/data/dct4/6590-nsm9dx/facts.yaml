@@ -2,7 +2,8 @@ schema: 7
 
 summary:
   designator: "NSM-9DX"
-  aliases: []
+  aliases:
+    - "NSM-9"
   model: "6590"
   names:
     - "6590"
@@ -29,12 +30,12 @@ summary:
   display_in: null
   battery_mah: 750
   photos: 7
-  packages: 0
-  mcu_sw_versions: null
-  first_version: null
-  last_version: null
-  census: "none"
-  builds: null
+  packages: 2
+  mcu_sw_versions: 2
+  first_version: "40.44"
+  last_version: "40.55"
+  census: "joined"
+  builds: 2
   documents: "full"
 
 about:
@@ -354,10 +355,14 @@ photos:
 
 identity:
   designator:
-    value: "NSM-9DX"
-    evidence: "[C]"
-    source: "prior:manifest row 8"
-    note: "prior:manifest's row; no package in the library"
+    - value: "NSM-9DX"
+      evidence: "[C]"
+      source: "prior:manifest row 8"
+      note: "prior:manifest's row; no package in the library"
+    - value: "NSM-9"
+      evidence: "[C:fw]"
+      source: "census:dct4-other designators the images name"
+      note: "the spelling the 6590's packages and images carry: their product-type files and the identity blocks of 40.44 and 40.55 name NSM-9; none names NSM-9DX"
   generation:
     value: "dct4"
     evidence: "[D]"
@@ -555,18 +560,68 @@ boards:
 
 firmware:
   census:
-    value: "no package of the library names this product type and no shelf is named for its model"
-    evidence: "[C:run]"
-    source: "census:dct4 designators the images name"
+    - value: "no package of the library names this product type and no shelf is named for its model"
+      evidence: "[C:run]"
+      source: "census:dct4 designators the images name"
+    - value: "2 builds; packages that name the type: ok 3; images by role: data-file 2 loader 64 mcu 2; versions 40.44 to 40.55; dates 09-12-02 to 13-Mar-03; decryption supported 2"
+      evidence: "[C:fw]"
+      source: "census:dct4-other per product type; the census of 2026-12-09"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves; the census reads the type as NSM-9, the spelling its packages and images carry (identity.designator)"
   library:
     value: "no package in the library"
     evidence: "[C]"
     source: "prior:manifest row 8"
+  versions:
+    value: "40.44, 40.55"
+    evidence: "[C:fw]"
+    source: "census:dct4-other versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4-other accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4-other core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4-other block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0020:88DA 0020:88DC 0020:88DE 0089:8872 0089:8874 0089:8876 00EC:22F2 0004:227E 0020:88BE"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4-other DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20-21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "49 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+  drivers:
+    value: "33 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll; display lcd_sed15b0; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "27 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4-other for the catalog"
 
 hardware:
   - item: "upp8m-v1"
-    basis: "documents"
+    basis: "both"
     from:
+      - "firmware.asic_ids"
       - "silicon.main_asic"
   - item: "uem"
     basis: "documents"
@@ -592,6 +647,18 @@ hardware:
     basis: "documents"
     from:
       - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-sed15b0"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
 
 open_questions:
   conflicts: []
@@ -600,6 +667,7 @@ open_questions:
 sources:
   readings:
     - "reading:dct4"
+    - "census:dct4-other"
   record:
     - row: 8
       designator: "NSM-9DX"

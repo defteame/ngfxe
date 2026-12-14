@@ -27,7 +27,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 4
   packages: 1
   mcu_sw_versions: 1
   first_version: "05.40"
@@ -113,7 +113,9 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - same_as: "RM-392"
+    note: "a type whose packages the library names as the 2680 slide (one of four names reads 1680c); no document names it: the 2680 slide's pictures"
 
 identity:
   designator:

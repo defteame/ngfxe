@@ -29,7 +29,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 4
   packages: 0
   mcu_sw_versions: null
   first_version: null
@@ -115,7 +115,75 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2865-rm193/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2006*/http://nds2.photos.nokia.com/press/public/global/phone/2865i/*"
+    image_url: "https://web.archive.org/web/20060427230050id_/http://nds2.photos.nokia.com:80/press/public/global/phone/2865i/nokia2865i_ft.zip"
+    date_read: "2026-12-10"
+    sha256: "3e993e580230c239f685e2ce25df22aed02342df72486f1c4667cb07ff42022c"
+    bytes: 954869
+    width: 1600
+    height: 2395
+    file_sha256: "bc4af06ee52c8d36b503121f131d3d310ee68214fd2976328de9b174d2d3e952"
+    file_bytes: 29402
+    file_width: 802
+    file_height: 1200
+    note: "the 2865i front on, white ground; the JPEG of the press photo bank's high-resolution ZIP nokia2865i_ft (2006); Nokia Latin America's 2865 page showed a smaller picture like it (312 px)"
+  - file: "dct4/2865-rm193/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2006*/http://nds2.photos.nokia.com/press/public/global/phone/2865i/*"
+    image_url: "https://web.archive.org/web/20060503192657id_/http://nds2.photos.nokia.com:80/press/public/global/phone/2865i/nokia2865i_ang.zip"
+    date_read: "2026-12-10"
+    sha256: "28076a44a390e6c31d04a37715307409549e83383c8cca5d734bb9654be2bc4b"
+    bytes: 791982
+    width: 1600
+    height: 1896
+    file_sha256: "85a4fbc89f7a1b0af31b9d83e8c6f3ef1728d2b3c3bdfcff1769ae44fa91ce78"
+    file_bytes: 26516
+    file_width: 675
+    file_height: 800
+    note: "the 2865i front at an angle, white ground; the JPEG of the press photo bank's high-resolution ZIP nokia2865i_ang (2006)"
+  - file: "dct4/2865-rm193/left.webp"
+    original_format: "jpg"
+    view: "left"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2006*/http://nds2.photos.nokia.com/press/public/global/phone/2865i/*"
+    image_url: "https://web.archive.org/web/20060503192242id_/http://nds2.photos.nokia.com:80/press/public/global/phone/2865i/nokia2865i_sd.zip"
+    date_read: "2026-12-10"
+    sha256: "a58cb601d286546745e980e5bd9102c660a6609c8dcc35619d856da498ed16e1"
+    bytes: 1027624
+    width: 1268
+    height: 3400
+    file_sha256: "0c38c56fee64ac05d76abedb38bfc00ab639de6144a0ab60a99d94f6efe05939"
+    file_bytes: 3870
+    file_width: 298
+    file_height: 800
+    note: "the 2865i's left side square on, white ground; the JPEG of the press photo bank's high-resolution ZIP nokia2865i_sd (2006)"
+  - file: "dct4/2865-rm193/front.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2865i/*"
+    image_url: "https://web.archive.org/web/20071010225322id_/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2865i/2865i_main.jpg"
+    date_read: "2026-12-10"
+    sha256: "c58f03c16b8401400780e8d40b8358565df6c8de8045b4b647b0e8d2dbeb5c06"
+    bytes: 12369
+    width: 312
+    height: 312
+    file_sha256: "46d9c9eba79900e43ae7312ec3ffb53bbc706cc96ff09e369cd68cb7c7e04809"
+    file_bytes: 5888
+    file_width: 312
+    file_height: 312
+    note: "the 2865i front on, its navigation key dark with a blue centre, white ground; the product picture of Nokia USA's 2865i page (2007); its phone pictures (194 px) are smaller copies"
 
 identity:
   designator:

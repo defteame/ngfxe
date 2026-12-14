@@ -467,6 +467,20 @@ impl UppNode {
         &self.facts
     }
 
+    /// The id the die answers (`DSP_UPPIdR`): the board's ([`UppNode::facts`]), unless [`UppNode::answer_die_id`] gave
+    /// another.
+    #[must_use]
+    pub fn die_id(&self) -> u16 {
+        self.fab.d.dspmif.asic_id
+    }
+
+    /// The die answers `id` for the rest of the session: a snapshot saved before the UPP8M v3 pair's correction
+    /// (`ngfxe_catalogue::corrections`) restores with the id it was saved with. The id is a build fact, so a snapshot
+    /// carries it and a load compares it.
+    pub fn answer_die_id(&mut self, id: u16) {
+        self.fab.d.dspmif.asic_id = id;
+    }
+
     /// Lends `f` the MCU's address space as the instruments see it (`Fab::space`). What the accesses queue is applied
     /// afterwards, and their lines and records taken.
     pub fn mcu_space<R>(&mut self, f: impl FnOnce(&mut Bus<'_, CpuDevs<'_>, Observer<Probes>>) -> R) -> R {

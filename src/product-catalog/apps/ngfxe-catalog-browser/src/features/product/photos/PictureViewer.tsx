@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The picture viewer: one picture large with its record, in a reading dialog. ← and → anywhere in it, the buttons
-// beside the picture, a swipe or the strip move through the phone's pictures; Escape closes it.
+// beside the picture, a swipe or the strip move through the phone's pictures; Escape closes it. A picture of another
+// product type (`same_as`) is titled by that type's model and says whose it is.
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { cn } from "@ngfxe/ui-kit/utils";
 
 import { type Phone, pictureWords } from "../../../model/account.ts";
+import { useLookups } from "../../../store/hooks.ts";
 import { PictureImage, pictureKey } from "./PictureImage.tsx";
 import { PictureRecord } from "./PictureRecord.tsx";
 
@@ -29,8 +31,13 @@ export function PictureViewer({
   onAt: (at: number | null) => void;
   model: string;
 }): ReactNode {
+  const lookups = useLookups();
   const all = phone.pictures;
   const picture = at === null ? undefined : all[at];
+  // the type the picture is of, where it is another's: its model and designator, as the gallery says it
+  const from = picture?.from ?? null;
+  const fromModel = from === null ? null : (lookups.productById.get(from)?.model ?? null);
+  const shown = fromModel ?? model;
   const start = useRef<{ x: number; y: number } | null>(null);
   // the dialog's frame, once its portal has drawn it
   const [frame, setFrame] = useState<HTMLElement | null>(null);
@@ -68,7 +75,7 @@ export function PictureViewer({
     <Dialog
       open={picture !== undefined}
       onClose={() => onAt(null)}
-      title={picture === undefined ? "" : `Nokia ${model}: ${pictureWords(picture)}`}
+      title={picture === undefined ? "" : `Nokia ${shown}: ${pictureWords(picture)}`}
       size="reading"
     >
       {picture !== undefined && at !== null ? (
@@ -80,7 +87,10 @@ export function PictureViewer({
         >
           <p aria-live="polite" className="text-note text-muted-foreground" data-testid="viewer-place">
             Picture {at + 1} of {all.length}
-            {picture.from !== null ? `, of ${picture.from}: this type shows its model's pictures` : ""}.
+            {from !== null
+              ? `, of ${fromModel === null ? "" : `${fromModel} `}${from}, whose pictures this type shows`
+              : ""}
+            .
           </p>
           <div className="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="flex items-center gap-2">
@@ -98,7 +108,7 @@ export function PictureViewer({
                   start.current = null;
                 }}
               >
-                <PictureImage picture={picture} alt={`Nokia ${model}, ${pictureWords(picture)}`} large />
+                <PictureImage picture={picture} alt={`Nokia ${shown}, ${pictureWords(picture)}`} large />
               </div>
               {all.length > 1 ? (
                 <Button variant="outline" size="icon-sm" aria-label="Next picture" onClick={() => go(1)}>

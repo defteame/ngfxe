@@ -438,10 +438,10 @@ fn homes_last_row_stands_clear_of_the_install_offer() {
     }
 }
 
-/// *Try other emulators* (`e2e-ui.mjs`'s `other-emulators`): on Home under a mouse, the top bar's button opens its
+/// *Try other projects* (`e2e-ui.mjs`'s `other-emulators`): on Home under a mouse, the top bar's link opens its
 /// dialog by a click and by the keyboard, the DCT-3 emulator's card with its site and its source, each a new tab named
-/// whole for a screen reader; Escape closes it and the keyboard is back on the button. On phones' windows under a finger
-/// the button, or the Settings menu's item where the bar has no room, opens it too and Close at its foot closes it.
+/// whole for a screen reader; Escape closes it and the keyboard is back on the link. On phones' windows under a finger
+/// the link, or the Settings menu's item where the bar has no room, opens it too and Close at its foot closes it.
 /// Nothing is fetched from the sites. On the demo core.
 #[test]
 #[ignore = "gate: the web build (cargo xtask validate --tier default)"]

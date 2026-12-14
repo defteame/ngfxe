@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// *Try other emulators* where it is asked for: Home's bar, a running phone's bar and its Help menu, the Settings menu
+// *Try other projects* where it is asked for: Home's bar, a running phone's bar and its Help menu, the Settings menu
 // where a bar has no room, the palette. Its dialog, the kit's small one: a card for each emulator, its name and whose
-// it is, what it runs, and its site (the card's main button) and its source (a quiet one), each a new tab named whole
+// it is, what it runs, and its site (the card's main button) and its source (a link's look), each a new tab named whole
 // for a screen reader (the system's browser from the desktop app); the focus inside as it opens and kept there, and
 // back to whoever opened it as it closes, else to the running phone.
 
@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 /** The dialog, once open. */
-const dialog = () => screen.findByRole("dialog", { name: "Other emulators" });
+const dialog = () => screen.findByRole("dialog", { name: "Other projects" });
 
 /** Waits for the dialog to be gone. */
 const closed = () =>
@@ -39,15 +39,15 @@ async function home() {
   return h;
 }
 
-describe("Try other emulators", () => {
+describe("Try other projects", () => {
   it("opens from Home's bar: a card for the DCT-3 emulator, its site and its source each a button to a new tab, named whole", async () => {
     const h = await home();
     const user = userEvent.setup();
-    const button = within(screen.getByRole("banner")).getByRole("button", { name: "Try other emulators" });
+    const button = within(screen.getByRole("banner")).getByRole("button", { name: "Try other projects" });
     await user.click(button);
     const d = await dialog();
     expect(h.store.getState().dialog).toBe("emulators");
-    expect(d).toHaveAccessibleDescription("Other projects by the amazing community");
+    expect(d).toHaveAccessibleDescription("By the amazing community");
     // the kit's small dialog
     expect(d).toHaveClass("max-w-md");
     // opened by a pointer: the dialog itself takes the focus, no ring on a link a click never asked for
@@ -63,23 +63,21 @@ describe("Try other emulators", () => {
     expect(name.nextElementSibling).toHaveTextContent(/^by djr-747$/);
     expect(name.nextElementSibling).toHaveClass("text-note", "whitespace-nowrap", "text-muted-foreground");
     expect(card).toHaveTextContent("Nokia's DCT-3 phones, in your browser");
-    // the site, the main button (outline), and the source, a ghost one drawn back by its padding (where it stands under
-    // the site, its words line up with the card's): each its words and the outside page's arrow after them, a new tab,
-    // its whole name holding its words and saying whose it is and how it opens
+    // the site, the main button (outline), and the source, a link drawn back by its padding (where it stands under
+    // the site, its words line up with the card's): each its words alone, no arrow, a new tab, its whole name holding
+    // its words and saying whose it is and how it opens
     const site = within(card).getByRole("link", {
       name: "Open retro-phone.com, the DCT-3 emulator's site (opens in a new tab)",
     });
     expect(site).toHaveTextContent(/^Open retro-phone\.com$/);
     expect(site).toHaveAttribute("href", DCT3_EMULATOR);
     expect(site).toHaveAttribute("data-variant", "outline");
-    expect(site.lastElementChild?.tagName.toLowerCase()).toBe("svg");
     const source = within(card).getByRole("link", { name: "DCT-3 emulator's source on GitHub (opens in a new tab)" });
     expect(source).toHaveTextContent(/^Source on GitHub$/);
     expect(source).toHaveAttribute("href", DCT3_SOURCE);
-    expect(source).toHaveAttribute("data-variant", "ghost");
-    expect(source).toHaveClass("-ml-3", "has-[>svg]:-ml-2.5");
-    expect(source.lastElementChild?.tagName.toLowerCase()).toBe("svg");
-    expect(source.querySelectorAll("svg")).toHaveLength(1);
+    // the source a link's look (its underline), so it reads as one to press with no arrow and no hover on a phone
+    expect(source).toHaveAttribute("data-variant", "link");
+    expect(source).toHaveClass("underline", "-ml-3");
     // the two side by side where they fit, a step apart less the pull; else the source 8 px under the site, its foot
     // drawn back by its own room under its words
     expect(source.parentElement).toHaveClass("flex-wrap", "items-start", "gap-x-5", "gap-y-2");
@@ -88,7 +86,7 @@ describe("Try other emulators", () => {
       expect(link).toHaveAttribute("data-size", "sm");
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noreferrer");
-      expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect(link.querySelector("svg")).toBeNull();
     }
     expect(within(d).getAllByRole("link")).toHaveLength(2);
     // Escape closes it, the keyboard back on the button
@@ -103,7 +101,7 @@ describe("Try other emulators", () => {
   it("opens by the keyboard with the focus inside, on its Close; Tab goes through its links and stays inside, and the keyboard goes back", async () => {
     await home();
     const user = userEvent.setup();
-    const button = within(screen.getByRole("banner")).getByRole("button", { name: "Try other emulators" });
+    const button = within(screen.getByRole("banner")).getByRole("button", { name: "Try other projects" });
     act(() => {
       button.focus();
     });
@@ -139,7 +137,7 @@ describe("Try other emulators", () => {
       h,
       <ThemeProvider>
         <TooltipProvider>
-          <ThemeMenu links={{ guide: false, site: null, source: false, emulators: true }} />
+          <ThemeMenu links={{ guide: false, credits: false, site: null, source: false, emulators: true }} />
           <OtherEmulatorsDialog />
         </TooltipProvider>
       </ThemeProvider>,
@@ -148,7 +146,7 @@ describe("Try other emulators", () => {
     const settings = screen.getByRole("button", { name: "Settings" });
     await user.click(settings);
     const menu = await screen.findByRole("menu");
-    await user.click(within(menu).getByRole("menuitem", { name: "Try other emulators" }));
+    await user.click(within(menu).getByRole("menuitem", { name: "Try other projects" }));
     const d = await dialog();
     expect(within(d).getAllByRole("link")).toHaveLength(2);
     await user.keyboard("{Escape}");
@@ -161,13 +159,11 @@ describe("Try other emulators", () => {
   it("opens from a running phone's bar and its Help menu (the menu's button gets the keyboard back), and from the palette (the phone does)", async () => {
     const h = await runningPhone();
     const user = userEvent.setup();
-    const button = within(screen.getByRole("banner")).getByRole("button", { name: "Try other emulators" });
-    // its long name goes first on a running phone's bar (under a 108 rem bar), so the phone's name keeps its room and
-    // its place at the window's centre
-    expect(button.querySelector("[data-bar-word]")).toHaveClass("@max-[108rem]:hidden");
-    expect(
-      within(screen.getByRole("banner")).getByRole("button", { name: "Privacy" }).querySelector("[data-bar-word]"),
-    ).toHaveClass("@max-7xl:hidden");
+    const button = within(screen.getByRole("banner")).getByRole("button", { name: "Try other projects" });
+    // its long words go first on a running phone's bar, the link whole (under a 108 rem bar: its Help menu has it), so
+    // the phone's name keeps its room and its place at the window's centre; Privacy never by width
+    expect(button).toHaveClass("@max-[108rem]:hidden");
+    expect(within(screen.getByRole("banner")).getByRole("button", { name: "Privacy" }).className).not.toMatch(/hidden/);
     await user.click(button);
     await dialog();
     await user.keyboard("{Escape}");
@@ -180,7 +176,7 @@ describe("Try other emulators", () => {
     await user.click(help);
     const menu = await screen.findByRole("menu", { name: "Help" });
     const last = within(menu).getAllByRole("menuitem").at(-1);
-    expect(last).toHaveAccessibleName("Try other emulators");
+    expect(last).toHaveAccessibleName("Try other projects");
     if (last === undefined) throw new Error("an empty Help menu");
     await user.click(last);
     const d = await dialog();
@@ -195,7 +191,7 @@ describe("Try other emulators", () => {
     act(() => {
       h.store.getState().setPalette(true);
     });
-    const option = await screen.findByRole("option", { name: "Try other emulators" });
+    const option = await screen.findByRole("option", { name: "Try other projects" });
     expect(option.closest("[cmdk-group]")).toHaveAttribute("data-value", "Help");
     await user.click(option);
     await dialog();
@@ -212,7 +208,7 @@ describe("Try other emulators", () => {
       h.store.getState().setPalette(true);
     });
     const user = userEvent.setup();
-    const option = await screen.findByRole("option", { name: "Try other emulators" });
+    const option = await screen.findByRole("option", { name: "Try other projects" });
     expect(option.closest("[cmdk-group]")).toHaveAttribute("data-value", "Help");
     await user.click(option);
     expect(await dialog()).toBeInTheDocument();

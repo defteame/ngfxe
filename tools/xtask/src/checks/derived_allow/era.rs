@@ -282,7 +282,7 @@ pub(super) fn self_test_originals(
     check_cases(r, tree, rules, cases);
     let path = format!("{p}box-original.tif");
     let got = judge(&View::Memory(tree, true), rules, &[(path.as_str(), &fresh_pointer)]);
-    if !matches!(got.as_deref(), Ok([Verdict::Refused(w)]) if w.starts_with("photo-original") && w.contains("test-catalog-originals") && w.contains("original_held"))
+    if !matches!(got.as_deref(), Ok([Verdict::Refused(w)]) if w.starts_with("photo-original") && w.contains("test-catalog-originals") && w.contains("`sha256`, `bytes`, `width` and `height`"))
     {
         r.fail(format!(
             "records: a new original is refused with words that name the rule (photo-original), got {got:?}"

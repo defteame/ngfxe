@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The project's own picture package, drawn, so every test of a picture look runs without any Nokia picture or
-//! ngfxe-originals. `tests/fixtures/drawn-phone/` is `drawn-phone` (`ngfxe.skin/5`): one picture look, `main`, of one
+//! The project's own picture package, drawn, so every test of a picture look runs without any Nokia picture or the
+//! originals folder. `tests/fixtures/drawn-phone/` is `drawn-phone` (`ngfxe.skin/5`): one picture look, `main`, of one
 //! front view, fitting the RH-20: a fictitious phone drawn here on a white ground (a body with a soft edge, a screen of
 //! the RH-20's 128 × 128 display at one picture pixel per phone pixel, keys in three colours). Its picture
 //! `main-front.webp` is the drawing cut out by the picture's recipe (a lossless WebP with an alpha channel, as a
 //! built-in package's is), and its original `main-front-original.png` is kept outside the package, as a built-in
-//! package's is in ngfxe-originals: in `tests/fixtures/drawn-phone-originals/`, the manifest giving its SHA-256 and
-//! size. Its users: this file (the original is the drawing, pixel for pixel; the package checks; its picture is its
+//! package's is in the originals folder: in `tests/fixtures/drawn-phone-originals/`, the manifest giving its SHA-256
+//! and size. Its users: this file (the original is the drawing, pixel for pixel; the package checks; its picture is its
 //! original cut out by its recipe, pixel for pixel), `ngfxe skin check --originals` (the CLI's pixel-for-pixel case),
 //! the desktop core's imported-package cases (`tests/tests/desktop_core.rs`) and the desktop smoke test
 //! (`src/emulator/apps/ngfxe-app-ui/test/desktop-smoke.mjs`), which import it on an RH-20.

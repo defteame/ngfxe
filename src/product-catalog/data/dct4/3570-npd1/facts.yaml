@@ -377,7 +377,11 @@ open_questions:
       record: null
       finding: "flash 32 Mbit and RAM '4M' in the system chapter against 'FLASH 64 Megabit' and Flash 4M x16 elsewhere; 'DCT4 system connector' against '14-pin Tomahawk'"
       source: "reading:dct4"
-  questions: []
+  questions:
+    - question: "whether the 3585's builds (the library's 3585.zip, the second shelf's 3585 set) serve NPD-1 as well as NPD-1AW"
+      closes_by: "firmware"
+      source: "census:dct4-other the 3585 set"
+      answer: "not settled by the census: the second shelf's 3585 set holds B100V0550 and B100V0557 unpacked, flash files with the DCT4 token that accept the UPP ids 1120 to 1134, but the census's profile does not decrypt them, so their identity blocks are not read; the packages' names spell the model 3585 only, which the catalog gives both types"
 
 sources:
   readings:

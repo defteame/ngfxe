@@ -217,9 +217,12 @@ silicon:
       evidence: "[D]"
       source: "census:dct4 core"
   clocks:
-    value: "as the 7610 (one system-module chapter): 26 MHz VCXO, 32.768 kHz sleep clock, MCU <= 130 MHz, DSP <= 156 MHz, SDRAM 123.5 MHz, flash 123.5/3 MHz"
-    evidence: "[C:fw]"
-    source: "doc:rh51/Iss3/07-rh51-sysmod p. 7-10"
+    - value: "as the 7610 (one system-module chapter): 26 MHz VCXO, 32.768 kHz sleep clock, MCU <= 130 MHz, DSP <= 156 MHz, SDRAM 123.5 MHz, flash 123.5/3 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/07-rh51-sysmod p. 7-10"
+    - value: "as the 7610: at reset release the MCU runs on the 26 MHz clock of the VCXO, the DSP held in reset"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/07-rh51-sysmod p. 10"
   dsp:
     - value: "one Lead3 inside UPP_WD2, the UPP's MDI (as the 7610: the same core image)"
       evidence: "[D]"

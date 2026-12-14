@@ -1,0 +1,766 @@
+{
+  "groups": [
+    {
+      "title": "Code and data in ngfxe",
+      "sources": [
+        [
+          {
+            "text": "mGBA",
+            "href": "https://mgba.io"
+          }
+        ],
+        [
+          {
+            "text": "miniBAE",
+            "href": "https://github.com/heyigor/miniBAE"
+          },
+          {
+            "text": " (Beatnik)"
+          }
+        ],
+        [
+          {
+            "text": "libarchive",
+            "href": "https://www.libarchive.org"
+          }
+        ],
+        [
+          {
+            "text": "PPMd var.H",
+            "href": "http://www.compression.ru/ds/"
+          },
+          {
+            "text": " (Dmitry Shkarin, Igor Pavlov), as libarchive carries it"
+          }
+        ],
+        [
+          {
+            "text": "libjpeg",
+            "href": "https://ijg.org"
+          },
+          {
+            "text": " (the Independent JPEG Group)"
+          }
+        ],
+        [
+          {
+            "text": "shadcn/ui",
+            "href": "https://ui.shadcn.com"
+          }
+        ],
+        [
+          {
+            "text": "DCT4Crypt (g3gg0, krisha, nok5rev)"
+          }
+        ],
+        [
+          {
+            "text": "OpenCORE AMR",
+            "href": "https://sourceforge.net/projects/opencore-amr/"
+          }
+        ],
+        [
+          {
+            "text": "\"Nokia Cellphone FC\" by Zeh Fernando, read from "
+          },
+          {
+            "text": "HaxeFlixel's copy",
+            "href": "https://github.com/HaxeFlixel/flixel"
+          }
+        ],
+        [
+          {
+            "text": "Music by Kevin MacLeod ("
+          },
+          {
+            "text": "incompetech.com",
+            "href": "https://incompetech.com"
+          },
+          {
+            "text": ")"
+          }
+        ],
+        [
+          {
+            "text": "Nokia's press photographs and product pictures, most from archived copies of Nokia's pages"
+          }
+        ]
+      ]
+    },
+    {
+      "title": "Tests and tools",
+      "sources": [
+        [
+          {
+            "text": "SingleStepTests/ARM7TDMI",
+            "href": "https://github.com/SingleStepTests/ARM7TDMI"
+          }
+        ],
+        [
+          {
+            "text": "gnokii",
+            "href": "https://github.com/pkot/gnokii"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "Gammu",
+            "href": "https://github.com/gammu/gammu"
+          }
+        ],
+        [
+          {
+            "text": "radare2",
+            "href": "https://github.com/radareorg/radare2"
+          }
+        ],
+        [
+          {
+            "text": "3GPP",
+            "href": "https://www.3gpp.org"
+          },
+          {
+            "text": "'s speech codec test sequences"
+          }
+        ],
+        [
+          {
+            "text": "FFmpeg",
+            "href": "https://ffmpeg.org"
+          },
+          {
+            "text": ", with "
+          },
+          {
+            "text": "libgsm",
+            "href": "https://www.quut.com/gsm/"
+          },
+          {
+            "text": " and "
+          },
+          {
+            "text": "OpenCORE AMR",
+            "href": "https://sourceforge.net/projects/opencore-amr/"
+          }
+        ],
+        [
+          {
+            "text": "Unicorn",
+            "href": "https://www.unicorn-engine.org"
+          }
+        ],
+        [
+          {
+            "text": "Playwright",
+            "href": "https://playwright.dev"
+          }
+        ],
+        [
+          {
+            "text": "cargo-fuzz",
+            "href": "https://github.com/rust-fuzz/cargo-fuzz"
+          },
+          {
+            "text": ", with "
+          },
+          {
+            "text": "libFuzzer",
+            "href": "https://llvm.org/docs/LibFuzzer.html"
+          }
+        ],
+        [
+          {
+            "text": "cargo-mutants",
+            "href": "https://github.com/sourcefrog/cargo-mutants"
+          }
+        ],
+        [
+          {
+            "text": "ShellCheck",
+            "href": "https://www.shellcheck.net"
+          }
+        ],
+        [
+          {
+            "text": "libwebp",
+            "href": "https://chromium.googlesource.com/webm/libwebp"
+          },
+          {
+            "text": ", through "
+          },
+          {
+            "text": "Pillow",
+            "href": "https://github.com/python-pillow/Pillow"
+          }
+        ],
+        [
+          {
+            "text": "nginx",
+            "href": "https://nginx.org"
+          }
+        ],
+        [
+          {
+            "text": "BusyBox",
+            "href": "https://busybox.net"
+          }
+        ],
+        [
+          {
+            "text": "distroless",
+            "href": "https://github.com/GoogleContainerTools/distroless"
+          },
+          {
+            "text": " static-debian12"
+          }
+        ]
+      ]
+    },
+    {
+      "title": "Knowledge and ideas",
+      "note": [
+        {
+          "text": "Read for facts or ideas; no code of theirs is in ngfxe."
+        }
+      ],
+      "sources": [
+        [
+          {
+            "text": "nokia-dct3-emulator",
+            "href": "https://github.com/djr-747/nokia-dct3-emulator"
+          },
+          {
+            "text": " by djr-747"
+          }
+        ],
+        [
+          {
+            "text": "nokia-dct3-re",
+            "href": "https://github.com/bitplane/nokia-dct3-re"
+          },
+          {
+            "text": " by bitplane, "
+          },
+          {
+            "text": "Noks",
+            "href": "https://github.com/jmacato/Noks"
+          },
+          {
+            "text": " by jmacato, "
+          },
+          {
+            "text": "qosmo",
+            "href": "https://github.com/bbaranoff/qosmo"
+          },
+          {
+            "text": " by bbaranoff"
+          }
+        ],
+        [
+          {
+            "text": "TriX",
+            "href": "https://github.com/g3gg0/TriX"
+          },
+          {
+            "text": " and DCT4Crypt by g3gg0, krisha, nok5rev and others"
+          }
+        ],
+        [
+          {
+            "text": "unshield",
+            "href": "https://github.com/twogood/unshield"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "iss_extract",
+            "href": "https://github.com/hifi/iss_extract"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "libmspack",
+            "href": "https://github.com/kyz/libmspack"
+          }
+        ],
+        [
+          {
+            "text": "RARLAB's "
+          },
+          {
+            "text": "RAR 5.0 technical note",
+            "href": "https://www.rarlab.com/technote.htm"
+          },
+          {
+            "text": ", 7-Zip's 7z format description (in its "
+          },
+          {
+            "text": "LZMA SDK",
+            "href": "https://www.7-zip.org/sdk.html"
+          },
+          {
+            "text": "), Symbian's kernel headers ("
+          },
+          {
+            "text": "an archive of Symbian's source",
+            "href": "https://sourceforge.net/projects/symbiandump/"
+          },
+          {
+            "text": "), NokiaCooker by Marco Bellino"
+          }
+        ],
+        [
+          {
+            "text": "Texas Instruments' C55x manuals ("
+          },
+          {
+            "text": "CPU",
+            "href": "https://www.ti.com/lit/ug/spru371f/spru371f.pdf"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "mnemonic",
+            "href": "https://www.ti.com/lit/ug/spru374g/spru374g.pdf"
+          },
+          {
+            "text": " and "
+          },
+          {
+            "text": "algebraic",
+            "href": "https://www.ti.com/lit/ug/spru375g/spru375g.pdf"
+          },
+          {
+            "text": " instruction sets) and patents ("
+          },
+          {
+            "text": "US 6,658,578",
+            "href": "https://patents.google.com/patent/US6658578B1"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "US 6,363,470",
+            "href": "https://patents.google.com/patent/US6363470B1"
+          },
+          {
+            "text": ")"
+          }
+        ],
+        [
+          {
+            "text": "gDSPsim",
+            "href": "https://github.com/steve-m/gDSPsim"
+          }
+        ],
+        [
+          {
+            "text": "The Linux kernel's IrDA stack ("
+          },
+          {
+            "text": "Linux-IrDA",
+            "href": "https://irda.sourceforge.net/"
+          },
+          {
+            "text": ")"
+          }
+        ],
+        [
+          {
+            "text": "QEMU",
+            "href": "https://www.qemu.org"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "v86",
+            "href": "https://github.com/copy/v86"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "MAME",
+            "href": "https://www.mamedev.org"
+          }
+        ],
+        [
+          {
+            "text": "Dolphin",
+            "href": "https://dolphin-emu.org"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "melonDS",
+            "href": "https://melonds.kuribo64.net"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "Citra",
+            "href": "https://en.wikipedia.org/wiki/Citra_(emulator)"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "ares",
+            "href": "https://ares-emu.net"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "paraLLEl-RSP",
+            "href": "https://github.com/Themaister/parallel-rsp"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "Gearmulator",
+            "href": "https://github.com/dsp56300/gearmulator"
+          }
+        ],
+        [
+          {
+            "text": "GSM-Forum",
+            "href": "https://forum.gsmhosting.com/vbb/"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "NokiaPort.de",
+            "href": "https://nokiaport.de"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "nokiafree.org",
+            "href": "http://web.archive.org/web/20041230110700/http://nokiafree.org:80/"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "nokia-tuning.net",
+            "href": "http://nokia-tuning.net"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "the LPCwiki",
+            "href": "https://lpcwiki.miraheze.org"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "g3gg0's site",
+            "href": "https://www.g3gg0.de"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "the NokiX site's blacksphere pages",
+            "href": "http://web.archive.org/web/20221002025254/https://nokix.sourceforge.net/help/blacksphere/sub_250software/sub_mados.htm"
+          }
+        ],
+        [
+          {
+            "text": "3GPP",
+            "href": "https://www.3gpp.org"
+          },
+          {
+            "text": "'s and "
+          },
+          {
+            "text": "ETSI",
+            "href": "https://www.etsi.org"
+          },
+          {
+            "text": "'s GSM specifications, the WAP Forum's and "
+          },
+          {
+            "text": "OMA",
+            "href": "https://www.openmobilealliance.org/specifications"
+          },
+          {
+            "text": "'s, IrDA's, the "
+          },
+          {
+            "text": "IETF",
+            "href": "https://www.ietf.org"
+          },
+          {
+            "text": "'s, the "
+          },
+          {
+            "text": "W3C",
+            "href": "https://www.w3.org/TR/SVG2/"
+          },
+          {
+            "text": "'s SVG (its path data, and the elements and attributes of the skin format's static profile)"
+          }
+        ],
+        [
+          {
+            "text": "PKWARE's "
+          },
+          {
+            "text": "APPNOTE",
+            "href": "https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT"
+          },
+          {
+            "text": " (6.3.10), "
+          },
+          {
+            "text": "JSON Schema 2020-12",
+            "href": "https://json-schema.org/draft/2020-12"
+          },
+          {
+            "text": ", ITU-T "
+          },
+          {
+            "text": "T.81",
+            "href": "https://www.itu.int/rec/T-REC-T.81"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "PNG",
+            "href": "https://www.w3.org/TR/png-3/"
+          },
+          {
+            "text": " (third edition), "
+          },
+          {
+            "text": "TIFF 6.0",
+            "href": "https://www.itu.int/itudoc/itu-t/com16/tiff-fx/docs/tiff6.pdf"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "ICC.1",
+            "href": "https://www.color.org/v2spec/"
+          },
+          {
+            "text": " (version 2), RFCs "
+          },
+          {
+            "text": "1952",
+            "href": "https://www.rfc-editor.org/rfc/rfc1952"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "8032",
+            "href": "https://www.rfc-editor.org/rfc/rfc8032"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "9649",
+            "href": "https://www.rfc-editor.org/rfc/rfc9649"
+          },
+          {
+            "text": " and "
+          },
+          {
+            "text": "6386",
+            "href": "https://www.rfc-editor.org/rfc/rfc6386"
+          },
+          {
+            "text": ", AWS's "
+          },
+          {
+            "text": "Signature Version 4",
+            "href": "https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html"
+          },
+          {
+            "text": ", the "
+          },
+          {
+            "text": "SPDX licence list",
+            "href": "https://spdx.org/licenses/"
+          }
+        ],
+        [
+          {
+            "text": "FNV",
+            "href": "https://www.rfc-editor.org/rfc/rfc9923"
+          },
+          {
+            "text": " (RFC 9923) by Glenn Fowler, Landon Curt Noll and Kiem-Phong Vo; the multiplier and increment of "
+          },
+          {
+            "text": "PCG",
+            "href": "https://www.pcg-random.org"
+          },
+          {
+            "text": "'s 64-bit generator, by Melissa O'Neill"
+          }
+        ],
+        [
+          {
+            "text": "MDN's browser-compat-data",
+            "href": "https://github.com/mdn/browser-compat-data"
+          }
+        ],
+        [
+          {
+            "text": "Nokia's press releases and product pages (many in the "
+          },
+          {
+            "text": "Wayback Machine",
+            "href": "https://web.archive.org"
+          },
+          {
+            "text": "), "
+          },
+          {
+            "text": "GSMArena",
+            "href": "https://www.gsmarena.com"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "Wikipedia",
+            "href": "https://www.wikipedia.org"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "PhoneDB",
+            "href": "https://phonedb.net"
+          }
+        ]
+      ]
+    },
+    {
+      "title": "Libraries",
+      "note": [
+        {
+          "text": "Every build carries THIRD-PARTY-NOTICES.txt, which names every crate and npm package it carries, with its licence's text. The main ones:"
+        }
+      ],
+      "sources": [
+        [
+          {
+            "text": "Tauri",
+            "href": "https://tauri.app"
+          }
+        ],
+        [
+          {
+            "text": "Cranelift",
+            "href": "https://cranelift.dev"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "wasm-encoder",
+            "href": "https://github.com/bytecodealliance/wasm-tools"
+          }
+        ],
+        [
+          {
+            "text": "wasm-bindgen",
+            "href": "https://github.com/wasm-bindgen/wasm-bindgen"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "Binaryen",
+            "href": "https://github.com/WebAssembly/binaryen"
+          }
+        ],
+        [
+          {
+            "text": "Vite",
+            "href": "https://vite.dev"
+          },
+          {
+            "text": ", with "
+          },
+          {
+            "text": "Rolldown",
+            "href": "https://rolldown.rs"
+          }
+        ],
+        [
+          {
+            "text": "React",
+            "href": "https://react.dev"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "Tailwind CSS",
+            "href": "https://tailwindcss.com"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "Radix UI",
+            "href": "https://www.radix-ui.com"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "Base UI",
+            "href": "https://base-ui.com"
+          }
+        ],
+        [
+          {
+            "text": "cpal",
+            "href": "https://github.com/RustAudio/cpal"
+          }
+        ],
+        [
+          {
+            "text": "ropus",
+            "href": "https://crates.io/crates/ropus"
+          }
+        ],
+        [
+          {
+            "text": "lucide",
+            "href": "https://lucide.dev"
+          }
+        ],
+        [
+          {
+            "text": "Geist and Geist Mono",
+            "href": "https://github.com/vercel/geist-font"
+          }
+        ]
+      ]
+    }
+  ]
+}

@@ -443,30 +443,34 @@ static PINS_0622: BuildPins = BuildPins {
 /// alone (`bare_die` is `None`). On the DSP's own code, its only mode, it boots, takes keys, makes and takes calls, plays
 /// tones, sends and takes text messages and opens a GPRS session (attach, PDP context, the operator's pages and its
 /// gateway's form); its bursts' lead is measured, and its climbs take every uplink burst.
-pub static V0622: Build = Verified {
-    id: "rh37-v0622",
-    title: "3220 RH-37, MCU 06.22",
-    images: &[ImageVersion::mcu("RH-37", 6, 22)],
-    variants: &[&EURO_A],
-    content: &content::RH37_0622,
-    pins: &PINS_0622,
-    recorded_dsp: builds::OWN_CODE,
-    dsp_programs: &[shared::dsp::program_with(
-        "b687c113cc007fb9c932a76e0ca7bb1037d0a0c8049c64e65149bfae677bd775",
-        596_476,
-        shared::dsp::MAILBOX_RINGS_250_500,
-    )],
-    accessory_ids: &shared::accessory_ids::RH37_0622,
-    die: "2b485126d32f669cf556318987aa220d9dda023fd38571f32a0310bdea055ff4",
-    bare_die: None,
-    shard: builds::SHARD_RH37,
-    ev: Ev::c(
-        "the product catalog, its folder dct4/3220-rh37, builds.yaml: the build \
+pub static V0622: Build = Build {
+    // its own landmark set: the DCT-4 set's windows match neither its assert handler nor its reset routine
+    landmarks: Some(SetKey("dct4_0622")),
+    ..Verified {
+        id: "rh37-v0622",
+        title: "3220 RH-37, MCU 06.22",
+        images: &[ImageVersion::mcu("RH-37", 6, 22)],
+        variants: &[&EURO_A],
+        content: &content::RH37_0622,
+        pins: &PINS_0622,
+        recorded_dsp: builds::OWN_CODE,
+        dsp_programs: &[shared::dsp::program_with(
+            "b687c113cc007fb9c932a76e0ca7bb1037d0a0c8049c64e65149bfae677bd775",
+            596_476,
+            shared::dsp::MAILBOX_RINGS_250_500,
+        )],
+        accessory_ids: &shared::accessory_ids::RH37_0622,
+        die: "2b485126d32f669cf556318987aa220d9dda023fd38571f32a0310bdea055ff4",
+        bare_die: None,
+        shard: builds::SHARD_RH37,
+        ev: Ev::c(
+            "the product catalog, its folder dct4/3220-rh37, builds.yaml: the build \
          af5c49b5f77dfe34a01f8d6e379744c86b1b233cc319e517d229e9789c05ba50 (MCU 6.22); survey:dossiers (the \
          Verified bar met on the DSP's own code, its shard the rh37 set's) [C:run]",
-    ),
-}
-.build();
+        ),
+    }
+    .build()
+};
 
 /// MCU SW 04.94 (dated 30-06-05), **`Unverified`**: not the 3220's latest retail build, and with no pins no test runs
 /// it (`ngfxe_tests::Builds::trialled`). Its program uses the later MDI layout, as 06.22's (`survey:dossiers`: the

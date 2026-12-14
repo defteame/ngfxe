@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/core",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "private": true,
   "description": "The web core's typed client: its worker scripts, the page's flash image builds, a mock, and what only the desktop shell answers",
   "license": "MPL-2.0",
@@ -11,6 +11,7 @@
     "./desktop": "./src/desktop.ts",
     "./options-cases.json": "./src/generated/options-cases.json",
     "./sound-credits.json": "./src/generated/sound-credits.json",
+    "./thanks.json": "./src/generated/thanks.json",
     "./skin-cases.json": "./src/generated/skin-cases.json",
     "./intake-cases.json": "./src/generated/intake-cases.json",
     "./ring-cases.json": "./src/generated/ring-cases.json",
@@ -30,7 +31,7 @@
     "demo": "vite demo"
   },
   "dependencies": {
-    "@ngfxe/host-web": "0.4.3"
+    "@ngfxe/host-web": "0.4.4"
   },
   "devDependencies": {
     "@tauri-apps/api": "2.12.0",

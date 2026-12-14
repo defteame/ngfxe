@@ -132,7 +132,9 @@ pub(crate) fn live_inputs(
 /// The options a replay runs with: the log's, the image at the path the command line gives (its SHA-256 checked against
 /// the log's once the session opens), and the outputs the command line adds: `--steps` (the step to end at),
 /// `--snapshot-out`, `--snapshot-at`, `--trace`, `--lstrace*`, `--quiet`, `--nor-out`, `--speed-every`, `--coverage`,
-/// `--coverage-out`. Any other session option is refused: it would make another session.
+/// `--coverage-out`. Any other session option is refused: it would make another session. The log's `--rtc` file is left
+/// out: the RTC starts from the state the log's header pins, the one the logged machine started with, so the file, which
+/// the phone kept on after the session, is neither read nor written; `--rtc` beside `--replay` is refused.
 pub(crate) fn options(logged: &SessionOptions, cli: &SessionOptions) -> Result<SessionOptions, String> {
     let mut rest = cli.clone();
     let image = rest.media.image.take();
@@ -148,6 +150,12 @@ pub(crate) fn options(logged: &SessionOptions, cli: &SessionOptions) -> Result<S
     let speed_every = core::mem::take(&mut rest.instruments.speed_every);
     let coverage = core::mem::take(&mut rest.instruments.probes.coverage);
     let coverage_out = rest.instruments.probes.coverage_out.take();
+    if rest.rtc.file.is_some() {
+        return Err(String::from(
+            "--replay takes the RTC from its log (the state the logged session started with), so --rtc may not be \
+             given with it: a replay on another clock would be another session",
+        ));
+    }
     if rest != SessionOptions::default() {
         return Err(String::from(
             "--replay takes the session's options from its log; only --steps (the step to end at), --snapshot-out, \
@@ -167,6 +175,9 @@ pub(crate) fn options(logged: &SessionOptions, cli: &SessionOptions) -> Result<S
         ));
     }
     let mut o = logged.clone();
+    // the RTC is the state the log's header pins (`ReplayHeader::rtc`); the file the log names, which its phone kept on
+    // after the session, is neither read nor written
+    o.rtc.file = None;
     if let Some(given) = image {
         let path = given.path().clone();
         o.media.image = Some(match &logged.media.image {
@@ -505,5 +516,20 @@ mod tests {
             options(&SessionOptions::default(), &cli).is_err(),
             "--mmio-hist is another session"
         );
+    }
+
+    /// A replay's RTC is the one its log pins: the log's `--rtc` file is left out of its options, so it is neither read
+    /// nor written, and `--rtc` beside `--replay` is refused in words.
+    #[test]
+    fn a_replay_takes_its_rtc_from_its_log() {
+        let file = |p: &str| Some(ngfxe_emu_proto::common::HostPath(String::from(p)));
+        let mut logged = SessionOptions::default();
+        logged.rtc.file = file("phones/a/rtc.txt");
+        let o = options(&logged, &SessionOptions::default()).unwrap();
+        assert_eq!(o.rtc.file, None);
+        let mut cli = SessionOptions::default();
+        cli.rtc.file = file("rtc.txt");
+        let why = options(&logged, &cli).unwrap_err();
+        assert!(why.contains("--rtc may not be given with it"), "{why}");
     }
 }

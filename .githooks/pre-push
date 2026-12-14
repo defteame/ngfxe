@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 # The pre-push hook: the guard over every commit being pushed, the backstop behind the pre-commit hook; never bypass it
-# with --no-verify. The repository holds no Git LFS file (the high-resolution sources are held outside it, in
-# ngfxe-originals; every committed picture is ordinary git), so nothing is uploaded beside the push, and the guard
-# refuses a push that carries a Git LFS pointer.
+# with --no-verify. The repository holds no Git LFS file (the high-resolution sources are held outside it; every
+# committed picture is ordinary git), so nothing is uploaded beside the push, and the guard refuses a push that carries
+# a Git LFS pointer.
 set -eu
 runs() { [ -n "$1" ] && "$1" --version >/dev/null 2>&1; }
 cargo=""

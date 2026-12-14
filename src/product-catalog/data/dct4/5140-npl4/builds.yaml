@@ -10,6 +10,13 @@ library:
     first_version: null
     last_version: null
     source: "prior:manifest row 53"
+  - row: null
+    designator: "NPL-4"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "3.10"
+    last_version: "3.16"
+    source: "the DCT-4 library, its shelf 5140b NPL-4.zip: the packages of the type, which the record's manifest does not count: census:dct4 per product type"
 census_packages: 16
 
 flash_ids:

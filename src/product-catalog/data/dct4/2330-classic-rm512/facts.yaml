@@ -29,7 +29,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 4
   packages: 30
   mcu_sw_versions: 6
   first_version: "06.46"
@@ -115,7 +115,75 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2330-classic-rm512/lead.webp"
+    original_format: "png"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090202075608/http://europe.nokia.com/find-products/devices/nokia-2330-classic"
+    image_url: "https://web.archive.org/web/20081114130233id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/2000-series/2330_classic/images/2330_main_phoneimage.png"
+    date_read: "2026-12-09"
+    sha256: "2cc236e1bd895c395a3d1d342ed12eab1589e746ac4f0c8cb7bff99db520fc9c"
+    bytes: 16532
+    width: 160
+    height: 314
+    file_sha256: "b6065bd64cb9aba9109183cbd8840f3d9c4fc687cce203ed915f41761d75fafb"
+    file_bytes: 5690
+    file_width: 160
+    file_height: 314
+    note: "black with a silver keymat, front on, transparent ground; the product picture of Nokia's 2330 classic pages (2008-2011)"
+  - file: "dct4/2330-classic-rm512/back.webp"
+    original_format: "jpg"
+    view: "back"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20091010012142/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/2000-series/2330_classic/Flash/main/2330_main.swf"
+    image_url: "https://web.archive.org/web/20091010012142id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/2000-series/2330_classic/Flash/main/2330_main.swf"
+    date_read: "2026-12-09"
+    sha256: "a8a81c01a87b7016aef13894bb9d5b27b5c54027436353add218717c79db23f8"
+    bytes: 10073
+    width: 131
+    height: 300
+    file_sha256: "e8040e04c1cd2e401a22090ae9b8bf2a708b41707b344c1edb938b355a3d0dae"
+    file_bytes: 2216
+    file_width: 131
+    file_height: 300
+    note: "black, the back square on with the camera, black ground; the back of the Flash presentation of Nokia's 2330 classic pages (2009), taken out unchanged without its transparency mask"
+  - file: "dct4/2330-classic-rm512/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120327180930/http://www.developer.nokia.com/Devices/Device_specifications/2330_classic/"
+    image_url: "https://web.archive.org/web/20120329044115id_/http://www.developer.nokia.com/Devices/Device_specifications/2330_classic/2330_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "1652f709ec8f53c62c4b5dc984c378c51dd2b38095774386318aefea93f2c573"
+    bytes: 20924
+    width: 302
+    height: 198
+    file_sha256: "b3420c0542b46e3f8e02aa37a9e16ba32c3cc67859d338b00cdce701df65e9f2"
+    file_bytes: 3980
+    file_width: 302
+    file_height: 198
+    note: "two phones, one from the back, one front on with a silver keymat, white ground; Nokia Developer's device picture of the 2330 classic (2012), its 70 px detail squares left out"
+  - file: "dct4/2330-classic-rm512/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081108021145/http://www.nokia.com/A4136001?newsid=1266167"
+    image_url: "https://web.archive.org/web/20120425222428id_/http://hugin.info/3009/R/1266105/278882.jpg"
+    date_read: "2026-12-09"
+    sha256: "7badcc56975162479a98434118589d2af7d0fc1094aed5549ce9df6f034376a0"
+    bytes: 42962
+    width: 113
+    height: 170
+    file_sha256: "1235d37087a221e774d43475e4fa54b0736e50c4befd0c3aaddff76bc92aba2f"
+    file_bytes: 2720
+    file_width: 113
+    file_height: 170
+    note: "the front at an angle, silver keymat, white ground; the picture of the 2330 classic in Nokia's press release of 4 November 2008, served by Nokia's news distributor (Hugin); only this small copy is archived"
 
 identity:
   designator:

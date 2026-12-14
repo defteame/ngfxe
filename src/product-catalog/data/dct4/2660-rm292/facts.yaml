@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 5
   packages: 10
   mcu_sw_versions: 6
   first_version: "03.62"
@@ -114,7 +114,96 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2660-rm292/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds3.nokia.com/pressphotos/public/global/devices/2660/*"
+    image_url: "https://web.archive.org/web/20160127000228id_/http://nds3.nokia.com/pressphotos/public/global/devices/2660/03_n2660_lowres.jpg"
+    date_read: "2026-12-09"
+    sha256: "1aac24426b3d3c05b2401ec0df788a149eff9c6ac586399a98d569ae1f5bf26b"
+    bytes: 17974
+    width: 389
+    height: 550
+    file_sha256: "ec7b242eb81a1774c510a775a6d363f3dd4bfd07a6df062e1d99bff111b799e0"
+    file_bytes: 7604
+    file_width: 389
+    file_height: 550
+    note: "black, closed, front on, the outer display lit, a stereo headset beside it, white ground; the press photo bank's low-resolution picture 03_n2660; the bank's page for the 2660 and its other pictures are not archived"
+  - file: "dct4/2660-rm292/front-closed.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20110613012358/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2660/flash/2660_Specs.swf"
+    image_url: "https://web.archive.org/web/20110613012358id_/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2660/flash/2660_Specs.swf"
+    date_read: "2026-12-09"
+    sha256: "2501d397e3de67518597359419495e4eeb179071a3c001b5e208f860d0bd147b"
+    bytes: 7734
+    width: 161
+    height: 307
+    file_sha256: "8d9ebd5c7c631136f67e89cbd01f785786f7a72bf6234c50fed0116eaa1f51e7"
+    file_bytes: 3656
+    file_width: 161
+    file_height: 307
+    note: "silver and black, closed, front on, the outer display lit, black ground; from the Flash presentation of the specifications of Nokia USA's 2660 page (2007-2011), taken out unchanged without its transparency mask"
+  - file: "dct4/2660-rm292/front-open.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "open"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20110613012358/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2660/flash/2660_Specs.swf"
+    image_url: "https://web.archive.org/web/20110613012358id_/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2660/flash/2660_Specs.swf"
+    date_read: "2026-12-09"
+    sha256: "e405c7752b0b0f9aaa2bd6673e63d8872798606201c4312670a1248a4c8f44f7"
+    bytes: 10384
+    width: 104
+    height: 364
+    file_sha256: "7f470671082872da34fb543464a9c35c04380d961b14ee9fc6a45e624ce4c02a"
+    file_bytes: 6616
+    file_width: 104
+    file_height: 364
+    note: "open, front on, black ground; from the Flash presentation of the specifications of Nokia USA's 2660 page (2007-2011), taken out unchanged without its transparency mask"
+  - file: "dct4/2660-rm292/angled-open.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20110613012358/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2660/flash/2660_Specs.swf"
+    image_url: "https://web.archive.org/web/20110613012358id_/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/2660/flash/2660_Specs.swf"
+    date_read: "2026-12-09"
+    sha256: "81fcdf6a2955695bf4e174f390e549dca71e68646c8cc8c5d5b633be046177ba"
+    bytes: 12817
+    width: 168
+    height: 366
+    file_sha256: "aa15c0ed6dfb3f4efc7fe28684e1e0a0f94c4db766e04aa3d1002744588b3993"
+    file_bytes: 8580
+    file_width: 168
+    file_height: 366
+    note: "open at an angle, close up on the display, the keys cut off, black ground; from the Flash presentation of the specifications of Nokia USA's 2660 page (2007-2011), taken out unchanged without its transparency mask"
+  - file: "dct4/2660-rm292/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120326214911/http://www.developer.nokia.com/Devices/Device_specifications/2660/"
+    image_url: "https://web.archive.org/web/20120329043553id_/http://www.developer.nokia.com/Devices/Device_specifications/2660/2660_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "341ce1526f5bf1d488c513720c4bbc4f063ffa7904c7dc573013ee46098d971b"
+    bytes: 10599
+    width: 302
+    height: 189
+    file_sha256: "bd3aa921fe69fc65d92e50c04945bf9e4044e546a8072fff5fd8bf416dbe0805"
+    file_bytes: 5318
+    file_width: 302
+    file_height: 189
+    note: "two phones, one open at an angle, one closed at an angle, white ground; Nokia Developer's device picture of the 2660 (2012), its 70 px detail squares left out"
 
 identity:
   designator:

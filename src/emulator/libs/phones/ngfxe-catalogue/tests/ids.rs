@@ -257,10 +257,12 @@ fn the_aliases_are_covered() {
 
 /// The identity form the builds of a product catalog product type name their version in: the dotted form on the
 /// single-processor Symbian phones (`wd2`), `MM.mm` on the others. The two-node phones' versions (`4.49.00`, their
-/// application engine's image set) are not of the `MM.mm` form and take the version whole, the dotted form.
+/// application engine's image set) are not of the `MM.mm` form and take the version whole, the dotted form, as does
+/// an early TDMA build on UPP whose identity block spells three numbers (the 6340's `8.01.2`).
 fn fragment_of(p: &CatalogFolderBuilds, spelled: &str) -> Option<(IdForm, String)> {
     let forms: &[IdForm] = match p.family {
         "wd2" => &[IdForm::Dotted],
+        "upp" => &[IdForm::MajorMinor, IdForm::Dotted],
         _ if p.nodes.len() > 1 => &[IdForm::MajorMinor, IdForm::Dotted],
         _ => &[IdForm::MajorMinor],
     };

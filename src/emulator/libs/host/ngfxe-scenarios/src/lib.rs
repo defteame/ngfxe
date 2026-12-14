@@ -201,7 +201,8 @@ fn run(
     }
     if snapshot_check {
         head.push_str(
-            "; --snapshot-check: those also boot, the booted run is the verdict and the restored one must print the same",
+            "; --snapshot-check: those also boot, the booted run is the verdict and the restored one must print the same \
+             (its run statistics aside) and end in the same machine",
         );
     }
     say(con, &head);

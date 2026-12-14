@@ -6,7 +6,7 @@
 //! A person's names appear on the page alone. A line of the log, a notice and a job name a file by what the engine calls
 //! it there ([`PhoneFile::label`]), and a place in a store by the image it is in.
 
-use ngfxe_fw_proto::phone::{HexSpan, PhoneFile, PhoneMark, PhoneStore, RecordState, SpanFile};
+use ngfxe_fw_proto::phone::{DCT4_NOR_STORED, HexSpan, PhoneFile, PhoneMark, PhoneStore, RecordState, SpanFile};
 use ngfxe_fw_proto::studio::ImageRef;
 use ngfxe_fw_proto::{ByteRange, NodeKindDto};
 
@@ -53,10 +53,12 @@ pub fn is_record(text: &str) -> bool {
 }
 
 impl NodeState {
-    /// Whether it is a phone's flash image: a view of one has its format too, and is none.
+    /// Whether it is a phone's flash image: a view of one's stores has its format too, and is none; a view whose own
+    /// bytes are one is (a NOR as read's `@die`).
     fn is_image(&self) -> bool {
         let format = self.record.info.as_ref().and_then(|i| i.format.as_ref());
-        self.record.kind != NodeKindDto::View && format.is_some_and(|f| f.id == DCT4_NOR)
+        let own = self.record.kind != NodeKindDto::View || self.record.size.is_some();
+        own && format.is_some_and(|f| f.id == DCT4_NOR)
     }
 }
 
@@ -152,9 +154,17 @@ impl Explorer {
         }
     }
 
-    /// What people call the view at `path` of a phone's flash image, and what it holds.
+    /// What people call the view at `path` of a phone's flash image, and what it holds; and a NOR as read's `@die`,
+    /// its flash image.
     pub(super) fn view_words(&self, path: &str) -> Option<(&'static str, String)> {
         let (image, view) = path.rsplit_once("!/@")?;
+        let stored = |p: &str| {
+            let format = self.nodes.get(p).and_then(|n| n.record.info.as_ref()?.format.as_ref());
+            format.is_some_and(|f| f.id == DCT4_NOR_STORED)
+        };
+        if view == "die" && stored(image) {
+            return Some(("Flash image", String::new()));
+        }
         self.image_of(image).filter(|i| i == image)?;
         let files = |store| {
             let files = self.nodes.get(image).and_then(|n| n.files.done());

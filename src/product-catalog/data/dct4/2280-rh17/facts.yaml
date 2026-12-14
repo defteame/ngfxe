@@ -29,7 +29,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 2
   packages: 9
   mcu_sw_versions: 0
   first_version: null
@@ -115,7 +115,41 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2280-rh17/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2006*/http://www.nokia.com.br/BaseProject/Sites/Nokia_Brasil_28064/CDA/Categories/Celulares/Modelos/Nokia2280/*"
+    image_url: "https://web.archive.org/web/20060618143009id_/http://www.nokia.com.br:80/BaseProject/Sites/Nokia_Brasil_28064/CDA/Categories/Celulares/Modelos/Nokia2280/_Content/_Static_Files/hd_celu_celu_mode_2280_main.jpg"
+    date_read: "2026-12-10"
+    sha256: "179ccc74ef58965f8e6b3de0f74d661058b37c0ed4b779b7968981e451817a22"
+    bytes: 79348
+    width: 220
+    height: 400
+    file_sha256: "938ff584e8647faea8d5435db6490f4e597fbbbce589c2950430751feeeb86f6"
+    file_bytes: 13816
+    file_width: 220
+    file_height: 400
+    note: "front on, dark blue, the screen reading NOKIA 2280 over soft keys in Portuguese, white ground, a corner of the page's picture behind it at the top left, the top of the phone close to the edge; the phone's part of the main picture of Nokia Brasil's 2280 page (2006)"
+  - file: "dct4/2280-rh17/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-latinoamerica.com/NOKIA_LTA_65/Get_Support/Product_Support/Support_for_Phones/2280/*"
+    image_url: "https://web.archive.org/web/20110105092752id_/http://www.nokia-latinoamerica.com/NOKIA_LTA_65/Get_Support/Product_Support/Support_for_Phones/2280/2280_126x126.jpg"
+    date_read: "2026-12-10"
+    sha256: "4aebbc51ecc9af07a3fd8be759f166f4705952e27ff59628b95ed768db0d2d27"
+    bytes: 5146
+    width: 126
+    height: 126
+    file_sha256: "b7a7c695fb9da8cc82127976d6d61320e95f1a2237de161cf6c40e28a64541e7"
+    file_bytes: 2262
+    file_width: 126
+    file_height: 126
+    note: "the front at an angle beside the back, blue, white ground; the picture of Nokia Latin America's 2280 support page (as archived in 2011), which its list of archived phones showed smaller; only this small copy is archived"
 
 identity:
   designator:

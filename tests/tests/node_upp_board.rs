@@ -494,7 +494,7 @@ fn the_catalogue_holds_the_four_boards() {
 fn rh20_0901() {
     check(&Want {
         board: ("rh20-0901", "Nokia 6220 (RH-20), HWID 0901"),
-        silicon: ("upp8m-v3.01b2", "UPP8M v3.01B2 (F751542A, C035; 4375017)", 0x1130),
+        silicon: ("upp8m-v3.01b2", "UPP8M v3.01B2 (F751542A, C035; 4375017)", 0x1131),
         companion: ("uemk-edge", "UEMK_EDGE (4370959)"),
         sram: (0x0010_0004, 0x0010_0000, 0),
         jedec: NorJedec {
@@ -512,7 +512,7 @@ fn rh20_0901() {
 fn rh20_0910() {
     check(&Want {
         board: ("rh20-0910", "Nokia 6220 (RH-20), HWID 0910"),
-        silicon: ("upp8m-v3.5", "UPP8M v3.5 (F751542I, C035; 4375019)", 0x1131),
+        silicon: ("upp8m-v3.5", "UPP8M v3.5 (F751542I, C035; 4375019)", 0x1130),
         companion: ("uemk-edge", "UEMK_EDGE (4370959)"),
         sram: (0x0010_0004, 0x0010_0000, 0),
         jedec: NorJedec {
@@ -531,7 +531,7 @@ fn rh20_0910() {
 fn rh20_0913() {
     check(&Want {
         board: ("rh20-0913", "Nokia 6220 (RH-20), HWID 0913 (the bench unit)"),
-        silicon: ("upp8m-v3.5", "UPP8M v3.5 (F751542I, C035; 4375019)", 0x1131),
+        silicon: ("upp8m-v3.5", "UPP8M v3.5 (F751542I, C035; 4375019)", 0x1130),
         companion: ("uemk-edge", "UEMK_EDGE (4370959)"),
         sram: (0x0020_0000, 0x0020_0000, 1),
         jedec: NorJedec {

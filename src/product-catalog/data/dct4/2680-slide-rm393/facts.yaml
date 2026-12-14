@@ -28,13 +28,13 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 4
   packages: 5
   mcu_sw_versions: 2
   first_version: "04.56"
   last_version: "05.28"
-  census: "no-build"
-  builds: null
+  census: "joined"
+  builds: 4
   documents: "full"
 
 about:
@@ -114,7 +114,9 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - same_as: "RM-392"
+    note: "the GSM 850/1900 (US) type of the 2680 slide: the same casing"
 
 identity:
   designator:
@@ -298,9 +300,13 @@ boards:
 
 firmware:
   census:
-    value: "no build read: ok 5 on its shelf name no product type (their software images name another type or none)"
-    evidence: "[C:fw]"
-    source: "census:dct4 other platforms"
+    - value: "no build read: ok 5 on its shelf name no product type (their software images name another type or none)"
+      evidence: "[C:fw]"
+      source: "census:dct4 other platforms"
+    - value: "4 builds in the 14 packages on its shelf 2680s RM-393.zip, which open and carry no product-type file [C:fw]: 9 carry the builds, whose images name RM-392 only (the census lists them there), and 5 carry languages and content; listed here by the packages' names and shelf, which spell RM-393 [D]; images by role: content 74 mcu 4 ppm 4; versions 04.56 to 06.17; dates 02-07-08 to 10-03-09; decryption supported 4; builds shared with RM-392"
+      evidence: "[C:fw] [D]"
+      source: "census:dct4 per product type; the census of 2026-10-08"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
   library:
     value: "5 packages; 2 MCU SW versions, 04.56 to 05.28"
     evidence: "[C]"
@@ -310,11 +316,53 @@ firmware:
     evidence: "[C]"
     source: "prior:manifest by family"
     note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "04.56, 04.91, 05.28, 06.17"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3160 3161 3162 3164 3166"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:881C 0020:882C 0020:883C 0089:8981"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "52-53 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
 
 hardware:
   - item: "upp8m-v6"
-    basis: "documents"
+    basis: "both"
     from:
+      - "firmware.asic_ids"
       - "silicon.main_asic"
   - item: "uemclite"
     basis: "documents"
@@ -346,6 +394,14 @@ hardware:
     basis: "documents"
     from:
       - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
 
 open_questions:
   conflicts:
@@ -354,11 +410,17 @@ open_questions:
       record: "companion UEMCLite (prior:manifest row 92)"
       finding: "'Liteplus' (schematics symbol LITEPLUS_V2.2_WDENA); the display is 128x160 and the camera VGA by the spare parts, against the feature page's 320x240 and 1.3 MP"
       source: "reading:dct4: schematics p. 3; level-2 sheet r. 14, r. 38-39"
+    - about: "firmware.library"
+      kind: "firmware"
+      record: "5 packages; 2 MCU SW versions, 04.56 to 05.28 (prior:manifest row 92)"
+      finding: "the census reads 14 packages on its shelf 2680s RM-393.zip, which carry the builds 04.56, 04.91, 05.28, 06.17: its last version is 06.17 (rm393_CareDP_50.0_06.17.exe, rm393_CareDP_50.10_06.17.exe)"
+      source: "census:dct4 per product type (the census of 2026-10-08, its package records)"
   questions: []
 
 sources:
   readings:
     - "reading:dct4"
+    - "census:dct4"
   record:
     - row: 92
       designator: "RM-393"

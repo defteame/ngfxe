@@ -225,6 +225,7 @@ pub fn select(d: &Defs, g: &Golden, sel: &Select, work: &Path, record: bool) -> 
                 record,
                 golden: g.for_run(s, b),
                 boot: false,
+                end_state: false,
             });
         }
     }

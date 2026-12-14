@@ -605,9 +605,9 @@ allow = [] # { path, sha256, reason } for a deliberate binary: none; what a rule
 # - a built-in skin's picture (modules/ngfxe-assets/skins/<id>/<file>): named with its sha256 and bytes by any object of
 #   its skin.json (older formats in history too), or by its row of the assets' ATTRIBUTION.tsv (an ngfxe.skin/5
 #   manifest records neither; `assets attribution --check` holds the rows to the files). Originals are kept outside the
-#   repository, in ngfxe-originals: the guard refuses a file a manifest names as an original (`skin-original`,
-#   `skin-original-held`), except the two press photos committed before the originals left (`originals.before`), for
-#   clones that keep the commits before the repository's first;
+#   repository: the guard refuses a file a manifest names as an original (`skin-original`, `skin-original-held`), except
+#   the two press photos committed before the originals left (`originals.before`), for clones that keep the commits
+#   before the repository's first;
 # - the built-in sounds: sounds.json names each stored file with its bytes and SHA-256 (`cargo xtask sounds check`); an
 #   unnamed file in sounds/ is refused (`sound-record`), the manifest, credits and readme apart;
 # - device content: catalogue.tsv names each archived file in its kind's folder (`content`) with its size and SHA-256;
@@ -617,7 +617,7 @@ allow = [] # { path, sha256, reason } for a deliberate binary: none; what a rule
 #   in plain git (`docs/decisions.md#catalog-pictures`).
 # A file of the assets' product-catalog/ is refused outside a product's folder (`photo-place`), unrecorded or of another
 # digest (`photo-record`), as a Git LFS pointer (`photo-lfs`) or as an original (`photo-original`); its 200 KiB zone
-# binds it. Originals are kept outside the repositories, in ngfxe-originals (registry/originals/<generation>/<folder>/),
+# binds it. Originals are kept outside the repositories (the originals folder's product-catalog/<generation>/<folder>/),
 # each record saying so (`original_format`, `sha256`, `bytes`; `cargo xtask catalog originals --at <dir>` checks the
 # folder). History is judged by the rules of its day: a commit whose .gitattributes stored the catalog's pictures with
 # Git LFS by that era's rules (the lead display copy in plain git, every other file of photos/ a pointer matching its
@@ -1063,6 +1063,8 @@ allow = [
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/tests/dsp_modes.rs", hits = 20, until = "per-node knob tables", kept = 17 },
   # the first board's machine paths: its medium slot (`upp.nor`) and DSP slot (`upp.dsp`)
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/tests/surface.rs", hits = 7, until = "kept: the first board's machine paths" },
+  # the die id's build-fact note as a snapshot saves it (`the UPP's id`), and the refusal that quotes it
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/tests/die_ids.rs", hits = 7, until = "kept: the die id's build-fact note a snapshot saves" },
   # the end report's kept section name (`upp8m`) and the CLI's reader of it
   { path = "src/emulator/libs/host/ngfxe-scenarios/src/report.rs", hits = 13, until = "a typed diagnostic-line kind", kept = 3 },
   # a typed diagnostic-line kind in place of prefixes and the companion-register probe: the trace transport's event and

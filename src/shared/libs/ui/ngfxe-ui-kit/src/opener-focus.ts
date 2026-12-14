@@ -7,8 +7,9 @@
 // left where the page puts it.
 //
 // A dialog a menu's row opened goes back to the menu's button, since the row is gone with its menu (the menu is named
-// by its button: `aria-labelledby`); where that button is gone too, to the first control of its card (the list item it
-// stood in).
+// by its button: `aria-labelledby`; a menu in a sheet, a phone-shaped window's, is named by its own title, and its
+// button is the one that controls the sheet: `aria-controls`); where that button is gone too, to the first control of
+// its card (the list item it stood in).
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 
@@ -29,13 +30,26 @@ function watch(doc: Document): void {
   );
 }
 
+/** A menu's button: the one naming it (`aria-labelledby`), else the one that controls it or the sheet it stands in
+ *  (`aria-controls`: a sheet's menu is named by the sheet's title). */
+function buttonOf(menu: Element): Element | null {
+  const doc = menu.ownerDocument;
+  const by = menu.getAttribute("aria-labelledby");
+  if (by !== null) return doc.getElementById(by);
+  for (const id of [menu.id, menu.closest('[role="dialog"]')?.id ?? ""]) {
+    if (id === "") continue;
+    const button = doc.querySelector(`[aria-controls="${id.replace(/["\\]/g, "\\$&")}"]`);
+    if (button !== null) return button;
+  }
+  return null;
+}
+
 /** The control that stands for `el` once its menu is gone: a menu's row stands for the menu's button (outward through
  *  submenus); anything else for itself. */
 function standIn(el: Element): HTMLElement | null {
   let at = el;
   for (let menu = at.closest('[role="menu"]'); menu !== null; menu = at.closest('[role="menu"]')) {
-    const by = menu.getAttribute("aria-labelledby");
-    const button = by === null ? null : el.ownerDocument.getElementById(by);
+    const button = buttonOf(menu);
     if (button === null || menu.contains(button)) return null;
     at = button;
   }

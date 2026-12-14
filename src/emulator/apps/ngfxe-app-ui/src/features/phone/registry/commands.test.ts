@@ -110,7 +110,7 @@ describe("the commands' registry", () => {
     expect(s.store.getState().dialog).toBe("guide");
   });
 
-  it("keeps the project's pages in one group at Help's end: the vote, the roadmap and Try other emulators on both hosts", async () => {
+  it("keeps the project's pages in one group at Help's end: GitHub, the vote, the roadmap and Try other projects on both hosts", async () => {
     const s = await phone();
     const pages = (p: Placement, links: Ctx["links"]) => {
       const help = itemsFor(p, ctx(s, { links })).filter((g) => g.menu === "Help");
@@ -118,11 +118,11 @@ describe("the commands' registry", () => {
     };
     const vote = ["vote", PHONE_VOTE, true];
     const roadmap = ["roadmap", ROADMAP_URL, true];
-    // *Try other emulators*: its dialog, no address of its own
+    // *Try other projects*: its dialog, no address of its own
     const emulators = ["emulators", null, false];
     const source = ["source", REPOSITORY, true];
     for (const p of ["menubar", "more"] as const) {
-      // a hosted app: its website, the source, the vote, the roadmap and *Try other emulators*; a browser with no
+      // a hosted app: its website, the source, the vote, the roadmap and *Try other projects*; a browser with no
       // site: all but the website
       expect(pages(p, { site: "https://dev.ngfxe.com" })).toEqual([
         ["site", "https://dev.ngfxe.com", false],
@@ -132,16 +132,16 @@ describe("the commands' registry", () => {
         emulators,
       ]);
       expect(pages(p, { site: null })).toEqual([source, vote, roadmap, emulators]);
-      // the desktop app: the vote, the roadmap (its window hands a new tab to the system's browser) and *Try other
-      // emulators*
-      expect(pages(p, null)).toEqual([vote, roadmap, emulators]);
+      // the desktop app: the source, the vote and the roadmap (its window hands a new tab to the system's browser) and
+      // *Try other projects*; no website (it has no tab to leave for one)
+      expect(pages(p, null)).toEqual([source, vote, roadmap, emulators]);
     }
-    // *Try other emulators* opens its dialog, in the menu's words and with its sign
+    // *Try other projects* opens its dialog, in the menu's words (its sign the palette's alone: a menu draws words)
     const item = itemsFor("menubar", ctx(s))
       .filter((g) => g.menu === "Help")
       .at(-1)
       ?.items.find((i) => i.id === "emulators");
-    expect(item?.words).toBe("Try other emulators");
+    expect(item?.words).toBe("Try other projects");
     expect(item?.icon).toBe(UsersIcon);
     item?.run();
     expect(s.store.getState().dialog).toBe("emulators");

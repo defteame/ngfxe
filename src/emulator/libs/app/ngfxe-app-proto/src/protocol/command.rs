@@ -359,6 +359,10 @@ fn plug_key(face: &Face, connector: &str, accessory: &str) -> Result<usize, Stri
 /// [`Command::OpenFolder`]'s key for the host's data folder (*Storage…*'s *Open folder*).
 pub const DATA_FOLDER: &str = "data:";
 
+/// [`Command::OpenFolder`]'s key for the folder the program came in, where its licence and notices are beside it
+/// (*Credits and notices*' *Show the files*, the desktop app's).
+pub const PROGRAM_FOLDER: &str = "program:";
+
 /// What a page asks of the core: `{ type: … }` on the wire.
 // Deserialize only: pages write commands and the core reads them (`Command::from_json`). The desktop's drop, the one
 // command a host writes, has its own envelope (`envelope::drop_json`).

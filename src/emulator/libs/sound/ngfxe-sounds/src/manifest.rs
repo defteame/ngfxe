@@ -384,7 +384,7 @@ pub fn credits(m: &Manifest) -> String {
     s
 }
 
-/// [`credits`] as data, in the manifest's order, for the app's and the site's *Credits and licences*
+/// [`credits`] as data, in the manifest's order, for the app's and the site's *Credits and notices*
 /// (`src/emulator/libs/app/ngfxe-core/src/generated/sound-credits.json`, `cargo xtask gen ts`).
 #[must_use]
 pub fn web_credits(m: &Manifest) -> String {

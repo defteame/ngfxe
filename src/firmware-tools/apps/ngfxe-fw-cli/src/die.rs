@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! `die assemble|lay`: the static die from a package's containers (with the die checks), and the laid die as
-//! `ngfxe run --firmware|--flash [--pmm] [--ppm] --steps 0 --nor-out` lays it, with the run's lines and refusals. A
+//! `die assemble|lay|unscramble`: the static die from a package's containers (with the die checks), and the laid die
+//! as `ngfxe run --firmware|--flash [--pmm] [--ppm] --steps 0 --nor-out` lays it, with the run's lines and refusals. A
 //! content image (`--content`) is laid at its own address, as the factory's procedure `dct4-image` lays it, and the
-//! layout then comes from the containers (`DieLayout::with_areas`).
+//! layout then comes from the containers (`DieLayout::with_areas`). `unscramble` makes the flash image of a phone's NOR
+//! read off the chip (`ngfxe_fw_facade::nor`): the MCU decrypted as the factory decrypts an installer's records, every
+//! other byte as read.
 
 use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
-use ngfxe_fw_core::{Limits, Verdict};
+use ngfxe_fw_core::{KeyState, Limits, Verdict};
 use ngfxe_fw_facade::decrypt::{DecryptOpts, decrypt_file};
 use ngfxe_fw_facade::die::{
     ContainerAreas, DieCheck, DieLayout, DieSize, DieSpec, McuInput, Nor, Placed, Spec, UnitData, WindowInput,
     WindowMode, nor_out_line,
 };
 use ngfxe_fw_facade::phoenix::FlashFile;
+use ngfxe_fw_proto::identify::IdentityFacts;
 use serde_json::{Value, json};
 
 use crate::io;
@@ -27,6 +30,23 @@ pub(crate) enum DieCmd {
     Assemble(AssembleArgs),
     /// Lay a die as `ngfxe run` does before the machine starts: --firmware or --flash, with --ppm, --content and --pmm
     Lay(LayArgs),
+    /// Make the flash image of a phone's NOR read off the chip, its MCU in the stored form: the MCU decrypted, every
+    /// other byte as read
+    Unscramble(UnscrambleArgs),
+}
+
+/// `die unscramble`'s arguments.
+#[derive(Args, Debug)]
+pub(crate) struct UnscrambleArgs {
+    /// The NOR as read: the whole chip from 0x01000000 (a host path or a VFS path)
+    #[arg(value_name = "NOR")]
+    input: String,
+    /// The flash image to write
+    #[arg(short, long, value_name = "NOR")]
+    out: PathBuf,
+    /// Replace an existing output
+    #[arg(long)]
+    replace: bool,
 }
 
 /// `die assemble`'s arguments.
@@ -113,6 +133,7 @@ pub(crate) fn main(cx: &mut Ctx<'_>, cmd: &DieCmd) -> u8 {
     match cmd {
         DieCmd::Assemble(a) => assemble(cx, a),
         DieCmd::Lay(a) => lay(cx, a),
+        DieCmd::Unscramble(a) => unscramble(cx, a),
     }
 }
 
@@ -356,6 +377,70 @@ fn lay(cx: &mut Ctx<'_>, a: &LayArgs) -> u8 {
             cx.line(l);
         }
         cx.line(&nor_out_line(&a.out.display().to_string(), laid.die.len()));
+    }
+    exit::OK
+}
+
+fn unscramble(cx: &mut Ctx<'_>, a: &UnscrambleArgs) -> u8 {
+    let nor = match io::read_input(cx, &a.input) {
+        Ok(b) => b,
+        Err(code) => return code,
+    };
+    let u = match ngfxe_fw_facade::nor::unscramble(&nor) {
+        Ok(u) => u,
+        Err(e) => return cx.fail(exit_of(&e), &format!("{}: refused: {e}", a.input)),
+    };
+    if let Err(why) = io::write_file(&a.out, &u.die, a.replace, cx.allow_git_tree) {
+        return cx.fail(exit::FAILURE, &why);
+    }
+    let method = match &u.report.key {
+        KeyState::Recovered(m) => m.id(),
+        other => other.id(),
+    };
+    let facts = ngfxe_fw_facade::identify::mcu_facts(&u.die);
+    let pack = ngfxe_fw_facade::identify::window_pack(&u.die);
+    let identity = match &facts.identity {
+        IdentityFacts::Found {
+            va,
+            version,
+            date,
+            product,
+        } => format!("{product} {version} {date} (block {va})"),
+        IdentityFacts::Error { error } => error.clone(),
+    };
+    let banner = pack.as_ref().map_or_else(String::new, |p| p.banner.join(" | "));
+    let letter = pack.as_ref().and_then(|p| p.letter.clone());
+    if cx.json {
+        cx.doc(&json!({
+            "schema": "ngfxe.fw.die-unscramble/1",
+            "input": a.input,
+            "out": a.out.display().to_string(),
+            "size": u.die.len(),
+            "sha256": ngfxe_digest::sha256_hex(&u.die).to_string(),
+            "mcu_bytes": u.span,
+            "key": {"method": method},
+            "ladder": u.report.steps.iter().map(|s| json!({"check": s.oracle.name(), "verdict": s.verdict.name()}))
+                .collect::<Vec<_>>(),
+            "identity": facts.identity,
+            "language_pack": {"letter": letter, "banner": pack.as_ref().map(|p| p.banner.clone())},
+        }));
+    } else {
+        cx.line(&format!("  identity      {identity}"));
+        cx.line(&format!(
+            "  language pack {} · banner {banner}",
+            letter.as_deref().unwrap_or("(no letter)")
+        ));
+        cx.line(&format!(
+            "  MCU           {} B, decrypted from +0x84 · key <private> method {method} · {}",
+            u.span,
+            u.report
+                .steps
+                .iter()
+                .map(|s| format!("{} {}", s.oracle.name(), s.verdict.name()))
+                .collect::<Vec<_>>()
+                .join(" · ")
+        ));
+        cx.line(&nor_out_line(&a.out.display().to_string(), u.die.len()));
     }
     exit::OK
 }

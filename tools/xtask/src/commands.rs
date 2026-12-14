@@ -224,6 +224,7 @@ fn generate(root: &Path, rest: &[String]) -> Result<bool> {
         Some("emulation") => Ok(r#gen::emulation::run(root, check)?.print()),
         Some("sounds") => Ok(r#gen::pairs::run(root, &r#gen::pairs::SOUNDS, check, &[])?.print()),
         Some("env") => Ok(r#gen::env::generate(root, check)?.print()),
+        Some("thanks") => Ok(r#gen::thanks::generate(root, check)?.print()),
         Some("census") => {
             // one library's shard, or every shard the kb holds: the pair is told which
             let report = match util::args::has(rest, "--library")
@@ -248,7 +249,7 @@ fn generate(root: &Path, rest: &[String]) -> Result<bool> {
             Ok(report.print())
         }
         _ => anyhow::bail!(
-            "usage: cargo xtask gen products|signatures|ts|flag-map|crates|emulation|census|sounds|env [--check]"
+            "usage: cargo xtask gen products|signatures|ts|flag-map|crates|emulation|census|sounds|env|thanks [--check]"
         ),
     }
 }
@@ -677,7 +678,7 @@ pub(crate) static COMMANDS: &[Command] = &[
                 &[
                     "every built-in skin package valid, fitting the boards it names, its pictures allowed",
                     "by its manifest ([derived]); each product's default a built-in picture look; each",
-                    "view's picture a lossless WebP whose original is in ngfxe-originals (DIR: each view",
+                    "view's picture a lossless WebP whose original is in the originals folder (DIR: each view",
                     "made again from it, pixel for pixel; else `not made again`); each key outline and",
                     "cap scored on its picture's edges, one below the threshold refused unless placed,",
                     "pinned or listed `low` in skins/fit-list.json; each side key on the catalog's side",
@@ -872,6 +873,16 @@ pub(crate) static COMMANDS: &[Command] = &[
             ),
             Entry::new(
                 Generators,
+                "gen thanks [--check]",
+                Column,
+                &[
+                    "the README's acknowledgements as the app's data (ngfxe-core's src/generated/thanks.json),",
+                    "which Credits and notices lists under Thanks: each table's heading and its sources' words",
+                    "with their links",
+                ],
+            ),
+            Entry::new(
+                Generators,
                 "gen sounds [--check]",
                 Column,
                 &[
@@ -947,7 +958,7 @@ pub(crate) static COMMANDS: &[Command] = &[
                 "assets check --originals DIR",
                 Spaces(4),
                 &[
-                    "the originals in ngfxe-originals (a private repository; DIR",
+                    "the originals kept outside the repository (DIR",
                     "its folder): every original a record names (the catalog's and the built-in skins'),",
                     "by size and SHA-256, at its path or found by digest: present, missing, different or",
                     "not fetched (a Git LFS pointer); the files no record names listed",

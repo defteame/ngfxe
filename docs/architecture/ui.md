@@ -221,7 +221,7 @@ One system for every edge, fill, corner and shadow, drawn by the kit; a page add
 | A choice in a track: a segment, a tab | none | the thumb (`--thumb`, `--shadow-thumb`) on the tinted track; one not chosen, the track's hover step (`--track-hover`) under the pointer; a line tab's line `--edge-hover` |
 | A state: a toggle on, the current page, a tile on, a recommended choice, a chosen radio card | the selection's line, `--selected-border` | `--selected`; on a card `--selected-card` |
 | A tone: a callout, a badge's edge, a choice that loses something | the tone at 30 % | the tone at 10 to 12 % |
-| Focus | one line, the ring (`--ring`, 2 px, 3:1): on the control's edge, over its own line (`--focus-offset`); apart from a fill in its hue (a button's, a chosen check's, radio's or switch's, a slider's thumb, round its rim) or from bare words (`--focus-offset-apart`); on an empty check's, radio's and switch's edge; inside a row, a segment, a tab, a tile, a cluster's part | none |
+| Focus | one line, the ring (`--ring`, 2 px, 3:1): on the control's edge, over its own line (`--focus-offset`); apart from a fill in its hue (a button's, a chosen check's, radio's or switch's, a slider's thumb, round its rim) or from bare words (`--focus-offset-apart`); on a link's words' edge where brackets stand beside them; on an empty check's, radio's and switch's edge; inside a row, a segment, a tab, a tile, a cluster's part | none |
 
 - A button never takes a line and a fill at once. A line in the hue carries a state (on, chosen, current,
   recommended), never decoration; a chosen segment has none, its thumb and brighter words saying it. No dashes at
@@ -250,7 +250,9 @@ One system for every edge, fill, corner and shadow, drawn by the kit; a page add
   thumb its rim the ground between). It stands apart, the ground between, only from a fill in its own hue (a primary
   or destructive button, a chosen check, radio or switch, a slider's thumb, a finding's badge), a link's words, and
   bare words or a glyph with no edge of their own (a form section's head, a plain disclosure, an info toggle, a
-  sortable column's head), so it never touches them; and inside where a list's edge would cut it. A search field's
+  sortable column's head), so it never touches them; and inside where a list's edge would cut it. A link with brackets
+  or other marks right beside its words, as in "(pull request #110)", takes it on its words' edge instead
+  (`TextLink`'s `ring="edge"`), so it never paints over them. A search field's
   clear button lays its ring over the field's own edge where they meet. An invalid field's ring is the destructive
   colour. Text fields show it under a mouse too; every other control under the keyboard alone (a select picked with
   the pointer shows none, though the browser would draw it): a dialog or a sheet a pointer opened takes the focus

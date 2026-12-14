@@ -527,9 +527,12 @@ silicon:
       evidence: "[D]"
       source: "census:dct4 core"
   clocks:
-    value: "crystal 26.0 MHz B601 4510337, 32.768 kHz B200 4510219"
-    evidence: "[C:fw]"
-    source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 5"
+    - value: "crystal 26.0 MHz B601 4510337, 32.768 kHz B200 4510219"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 5"
+    - value: "Table 1, frequency list: 40 MHz memory clock, for the UPP and the flash; the 26 MHz clock from the RF chip sliced to 13 MHz in the UPP and multiplied, e.g. to 145 MHz for the DSP core; MCU max. speed 50 MHz, DSP 200 MHz"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 7-8 rendered"
   dsp:
     - value: "one DSP inside UPP: TI LEAD3 PH2+ Megacell 16-bit core, 32-bit interface"
       evidence: "[C:fw]"

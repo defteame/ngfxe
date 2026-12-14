@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 6
   packages: 0
   mcu_sw_versions: null
   first_version: null
@@ -114,7 +114,110 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2118-rh77/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051228103604/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/2118_main1.swf"
+    image_url: "https://web.archive.org/web/20051228103604id_/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/2118_main1.swf"
+    date_read: "2026-12-10"
+    sha256: "c73e689c5b21ecf6fa87bd477cc7a26a6f249c92553345009582b08fe3064ed5"
+    bytes: 7505
+    width: 144
+    height: 238
+    file_sha256: "c623a49914430e442904dc5a35050281ed4ba2dc4a952240b03bced84c5a95a1"
+    file_bytes: 5150
+    file_width: 144
+    file_height: 238
+    note: "front on, the screen reading NOKIA 2118 CDMA, black ground; one of the four phone pictures of the Flash presentation of Nokia Asia's 2118 page (2005), taken out unchanged without its transparency mask; Nokia Asia's 90 to 126 px phone pictures are smaller pictures like it"
+  - file: "dct4/2118-rh77/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051228103604/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/2118_main1.swf"
+    image_url: "https://web.archive.org/web/20051228103604id_/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/2118_main1.swf"
+    date_read: "2026-12-10"
+    sha256: "9f57e3902248efd443049d703777a09d238a8db61e5782235fa261cd71c4c03c"
+    bytes: 8600
+    width: 144
+    height: 238
+    file_sha256: "e254608eb00ee51c23ba4a79b44deecf82f3433ac32ecf085b63a2ff9d4a9a16"
+    file_bytes: 6442
+    file_width: 144
+    file_height: 238
+    note: "the front at an angle, black ground; from the Flash presentation of Nokia Asia's 2118 page (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/2118-rh77/left.webp"
+    original_format: "jpg"
+    view: "left"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051228103604/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/2118_main1.swf"
+    image_url: "https://web.archive.org/web/20051228103604id_/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/2118_main1.swf"
+    date_read: "2026-12-10"
+    sha256: "af55d18ceae5090aa698e59ff78997913900f3f66e919097d50ee46496f0018c"
+    bytes: 3271
+    width: 144
+    height: 238
+    file_sha256: "4a4c650db2fedad20127f06b016afdfb4d639fb5fa32f9e46bc74dce31723e24"
+    file_bytes: 1074
+    file_width: 144
+    file_height: 238
+    note: "the left side square on, black ground; from the Flash presentation of Nokia Asia's 2118 page (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/2118-rh77/back.webp"
+    original_format: "jpg"
+    view: "back"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051228103604/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/2118_main1.swf"
+    image_url: "https://web.archive.org/web/20051228103604id_/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/2118_main1.swf"
+    date_read: "2026-12-10"
+    sha256: "e426bc790863fa4e829d90b1bb1b199a3f1edb33b4d494735132a590e2d3dab9"
+    bytes: 6169
+    width: 144
+    height: 238
+    file_sha256: "875351731712cbd0af01b36a087c11d9c3169101e605fd113519c7f8ec09b1b8"
+    file_bytes: 3960
+    file_width: 144
+    file_height: 238
+    note: "the back square on, NOKIA 2118 in the picture frame of the back cover, black ground; from the Flash presentation of Nokia Asia's 2118 page (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/2118-rh77/group-smoke-grey.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "smoke grey"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090617202253/http://www.nokia-asia.com:80/find-products/products/nokia-2118-cdma"
+    image_url: "https://web.archive.org/web/20071016144004id_/http://www.nokia-asia.com/NOKIA_ASIA_2/Find_and_Compare/2118_CDMA/2118_%20mainpage.jpg"
+    date_read: "2026-12-10"
+    sha256: "4ff423837675995f79de820cf3dbf860939416f031d6a2a0cbbff45cf3b42b9c"
+    bytes: 93502
+    width: 756
+    height: 260
+    file_sha256: "6ac60796ddb0967a19d0204c550ef0763c854cd740e586d120d6b77b2c70be71"
+    file_bytes: 14824
+    file_width: 756
+    file_height: 260
+    note: "the front at an angle beside a side view, pale grey ground, the words 'Spread the word' and four of its features at the left and 'Available color: Smoke Grey' under it; the main picture of Nokia Asia's 2118 CDMA page (2007-2009)"
+  - file: "dct4/2118-rh77/front.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2005*/http://nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_2/*"
+    image_url: "https://web.archive.org/web/20051228102407id_/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_2/_Content/_Static_Files/2118_main1.jpg"
+    date_read: "2026-12-10"
+    sha256: "1c6c5f1f7c7218e1667b5031a10dea233ec16fc1eeef3ea1e2921836466905de"
+    bytes: 129782
+    width: 412
+    height: 324
+    file_sha256: "e45266562bf10caf24508c135cffdb316948f3e35138d2ef8ec1222b4fc7b6be"
+    file_bytes: 27674
+    file_width: 412
+    file_height: 324
+    note: "front on, before a young man with a scooter on a hill over a city at night, the words 'Spread the word' at the top left; the picture of Nokia Asia's 2118 page for browsers without Flash (2005), the presentation's front and its background together"
 
 identity:
   designator:

@@ -43,7 +43,7 @@ const fn v(canonical: &'static str, default: &'static str, meaning: &'static str
 }
 
 /// The environment table: the variables of the products and of the data roots.
-pub const ENV: [EnvVar; 23] = [
+pub const ENV: [EnvVar; 24] = [
     v("NGFXE_CORPUS", "../ngfxe-corpus", "the decrypted-image corpus"),
     v(
         "NGFXE_FIRMWARES",
@@ -103,6 +103,13 @@ pub const ENV: [EnvVar; 23] = [
         "unset: the DSP's enhanced full-rate trial skips loudly",
         "the 3GPP TS 46.054 test sequences in one folder (`TESTnn.DEC`, `.OUT`), out of tree, facts only: the \
          reference decoder's speech the DSP's enhanced full-rate decoder is held to",
+    ),
+    v(
+        "NGFXE_NOR_DUMP",
+        "unset: the trial over a phone's NOR read off the chip skips loudly",
+        "a phone's whole NOR read off the chip, its MCU stored as its installer's records give it (a file), a \
+         person's own and out of tree: `nor_dump` makes its flash image and holds it to its build's flash image and \
+         its installer's language pack",
     ),
     v(
         "NGFXE_IMAGE_SERVER",

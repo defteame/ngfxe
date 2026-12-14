@@ -16,9 +16,9 @@ flash_ids: []
 
 builds:
   - build: "3341b53918b15335cb80f4d95c0800e905a4a11bd7647db2561630bd2cf2b0de"
-    version: null
-    version_source: null
-    date: null
+    version: "2.233"
+    version_source: "identity-block"
+    date: "02-02-05"
     variant: null
     status: null
     decrypt: "supported"
@@ -46,9 +46,9 @@ builds:
         size: 62426387
         sha256: "82a61e0fe25bfa82bfc1d2bd6069c547395e4feddc52588496f161810312263d"
   - build: "35361672443ea69fcb7fbd3cd357d7a48b938ed578e39025ea30d9f19ffdc84d"
-    version: null
-    version_source: null
-    date: null
+    version: "2.260"
+    version_source: "identity-block"
+    date: "09-02-05"
     variant: null
     status: null
     decrypt: "supported"
@@ -79,9 +79,9 @@ builds:
         size: 71890842
         sha256: "618be6fe5bdf0ed6c41635e6866a81dcf5913eb0bd3f37d4e034f1383e2af36c"
   - build: "8989aa5b84ba63482d852a0be01ee2b0a4e8667024211429db5bde4ef267e170"
-    version: null
-    version_source: null
-    date: null
+    version: "2.240"
+    version_source: "identity-block"
+    date: "20-01-05"
     variant: null
     status: null
     decrypt: "supported"
@@ -115,9 +115,9 @@ builds:
         size: 71890842
         sha256: "618be6fe5bdf0ed6c41635e6866a81dcf5913eb0bd3f37d4e034f1383e2af36c"
   - build: "9184b42f3fa0e038228b489e99a13ed7a90743ddf51fbadc8063870aa8551870"
-    version: null
-    version_source: null
-    date: null
+    version: "p2.200"
+    version_source: "identity-block"
+    date: "03-11-04"
     variant: null
     status: null
     decrypt: "supported"
@@ -145,9 +145,9 @@ builds:
         size: 23787615
         sha256: "69c3c0ca2b0532b8fec7971390b098e60a14924cc354e811a2d7d1f8a11e72b1"
   - build: "98ebf4608e111f7c36d96d28f44cac4d9ab53cddd526809a7c7cb31b33459c61"
-    version: null
-    version_source: null
-    date: null
+    version: "2.231"
+    version_source: "identity-block"
+    date: "13-01-05"
     variant: null
     status: null
     decrypt: "supported"
@@ -175,9 +175,9 @@ builds:
         size: 62426387
         sha256: "82a61e0fe25bfa82bfc1d2bd6069c547395e4feddc52588496f161810312263d"
   - build: "a0fefa0330dacc50c9b6a930ffa25640a9ee7ab0c08189ad73861ef8c5c98112"
-    version: null
-    version_source: null
-    date: null
+    version: "2.280"
+    version_source: "identity-block"
+    date: "08-03-05"
     variant: null
     status: null
     decrypt: "supported"
@@ -205,9 +205,9 @@ builds:
         size: 67472585
         sha256: "2443d8047bac61eb775f47fe1a43fe0f826b43d0118fd78e5daab8cf96869c0f"
   - build: "da1d38aba98416e6815136d427070a9d26d0b7903cf158f218fbe7311befac20"
-    version: null
-    version_source: null
-    date: null
+    version: "2.300"
+    version_source: "identity-block"
+    date: "08-06-05"
     variant: null
     status: null
     decrypt: "supported"
@@ -241,9 +241,9 @@ builds:
         size: 53593606
         sha256: "70c94ebe0fbc4820c555ad5e04efb4d4f96545e9052f8092c8643868e6b6bc7d"
   - build: "f77b4bd1f7c294b346b8fe92d3f92ed8f4952a6ff7798029089a30e4660fe8c0"
-    version: null
-    version_source: null
-    date: null
+    version: "2.310"
+    version_source: "identity-block"
+    date: "13-06-05"
     variant: null
     status: null
     decrypt: "supported"

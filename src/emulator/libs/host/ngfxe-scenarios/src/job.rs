@@ -233,7 +233,13 @@ pub struct Job {
     pub golden: BTreeMap<String, Vec<String>>,
     /// Boot for real even where a snapshot start exists (`--snapshot-check`'s twin).
     pub boot: bool,
+    /// Keep each phase's machine at its end ([`END_STATE`]; both runs of a `--snapshot-check` pair).
+    pub end_state: bool,
 }
+
+/// A phase's machine at its end, in its folder: the snapshot `ngfxe run --snapshot-out` writes for a job that keeps it
+/// ([`Job::end_state`]).
+pub const END_STATE: &str = "end.d4sn";
 
 /// What one job did.
 #[derive(Clone, Debug, Default)]
@@ -519,6 +525,9 @@ fn phase_cmd(
     if !landmarks(cx.defs, s, &job.build) {
         cmd.push(String::from("--no-landmarks"));
     }
+    if job.end_state {
+        cmd.extend([String::from("--snapshot-out"), pw.join(END_STATE).display().to_string()]);
+    }
     cmd.extend(args.iter().map(|a| fill(a, &sub)));
     Ok(cmd)
 }
@@ -710,6 +719,7 @@ end
             record,
             golden: BTreeMap::new(),
             boot: false,
+            end_state: false,
         }
     }
 

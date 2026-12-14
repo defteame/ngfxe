@@ -5,7 +5,8 @@
 //! oracles; no plaintext unless a key verifies. The chain `installer → .dpc → Phoenix → DCT4Crypt → MCU`
 //! (`tests/tests/dct4_chain.rs`) as one operation, the factory's and `ngfxe-fw decrypt`'s, for a DCT-4 MCU image, a
 //! TIKU MCU image and a WD2 core's ISA window (a WD2 core's region is its CPU space through the window's end; the EKA1
-//! ROM above it is plaintext).
+//! ROM above it is plaintext). [`decrypt_region`] is the ladders' one run: a phone's NOR as read off the chip
+//! (`crate::nor`) takes it too.
 //!
 //! The recovered key stays in the crypt crate's result; nothing here prints, logs or formats one.
 
@@ -14,7 +15,7 @@ use std::sync::Arc;
 use ngfxe_bytes::Window;
 use ngfxe_fmt_phoenix::FlashContent;
 use ngfxe_fw_core::{Error, Limits, NodeId, Verdict};
-use ngfxe_fw_crypt::{Candidates, Key, Region, Report};
+use ngfxe_fw_crypt::{Candidates, Dispatch, Key, Region, Report};
 use ngfxe_fw_kb::ciphers::{Oracle, RegionRole};
 use ngfxe_fw_mcu::verify;
 
@@ -88,16 +89,26 @@ pub fn decrypt_file(f: &FlashFile, opts: &DecryptOpts) -> Result<Decrypted, Erro
             src = Arc::new(Window::new(src, 0, end)?);
         }
     }
-    let region = Region { src, base, role };
+    let (plain, report) = decrypt_region(&Region { src, base, role }, &disp, opts)?;
+    Ok(Decrypted {
+        plain,
+        base,
+        report,
+        records: f.model.records().len(),
+        role: f.model.role,
+    })
+}
+
+/// Decrypts and verifies `region` under `disp`'s profile, with the image facts as the oracles ([`McuOracles`]): the
+/// plaintext and the ladder's report, never the key. The one run of the ladders every decryption here takes: a Phoenix
+/// file's CPU space ([`decrypt_file`]) and a phone's NOR as read (`crate::nor`).
+///
+/// # Errors
+/// The ladder's refusal (`Encrypted` with the key state, `Rejected` by the plaintext guard, `InvalidArg`, …).
+pub fn decrypt_region(region: &Region, disp: &Dispatch, opts: &DecryptOpts) -> Result<(Vec<u8>, Report), Error> {
     let cand = Candidates { user: opts.user };
-    match ngfxe_fw_crypt::decrypt(&region, &disp, &cand, &McuOracles) {
-        Ok(d) => Ok(Decrypted {
-            plain: d.plain,
-            base,
-            report: d.report,
-            records: f.model.records().len(),
-            role: f.model.role,
-        }),
+    match ngfxe_fw_crypt::decrypt(region, disp, &cand, &McuOracles) {
+        Ok(d) => Ok((d.plain, d.report)),
         Err(r) => Err(r.error),
     }
 }

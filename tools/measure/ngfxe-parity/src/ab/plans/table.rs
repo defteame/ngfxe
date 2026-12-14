@@ -60,20 +60,23 @@ pub struct Plan {
 pub const PLANS: [Plan; 3] = [
     Plan {
         name: "life",
-        steps: 800_000_000,
+        steps: 900_000_000,
+        // the power key held at 550 M switches the phone off; the 3220 and the 5140 take some 170 M steps to (their
+        // goodbye), so the key that switches it on again waits until 800 M, after the point the switched-off phone
+        // is kept at
         args: &[
             "--call-in",
             "300M:+15550123",
             "--keys",
-            "420M:send,550M:power:30M,700M:power:30M",
+            "420M:send,550M:power:30M,800M:power:30M",
             "--hangup",
             "480M",
             "--fold-at",
-            "150M,450M,750M",
+            "150M,450M,850M",
             "--shot-every",
             "10M",
         ],
-        at: "dma@100M,250M,call,off,650M",
+        at: "dma@100M,250M,call,off,780M",
         need: &["dma", "call", "off"],
         ring: "25M:4",
         scenario: "",
@@ -196,9 +199,35 @@ fn p(x: &Path) -> String {
     x.display().to_string()
 }
 
+/// `--pmm`'s default base, the RH-20 layout's: where a die with no stamp takes the zeroed PMM.
+const PMM_BASE: u32 = 0x01A0_0000;
+/// The most of a PMM a plan zeroes.
+const ZERO_PMM: usize = 1 << 20;
+
+/// Where a plan zeroes `die`'s PMM, and how much of it: over the PMM the factory laid, as the die's stamp
+/// (`stamp.json` beside it) records its base and size, at most [`ZERO_PMM`] bytes (the RH-20 layout's 6 MB PMM at
+/// [`PMM_BASE`], the 3220's 16 KB at the top of its flash); a die with no stamp at [`PMM_BASE`], [`ZERO_PMM`] bytes.
+/// The base is `None` where it is the default.
+fn zero_pmm_for(die: &Path) -> (Option<u32>, usize) {
+    let laid = std::fs::read_to_string(die.with_file_name("stamp.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| {
+            let l = &v["laid"];
+            let base = u32::from_str_radix(l["pmm_base"].as_str()?.strip_prefix("0x")?, 16).ok()?;
+            let size = usize::try_from(l["pmm"]["size"].as_u64()?).ok()?;
+            Some((base, size))
+        });
+    match laid {
+        Some((base, size)) => ((base != PMM_BASE).then_some(base), size.min(ZERO_PMM)),
+        None => (None, ZERO_PMM),
+    }
+}
+
 /// What every run of a plan or a rewind case starts with: `run --flash DIE`, its options `args` with its files written
-/// into `dir` and spelled there (`@ZERO_PMM@`: a zeroed 1 MiB PMM, `zero-pmm.bin`; `@SCENARIO@`: its `scenario`,
-/// `scenario.scn`), then `recorded` (the DSP the build was recorded on).
+/// into `dir` and spelled there (`@ZERO_PMM@`: a zeroed PMM, `zero-pmm.bin`, laid as `zero_pmm_for` says, its
+/// `--pmm-base` after it where that is not the default; `@SCENARIO@`: its `scenario`, `scenario.scn`), then `recorded`
+/// (the DSP the build was recorded on).
 ///
 /// # Errors
 ///
@@ -216,18 +245,26 @@ pub fn base_args(
     };
     let zero = dir.join("zero-pmm.bin");
     let scn = dir.join("scenario.scn");
+    let (pmm_base, pmm_len) = zero_pmm_for(die);
     if args.contains(&"@ZERO_PMM@") {
-        write(&zero, &vec![0u8; 1 << 20])?;
+        write(&zero, &vec![0u8; pmm_len])?;
     }
     if !scenario.is_empty() {
         write(&scn, scenario.as_bytes())?;
     }
     let mut v = vec![s("run"), s("--flash"), p(die)];
-    v.extend(args.iter().map(|a| match *a {
-        "@ZERO_PMM@" => p(&zero),
-        "@SCENARIO@" => p(&scn),
-        a => s(a),
-    }));
+    for a in args {
+        match *a {
+            "@ZERO_PMM@" => {
+                v.push(p(&zero));
+                if let Some(b) = pmm_base {
+                    v.extend([s("--pmm-base"), format!("0x{b:08X}")]);
+                }
+            }
+            "@SCENARIO@" => v.push(p(&scn)),
+            a => v.push(s(a)),
+        }
+    }
     v.extend(recorded.iter().cloned());
     Ok(v)
 }
@@ -380,14 +417,14 @@ mod tests {
         // life: a call, the phone off and on again
         let life = plan("life");
         let base = base_args(&die, life.args, life.scenario, &dsp, dir).unwrap();
-        let head = "run --flash <dir>/die.img --call-in 300M:+15550123 --keys 420M:send,550M:power:30M,700M:power:30M \
-                    --hangup 480M --fold-at 150M,450M,750M --shot-every 10M --dsp hle";
+        let head = "run --flash <dir>/die.img --call-in 300M:+15550123 --keys 420M:send,550M:power:30M,800M:power:30M \
+                    --hangup 480M --fold-at 150M,450M,850M --shot-every 10M --dsp hle";
         assert_eq!(said(&base, dir), head);
         assert_eq!(
             said(&run_a_args(life, &base, &da), dir),
             format!(
-                "{head} --rewind 25M:4 --rewind-out <dir>/A/rw.snap --steps 800000000 --snapshot-at \
-                 dma@100M,250M,call,off,650M --snapshot-out <dir>/A/A.snap --screenshot <dir>/A/s --audio-out \
+                "{head} --rewind 25M:4 --rewind-out <dir>/A/rw.snap --steps 900000000 --snapshot-at \
+                 dma@100M,250M,call,off,780M --snapshot-out <dir>/A/A.snap --screenshot <dir>/A/s --audio-out \
                  <dir>/A/A.wav"
             )
         );
@@ -398,15 +435,15 @@ mod tests {
                 (250_000_000, "step"),
                 (300_123_456, "call"),
                 (560_000_000, "off"),
-                (650_000_000, "step"),
+                (780_000_000, "step"),
             ],
         );
         for (k, from, stretch) in [
             (0, 100_000_123, "--steps 149999878 --snapshot-at 250000000"),
             (1, 250_000_000, "--steps 50123457 --snapshot-at 300123456"),
-            (2, 300_123_456, "--steps 349876545 --snapshot-at 560000000"),
-            (3, 560_000_000, "--steps 90000001 --snapshot-at 650000000"),
-            (4, 650_000_000, "--steps 150000000"),
+            (2, 300_123_456, "--steps 479876545 --snapshot-at 560000000"),
+            (3, 560_000_000, "--steps 220000001 --snapshot-at 780000000"),
+            (4, 780_000_000, "--steps 120000000"),
         ] {
             assert_eq!(
                 said(&run_b_args(life, &base, &m, k, &b(k)), dir),
@@ -506,5 +543,66 @@ mod tests {
             );
         }
         assert_eq!(std::fs::read_to_string(dir.join("scenario.scn")).unwrap(), FAIL_SCRIPT);
+    }
+
+    /// The zeroed PMM goes over the PMM a die's stamp says the factory laid, at most 1 MiB of it; the default base is
+    /// left unsaid, and a die with no stamp takes the default.
+    #[test]
+    fn the_zeroed_pmm_goes_over_the_die_s_own() {
+        let t = TempDir::new("plans-pmm").unwrap();
+        let dir = t.path();
+        let erase = plan("erase");
+        let die = |name: &str, len: u64, laid: Option<(&str, u64)>| {
+            let d = dir.join(name);
+            std::fs::create_dir_all(&d).unwrap();
+            let f = d.join("final.nor");
+            std::fs::File::create(&f).unwrap().set_len(len).unwrap();
+            if let Some((base, size)) = laid {
+                let stamp = format!(r#"{{"laid": {{"pmm_base": "{base}", "pmm": {{"size": {size}}}}}}}"#);
+                std::fs::write(d.join("stamp.json"), stamp).unwrap();
+            }
+            f
+        };
+        for (name, len, laid, base, zeroed) in [
+            ("default-base", 16 << 20, Some(("0x01A00000", 6_291_456)), None, 1 << 20),
+            (
+                "top-16k",
+                16 << 20,
+                Some(("0x01FFC000", 16_384)),
+                Some("0x01FFC000"),
+                16_384,
+            ),
+            (
+                "top-64k",
+                16 << 20,
+                Some(("0x01FF0000", 65_536)),
+                Some("0x01FF0000"),
+                65_536,
+            ),
+            (
+                "small-1536k",
+                8 << 20,
+                Some(("0x01680000", 1_572_864)),
+                Some("0x01680000"),
+                1 << 20,
+            ),
+            (
+                "small-16k",
+                8 << 20,
+                Some(("0x017FC000", 16_384)),
+                Some("0x017FC000"),
+                16_384,
+            ),
+            ("unstamped", 8 << 20, None, None, 1 << 20),
+        ] {
+            let work = dir.join(format!("{name}-work"));
+            std::fs::create_dir_all(&work).unwrap();
+            let f = die(name, len, laid);
+            let argv = base_args(&f, erase.args, erase.scenario, &[], &work).unwrap();
+            let at = argv.iter().position(|a| a == "--pmm-base");
+            assert_eq!(at.map(|i| argv[i + 1].as_str()), base, "{name}");
+            let file = std::fs::metadata(work.join("zero-pmm.bin")).unwrap().len();
+            assert_eq!(file, zeroed, "{name}");
+        }
     }
 }

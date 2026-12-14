@@ -3,9 +3,9 @@ schema: 7
 summary:
   designator: "DTE-1"
   aliases: []
-  model: "DTE-1"
+  model: "D211"
   names:
-    - "DTE-1"
+    - "D211"
   generation: "dct4"
   family: "unknown"
   nodes: []
@@ -25,7 +25,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 2
   packages: 4
   mcu_sw_versions: null
   first_version: null
@@ -111,7 +111,41 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/d211-dte1/lead.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2003*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/*"
+    image_url: "https://web.archive.org/web/20030808232947id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/jpeg/04_d211_low.jpg"
+    date_read: "2026-12-10"
+    sha256: "e0dc656911dab61f48c893830d09880d7343c4c80901d71ebf58f2f5377179c6"
+    bytes: 111679
+    width: 595
+    height: 822
+    file_sha256: "2598c3ee97348dac0726d98d789c6b7e56b3bebbe87f794ad053e71d10b3dc9d"
+    file_bytes: 17672
+    file_width: 595
+    file_height: 822
+    note: "the card at an angle, its label reading Nokia D211 GPRS WLAN, white ground; the card is the Nokia D211, whose user guide (2002) names its product DTE-1 in its declaration of conformity; the press picture 04_d211 as Nokia Switzerland's press pool kept it (2003)"
+  - file: "dct4/d211-dte1/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2003*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/*"
+    image_url: "https://web.archive.org/web/20030810001213id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/jpeg/07_d211_low.jpg"
+    date_read: "2026-12-10"
+    sha256: "4c88f1a911dbad03fa4d6975d5744c9176376b2c9c86ba9c20c79f9c8d81027a"
+    bytes: 140843
+    width: 595
+    height: 595
+    file_sha256: "94c985962708084919b291bf9c67160cfb766468cce4db8f2b52bbccc9f13c69"
+    file_bytes: 19558
+    file_width: 595
+    file_height: 595
+    note: "the card in a laptop's PC Card slot, its antenna end standing out, the D211's start screen on the laptop's display, white ground; the press picture 07_d211 as Nokia Switzerland's press pool kept it (2003)"
 
 identity:
   designator:
@@ -132,9 +166,12 @@ identity:
     evidence: "[U]"
     note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
   names:
-    value: "the packages' installers title it 'DTE-1 PC Card Data Package'; no document or image read names a marketing model"
-    evidence: "[C:fw]"
-    source: "census:dct3 the DCT-3 folder; reading:dct3"
+    - value: "Nokia D211: its user's guide (issue 1, 2002) names the product DTE-1 in its declaration of conformity"
+      evidence: "[W]"
+      source: "http://nds1.nokia.com/phones/files/guides/D211_usersguide_en.pdf (http://web.archive.org/web/20030806194107/http://nds1.nokia.com:80/phones/files/guides/D211_usersguide_en.pdf), read 2026-12-10"
+    - value: "the packages' installers title it 'DTE-1 PC Card Data Package'; no image read names a marketing model"
+      evidence: "[C:fw]"
+      source: "census:dct3 the DCT-3 folder; reading:dct3"
   relations:
     value: "a PC Card data terminal: its packages ('DTE-1 PC Card Data Package') carry a DCT-4 MCU container the tools' decryption does not open"
     evidence: "[C:fw] [D]"
@@ -150,11 +187,11 @@ identity:
   announced:
     value: null
     evidence: "[U]"
-    note: "no source found that states it — the catalog names no marketing model for this type (a PC Card data terminal); no date can be attached to a designator alone"
+    note: "no source found that states it: Nokia's quarterly reports of July and October 2002 and January 2003 and its release of nine products at its Mobile Internet Conference in Munich (November 2002) do not name the D211; its user's guide is dated 2002 (the catalog: identity.names)"
   released:
     value: null
     evidence: "[U]"
-    note: "no source found that states it — the catalog names no marketing model for this type (a PC Card data terminal); no date can be attached to a designator alone"
+    note: "no source found that states it: Nokia's quarterly reports of July and October 2002 and January 2003 and its release of nine products at its Mobile Internet Conference in Munich (November 2002) do not name the D211; its user's guide is dated 2002 (the catalog: identity.names)"
   dates:
     value: null
     evidence: "[U]"
@@ -316,6 +353,7 @@ open_questions:
     - question: "what the product is and what it carries: no document of it is in the collection"
       closes_by: "documents"
       source: "reading:dct3"
+      answer: "what it is: the Nokia D211, by its user's guide (issue 1, 2002), a PC Card for a laptop that joins GSM/GPRS and 802.11b wireless LAN (the catalog: identity.names); what it carries stays open, for no service document of it is in the collection"
 
 sources:
   readings:

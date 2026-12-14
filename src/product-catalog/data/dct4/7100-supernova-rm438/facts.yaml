@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 11
   packages: 14
   mcu_sw_versions: 3
   first_version: "05.22"
@@ -114,7 +114,211 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/7100-supernova-rm438/lead.webp"
+    original_format: "png"
+    view: "front"
+    pose: "closed"
+    colour: "jelly red"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090125021209/http://europe.nokia.com/find-products/devices/nokia-7100-supernova"
+    image_url: "https://web.archive.org/web/20091026142136id_/http://www.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/images/7100_main_phoneimage.png"
+    date_read: "2026-12-09"
+    sha256: "99c94fa404ba03f7cf919eede6e409b6e3b11261fd9c1ca222fd16ad033cee42"
+    bytes: 15326
+    width: 160
+    height: 314
+    file_sha256: "681166c60d33c82e6cd3c503c5ee15484f32dbdb12091c6d771bdeb3b6b75565"
+    file_bytes: 5694
+    file_width: 160
+    file_height: 314
+    note: "closed, front on, transparent ground; the product picture of Nokia's 7100 Supernova pages (2009), whose specifications name the colours Jelly Red, Black and Fresh Blue"
+  - file: "dct4/7100-supernova-rm438/front-closed-black.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081115014757/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    image_url: "https://web.archive.org/web/20081115014757id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    date_read: "2026-12-09"
+    sha256: "a1752dc447ffbd924eea74c1800f402bd9e8e9dde820da6df33899a51081ff4a"
+    bytes: 16656
+    width: 150
+    height: 300
+    file_sha256: "0feaea8c9900bd594b9b2aecb8875fd0ac0ce980ea6967f3d034bdf181e0b2dc"
+    file_bytes: 6156
+    file_width: 150
+    file_height: 300
+    note: "the black phone closed, front on, black ground; from the Flash presentation of Nokia's 7100 Supernova pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/7100-supernova-rm438/back-black.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081115014757/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    image_url: "https://web.archive.org/web/20081115014757id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    date_read: "2026-12-09"
+    sha256: "edd0e7a12e84f40b017b96893b3fe8ef582ba149fd6eda42ef03eef4644e7471"
+    bytes: 17265
+    width: 150
+    height: 300
+    file_sha256: "e6b6aaaa6e1bfab49aeb7ec865af45028dc5b86d3692fd8753d792fb037076db"
+    file_bytes: 5576
+    file_width: 150
+    file_height: 300
+    note: "the black phone from the back, square on, black ground; from the Flash presentation of Nokia's 7100 Supernova pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/7100-supernova-rm438/front-slide-open-black.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "slide-open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081115014757/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    image_url: "https://web.archive.org/web/20081115014757id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    date_read: "2026-12-09"
+    sha256: "3cdab019bdf20dc46711c2fd23a330a2126bc39f7e77e0dd7eb1334a4ba2b34c"
+    bytes: 16162
+    width: 115
+    height: 300
+    file_sha256: "63bd9f4a5668e7af111937b4e486ed19125772481dccc8813bbe66eff6429a5b"
+    file_bytes: 6350
+    file_width: 115
+    file_height: 300
+    note: "the black phone slid open, front on, black ground; from the Flash presentation of Nokia's 7100 Supernova pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/7100-supernova-rm438/front-closed-fresh-blue.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "fresh blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081115014757/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    image_url: "https://web.archive.org/web/20081115014757id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    date_read: "2026-12-09"
+    sha256: "9905d1941c51a3b0161310763f2b70f0d2c6e32d86740dbf40d8b7d6a4fde3b7"
+    bytes: 16495
+    width: 150
+    height: 300
+    file_sha256: "3212f5b530ce9e7daba21919a5c52b388938bdc9d82d45995985f5d88346f830"
+    file_bytes: 6108
+    file_width: 150
+    file_height: 300
+    note: "the fresh blue phone closed, front on, black ground; from the Flash presentation of Nokia's 7100 Supernova pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/7100-supernova-rm438/back-fresh-blue.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "fresh blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081115014757/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    image_url: "https://web.archive.org/web/20081115014757id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    date_read: "2026-12-09"
+    sha256: "614ef950fee428577c0253159cdebc7808376061bae55bf94afe96de2feb3f51"
+    bytes: 17927
+    width: 150
+    height: 300
+    file_sha256: "779e742ab2a2daa3299fe9ad445ad6a3ac4efcc31a63a4f2944cbe8e3ae4465c"
+    file_bytes: 5184
+    file_width: 150
+    file_height: 300
+    note: "the fresh blue phone from the back, square on, black ground; from the Flash presentation of Nokia's 7100 Supernova pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/7100-supernova-rm438/front-slide-open-fresh-blue.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "slide-open"
+    colour: "fresh blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081115014757/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    image_url: "https://web.archive.org/web/20081115014757id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    date_read: "2026-12-09"
+    sha256: "28a67ed85a8509b13aa1a2b91e896c7dbb8c6d6a68df324eca60a795254303d0"
+    bytes: 15692
+    width: 114
+    height: 300
+    file_sha256: "24634a03c152f3484255930ae0f5e1f66abcb2cdb5c3f3bba80160607876d145"
+    file_bytes: 6208
+    file_width: 114
+    file_height: 300
+    note: "the fresh blue phone slid open, front on, black ground; from the Flash presentation of Nokia's 7100 Supernova pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/7100-supernova-rm438/front-slide-open-jelly-red.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "slide-open"
+    colour: "jelly red"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081115014757/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    image_url: "https://web.archive.org/web/20081115014757id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/main/7100_main.swf"
+    date_read: "2026-12-09"
+    sha256: "02d310ee3d77a31f72007594381c97da1253a6e3a37ca7cb652d03a3c5cc8062"
+    bytes: 15101
+    width: 114
+    height: 300
+    file_sha256: "18f617c98053bfbfca9982c6d4d9c590927de1305f17cdd92b8922d6b6d24b85"
+    file_bytes: 5848
+    file_width: 114
+    file_height: 300
+    note: "the jelly red phone slid open, front on, black ground; from the Flash presentation of Nokia's 7100 Supernova pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/7100-supernova-rm438/back-jelly-red.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "jelly red"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20091020011340/https://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/specifications/7100_specifications.swf"
+    image_url: "https://web.archive.org/web/20091020011340id_/https://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/7000-series/7100_Supernova/flash/specifications/7100_specifications.swf"
+    date_read: "2026-12-09"
+    sha256: "216d84cc340a1a50126625bd91ce5d747fd19d141b9bfaf0ec7e1dae1bea1795"
+    bytes: 19480
+    width: 200
+    height: 403
+    file_sha256: "ce15b7fca761c6b9439e1f915b6cf2805fc4f99d241f02cf2e373c4ac6b2172e"
+    file_bytes: 9514
+    file_width: 200
+    file_height: 403
+    note: "the jelly red phone from the back, square on, black ground; from the Flash presentation of the specifications page of Nokia's 7100 Supernova pages (2009), its largest picture, taken out unchanged without its transparency mask"
+  - file: "dct4/7100-supernova-rm438/group-fresh-blue.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "fresh blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120326153250/http://www.developer.nokia.com/Devices/Device_specifications/7100_Supernova/"
+    image_url: "https://web.archive.org/web/20120326154629id_/http://www.developer.nokia.com/Devices/Device_specifications/7100_Supernova/7100_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "a39b37a4cfaefbc7f74424fda8881ad50f2ad78c444dc553bc86a88df69d1589"
+    bytes: 35458
+    width: 302
+    height: 198
+    file_sha256: "040ade017495a521bc57fcfdd9aed07a1703de94870c3e03923c2c6458a589a5"
+    file_bytes: 5922
+    file_width: 302
+    file_height: 198
+    note: "three views of the fresh blue phone: closed front on, slid open at an angle, the back lying down, white ground; Nokia Developer's device picture of the 7100 Supernova (2012), its 70 px detail squares left out"
+  - file: "dct4/7100-supernova-rm438/front-slide-open.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "slide-open"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081108021145/http://www.nokia.com/A4136001?newsid=1266167"
+    image_url: "https://web.archive.org/web/20120425222422id_/http://hugin.info/3009/R/1266107/278884.jpg"
+    date_read: "2026-12-09"
+    sha256: "cee8f978e6ea8e985f8d6d47d836dbd11110a19426ea208cdc53e3d150946791"
+    bytes: 42968
+    width: 113
+    height: 170
+    file_sha256: "dc22a4377f9f871ef8958cb1104fd7a25e78d7e7a170fc517b864a1dce2a67a8"
+    file_bytes: 2576
+    file_width: 113
+    file_height: 170
+    note: "slid open, front on, a black front with blue keys, white ground; the picture of the 7100 Supernova in Nokia's press release of 4 November 2008, served by Nokia's news distributor (Hugin); only this small copy is archived"
 
 identity:
   designator:

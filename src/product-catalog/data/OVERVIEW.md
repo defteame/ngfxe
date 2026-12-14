@@ -33,29 +33,29 @@ image — a DCT-4 or DCT-3 MCU image, a BB5 core — however many packages carry
 is listed under both.
 
 <!-- @generated begin overview-glance: `cargo xtask catalog gen` -->
-467 product types. The firmware census read 1664 distinct builds for 391 of them (1992 rows: a shared build is listed under each type it serves); 30 with their packages on locked shelves, 18 with packages and no build read, 28 with no firmware in the library. The record's manifest and the other libraries' listings count 9894 packages.
+467 product types. The firmware census read 1703 distinct builds for 403 of them (2039 rows: a shared build is listed under each type it serves); 30 with their packages on locked shelves, 17 with packages and no build read, 17 with no firmware in the library. The record's manifest and the other libraries' listings count 9950 packages.
 
 | Family | Product types | Car phones and terminals | With an application processor | With an auxiliary DSP | With builds | Build rows |
 |---|---:|---:|---:|---:|---:|---:|
 | `dct3` `mad` | 40 | 2 | 1 | 1 | 32 | 127 |
-| `dct4` `upp` | 180 | 6 | 7 | 2 | 130 | 735 |
+| `dct4` `upp` | 180 | 6 | 7 | 2 | 142 | 780 |
 | `dct4` `wd2` | 14 | 1 | 0 | 1 | 14 | 157 |
-| `dct4` `tiku` | 28 | 0 | 0 | 0 | 19 | 145 |
+| `dct4` `tiku` | 28 | 0 | 0 | 0 | 19 | 147 |
 | `dct4` `unknown` | 1 | 1 | 0 | 0 | 1 | 2 |
 | `bb5` `rap` | 199 | 0 | 37 | 0 | 190 | 810 |
 | `bb5` `juno` | 5 | 0 | 0 | 0 | 5 | 16 |
-| **all** | 467 | 10 | 45 | 4 | 391 | 1992 |
+| **all** | 467 | 10 | 45 | 4 | 403 | 2039 |
 
 Service documents behind the cells: full 400, partial 24, sibling 17, none 26.
 
-Photos: 134 product types with pictures of their own, 571 pictures (Nokia press photo 323, picture from Nokia's site 248); 53 showing a related product type's (`same_as`); 280 none.
+Photos: 156 product types with pictures of their own, 669 pictures (Nokia press photo 342, picture from Nokia's site 327); 67 showing a related product type's (`same_as`); 244 none.
 
 | Firmware | Product types |
 |---|---:|
-| builds read by the census | 391 |
-| packages on its shelf, no build read | 18 |
+| builds read by the census | 403 |
+| packages on its shelf, no build read | 17 |
 | on a locked shelf | 30 |
-| no firmware in the library | 28 |
+| no firmware in the library | 17 |
 <!-- @generated end overview-glance -->
 
 Four things shape everything below:
@@ -116,7 +116,7 @@ releases and quarterly reports, the press, and a phone database where nothing be
 | 2001 | 5 | 3 | 10 | 1 | — | — | 15 | 4 |
 | 2002 | 3 | 2 | 28 | 16 | — | — | 31 | 18 |
 | 2003 | — | 1 | 45 | 20 | — | — | 45 | 21 |
-| 2004 | — | — | 37 | 42 | 1 | 1 | 38 | 43 |
+| 2004 | — | — | 38 | 42 | 1 | 1 | 39 | 43 |
 | 2005 | — | — | 35 | 10 | 23 | 6 | 58 | 16 |
 | 2006 | — | — | 15 | 12 | 29 | 33 | 44 | 45 |
 | 2007 | — | — | 13 | 13 | 45 | 44 | 58 | 57 |
@@ -124,7 +124,7 @@ releases and quarterly reports, the press, and a phone database where nothing be
 | 2009 | — | — | 5 | 11 | 39 | 37 | 44 | 48 |
 | 2010 | — | — | — | 2 | 22 | 25 | 22 | 27 |
 | 2011 | — | — | — | — | 2 | 5 | 2 | 5 |
-| no date found | 7 | 17 | 12 | 83 | — | 13 | 19 | 113 |
+| no date found | 7 | 17 | 11 | 83 | — | 13 | 18 | 113 |
 <!-- @generated end overview-years -->
 
 ## 2. Every chip and part, class by class
@@ -235,7 +235,7 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 | UPP8M v2.x | `dct4` | UPP8M V2.2, UPP8M V2.6, UPP8M V2.6/2.10, UPP8M v2.1A, UPP8M v2.4 | 4370873, 4370931, 4377021 | the UPP8M die, revisions 2.1A to 2.10: ARM7TDMI and Lead3 on one die, 8 Mbit of internal RAM | 40 | — | [30](dct4/30-tme3/facts.yaml) `TME-3`, [32](dct4/32-dtx3/facts.yaml) `DTX-3`, [616](dct4/616-rv1/facts.yaml) `RV-1`, [2270](dct4/2270-rh3p/facts.yaml) `RH-3P` and 36 more |
 | UPP8M v3.x | `dct4` | UPP8M V3.5, UPP8M v3.01B2, UPP8Mv3 | 4377009, 4375019, 4371105 | the UPP8M die, revisions 3.01 to 3.5 | 25 | — | [2112](dct4/2112-rh57/facts.yaml) `RH-57`, [3100b](dct4/3100b-rh50/facts.yaml) `RH-50`, [3105](dct4/3105-rh48/facts.yaml) `RH-48`, [3108](dct4/3108-rh6/facts.yaml) `RH-6` and 21 more |
 | UPP8M v1.x | `dct4` | UPP8M V1.1, UPP8M v1.4 | 4370815 | the first UPP8M die, revisions 1.1 and 1.4 (the 8310, 3510 and 6310i lines) — the census finds an MMU set-up through coprocessor 15 in every build of some of these product types (census:dct4 core): the core is the item upp-core-with-mmu-setup | 14 | — | [610](dct4/610-tfe4/facts.yaml) `TFE-4`, [616](dct4/616-rv1/facts.yaml) `RV-1`, [3510](dct4/3510-nhm8/facts.yaml) `NHM-8`, [3590](dct4/3590-npm8/facts.yaml) `NPM-8` and 10 more |
-| UPP8M v4.x | `dct4` | UPP8M V4.1E, UPP8M V4.2E, UPP8M v4.2/4.3/4.31 | 4377017, 4377013, 4377011 | the UPP8M die, revisions 4.1 to 4.31 | 25 | — | [2115i](dct4/2115i-rh66/facts.yaml) `RH-66`, [2118](dct4/2118-rh77/facts.yaml) `RH-77`, [2125](dct4/2125-rh71/facts.yaml) `RH-71`, [2366i](dct4/2366i-rm155/facts.yaml) `RM-155` and 21 more |
+| UPP8M v4.x | `dct4` | UPP8M V4.1E, UPP8M V4.2E, UPP8M v4.2/4.3/4.31 | 4377017, 4377013, 4377011 | the UPP8M die, revisions 4.1 to 4.31 | 26 | — | [2115i](dct4/2115i-rh66/facts.yaml) `RH-66`, [2118](dct4/2118-rh77/facts.yaml) `RH-77`, [2125](dct4/2125-rh71/facts.yaml) `RH-71`, [2366i](dct4/2366i-rm155/facts.yaml) `RM-155` and 22 more |
 | UPP8M v6.x | `dct4` | UPP8M v6.4, UPP8M v6.11, UPP8M_V6.11_PROD | 4377228, 4377463 | the UPP8M die, revisions 6.4 and 6.11 (the parts lists print "new security mode"); Series 40 phones of 2006 and later — their builds carry a region table that names no hardware rows (census:dct4 block table) | 32 | — | [1680 classic](dct4/1680-classic-rm394/facts.yaml) `RM-394`, [1680 classic](dct4/1680-classic-rm395/facts.yaml) `RM-395`, [1680 classic](dct4/1680-classic-rm490/facts.yaml) `RM-490`, [1681 classic](dct4/1681-classic-rh118/facts.yaml) `RH-118` and 28 more |
 | UPP v2.3 / v2.4 (UPP4M v2) | `dct4` | UPP V2.3, UPP4M V2.4, UPPv4M | 4370811 | the die the first CDMA and TDMA phones carry, printed "UPP V2.3", "UPP4M V2.4" and "UPPv4M": 4 Mbit of internal RAM | 8 | — | [1220](dct4/1220-nkc1/facts.yaml) `NKC-1`, [2220](dct4/2220-rh40/facts.yaml) `RH-40`, [2220](dct4/2220-rh42/facts.yaml) `RH-42`, [2260](dct4/2260-rh39/facts.yaml) `RH-39` and 4 more |
 | UPP4M v3 | `dct4` | UPP4M v3, UPP4Mv3 |  | the UPP4M die, revision 3 | 10 | — | [2255](dct4/2255-rm97/facts.yaml) `RM-97`, [2610](dct4/2610-rh86/facts.yaml) `RH-86`, [2610](dct4/2610-rh87/facts.yaml) `RH-87`, [2626](dct4/2626-rm291/facts.yaml) `RM-291` and 6 more |
@@ -277,8 +277,8 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 
 | Item | Generation | Also printed | Nokia codes | What it is | Product types | Its own processor | Carried by |
 |---|---|---|---|---|---:|---|---|
-| ARM7TDMI, big-endian, no MMU | `dct3` `dct4` |  |  | the MCU core of the UPP dies and of DCT-3's MAD dies: ARMv4T, no system-control coprocessor in use (the builds set up no MMU) | 143 | — | [1100](dct4/1100-rh18/facts.yaml) `RH-18`, [1100](dct4/1100-rh36/facts.yaml) `RH-36`, [1100](dct4/1100-rh38/facts.yaml) `RH-38`, [1101](dct4/1101-rh75/facts.yaml) `RH-75` and 139 more |
-| the core of the UPP builds that set up an MMU | `dct4` |  |  | eighteen UPP product types whose every build sets up an MMU through coprocessor 15 (25 operations, the same in all); what core runs that code, and whether it is reached, is not read — prior work lists these phones as ARM7TDMI; census:dct4 core, against prior work | 19 | — | [30](dct4/30-tme3/facts.yaml) `TME-3`, [31](dct4/31-tme4/facts.yaml) `TME-4`, [610](dct4/610-tfe4/facts.yaml) `TFE-4`, [616](dct4/616-rv1/facts.yaml) `RV-1` and 15 more |
+| ARM7TDMI, big-endian, no MMU | `dct3` `dct4` |  |  | the MCU core of the UPP dies and of DCT-3's MAD dies: ARMv4T, no system-control coprocessor in use (the builds set up no MMU) | 147 | — | [1100](dct4/1100-rh18/facts.yaml) `RH-18`, [1100](dct4/1100-rh36/facts.yaml) `RH-36`, [1100](dct4/1100-rh38/facts.yaml) `RH-38`, [1101](dct4/1101-rh75/facts.yaml) `RH-75` and 143 more |
+| the core of the UPP builds that set up an MMU | `dct4` |  |  | twenty-five UPP product types whose every build sets up an MMU through coprocessor 15 (25 operations, the same in all but the 6360's, whose builds count 39 to 51); what core runs that code, and whether it is reached, is not read — prior work lists these phones as ARM7TDMI; census:dct4 core, against prior work | 26 | — | [30](dct4/30-tme3/facts.yaml) `TME-3`, [31](dct4/31-tme4/facts.yaml) `TME-4`, [610](dct4/610-tfe4/facts.yaml) `TFE-4`, [616](dct4/616-rv1/facts.yaml) `RV-1` and 22 more |
 | TI925T (ARM925T, ARMv4T) | `dct4` |  |  | the MCU core of TIKU and of the OMAP1510: an MMU, caches and TI's configuration registers in coprocessor 15 | 26 | — | [6111](dct4/6111-rm82/facts.yaml) `RM-82`, [6170](dct4/6170-rm47/facts.yaml) `RM-47`, [6170](dct4/6170-rm85/facts.yaml) `RM-85`, [6170b](dct4/6170b-rm48/facts.yaml) `RM-48` and 22 more |
 | the ARM9-class core of the first WD2 cores | `dct4` |  |  | the boot code of six WD2 product types loads fixed control values (0x1272, 0x127F) and tests no id register | 6 | — | [3600](dct4/3600-nhm10/facts.yaml) `NHM-10`, [3650](dct4/3650-nhl8/facts.yaml) `NHL-8`, [7650](dct4/7650-nhl2na/facts.yaml) `NHL-2NA`, [N-Gage](dct4/n-gage-nem4/facts.yaml) `NEM-4` and 2 more |
 | the ARM9-class core of the later WD2 cores (part number 0x920 tested) | `dct4` |  |  | the boot code of seven WD2 product types reads the main id register and tests its part number against 0x920: one image for two cores | 8 | — | [3230](dct4/3230-rm51/facts.yaml) `RM-51`, [6260](dct4/6260-rm25/facts.yaml) `RM-25`, [6600](dct4/6600-nhl10/facts.yaml) `NHL-10`, [6670](dct4/6670-rh67/facts.yaml) `RH-67` and 4 more |
@@ -290,9 +290,10 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 
 | Item | Generation | Also printed | Nokia codes | What it is | Product types | Its own processor | Carried by |
 |---|---|---|---|---|---:|---|---|
-| one Lead3 DSP, its program inside the MCU image | `dct4` |  |  | the UPP dies: one C55x-class DSP, one program a build, the MDI interface — the program is per build (543 distinct in 544 builds): a policy keyed on its CodeId is per build | 119 | — | [30](dct4/30-tme3/facts.yaml) `TME-3`, [31](dct4/31-tme4/facts.yaml) `TME-4`, [610](dct4/610-tfe4/facts.yaml) `TFE-4`, [616](dct4/616-rv1/facts.yaml) `RV-1` and 115 more |
+| one Lead3 DSP, its program inside the MCU image | `dct4` |  |  | the UPP dies: one C55x-class DSP, one program a build, the MDI interface — the program is per build (578 distinct in 579 builds: the census's UPP builds with a DSP program, the second shelf's GSM and TDMA builds with them): a policy keyed on its CodeId is per build | 127 | — | [30](dct4/30-tme3/facts.yaml) `TME-3`, [31](dct4/31-tme4/facts.yaml) `TME-4`, [610](dct4/610-tfe4/facts.yaml) `TFE-4`, [616](dct4/616-rv1/facts.yaml) `RV-1` and 123 more |
 | a DSP head of count 0x00B7 (the CDMA builds) | `dct4` |  |  | the CDMA product types read in the clear carry a DSP program whose head has another count: another DSP software base | 9 | — | [1220](dct4/1220-nkc1/facts.yaml) `NKC-1`, [1260](dct4/1260-nkw1/facts.yaml) `NKW-1`, [2220](dct4/2220-rh40/facts.yaml) `RH-40`, [2220](dct4/2220-rh42/facts.yaml) `RH-42` and 5 more |
-| a DSP head of count 0x006B (the TDMA pair) | `dct4` |  |  | the 3520's and 3560's builds carry a DSP program whose head has another count | 2 | — | [3520](dct4/3520-rh21/facts.yaml) `RH-21`, [3560](dct4/3560-rh14/facts.yaml) `RH-14` |
+| a DSP head of count 0x006B (TDMA builds) | `dct4` |  |  | the 3520's, 3560's and 6560's builds carry a DSP program whose head has another count | 3 | — | [3520](dct4/3520-rh21/facts.yaml) `RH-21`, [3560](dct4/3560-rh14/facts.yaml) `RH-14`, [6560](dct4/6560-rh25/facts.yaml) `RH-25` |
+| a DSP head of count 0x006C (TDMA builds) | `dct4` |  |  | the 6340's and 6360's builds carry a DSP program whose head has another count | 2 | — | [6340](dct4/6340-npm2nx/facts.yaml) `NPM-2NX`, [6360](dct4/6360-npw2nx/facts.yaml) `NPW-2NX` |
 | the late Series 30 DSP head (count 0x00FF) | `dct4` |  |  | four late Series 30 product types carry a DSP head with three more halfwords before the count | 4 | — | [2300](dct4/2300-rm4/facts.yaml) `RM-4`, [2300](dct4/2300-rm5/facts.yaml) `RM-5`, [2600](dct4/2600-rh59/facts.yaml) `RH-59`, [2600b](dct4/2600b-rh60/facts.yaml) `RH-60` |
 | two Lead3 DSPs (A-DSP and C-DSP), both programs inside the MCU image | `dct4` |  |  | TIKU: a cellular DSP and an application DSP, MADI task names beside MDI | 14 | — | [6170](dct4/6170-rm47/facts.yaml) `RM-47`, [6170](dct4/6170-rm85/facts.yaml) `RM-85`, [6170b](dct4/6170b-rm48/facts.yaml) `RM-48`, [6230](dct4/6230-rh12/facts.yaml) `RH-12` and 10 more |
 | two DSP programs, both with the C-DSP head | `dct4` |  |  | five TIKU product types (the 6111, 7380, 8800 line, 6260... by their builds) carry two programs that both start the C-DSP way, and no block table | 5 | — | [6111](dct4/6111-rm82/facts.yaml) `RM-82`, [7380](dct4/7380-rm111/facts.yaml) `RM-111`, [8800](dct4/8800-rm13/facts.yaml) `RM-13`, [8800 Sirocco](dct4/8800-sirocco-rm165/facts.yaml) `RM-165` and 1 more |
@@ -318,7 +319,7 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 | Item | Generation | Also printed | Nokia codes | What it is | Product types | Its own processor | Carried by |
 |---|---|---|---|---|---:|---|---|
 | the UPP block table, 24 rows | `dct4` |  |  | the linker's hardware rows of the 6220, 6820, 3200, 3220, 6020, 7260 and the Communicators' CMT images | 25 | — | [2650](dct4/2650-rh53/facts.yaml) `RH-53`, [3200](dct4/3200-rh30/facts.yaml) `RH-30`, [3200](dct4/3200-rh31/facts.yaml) `RH-31`, [3220](dct4/3220-rh37/facts.yaml) `RH-37` and 21 more |
-| the UPP block table, 25 rows | `dct4` |  |  | the same rows and one more (0x05000FE0): the 6610i, the 7210 line, the 3100, the 3300, the Series 30 phones | 49 | — | [1100](dct4/1100-rh18/facts.yaml) `RH-18`, [1100](dct4/1100-rh36/facts.yaml) `RH-36`, [1100](dct4/1100-rh38/facts.yaml) `RH-38`, [1101](dct4/1101-rh75/facts.yaml) `RH-75` and 45 more |
+| the UPP block table, 25 rows | `dct4` |  |  | the same rows and one more (0x05000FE0): the 6610i, the 7210 line, the 3100, the 3300, the Series 30 phones | 51 | — | [1100](dct4/1100-rh18/facts.yaml) `RH-18`, [1100](dct4/1100-rh36/facts.yaml) `RH-36`, [1100](dct4/1100-rh38/facts.yaml) `RH-38`, [1101](dct4/1101-rh75/facts.yaml) `RH-75` and 47 more |
 | a TIKU block table, 52 rows | `dct4` |  |  | the 6230 from 05.24 on, the 6230i, the 7280 | 6 | — | [6230](dct4/6230-rh12/facts.yaml) `RH-12`, [6230b](dct4/6230b-rh28/facts.yaml) `RH-28`, [6230i](dct4/6230i-rm72/facts.yaml) `RM-72`, [6230i](dct4/6230i-rm73/facts.yaml) `RM-73` and 2 more |
 | a TIKU block table, 57 rows | `dct4` |  |  | the 6230 up to 04.44, the 6170, the 7270 | 7 | — | [6170](dct4/6170-rm47/facts.yaml) `RM-47`, [6170](dct4/6170-rm85/facts.yaml) `RM-85`, [6170b](dct4/6170b-rm48/facts.yaml) `RM-48`, [6230](dct4/6230-rh12/facts.yaml) `RH-12` and 3 more |
 | a TIKU block table, 48 rows | `dct4` |  |  | the three WCDMA product types | 3 | — | [6650](dct4/6650-nhm1/facts.yaml) `NHM-1`, [6651](dct4/6651-nmm1/facts.yaml) `NMM-1`, [7600](dct4/7600-nmm3/facts.yaml) `NMM-3` |
@@ -460,18 +461,18 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 | Item | Generation | Also printed | Nokia codes | What it is | Product types | Its own processor | Carried by |
 |---|---|---|---|---|---:|---|---|
 | driver lcd_color_amazon | `dct4` |  |  | a display driver the builds name: the controller it drives | 15 | — | [2610](dct4/2610-rh86/facts.yaml) `RH-86`, [2610](dct4/2610-rh87/facts.yaml) `RH-87`, [2626](dct4/2626-rm291/facts.yaml) `RM-291`, [3220](dct4/3220-rh37/facts.yaml) `RH-37` and 11 more |
-| driver lcd_color_lds171 | `dct4` |  |  | a display driver the builds name: the controller it drives | 4 | — | [3510i](dct4/3510i-rh9/facts.yaml) `RH-9`, [3520](dct4/3520-rh21/facts.yaml) `RH-21`, [3560](dct4/3560-rh14/facts.yaml) `RH-14`, [3595](dct4/3595-npm10/facts.yaml) `NPM-10` |
-| driver lcd_color_lds172 | `dct4` |  |  | a display driver the builds name: the controller it drives | 22 | — | [3100](dct4/3100-rh19/facts.yaml) `RH-19`, [3100b](dct4/3100b-rh50/facts.yaml) `RH-50`, [3108](dct4/3108-rh6/facts.yaml) `RH-6`, [3300](dct4/3300-nem1/facts.yaml) `NEM-1` and 18 more |
+| driver lcd_color_lds171 | `dct4` |  |  | a display driver the builds name: the controller it drives | 5 | — | [3510i](dct4/3510i-rh9/facts.yaml) `RH-9`, [3520](dct4/3520-rh21/facts.yaml) `RH-21`, [3560](dct4/3560-rh14/facts.yaml) `RH-14`, [3595](dct4/3595-npm10/facts.yaml) `NPM-10` and 1 more |
+| driver lcd_color_lds172 | `dct4` |  |  | a display driver the builds name: the controller it drives | 23 | — | [3100](dct4/3100-rh19/facts.yaml) `RH-19`, [3100b](dct4/3100b-rh50/facts.yaml) `RH-50`, [3108](dct4/3108-rh6/facts.yaml) `RH-6`, [3300](dct4/3300-nem1/facts.yaml) `NEM-1` and 19 more |
 | driver lcd_color_lq020b8ds01 | `dct4` |  |  | a display driver the builds name: the controller it drives | 1 | — | [7600](dct4/7600-nmm3/facts.yaml) `NMM-3` |
 | driver lcd_color_lr38860 | `dct4` |  |  | a display driver the builds name: the controller it drives | 2 | — | [6230](dct4/6230-rh12/facts.yaml) `RH-12`, [6230b](dct4/6230b-rh28/facts.yaml) `RH-28` |
-| driver lcd_color_s6b33a3 | `dct4` |  |  | a display driver the builds name: the controller it drives | 4 | — | [3510i](dct4/3510i-rh9/facts.yaml) `RH-9`, [3520](dct4/3520-rh21/facts.yaml) `RH-21`, [3560](dct4/3560-rh14/facts.yaml) `RH-14`, [3595](dct4/3595-npm10/facts.yaml) `NPM-10` |
+| driver lcd_color_s6b33a3 | `dct4` |  |  | a display driver the builds name: the controller it drives | 5 | — | [3510i](dct4/3510i-rh9/facts.yaml) `RH-9`, [3520](dct4/3520-rh21/facts.yaml) `RH-21`, [3560](dct4/3560-rh14/facts.yaml) `RH-14`, [3595](dct4/3595-npm10/facts.yaml) `NPM-10` and 1 more |
 | driver lcd_color_sed15f5 | `dct4` |  |  | a display driver the builds name: the controller it drives | 2 | — | [6650](dct4/6650-nhm1/facts.yaml) `NHM-1`, [6651](dct4/6651-nmm1/facts.yaml) `NMM-1` |
 | driver lcd_color_sed15g10 | `dct4` |  |  | a display driver the builds name: the controller it drives | 9 | — | [3300](dct4/3300-nem1/facts.yaml) `NEM-1`, [3300b](dct4/3300b-nem2/facts.yaml) `NEM-2`, [6100](dct4/6100-npl2/facts.yaml) `NPL-2`, [6500](dct4/6500-nhl6u/facts.yaml) `NHL-6U` and 5 more |
-| driver lcd_color_sed15g10ito | `dct4` |  |  | a display driver the builds name: the controller it drives | 16 | — | [3100](dct4/3100-rh19/facts.yaml) `RH-19`, [3100b](dct4/3100b-rh50/facts.yaml) `RH-50`, [3108](dct4/3108-rh6/facts.yaml) `RH-6`, [5100](dct4/5100-npm6/facts.yaml) `NPM-6` and 12 more |
-| driver lcd_color_sed15g14 | `dct4` |  |  | a display driver the builds name: the controller it drives | 4 | — | [3510i](dct4/3510i-rh9/facts.yaml) `RH-9`, [3520](dct4/3520-rh21/facts.yaml) `RH-21`, [3560](dct4/3560-rh14/facts.yaml) `RH-14`, [3595](dct4/3595-npm10/facts.yaml) `NPM-10` |
+| driver lcd_color_sed15g10ito | `dct4` |  |  | a display driver the builds name: the controller it drives | 17 | — | [3100](dct4/3100-rh19/facts.yaml) `RH-19`, [3100b](dct4/3100b-rh50/facts.yaml) `RH-50`, [3108](dct4/3108-rh6/facts.yaml) `RH-6`, [5100](dct4/5100-npm6/facts.yaml) `NPM-6` and 13 more |
+| driver lcd_color_sed15g14 | `dct4` |  |  | a display driver the builds name: the controller it drives | 5 | — | [3510i](dct4/3510i-rh9/facts.yaml) `RH-9`, [3520](dct4/3520-rh21/facts.yaml) `RH-21`, [3560](dct4/3560-rh14/facts.yaml) `RH-14`, [3595](dct4/3595-npm10/facts.yaml) `NPM-10` and 1 more |
 | driver lcd_color_siriustwin | `dct4` |  |  | a display driver the builds name: the controller it drives | 1 | — | [7200](dct4/7200-rh23/facts.yaml) `RH-23` |
-| driver lcd_color_x4 | `dct4` |  |  | a display driver the builds name: the controller it drives | 17 | — | [3100](dct4/3100-rh19/facts.yaml) `RH-19`, [3100b](dct4/3100b-rh50/facts.yaml) `RH-50`, [3108](dct4/3108-rh6/facts.yaml) `RH-6`, [3300](dct4/3300-nem1/facts.yaml) `NEM-1` and 13 more |
-| driver lcd_fds0242 | `dct4` |  |  | a display driver the builds name: the controller it drives | 1 | — | [3510](dct4/3510-nhm8/facts.yaml) `NHM-8` |
+| driver lcd_color_x4 | `dct4` |  |  | a display driver the builds name: the controller it drives | 18 | — | [3100](dct4/3100-rh19/facts.yaml) `RH-19`, [3100b](dct4/3100b-rh50/facts.yaml) `RH-50`, [3108](dct4/3108-rh6/facts.yaml) `RH-6`, [3300](dct4/3300-nem1/facts.yaml) `NEM-1` and 14 more |
+| driver lcd_fds0242 | `dct4` |  |  | a display driver the builds name: the controller it drives | 2 | — | [3510](dct4/3510-nhm8/facts.yaml) `NHM-8`, [6310](dct4/6310-npe4/facts.yaml) `NPE-4` |
 | driver lcd_om4073 | `dct4` |  |  | a display driver the builds name: the controller it drives | 2 | — | [8310](dct4/8310-nhm7/facts.yaml) `NHM-7`, [8390](dct4/8390-nsb8/facts.yaml) `NSB-8` |
 | driver lcd_om6211 | `dct4` |  |  | a display driver the builds name: the controller it drives | 9 | — | [1220](dct4/1220-nkc1/facts.yaml) `NKC-1`, [1260](dct4/1260-nkw1/facts.yaml) `NKW-1`, [2220](dct4/2220-rh40/facts.yaml) `RH-40`, [2220](dct4/2220-rh42/facts.yaml) `RH-42` and 5 more |
 | driver lcd_om6218 | `dct4` |  |  | a display driver the builds name: the controller it drives | 4 | — | [1100](dct4/1100-rh18/facts.yaml) `RH-18`, [1100](dct4/1100-rh36/facts.yaml) `RH-36`, [1100](dct4/1100-rh38/facts.yaml) `RH-38`, [1101](dct4/1101-rh75/facts.yaml) `RH-75` |
@@ -479,7 +480,7 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 | driver lcd_s6b0727 | `dct4` |  |  | a display driver the builds name: the controller it drives | 4 | — | [1100](dct4/1100-rh18/facts.yaml) `RH-18`, [1100](dct4/1100-rh36/facts.yaml) `RH-36`, [1100](dct4/1100-rh38/facts.yaml) `RH-38`, [1101](dct4/1101-rh75/facts.yaml) `RH-75` |
 | driver lcd_s6b0727x | `dct4` |  |  | a display driver the builds name: the controller it drives | 2 | — | [3510](dct4/3510-nhm8/facts.yaml) `NHM-8`, [3590](dct4/3590-npm8/facts.yaml) `NPM-8` |
 | driver lcd_sed15a5 | `dct4` |  |  | a display driver the builds name: the controller it drives | 11 | — | [1220](dct4/1220-nkc1/facts.yaml) `NKC-1`, [1260](dct4/1260-nkw1/facts.yaml) `NKW-1`, [2220](dct4/2220-rh40/facts.yaml) `RH-40`, [2220](dct4/2220-rh42/facts.yaml) `RH-42` and 7 more |
-| driver lcd_sed15b0 | `dct4` |  |  | a display driver the builds name: the controller it drives | 2 | — | [3510](dct4/3510-nhm8/facts.yaml) `NHM-8`, [3590](dct4/3590-npm8/facts.yaml) `NPM-8` |
+| driver lcd_sed15b0 | `dct4` |  |  | a display driver the builds name: the controller it drives | 7 | — | [3510](dct4/3510-nhm8/facts.yaml) `NHM-8`, [3590](dct4/3590-npm8/facts.yaml) `NPM-8`, [6310](dct4/6310-npe4/facts.yaml) `NPE-4`, [6340](dct4/6340-npm2nx/facts.yaml) `NPM-2NX` and 3 more |
 | driver lcd_sed15g0 | `dct4` |  |  | a display driver the builds name: the controller it drives | 6 | — | [6620](dct4/6620-nhl12/facts.yaml) `NHL-12`, [7710](dct4/7710-rm12/facts.yaml) `RM-12`, [9300](dct4/9300-rae6/facts.yaml) `RAE-6`, [9300b](dct4/9300b-ra4/facts.yaml) `RA-4` and 2 more |
 | driver lcd_ste6596 | `dct4` |  |  | a display driver the builds name: the controller it drives | 4 | — | [1100](dct4/1100-rh18/facts.yaml) `RH-18`, [1100](dct4/1100-rh36/facts.yaml) `RH-36`, [1100](dct4/1100-rh38/facts.yaml) `RH-38`, [1101](dct4/1101-rh75/facts.yaml) `RH-75` |
 | driver lcd_twin_qvga | `dct4` |  |  | a display driver the builds name: the controller it drives | 1 | — | [8800 Sirocco](dct4/8800-sirocco-rm165/facts.yaml) `RM-165` |
@@ -490,7 +491,7 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 
 | Item | Generation | Also printed | Nokia codes | What it is | Product types | Its own processor | Carried by |
 |---|---|---|---|---|---:|---|---|
-| driver ollie | `dct4` |  |  | the Bluetooth driver the builds of thirteen product types name | 13 | — | [1220](dct4/1220-nkc1/facts.yaml) `NKC-1`, [1260](dct4/1260-nkw1/facts.yaml) `NKW-1`, [2220](dct4/2220-rh40/facts.yaml) `RH-40`, [2220](dct4/2220-rh42/facts.yaml) `RH-42` and 9 more |
+| driver ollie | `dct4` |  |  | the Bluetooth driver the builds of eighteen product types name | 18 | — | [1220](dct4/1220-nkc1/facts.yaml) `NKC-1`, [1260](dct4/1260-nkw1/facts.yaml) `NKW-1`, [2220](dct4/2220-rh40/facts.yaml) `RH-40`, [2220](dct4/2220-rh42/facts.yaml) `RH-42` and 14 more |
 | driver lprf | `dct4` |  |  | the earlier Bluetooth driver (two product types) | 2 | — | [3300](dct4/3300-nem1/facts.yaml) `NEM-1`, [3300b](dct4/3300b-nem2/facts.yaml) `NEM-2` |
 | driver cam_ccp | `dct4` |  |  | TIKU's camera driver on the compact camera port | 5 | — | [6230](dct4/6230-rh12/facts.yaml) `RH-12`, [6230b](dct4/6230b-rh28/facts.yaml) `RH-28`, [6650](dct4/6650-nhm1/facts.yaml) `NHM-1`, [6651](dct4/6651-nmm1/facts.yaml) `NMM-1` and 1 more |
 | driver kasumi | `dct4` `bb5` |  |  | the WCDMA cipher accelerator's driver: the three WCDMA product types of DCT-4 and the WCDMA builds of BB5 name it | 38 | — | [6151](bb5/6151-rm200/facts.yaml) `RM-200`, [6233](bb5/6233-rm145/facts.yaml) `RM-145`, [6234](bb5/6234-rm123/facts.yaml) `RM-123`, [6280](bb5/6280-rm78/facts.yaml) `RM-78` and 34 more |
@@ -674,12 +675,12 @@ flash parts its driver knows, which drivers it was built with. The census reads 
 | Family | Distinct builds | Decryption | DSP programs, distinct by `CodeId` |
 |---|---:|---|---|
 | MAD | 127 | plain 127 | `dsp` 118 |
-| UPP | 570 | partial 3, refused 26, supported 541 | `dsp` 543 |
+| UPP | 608 | partial 9, refused 29, supported 570 | `dsp` 578 |
 | WD2 | 141 | partial 141 | `dsp` 34 |
-| TIKU | 72 | supported 72 | `adsp` 72, `cdsp` 72 |
+| TIKU | 73 | supported 73 | `adsp` 73, `cdsp` 73 |
 | RAP | 736 | plain 736 | `dsp` 378 |
 | Juno | 16 | plain 16 |  |
-| **all** | 1664 | | 1217 |
+| **all** | 1703 | | 1254 |
 
 ### Accepted ASIC ids
 
@@ -723,8 +724,8 @@ flash parts its driver knows, which drivers it was built with. The census reads 
 | `010C192101001101` | 32 | rap | RAPGSM v1.1 32 |
 | `010C192101003000` | 38 | rap | RAP3GS v2.0 28, HELEN3 (OMAP1710) 9, RAP3G v3.0 5, RAP3GS v3.02 3, OMAP2420 2, RAP3G v2.x 2, RAPS v3.0x 2 |
 | `010C192101013000` | 20 | rap | RAPS v3.0x 16, RAP3GS v2.0 3, HELEN3 (OMAP1710) 2, OMAP2420 2, RAP3G v2.x 1 |
-| `0120` | 61 | unknown, upp | UPP8M v2.x 24, UPP8M v3.x 15, UPP2M v2.x 11, UPP8M v1.x 6, UPP2M v1.0 5, UPP8M v4.x 4, a UPP die no document read names 1 |
-| `0121` | 28 | upp | UPP2M v2.x 11, UPP8M v2.x 9, UPP2M v1.0 5, UPP8M v1.x 4, UPP8M v3.x 3, UPP8M v4.x 1, a UPP die no document read names 1 |
+| `0120` | 71 | unknown, upp | UPP8M v2.x 28, UPP8M v3.x 15, UPP8M v1.x 14, UPP2M v2.x 11, UPP2M v1.0 5, UPP8M v4.x 4, a UPP die no document read names 1 |
+| `0121` | 34 | upp | UPP8M v2.x 12, UPP2M v2.x 11, UPP8M v1.x 8, UPP2M v1.0 5, UPP8M v3.x 3, UPP8M v4.x 1, a UPP die no document read names 1 |
 | `0203192102004100` | 7 | rap | RAPS2 / RAP3GS2 v4 7 |
 | `0203192102024100` | 7 | rap | RAPS2 / RAP3GS2 v4 7 |
 | `0203192102034000` | 2 | rap | RAPS2 / RAP3GS2 v4 2 |
@@ -751,20 +752,20 @@ flash parts its driver knows, which drivers it was built with. The census reads 
 | `1081` | 13 | wd2 | UPP_WD2 v3.2 10, UPP_WD2 v2.x 4 |
 | `10C6` | 3 | tiku | TIKU v1.2x (WCDMA) 2 |
 | `10CE` | 3 | tiku | TIKU v1.2x (WCDMA) 2 |
-| `1120` | 61 | unknown, upp | UPP8M v2.x 24, UPP8M v3.x 15, UPP2M v2.x 11, UPP8M v1.x 6, UPP2M v1.0 5, UPP8M v4.x 4, a UPP die no document read names 1 |
-| `1124` | 2 | upp | UPP8M v2.x 2 |
-| `1126` | 2 | upp | UPP8M v2.x 2 |
-| `1130` | 51 | upp | UPP8M v3.x 19, UPP8M v4.x 16, UPP8M v2.x 7, OMAP1510 (HELEN) 6, UPP2M v2.x 6, UPP4M v3 4, StUF (stacked UPP + flash) 3, UPP8M v6.x 2 |
-| `1131` | 49 | upp | UPP8M v3.x 19, UPP8M v4.x 16, OMAP1510 (HELEN) 6, UPP2M v2.x 6, UPP8M v2.x 5, UPP4M v3 4, StUF (stacked UPP + flash) 3, UPP8M v6.x 2 |
+| `1120` | 69 | unknown, upp | UPP8M v2.x 28, UPP8M v3.x 15, UPP8M v1.x 12, UPP2M v2.x 11, UPP2M v1.0 5, UPP8M v4.x 4, a UPP die no document read names 1 |
+| `1124` | 3 | upp | UPP8M v2.x 3 |
+| `1126` | 3 | upp | UPP8M v2.x 3 |
+| `1130` | 52 | upp | UPP8M v3.x 19, UPP8M v4.x 17, UPP8M v2.x 8, OMAP1510 (HELEN) 6, UPP2M v2.x 6, UPP4M v3 4, StUF (stacked UPP + flash) 3, UPP8M v6.x 2 |
+| `1131` | 49 | upp | UPP8M v3.x 19, UPP8M v4.x 17, OMAP1510 (HELEN) 6, UPP2M v2.x 6, UPP8M v2.x 5, UPP4M v3 4, StUF (stacked UPP + flash) 3, UPP8M v6.x 2 |
 | `1201` | 21 | upp | UPP2M v2.x 11, UPP v2.3 / v2.4 (UPP4M v2) 5, UPP2M v1.0 5, UPP8M v2.x 3 |
 | `2030` | 6 | upp | UPP2M v2.x 6 |
 | `2031` | 11 | upp | UPP2M v2.x 6, UPP4M v3 4 |
 | `2032` | 6 | upp | UPP2M v2.x 6 |
 | `2033` | 6 | upp | UPP2M v2.x 6 |
 | `2051` | 7 | tiku | TIKUEDGE v1.x 5, TIKUEDGE v2.0 3 |
-| `2140` | 45 | upp | UPP8M v4.x 16, UPP8M v3.x 10, UPP8M v2.x 8, UPP2M v2.x 6, OMAP1510 (HELEN) 5, UPP4M v3 4, StUF (stacked UPP + flash) 3, UPP8M v6.x 2, UPP8M v1.x 1, a UPP die no document read names 1 |
-| `2141` | 31 | upp | UPP8M v4.x 12, UPP8M v3.x 6, OMAP1510 (HELEN) 5, UPP8M v2.x 5, UPP4M v3 4, StUF (stacked UPP + flash) 3, UPP8M v6.x 2, UPP8M v1.x 1, a UPP die no document read names 1 |
-| `2142` | 49 | upp | UPP8M v4.x 17, UPP8M v3.x 11, UPP8M v2.x 9, UPP2M v2.x 6, OMAP1510 (HELEN) 5, UPP4M v3 4, StUF (stacked UPP + flash) 3, UPP8M v6.x 2, UPP8M v1.x 1, a UPP die no document read names 1 |
+| `2140` | 46 | upp | UPP8M v4.x 17, UPP8M v3.x 10, UPP8M v2.x 9, UPP2M v2.x 6, OMAP1510 (HELEN) 5, UPP4M v3 4, StUF (stacked UPP + flash) 3, UPP8M v6.x 2, UPP8M v1.x 1, a UPP die no document read names 1 |
+| `2141` | 32 | upp | UPP8M v4.x 13, UPP8M v2.x 6, UPP8M v3.x 6, OMAP1510 (HELEN) 5, UPP4M v3 4, StUF (stacked UPP + flash) 3, UPP8M v6.x 2, UPP8M v1.x 1, a UPP die no document read names 1 |
+| `2142` | 50 | upp | UPP8M v4.x 18, UPP8M v3.x 11, UPP8M v2.x 10, UPP2M v2.x 6, OMAP1510 (HELEN) 5, UPP4M v3 4, StUF (stacked UPP + flash) 3, UPP8M v6.x 2, UPP8M v1.x 1, a UPP die no document read names 1 |
 | `2143` | 19 | upp | UPP8M v4.x 10, UPP4M v3 4, UPP8M v3.x 3, UPP8M v6.x 2 |
 | `2200050920030000` | 5 | juno | Juno (Broadcom BCM21351) 5 |
 | `22000509200C0000` | 5 | juno | Juno (Broadcom BCM21351) 5 |
@@ -772,11 +773,11 @@ flash parts its driver knows, which drivers it was built with. The census reads 
 | `2292` | 6 | upp | UPPCosto v1.3 6 |
 | `2293` | 4 | upp | none named |
 | `3040` | 5 | upp | UPP4M v3 5, UPP4M v4.3 3 |
-| `3160` | 34 | upp | UPP8M v6.x 22, UPP8M v4.x 10, UPP8M v3.x 2 |
-| `3161` | 34 | upp | UPP8M v6.x 22, UPP8M v4.x 10, UPP8M v3.x 2 |
-| `3162` | 21 | upp | UPP8M v6.x 20 |
-| `3164` | 21 | upp | UPP8M v6.x 20 |
-| `3166` | 21 | upp | UPP8M v6.x 20 |
+| `3160` | 36 | upp | UPP8M v6.x 24, UPP8M v4.x 10, UPP8M v3.x 2 |
+| `3161` | 36 | upp | UPP8M v6.x 24, UPP8M v4.x 10, UPP8M v3.x 2 |
+| `3162` | 23 | upp | UPP8M v6.x 22 |
+| `3164` | 23 | upp | UPP8M v6.x 22 |
+| `3166` | 23 | upp | UPP8M v6.x 22 |
 | `3168` | 10 | upp | UPP8M v6.x 9 |
 | `4003192101001203` | 1 | rap | OMAP2420 1, RAPIDO YAWE v1.1x 1 |
 | `4003192101002003` | 51 | rap | RAPIDO YAWE v1.1x 43, RAPIDO v1.1x 8, OMAP2420 6, Nomadik STn8815 2 |
@@ -817,15 +818,15 @@ flash parts its driver knows, which drivers it was built with. The census reads 
 
 | JEDEC manufacturer id | Device ids | Product types | Families |
 |---|---:|---:|---|
-| `0001` | 16 | 65 | tiku, upp, wd2 |
-| `0004` | 6 | 34 | tiku, upp |
+| `0001` | 16 | 74 | tiku, upp, wd2 |
+| `0004` | 6 | 42 | tiku, upp |
 | `001F` | 7 | 4 | tiku |
-| `0020` | 14 | 133 | tiku, upp, wd2 |
+| `0020` | 14 | 143 | tiku, upp, wd2 |
 | `002C` | 4 | 2 | tiku |
 | `0062` | 5 | 2 | tiku |
-| `0089` | 29 | 123 | tiku, upp, wd2 |
+| `0089` | 29 | 134 | tiku, upp, wd2 |
 | `0098` | 16 | 2 | tiku |
-| `00EC` | 10 | 127 | tiku, upp, wd2 |
+| `00EC` | 10 | 133 | tiku, upp, wd2 |
 
 <!-- @generated end overview-firmware -->
 
@@ -924,7 +925,7 @@ Product types that carry both, by the documents and the images; a type with alte
 | UPP8M v2.x | 1 | 36 | 11 | 4 | · | · | · | 1 | · | · | 40 |
 | UPP8M v3.x | 13 | 8 | · | 3 | · | · | 5 | · | · | · | 25 |
 | UPP8M v1.x | · | 4 | 14 | · | · | · | · | 1 | · | · | 14 |
-| UPP8M v4.x | 3 | 3 | · | 7 | 1 | · | 14 | · | · | · | 25 |
+| UPP8M v4.x | 4 | 3 | · | 7 | 1 | · | 14 | · | · | · | 26 |
 | UPP8M v6.x | · | · | · | · | · | 30 | 2 | · | · | · | 32 |
 | UPP v2.3 / v2.4 (UPP4M v2) | · | 3 | 5 | · | · | · | · | · | · | · | 8 |
 | UPP4M v3 | · | · | · | 1 | · | 9 | · | · | · | · | 10 |
@@ -989,6 +990,7 @@ With builds read, and alone in their combination:
 | 1 | UPP4M v3 | UEMCLite (LITTI, Liteplus) | Hugin+ (PMB3258) | 64 Mbit NOR + 16 Mbit PSRAM combo | colour 128 x 128 (130 x 130 glass) | S40 2nd | [6030b](dct4/6030b-rm225/facts.yaml) `RM-225` |
 | 1 | UPP4M v3 | UEMCLite (LITTI, Liteplus) | [U] | 128 Mbit NOR | colour 128 x 160 (132 x 162 glass) | S40 2nd | [6060](dct4/6060-rh97/facts.yaml) `RH-97` |
 | 1 | UPP8M v1.x | UEM (v4.x, v6.0) | Mjoelner (PMB3346, PMB3347) | 64 Mbit NOR | monochrome 84 x 24 (a cover display) | car handset | [610](dct4/610-tfe4/facts.yaml) `TFE-4` |
+| 1 | UPP8M v1.x | UEMK / UEM (v4.x, v6.0) | Mjoelner (PMB3346, PMB3347) | 64 Mbit NOR | monochrome 96 x 65 | S30 | [6310i](dct4/6310i-npl1/facts.yaml) `NPL-1` |
 | 1 | UPP8M v2.x | UEM (v4.x, v6.0) | HLGA618A (Helga) | 128 Mbit NOR | colour 128 x 128 (130 x 130 glass) | S40 1st | [7210](dct4/7210-nhl4/facts.yaml) `NHL-4` |
 | 1 | UPP8M v2.x | UEMK | HAGAR 5 | 32 Mbit NOR | a display the documents read do not size | none (terminal) | [30](dct4/30-tme3/facts.yaml) `TME-3` |
 | 1 | UPP8M v2.x | UEMK | HELGO73A | 128 Mbit NOR | colour 128 x 128 (130 x 130 glass) | S40 1st | [3300](dct4/3300-nem1/facts.yaml) `NEM-1` |
@@ -998,11 +1000,15 @@ With builds read, and alone in their combination:
 | 1 | UPP8M v2.x | UEMK | Mjoelner (PMB3346, PMB3347) | 128 Mbit NOR + 8 Mbit SRAM combo | colour 128 x 128 (130 x 130 glass) | S40 1st | [6108](dct4/6108-rh4/facts.yaml) `RH-4` |
 | 1 | UPP8M v2.x | UEMK | Mjoelner (PMB3346, PMB3347) | 32 Mbit NOR | colour 128 x 128 (130 x 130 glass) | S40 | [2600b](dct4/2600b-rh60/facts.yaml) `RH-60` |
 | 1 | UPP8M v2.x | UEMK | Mjoelner (PMB3346, PMB3347) | 64 Mbit NOR + 4 Mbit SRAM combo | colour 128 x 128 (130 x 130 glass) | S40 1st | [6100](dct4/6100-npl2/facts.yaml) `NPL-2` |
+| 1 | UPP8M v2.x | UEMK / UEM (v4.x, v6.0) | HAGAR 5 | 64 Mbit NOR + 4 Mbit SRAM combo | colour 96 x 65 | S40 1st | [8910i](dct4/8910i-nhm4nx/facts.yaml) `NHM-4NX` |
 | 1 | UPP8M v2.x | UEMK / UEM (v4.x, v6.0) | HLGA618A (Helga) | 128 Mbit NOR | colour 128 x 128 (130 x 130 glass) | S40 1st | [6610](dct4/6610-nhl4u/facts.yaml) `NHL-4U` |
 | 1 | UPP8M v2.x | UEMK / UEM (v4.x, v6.0) | Mjoelner (PMB3346, PMB3347) | 32 Mbit NOR | colour 128 x 128 (130 x 130 glass) | S40 | [2600](dct4/2600-rh59/facts.yaml) `RH-59` |
 | 1 | UPP8M v2.x | UEMK / UEMC | Mjoelner (PMB3346, PMB3347) | 64 Mbit NOR | colour 128 x 128 (130 x 130 glass) | S40 1st | [2651](dct4/2651-rh54/facts.yaml) `RH-54` |
 | 1 | UPP8M v2.x | UEMK / UEMC | Mjoelner (PMB3346, PMB3347) | 64 Mbit NOR + 16 Mbit UtRAM combo | colour 128 x 128 (130 x 130 glass) | S40 1st | [2650](dct4/2650-rh53/facts.yaml) `RH-53` |
 | 1 | UPP8M v2.x | UEMK / UEMC | Mjoelner (PMB3346, PMB3347) | 64 Mbit NOR + 4 Mbit SRAM combo | colour 128 x 128 (130 x 130 glass) | S40 1st | [3100](dct4/3100-rh19/facts.yaml) `RH-19` |
+| 1 | UPP8M v2.x | UEMK / UEMC | the TDMA RF sets | 64 Mbit NOR | colour 128 x 128 (130 x 130 glass) | S40 1st | [6560](dct4/6560-rh25/facts.yaml) `RH-25` |
+| 1 | UPP8M v2.x / UPP8M v1.x | UEMK / UEM (v4.x, v6.0) | HAGAR 5 | 64 Mbit NOR | monochrome 96 x 65 | S30 | [6510](dct4/6510-npm9/facts.yaml) `NPM-9` |
+| 1 | UPP8M v2.x / UPP8M v1.x | UEMK / UEM (v4.x, v6.0) | HAGAR 5 | 64 Mbit NOR + 4 Mbit SRAM combo | monochrome 84 x 48 | S30 | [8910](dct4/8910-nhm4/facts.yaml) `NHM-4` |
 | 1 | UPP8M v2.x / UPP8M v1.x | UEMK / UEM (v4.x, v6.0) / UEME | Mjoelner (PMB3346, PMB3347) | 64 Mbit NOR | monochrome 84 x 24 (a cover display) | car handset | [616](dct4/616-rv1/facts.yaml) `RV-1` |
 | 1 | UPP8M v2.x / UPP8M v3.x | UEMK_EDGE / UEMK | HELGO73A | 128 Mbit NOR + 8 Mbit SRAM combo | colour 128 x 128 (130 x 130 glass) / a second display | S40 1st | [7200](dct4/7200-rh23/facts.yaml) `RH-23` |
 | 1 | UPP8M v3.x | UEMEK | HELGO85 / HELGO86 (EDGE) | 128 Mbit NOR | colour 128 x 128 (130 x 130 glass) | S40 2nd | [7260](dct4/7260-rm17/facts.yaml) `RM-17` |
@@ -1012,8 +1018,8 @@ With builds read, and alone in their combination:
 | 1 | UPP8M v3.x | UEMK_EDGE | HELGO73A | 64 Mbit NOR + 4 Mbit SRAM combo | colour 128 x 128 (130 x 130 glass) | S40 1st | [3200](dct4/3200-rh31/facts.yaml) `RH-31` |
 | 1 | UPP8M v3.x | UEMK_EDGE | HONI56F (Honi) | 128 Mbit NOR + 16 Mbit UtRAM combo | colour 128 x 128 (130 x 130 glass) | S40 1st | [6810](dct4/6810-rm2/facts.yaml) `RM-2` |
 | 1 | UPP8M v3.x / OMAP1510 (HELEN) | UEMK_EDGE | HELGO73A | 32 Mbit NOR / SDRAM / NAND flash | colour 176 x 208 / a panel on the 8-bit parallel display interface (DIF) | S60 2nd FP1 | [6620](dct4/6620-nhl12/facts.yaml) `NHL-12` |
-| 1 | UPP8M v3.x / OMAP1510 (HELEN) | UEMK_EDGE | HELGO85 / HELGO86 (EDGE) | 32 Mbit NOR / SDRAM / NAND flash / DiskOnChip (MDOC) | colour 640 x 320 | S90 | [7710](dct4/7710-rm12/facts.yaml) `RM-12` |
 | 1 | UPP8M v3.x / UPP8M v4.x | UEMK_EDGE / UEMC | HELGO73A | 64 Mbit NOR + 4 Mbit SRAM combo | colour 128 x 128 (130 x 130 glass) | S40 1st | [3200](dct4/3200-rh30/facts.yaml) `RH-30` |
+| 1 | UPP8M v3.x / UPP8M v4.x / OMAP1510 (HELEN) | UEMK_EDGE | HELGO85 / HELGO86 (EDGE) | 32 Mbit NOR / SDRAM / NAND flash / DiskOnChip (MDOC) | colour 640 x 320 | S90 | [7710](dct4/7710-rm12/facts.yaml) `RM-12` |
 | 1 | UPP8M v4.x | UEMC | HELGO73A | 128 Mbit NOR + 16 Mbit UtRAM combo | colour 128 x 128 (130 x 130 glass) | S40 2nd | [6822](dct4/6822-rm69/facts.yaml) `RM-69` |
 | 1 | UPP8M v4.x | UEMEK | HELGO85 / HELGO86 (EDGE) | 128 Mbit NOR | colour 128 x 128 (130 x 130 glass) | S40 2nd | [6020b](dct4/6020b-rm31/facts.yaml) `RM-31` |
 | 1 | UPP8M v4.x | UEMEK | HELGO85 / HELGO86 (EDGE) | 128 Mbit NOR + 16 Mbit PSRAM combo | colour 128 x 128 (130 x 130 glass) | S40 2nd | [5140i](dct4/5140i-rm104/facts.yaml) `RM-104` |
@@ -1196,6 +1202,7 @@ Product types whose documents or builds give more than one main ASIC, PMIC or RF
 | [7200](dct4/7200-rh23/facts.yaml) | `RH-23` | UPP8M v2.x / UPP8M v3.x | UEMK_EDGE / UEMK | HELGO73A |
 | [7250](dct4/7250-nhl4j/facts.yaml) | `NHL-4J` | UPP8M v2.x | UEMK | HELGO73A / HLGA618A (Helga) |
 | [7250i](dct4/7250i-nhl4jx/facts.yaml) | `NHL-4JX` | UPP8M v2.x | UEMK | HELGO73A / HLGA618A (Helga) |
+| [7710](dct4/7710-rm12/facts.yaml) | `RM-12` | UPP8M v3.x / UPP8M v4.x / OMAP1510 (HELEN) | UEMK_EDGE | HELGO85 / HELGO86 (EDGE) |
 | [8910](dct4/8910-nhm4/facts.yaml) | `NHM-4` | UPP8M v2.x / UPP8M v1.x | UEMK / UEM (v4.x, v6.0) | HAGAR 5 |
 | [8910i](dct4/8910i-nhm4nx/facts.yaml) | `NHM-4NX` | UPP8M v2.x | UEMK / UEM (v4.x, v6.0) | HAGAR 5 |
 | [9300i](dct4/9300i-ra8/facts.yaml) | `RA-8` | UPP8M v4.x / OMAP1510 (HELEN) / StUF (stacked UPP + flash) | UEMEK | HONI56F (Honi) |
@@ -1460,7 +1467,7 @@ Car phones and terminals (`identity.category`) have the same cells and files as 
 | Category | Product types | With builds read | Families | Examples |
 |---|---:|---:|---|---|
 | car-phone | 4 | 4 | mad, upp | [610](dct4/610-tfe4/facts.yaml) `TFE-4`, [616](dct4/616-rv1/facts.yaml) `RV-1`, [810](dct4/810-tfe4r/facts.yaml) `TFE-4R`, [6090](dct3/6090-nme3/facts.yaml) `NME-3` |
-| terminal | 6 | 5 | mad, unknown, upp, wd2 | [30](dct4/30-tme3/facts.yaml) `TME-3`, [31](dct4/31-tme4/facts.yaml) `TME-4`, [32](dct4/32-dtx3/facts.yaml) `DTX-3`, [Card Phone 2.0](dct3/card-phone-2-0-rpm1/facts.yaml) `RPM-1`, [DTE-1](dct4/dte-1-dte1/facts.yaml) `DTE-1` and 1 more |
+| terminal | 6 | 5 | mad, unknown, upp, wd2 | [30](dct4/30-tme3/facts.yaml) `TME-3`, [31](dct4/31-tme4/facts.yaml) `TME-4`, [32](dct4/32-dtx3/facts.yaml) `DTX-3`, [Card Phone 2.0](dct3/card-phone-2-0-rpm1/facts.yaml) `RPM-1`, [D211](dct4/d211-dte1/facts.yaml) `DTE-1` and 1 more |
 
 | On the shelves, of another platform | Model | Platform | The census |
 |---|---|---|---|
@@ -1494,7 +1501,7 @@ DCT-4 library's shelves alone, with no document read, so it is a row of the last
 
 <!-- @generated begin overview-open: `cargo xtask catalog gen` -->
 
-Questions in the products' files: 398 open (153 close by census, 54 close by documents, 103 close by firmware, 88 close by hardware), 35 of them narrowed by the census; 14 answered. Conflicts kept, both statements each: 153 of the record with the documents, 69 of the images with the record or the documents, 98 of Nokia's documents with each other.
+Questions in the products' files: 401 open (154 close by census, 55 close by documents, 103 close by firmware, 89 close by hardware), 41 of them narrowed by the census; 15 answered. Conflicts kept, both statements each: 153 of the record with the documents, 77 of the images with the record or the documents, 100 of Nokia's documents with each other.
 <!-- @generated end overview-open -->
 
 Beyond the table, the questions that cross product types:

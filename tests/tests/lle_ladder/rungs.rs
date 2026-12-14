@@ -59,7 +59,7 @@ pub(super) fn own_machine(build: &str, c: &mut Checks) -> Result<(), Failed> {
     let (l, n, _) = run(build, AirConfig::default(), t, BUDGET, Some(SMS_AT), DspSetup::Lle)?;
     say(&report(build, &what, &l));
     say(&report_net(build, &n));
-    climbed(&l, &n, c)?;
+    climbed(build, &l, &n, c)?;
     // a row that names no program family has no schedule: the tune's length is reported
     match tune_schedule(build) {
         Some(sched) => {
@@ -86,7 +86,7 @@ pub(super) fn own_machine(build: &str, c: &mut Checks) -> Result<(), Failed> {
 
 /// Every rung, with the DSP's frame labels pinned: the air's through the registration, then the paging block's read
 /// early.
-fn climbed(l: &Ladder, n: &Net, c: &mut Checks) -> Result<(), Failed> {
+fn climbed(build: &str, l: &Ladder, n: &Net, c: &mut Checks) -> Result<(), Failed> {
     let _ = downlink_rungs(l, c)?;
     let jumps: Vec<i64> = l.offsets.iter().map(|x| x.0).take(2).collect();
     c.eq(
@@ -94,7 +94,7 @@ fn climbed(l: &Ladder, n: &Net, c: &mut Checks) -> Result<(), Failed> {
         jumps,
         vec![0, 2],
     )?;
-    uplink_rungs(l, n, c, true)
+    uplink_rungs(build, l, n, c, true)
 }
 
 /// Rungs 1–5 and the access request; returns its step.
@@ -116,7 +116,7 @@ fn downlink_rungs(l: &Ladder, c: &mut Checks) -> Result<u64, Failed> {
 }
 
 /// Rungs 6–12, rung 11 only when `paged`.
-fn uplink_rungs(l: &Ladder, n: &Net, c: &mut Checks, paged: bool) -> Result<(), Failed> {
+fn uplink_rungs(build: &str, l: &Ladder, n: &Net, c: &mut Checks, paged: bool) -> Result<(), Failed> {
     // 6: access
     let &(ra_at, ra, ..) = l.idle_ra.first().unwrap();
     let &(info_at, info_ra, _) = l
@@ -135,11 +135,17 @@ fn uplink_rungs(l: &Ladder, n: &Net, c: &mut Checks, paged: bool) -> Result<(), 
         0,
     )?;
     // both DSP generations at 0: the board's radio chain sets the transmit lead (the HELGO85's 109 against the first
-    // chain's 118; without it the later generation's sit 144 tau, 9 quarter bits, late)
+    // chain's 118; without it the later generation's sit 144 tau, 9 quarter bits, late), but where a build's row names
+    // its own place (`burst_timing`: the 5140's 32 tau, its frame's alignment)
+    let want = ngfxe_tests::builds()
+        .get(build)
+        .and_then(|b| b.upp())
+        .and_then(|f| f.burst_timing)
+        .unwrap_or(0);
     c.eq(
-        "access: every burst at its nominal instant (timing 0)",
+        "access: every burst at its instant (timing 0, or its row's own)",
         n.timing,
-        Some((0, 0)),
+        Some((want, want)),
     )?;
     // 7: assignment
     let &(ia_at, ia_ra, ia_tn, ia_sub) =
@@ -286,5 +292,5 @@ pub(super) fn comparison(build: &str, c: &mut Checks) -> Result<(), Failed> {
     )?;
     say(&report(build, "the comparison, the no-wait timing", &l));
     say(&report_net(build, &n));
-    climbed(&l, &n, c)
+    climbed(build, &l, &n, c)
 }

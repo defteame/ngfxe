@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: MPL-2.0
 // The project's links a top bar has no room for, in its Settings menu after a rule (`../chrome/HomeBar.tsx` says
-// which): the quick guide, the landing site (same tab), the source on GitHub (a new tab) and *Try other emulators* (its
-// dialog), named as a running phone's Help menu names them, so none is out of reach on a narrow window.
-
-import { CircleHelpIcon, CodeIcon, GlobeIcon, UsersIcon } from "lucide-react";
+// which): the quick guide, *Credits and notices*, the landing site (same tab), the source on GitHub (a new tab) and
+// *Try other projects* (its dialog), each its words alone as in the bar, named as a running phone's Help menu names
+// them, so none is out of reach on a narrow window.
 
 import { REPOSITORY } from "@ngfxe/brand/project";
 import { MenuItem, MenuSeparator } from "@ngfxe/ui-kit/components/menu";
 
+import { CREDITS_TITLE } from "../../model/credits/words";
 import { EMULATORS_WORDS } from "../../model/emulators/words";
 import { GUIDE_TITLE } from "../../model/guide/quickGuide";
 import { useAppStore } from "../../store/context";
 
-/** The links away from the bar: Guide; the website's address (none: not away, or the page has no site); the source;
- *  *Try other emulators*. */
+/** The links away from the bar: Guide; Credits; the website's address (none: not away, or the page has no site); the
+ *  source; *Try other projects*. */
 export interface AwayLinks {
   readonly guide: boolean;
+  readonly credits: boolean;
   readonly site: string | null;
   readonly source: boolean;
   readonly emulators: boolean;
@@ -23,8 +24,8 @@ export interface AwayLinks {
 
 export function LinksMenuItems({ away }: { away: AwayLinks }) {
   const store = useAppStore();
-  const { guide, site, source, emulators } = away;
-  if (!guide && site === null && !source && !emulators) return null;
+  const { guide, credits, site, source, emulators } = away;
+  if (!guide && !credits && site === null && !source && !emulators) return null;
   return (
     <>
       <MenuSeparator />
@@ -35,7 +36,17 @@ export function LinksMenuItems({ away }: { away: AwayLinks }) {
             store.getState().openDialog("guide");
           }}
         >
-          <CircleHelpIcon /> {GUIDE_TITLE}
+          {GUIDE_TITLE}
+        </MenuItem>
+      ) : null}
+      {credits ? (
+        <MenuItem
+          item="credits"
+          onSelect={() => {
+            store.getState().openDialog("credits");
+          }}
+        >
+          {CREDITS_TITLE}
         </MenuItem>
       ) : null}
       {site === null ? null : (
@@ -45,7 +56,7 @@ export function LinksMenuItems({ away }: { away: AwayLinks }) {
             window.location.assign(site);
           }}
         >
-          <GlobeIcon /> Website
+          Website
         </MenuItem>
       )}
       {source ? (
@@ -55,7 +66,7 @@ export function LinksMenuItems({ away }: { away: AwayLinks }) {
             window.open(REPOSITORY, "_blank", "noopener,noreferrer");
           }}
         >
-          <CodeIcon /> GitHub
+          GitHub
         </MenuItem>
       ) : null}
       {emulators ? (
@@ -65,7 +76,7 @@ export function LinksMenuItems({ away }: { away: AwayLinks }) {
             store.getState().openDialog("emulators");
           }}
         >
-          <UsersIcon /> {EMULATORS_WORDS}
+          {EMULATORS_WORDS}
         </MenuItem>
       ) : null}
     </>

@@ -30,12 +30,12 @@ summary:
   display_in: null
   battery_mah: 720
   photos: 14
-  packages: 7
+  packages: 8
   mcu_sw_versions: 4
   first_version: "03.05"
   last_version: "83.05"
   census: "joined"
-  builds: 4
+  builds: 5
   documents: "full"
 
 about:
@@ -706,10 +706,14 @@ boards:
 
 firmware:
   census:
-    value: "4 builds; packages that name the type: ok 8; more on its shelf that name no type: ok 2; images by role: loader 81 mcu 3 ppm 108; versions 3.05 to 5.20; dates 21-02-03 to 03-11-03; decryption supported 4; builds shared with NPM-6U, NPM-6X"
-    evidence: "[C:fw]"
-    source: "census:dct4 per product type; the census of 2026-10-08"
-    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "4 builds; packages that name the type: ok 8; more on its shelf that name no type: ok 2; images by role: loader 81 mcu 3 ppm 108; versions 3.05 to 5.20; dates 21-02-03 to 03-11-03; decryption supported 4; builds shared with NPM-6U, NPM-6X"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type; the census of 2026-10-08"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "the second shelf holds 1 package whose product-type files name NPM-6 (NPM-6_dp_v_1_0.exe); the census read 1 build there (depth full), new to this list: 3.02, dated 13-12-02, decryption supported; its image names NPM-6, NPM-6U"
+      evidence: "[C:fw]"
+      source: "census:dct4-other per product type; the census of 2026-12-09"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256: every package of the second shelf is"
   library:
     value: "7 packages; 4 MCU SW versions, 03.05 to 83.05"
     evidence: "[C]"
@@ -720,9 +724,13 @@ firmware:
     source: "prior:manifest by family"
     note: "a statement of prior work about the family's images; the census measures this product's own"
   versions:
-    value: "3.05, X3.06, 4.05, 5.20"
-    evidence: "[C:fw]"
-    source: "census:dct4 versions (versions as the images spell them)"
+    - value: "3.05, X3.06, 4.05, 5.20"
+      evidence: "[C:fw]"
+      source: "census:dct4 versions (versions as the images spell them)"
+    - value: "3.02"
+      evidence: "[C:fw]"
+      source: "census:dct4-other versions (versions as the images spell them)"
+      note: "the second shelf's build"
   asic_ids:
     value: "the containers accept 0120 1120"
     evidence: "[C:fw]"
@@ -751,10 +759,14 @@ firmware:
     evidence: "[C:run]"
     source: "survey:dossiers (`ngfxe-fw identify` on the containers)"
   dsp:
-    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 392956-458492; head (count/first byte/fill): dsp 00FE/6A/20202020"
-    evidence: "[C:fw]"
-    source: "census:dct4 DSP programs"
-    note: "a CodeId is the SHA-256 of the program as the image holds it"
+    - value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 392956-458492; head (count/first byte/fill): dsp 00FE/6A/20202020"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+      note: "a CodeId is the SHA-256 of the program as the image holds it"
+    - value: "the second shelf's build adds 1 distinct program by CodeId in the slot dsp; bytes: dsp 392956"
+      evidence: "[C:fw]"
+      source: "census:dct4-other DSP programs"
+      note: "a CodeId is the SHA-256 of the program as the image holds it"
   self_tests:
     value: "22 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
     evidence: "[C:fw]"
@@ -860,6 +872,7 @@ sources:
   readings:
     - "reading:dct4"
     - "census:dct4"
+    - "census:dct4-other"
   record:
     - row: 26
       designator: "NPM-6"

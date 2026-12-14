@@ -5,9 +5,9 @@
 // field. A person's own views are kept in the browser (`src/store/prefs.ts`).
 //
 // **Opening view**: a list's bare URL opens the view the person chose for it (kept in the browser), else the app's:
-// *The photos, year by year* for product types, the table for the inventory. A URL with any parameter is shown as it
-// says. Where the bare URL opens another view, a list with nothing chosen links to `view=table`, so that link still
-// leads to itself.
+// *DCT-4, year by year* for product types (the Filters menu's Generation: DCT-4, every type with or without a
+// picture), the table for the inventory. A URL with any parameter is shown as it says. Where the bare URL opens another
+// view, a list with nothing chosen links to `view=table`, so that link still leads to itself.
 
 export interface SavedView {
   name: string;
@@ -38,6 +38,13 @@ export const SHIPPED_VIEWS: readonly SavedView[] = [
     about: "the phones still to be pictured, by generation",
     list: "products",
     query: "q=category:phone -has:photo&group=generation&sort=model",
+  },
+  {
+    name: "DCT-4, year by year",
+    about:
+      "every DCT-4 product type, as a gallery by year, each by its date: the release (else the announcement, else the first build)",
+    list: "products",
+    query: "f.generation=dct4&view=gallery&group=year",
   },
   {
     name: "The photos, year by year",
@@ -93,7 +100,7 @@ export const SHIPPED_VIEWS: readonly SavedView[] = [
 ];
 
 /** The view the product types' list opens in by default. */
-export const OPENING_VIEW = "The photos, year by year";
+export const OPENING_VIEW = "DCT-4, year by year";
 
 /** The query for a list's plain table, used where the bare URL opens another view. */
 export const TABLE_QUERY = "view=table";

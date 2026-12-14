@@ -10,7 +10,8 @@
 //!   is a bare slug);
 //! - a **build id**: `<slug>-v<fragment>`, the fragment in its identity form ([`IdForm`]: `MM.mm` as two padded
 //!   numbers, `rh20-v0515`; the dotted form whole, as the image spells it: Symbian's `rh51-v4.0421.4` and
-//!   `rh51-v7.0642.0ch`, BB5's VPL software version), or `<slug>-p<8 hex>` of its digest for a build no version names.
+//!   `rh51-v7.0642.0ch`, BB5's VPL software version, an early TDMA build's three numbers, `npm2nx-v8.01.2`), or
+//!   `<slug>-p<8 hex>` of its digest for a build no version names.
 //!   The six tested builds' ids, their dies' names, are frozen ([`FROZEN_BUILDS`]). [`parse_build_id`] finds no `v` or
 //!   `p` form in a board id, so no build id equals a board id.
 //!
@@ -86,8 +87,9 @@ pub enum IdForm {
     /// zero-padded to two digits and joined (4.08 → `0408`), four to eight digits ([`SwVersion::id_fragment`]).
     MajorMinor,
     /// The dotted form: the whole version as the image spells it, numbers joined by dots, the last possibly followed
-    /// by lower-case letters: Symbian's `sw.txt` versions (`4.0421.4`; `7.0642.0ch`, a China core, is another build)
-    /// and BB5's VPL software versions (`30.0.011`, `05.71`).
+    /// by lower-case letters: Symbian's `sw.txt` versions (`4.0421.4`; `7.0642.0ch`, a China core, is another build),
+    /// BB5's VPL software versions (`30.0.011`, `05.71`) and the three numbers of an early TDMA build's identity block
+    /// (`8.01.2`).
     Dotted,
 }
 

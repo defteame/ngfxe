@@ -582,8 +582,9 @@ fn attach(build: &str, c: &mut Checks) -> Result<(), Failed> {
         wrong.is_empty(),
     )?;
     c.eq("no PDCH block marked erroneous", bad_status, 0)?;
-    // pinned as measured: the same dialogue on every build; family B's runs its CARRY pair six times (the tripwire at
-    // the pair's second half, 0x84D651, the pair at 0x84D64F; the core runs the delta register's L3-PAIR-STATUS). The
+    // pinned as measured: the same dialogue on every build; family B's packet path runs its CARRY pair six times, the
+    // 7250i's the same pair two bytes later (the tripwire at the pair's second half, the row's `pair_status`: RM-37's
+    // 0x84D651, the pair at 0x84D64F; the core runs the delta register's L3-PAIR-STATUS). The
     // network's delayed release of the downlink TBF (44.060 §9.3.1a) keeps the ATTACH ACCEPT's TBF open 2 s, with a
     // polled UI Dummy filler in every eighth block: hence the RLC's 15 downlink blocks, PH's 129 down and 16 up (the
     // answers to the fillers' polls) and 22 uplink blocks decoded. The ATTACH COMPLETE goes on an uplink TBF the MS
@@ -599,11 +600,10 @@ fn attach(build: &str, c: &mut Checks) -> Result<(), Failed> {
         run.pdch_ul.len(),
         run.pair,
     );
-    let family_b = ngfxe_tests::builds::upp::family_of(build) == Some(ProgramFamily::B);
     c.eq(
         "the pinned counts: DATA_SENT_STATUS (with Eb), the MCU's blocks, notes, the RLC's downlink blocks, PH's blocks down and up, the uplink blocks decoded, the pair-status tripwire (its first site, its count)",
         pinned,
-        (9, 7, 8, 1, 15, 129, 16, 22, family_b.then_some((0x84_D651, 6))),
+        (9, 7, 8, 1, 15, 129, 16, 22, ngfxe_tests::builds::upp::facts(build).pair_status),
     )?;
     // 7. the attach
     say(&format!(

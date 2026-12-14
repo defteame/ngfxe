@@ -6,7 +6,8 @@
 # Hash-only (public). Re-record with NGFXE_TRIAL_RECORD (a directory outside the tree).
 # A phone added is recorded by ngfxe alone with NGFXE_TRIAL_RECORD (the 7250i's 5.41, no soft-dual rows -- its
 # kernels are not read; the 3220's 06.22, the later DSP generation's, no soft-dual rows either; the 5140's 3.17, the
-# same).
+# same). The 5140's whole-boot row, the long tier's, was left out when it was added and recorded on its own later: the
+# trace its boot-prefix row pins, replayed to main's first idle with no divergence from the reference.
 nhl4jx-v0541	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace 65cba6796dec36b2
 nhl4jx-v0541	replay full-boot	records 347870 steps 347871 divergences 0 classes - trace 65cba6796dec36b2
 nhl4jx-v0541	replay isr v02	records 351 steps 352 divergences 0 classes - trace f09284c16e83ef8f
@@ -23,6 +24,7 @@ nhl4jx-v0541	replay isr v15	records 65668 steps 65669 divergences 0 classes - tr
 nhl4jx-v0541	replay isr v24	records 36 steps 37 divergences 0 classes - trace aba6051d3e32f763
 nhl4jx-v0541	replay isr v27	records 19 steps 19 divergences 0 classes - trace fd5c9cc2262eca23
 npl5-v0317	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace c29d5db55d4a7847
+npl5-v0317	replay full-boot	records 376721 steps 376722 divergences 0 classes - trace c29d5db55d4a7847
 npl5-v0317	replay isr v02	records 2163 steps 2164 divergences 0 classes - trace 5ec6c611aea5e2a2
 npl5-v0317	replay isr v03	records 1955 steps 1956 divergences 0 classes - trace 3f7c1053d0fbec86
 npl5-v0317	replay isr v04	records 1999914 steps 1999915 divergences 0 classes - trace 6ed2ef3e0a275654

@@ -74,7 +74,8 @@ fn rxqual_verdict(ppm: u32, meas: &[Meas]) -> Option<(bool, String)> {
 
 /// The noisy-channel rung at `ppm` on `build` (RM-37 03.10's row has its pins), on the comparison machine: the xCCH
 /// blocks' error rate against the air the DSP heard, in its `band`, printed beside the reference decoder's; the
-/// reported RXQUAL in its bands (`rxqual_verdict`); the two departures pinned.
+/// reported RXQUAL in its bands (`rxqual_verdict`); the two rungs pinned (`Noisy`): the reports at 2,800 ppm beside
+/// their band, the blocks lost at 46,000 ppm, below theirs.
 pub(super) fn noisy(build: &'static str, pins: Noisy, ppm: u32, c: &mut Checks) -> Result<(), Failed> {
     let air = AirConfig {
         ber_ppm: ppm,
@@ -116,7 +117,7 @@ pub(super) fn noisy(build: &'static str, pins: Noisy, ppm: u32, c: &mut Checks) 
     }
     if ppm == 46_000 {
         c.eq(
-            "46,000 ppm (pin): no posted block lost, below the band -- the coder's burst trapping",
+            "46,000 ppm (pin): the posted blocks lost, below the band -- the coder's burst trapping",
             (bad, l.air.0),
             pins.bler_46000,
         )?;
@@ -127,18 +128,20 @@ pub(super) fn noisy(build: &'static str, pins: Noisy, ppm: u32, c: &mut Checks) 
         )?;
     }
     match rq {
-        Some(_) if ppm == 2_800 => {
-            let full: Vec<u8> = l.meas.iter().filter(|x| x.valid).map(|x| x.rxqual_full).collect();
-            c.eq(
-                "2,800 ppm (pin): three of seven reports in class 1, all within one -- below the band's half",
-                full,
-                pins.rxqual_2800.to_vec(),
+        Some((ok, text)) => {
+            if ppm == 2_800 {
+                let full: Vec<u8> = l.meas.iter().filter(|x| x.valid).map(|x| x.rxqual_full).collect();
+                c.eq(
+                    "2,800 ppm (pin): the valid reports' RXQUAL-FULL as measured",
+                    full,
+                    pins.rxqual_2800.to_vec(),
+                )?;
+            }
+            c.ok(
+                &format!("{ppm} ppm: the reported RXQUAL in the bands fixed before the runs ({text})"),
+                ok,
             )
         }
-        Some((ok, text)) => c.ok(
-            &format!("{ppm} ppm: the reported RXQUAL in the bands fixed before the runs ({text})"),
-            ok,
-        ),
         None => c.ok(
             &format!("{ppm} ppm: no report where the downlink breaks below the access (at 93,000 ppm or more)"),
             ppm >= 93_000,

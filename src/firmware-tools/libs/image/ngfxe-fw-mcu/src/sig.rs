@@ -39,7 +39,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 pub use parse::SigError;
-pub use sets::{BUILTIN, DCT4, DCT4_UEM};
+pub use sets::{BUILTIN, DCT4, DCT4_0622, DCT4_UEM};
 
 /// The masked-byte schema, read from a `--signatures` file (`docs/formats/signatures.md#the-ngfxesignatures1-file`).
 pub const SCHEMA_V1: &str = "ngfxe.signatures/1";

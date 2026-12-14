@@ -1,6 +1,6 @@
 schema: 7
 designator: "NSM-9DX"
-census: "none"
+census: "joined"
 
 library:
   - row: 8
@@ -10,5 +10,82 @@ library:
     first_version: null
     last_version: null
     source: "prior:manifest row 8"
+  - row: null
+    designator: "NSM-9"
+    packages: 2
+    mcu_sw_versions: 2
+    first_version: "40.44"
+    last_version: "40.55"
+    source: "the second DCT-4 shelf, its packages of the type, every one new to the DCT-4 library's census: census:dct4-other per product type"
+census_packages: 2
 
-builds: []
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88BE"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0020:88DE"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F2"
+
+builds:
+  - build: "48b4eefe9737767d7f19fd6995eaf3b7f9fb43433869eb3aac65a97fc163a2dd"
+    version: "40.44"
+    version_source: "identity-block"
+    date: "09-12-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NSM-9"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm9_40.440"
+        size: 6072743
+        sha256: "525f29f41ea20c0b0a0568578d9b744818ca11ef806162706a2c85f70d48fb62"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "65885353589e5efe1c45519c65a15e30c105ac3bc58686f91041a3f52c090ca6"
+    packages:
+      - file: "nsm9_40.44.exe"
+        size: 8476892
+        sha256: "d21028802176e80c2969955812b12af243530cab4d76fe5a5c9ff93162bcd7a1"
+  - build: "84733c579c79c97b4507d8f7d5ae3946a3cddadfb946ce0975ac912d4201beec"
+    version: "40.55"
+    version_source: "identity-block"
+    date: "13-Mar-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NSM-9"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm9_40.550"
+        size: 6110967
+        sha256: "3b4cd24967e7ef4cab51e9079e6719d72e07331fc06d89714c8f52eeed4291d1"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "1e889e13f18b9f7de6269f14d08167e4f4ae80c59001d8ce8163395f8cdcb9d4"
+    packages:
+      - file: "nsm9_40.55.exe"
+        size: 8870070
+        sha256: "aa41094d4900fc3c656e8c15c6cc158c2f9c34f5ccc42074ac49fd1cdda00ba0"

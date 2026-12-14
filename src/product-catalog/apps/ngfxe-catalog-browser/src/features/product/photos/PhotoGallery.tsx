@@ -70,6 +70,8 @@ export function PhotoGallery({
   const current = shown.find((p) => pictureKey(p) === chosen) ?? shown[0];
   const facets = pictureFacets(all);
   const from = all[0]?.from ?? null;
+  // the model of the type whose pictures these are, where they are another's
+  const fromModel = from === null ? null : (lookups.productById.get(from)?.model ?? null);
   const visible = shown.length > STRIP ? shown.slice(0, STRIP - 1) : shown;
   const more = shown.length - visible.length;
   const missing = view === null && colour === null && more === 0 ? missingSides(all) : [];
@@ -112,7 +114,7 @@ export function PhotoGallery({
           )}
         >
           <span className="block aspect-4/5 max-h-80 w-full overflow-hidden rounded-lg bg-catalog-picture p-3">
-            <PictureImage picture={current} alt={`Nokia ${row.model}, ${pictureWords(current)}`} lead />
+            <PictureImage picture={current} alt={`Nokia ${fromModel ?? row.model}, ${pictureWords(current)}`} lead />
           </span>
           <span className="text-center text-note text-muted-foreground">{pictureWords(current)}</span>
         </button>
@@ -174,7 +176,7 @@ export function PhotoGallery({
             {" "}
             · the pictures of{" "}
             <Link to={href.product(from)} className={LINK}>
-              {lookups.productById.get(from)?.model ?? from} {from}
+              {fromModel ?? from} {from}
             </Link>
           </>
         ) : null}

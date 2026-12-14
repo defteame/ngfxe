@@ -9,8 +9,15 @@
 //!
 //! A die's hash is computed here; the hash a snapshot's head names is read as the session reads it
 //! (`ngfxe_emu_session::snapshot::die_of`, which the session driver calls: the shell links no machine).
+//!
+//! Also the die a phone that never ran starts from ([`first_die`]): what *Export phone instance* carries as the memory
+//! of a phone that has none yet, so the zip brings the phone back on a machine without its image.
 
 use ngfxe_digest::fnv::fnv1a64_of;
+use ngfxe_fw_write::lay::{Content, DieBoard, Input as LayInput, Spec};
+use ngfxe_fw_write::layout::Nor;
+
+use crate::image::{ResolveError, image_machine};
 
 /// Why a snapshot's flash image is not read: a snapshot has only what differs from the die its session started from.
 pub const NO_START_DIE: &str = "the flash image the snapshot was taken on is no longer here";
@@ -40,9 +47,56 @@ pub fn find<P>(
         .find(|(_, b)| die_hash(b) == die)
 }
 
+/// The die a phone that never ran starts from, made of its flash image `bytes` (named `name`) as a session lays one
+/// with no options of its own: a whole die as it is; an MCU image on its board's blank NOR, the image at its start
+/// (`ngfxe_fw_write::lay::lay`).
+///
+/// # Errors
+/// Why not, in words: the image does not stage, resolves to no board this build runs, or does not lay on it.
+pub fn first_die(name: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let machine = image_machine(name, bytes).map_err(|e| match e {
+        ResolveError::TwoProducts => format!("{name} carries the identities of two products"),
+        ResolveError::Catalogue(r) => r.why,
+        ResolveError::Other(why) => why,
+    })?;
+    let staged = ngfxe_fw_write::lay::stage(&LayInput {
+        name,
+        content: Content::Bytes(bytes),
+    })
+    .map_err(|r| r.to_string())?;
+    let card = &machine.card;
+    if u32::try_from(staged.len()).is_ok_and(|n| n == card.flash_bytes) {
+        return Ok(staged.to_vec());
+    }
+    let board = DieBoard {
+        id: card.board_id,
+        nor: Nor {
+            base: card.flash_base,
+            size: card.flash_bytes,
+        },
+    };
+    ngfxe_fw_write::lay::lay(&board, &Spec::firmware(name, staged))
+        .map(|laid| laid.die)
+        .map_err(|r| r.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_phone_that_never_ran_starts_from_its_image_laid_as_a_session_lays_it() {
+        // an MCU image: laid at the start of its board's NOR, the die the board's whole NOR
+        let mut img = ngfxe_testkit::synth::mcu::spin(0x4000);
+        ngfxe_testkit::synth::mcu::stamp(&mut img, &["V 04.08\n23-09-26\nRH-20\n(test)"]);
+        let die = first_die("mine.bin", &img).expect("laid");
+        assert_eq!(die.len(), 16 << 20);
+        assert_eq!(die.get(..img.len()), Some(&img[..]));
+        // a whole die: as it is
+        assert_eq!(first_die("whole.nor", &die).expect("a whole die"), die);
+        // no flash image: why, in words
+        assert!(first_die("notes.txt", b"not a flash image").is_err());
+    }
 
     #[test]
     fn a_die_is_known_by_its_bytes() {

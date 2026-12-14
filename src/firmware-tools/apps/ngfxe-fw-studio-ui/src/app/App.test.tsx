@@ -296,6 +296,64 @@ describe("the studio's page", () => {
     expect(store.getState().tab).toBe("die");
   });
 
+  it("shows a NOR read off the chip by its MCU's identity, its language pack beside, and leads to its flash image", async () => {
+    const { store, sent } = rig();
+    const format = { id: "phone.dct4-nor-stored", confidence: 90, fit: "exact" as const, at: 0, evidence: [] };
+    const info = {
+      format,
+      outcome: { kind: "supported" as const },
+      integrity: { state: "intact" as const, checks: [] },
+      facets: ["bytes" as const],
+      children: 1,
+      privacy: "private" as const,
+    };
+    apply(store, tree);
+    apply(store, {
+      type: "selection",
+      selection: selection({
+        record: record({ path: "read.bin", name: "read.bin", info }),
+        path: "read.bin",
+        identify: {
+          state: "done",
+          value: {
+            input: "read.bin",
+            format: format.id,
+            outcome: "Supported",
+            privacy: "private",
+            size: 16 << 20,
+            mcu: {
+              identity: { va: "0x01004000", version: "z9.99", date: "01-01-01", product: "ZZ-0" },
+              entry: { word: "0xEA0003BE", target: "0x01001000" },
+              span: 0x20000,
+              ppm_base: "0x01800000",
+              checksum: {
+                stored: "0x1234",
+                computed: "0x1234",
+                range: ["0x01000100", "0x0101FFFF"],
+                verdict: "Match",
+              },
+              e1: { ident: "OK", entry: "OK", ppm: "0x01800000" },
+            },
+            pack: {
+              kind: "language",
+              letter: "T",
+              banner: ["V z9.99", "01-01-01", "ZZ-0"],
+              languages: [],
+              files: null,
+            },
+          },
+          error: null,
+        },
+      }),
+    });
+    render(<StudioApp store={store} />);
+    expect(screen.getByText("ZZ-0 z9.99 01-01-01 (block 0x01004000)")).toBeInTheDocument();
+    expect(screen.getByText("T · V z9.99 · 01-01-01 · ZZ-0 · 0 languages")).toBeInTheDocument();
+    expect(screen.getByText(/the MCU is stored scrambled/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show its flash image" }));
+    expect(sent.at(-1)?.command).toEqual({ type: "select", path: "read.bin!/@die", region: null });
+  });
+
   it("writes words in the text's face and a literal alone in the code's, the lists' values lined up", () => {
     const { store } = rig();
     apply(store, tree);

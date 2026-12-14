@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The link to the music's credits beside wherever a built-in sound is named (the far end's and the microphone's rows,
-// the call dialog): it opens Credits and licences (`./CreditsDialog.tsx`), a chunk of its own loaded on first open.
+// the call dialog): it opens Credits and notices (`./CreditsDialog.tsx`), a chunk of its own loaded on first open.
 
 import { textLinkClass } from "@ngfxe/ui-kit/components/text-link";
 import { cn } from "@ngfxe/ui-kit/utils";

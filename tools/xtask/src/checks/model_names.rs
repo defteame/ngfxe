@@ -333,11 +333,12 @@ pub(crate) fn scan(src: &str, v: &Vocab) -> Vec<Hit> {
                     text: String::from_utf8_lossy(&text[k..end]).into_owned(),
                 });
             }
-            // model names (e.g. N-Gage), case-insensitive, `-` may be `_` or absent
+            // model names (e.g. N-Gage, N-Gage QD), whole and case-insensitive: each `-` or space may be `-`, `_`, a
+            // space or absent
             for name in &v.names {
                 let pat: Vec<u8> = name
                     .bytes()
-                    .filter(|c| *c != b'-')
+                    .filter(|c| *c != b'-' && *c != b' ')
                     .map(|c| c.to_ascii_lowercase())
                     .collect();
                 let mut p = k;
@@ -347,7 +348,7 @@ pub(crate) fn scan(src: &str, v: &Vocab) -> Vec<Hit> {
                     if c == pat[m] {
                         m += 1;
                         p += 1;
-                    } else if (c == b'-' || c == b'_') && m > 0 {
+                    } else if (c == b'-' || c == b'_' || c == b' ') && m > 0 {
                         p += 1;
                     } else {
                         break;
@@ -492,6 +493,7 @@ pub(crate) fn self_test() -> Report {
         entry("RM-2", Kind::TypeDesignator),
         entry("RM-25", Kind::TypeDesignator),
         entry("N-Gage", Kind::ModelName),
+        entry("Remote Camera", Kind::ModelName),
     ];
     let v = match vocab(&table) {
         Ok(v) => v,
@@ -543,6 +545,10 @@ pub(crate) fn self_test() -> Report {
         "struct Rh20Board;",
         "let x = RM_2;",
         "let n = \"N-Gage\";",
+        // a name of several words, whole: in a string, in snake and camel case
+        "let s = \"Nokia Remote Camera\";",
+        "fn remote_camera() {}",
+        "struct RemoteCamera;",
         "const B: &str = \"RH-20\";",
         "let s = \"abc6220def\";",
         // a HWID where a line names one, as a hex literal, a token or in a string; as written, its leading zero kept
@@ -581,6 +587,9 @@ pub(crate) fn self_test() -> Report {
         "let xn95 = 1;",
         "let e900 = 2;",
         "let s = \"c700\";",
+        // a name of several words is not its first word alone
+        "let remote = 1;",
+        "let s = \"a remote host\";",
     ];
     for s in bad {
         if scan(s, &v).is_empty() {

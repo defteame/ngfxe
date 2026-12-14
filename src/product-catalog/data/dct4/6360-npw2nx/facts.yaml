@@ -2,7 +2,8 @@ schema: 7
 
 summary:
   designator: "NPW-2NX"
-  aliases: []
+  aliases:
+    - "NPW-2"
   model: "6360"
   names:
     - "6360"
@@ -30,12 +31,12 @@ summary:
   display_in: null
   battery_mah: null
   photos: 1
-  packages: 0
-  mcu_sw_versions: null
-  first_version: null
-  last_version: null
-  census: "none"
-  builds: null
+  packages: 4
+  mcu_sw_versions: 1
+  first_version: "01.59"
+  last_version: "01.59"
+  census: "joined"
+  builds: 4
   documents: "partial"
 
 about:
@@ -136,10 +137,14 @@ photos:
 
 identity:
   designator:
-    value: "NPW-2NX"
-    evidence: "[C]"
-    source: "prior:manifest row 6"
-    note: "prior:manifest's row; no package in the library"
+    - value: "NPW-2NX"
+      evidence: "[C]"
+      source: "prior:manifest row 6"
+      note: "prior:manifest's row; no package in the library"
+    - value: "NPW-2"
+      evidence: "[C:fw]"
+      source: "census:dct4-other designators the images name"
+      note: "the spelling the 6360's packages and images carry: the 01.59 build's identity block names NPW-2 and the packages' names spell it (npw2_159.exe, NPW-2_dp_v_3.0_mcu_sw_1.59.exe and the rest); no package or image names NPW-2NX"
   generation:
     value: "dct4"
     evidence: "[D]"
@@ -319,18 +324,71 @@ boards:
 
 firmware:
   census:
-    value: "no package of the library names this product type and no shelf is named for its model"
-    evidence: "[C:run]"
-    source: "census:dct4 designators the images name"
+    - value: "no package of the library names this product type and no shelf is named for its model"
+      evidence: "[C:run]"
+      source: "census:dct4 designators the images name"
+    - value: "4 builds; packages that name the type: ok 2; more on its shelf that name no type: ok 5; images by role: loader 23 mcu 1; versions 01.59; dates 25-07-02; decryption partial 3 supported 1"
+      evidence: "[C:fw]"
+      source: "census:dct4-other per product type; the census of 2026-12-09"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves; the census reads the type as NPW-2, the spelling its packages and images carry (identity.designator)"
   library:
     value: "no package in the library"
     evidence: "[C]"
     source: "prior:manifest row 6"
+  versions:
+    - value: "01.59"
+      evidence: "[C:fw]"
+      source: "census:dct4-other versions (versions as the images spell them)"
+    - value: "1.62, 1.63, 3.00 by the images' file names (npw2_a01.62f, npw2_a01.63f, npw2_a03.00f) [D]; their identity blocks are not read: the images decrypt with no checksum to hold them to, and no identity block is found"
+      evidence: "[D]"
+      source: "census:dct4-other versions (the images' file names)"
+      note: "the packages' names spell the same versions"
+  asic_ids:
+    value: "the containers accept 0120 0121 1120; by build: 01.59: 0120 0121; (no version): 0120 0121 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4-other accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15, with 39 to 51 operations a build (the other UPP builds that set one up have 25 or 26); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4-other core"
+    note: "the sites are read in the images; the class is derived; three of the four builds decrypt with no checksum to hold them to"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4-other block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0004:227E 0020:88BE 0089:8874 0001:227E 0001:22D1"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 392956; head (count/first byte/fill): dsp 006C/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4-other DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "18 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+  tasks:
+    value: "42 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+  drivers:
+    value: "32 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; bluetooth ollie; clock pll; display lcd_sed15b0; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "31 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4-other for the catalog"
 
 hardware:
   - item: "upp8m-v1"
-    basis: "documents"
+    basis: "both"
     from:
+      - "firmware.asic_ids"
       - "silicon.main_asic"
   - item: "uem"
     basis: "documents"
@@ -356,6 +414,22 @@ hardware:
     basis: "documents"
     from:
       - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-head-006c"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bt-driver-ollie"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-sed15b0"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
 
 open_questions:
   conflicts: []
@@ -364,6 +438,7 @@ open_questions:
 sources:
   readings:
     - "reading:dct4"
+    - "census:dct4-other"
   record:
     - row: 6
       designator: "NPW-2NX"

@@ -2,12 +2,26 @@
 
 # Adding a phone
 
-How to add [a new phone](#a-new-phone), [a board revision](#a-board-revision) or [user hardware](#user-hardware) to a
-family the emulator models, and [what each change touches](#what-a-change-touches). The family is `upp`, Nokia's DCT-4
-phones on the UPP8M chip, with its products in `ngfxe-products-upp`; the `tiku` family (the 6230) is being brought up
-behind its feature. A phone whose chips the family does not all model needs a part model, a SoC revision or a family
-first ([data, not code](../architecture/overview.md#data-not-code)); a new core has
-[its own guide](adding-a-processor.md). The words are [the overview's](../architecture/overview.md#words).
+How to add a new phone, a board revision or user hardware to a family the emulator models, and what each change
+touches. This page is for contributors.
+
+The family is `upp`, Nokia's DCT-4 phones on the UPP8M chip, with its products in `ngfxe-products-upp`. The `tiku`
+family (the 6230) is being brought up behind its feature.
+
+A phone whose chips the family does not all model needs a part model, a SoC revision or a family first
+([data, not code](../architecture/overview.md#data-not-code)). A new core has [its own guide](adding-a-processor.md).
+The words used here are [the overview's](../architecture/overview.md#words).
+[The command line](running-ngfxe.md#the-command-line) says how to get `ngfxe` and run a phone with it.
+[Where things are kept](running-ngfxe.md#where-things-are-kept) says which folders hold your firmware and the cache.
+
+On this page:
+
+- [The rules throughout](#the-rules-throughout)
+- [A new phone](#a-new-phone): its catalog folder, skeleton, boards, builds, skin, limitations and checks
+- [A board revision](#a-board-revision), and
+  [a SoC revision the node has no row for](#a-soc-revision-the-node-has-no-row-for)
+- [User hardware](#user-hardware): connectors, accessories and battery packs
+- [What a change touches](#what-a-change-touches)
 
 ## The rules throughout
 
@@ -15,22 +29,30 @@ first ([data, not code](../architecture/overview.md#data-not-code)); a new core 
   and goldens. No code of the catalogue, the machine, the session, the apps, the factory, xtask or a trial changes.
 - Every hardware value is a `Fact` with its evidence
   ([facts with evidence](../architecture/phones-as-data.md#facts-with-evidence),
-  [evidence tags](../../CONTRIBUTING.md#evidence-tags)). `Fact::c` is confirmed: read in a document or the firmware,
-  or seen in a run. A literal shared with another phone cites the measurement that shows the two are the same (a reuse
-  nobody measured is `[D]`). Sources that disagree make a `Fact::Candidates`, never a guess.
-- No firmware bytes in the repository: a product folder holds names, sizes and SHA-256 digests; the dies stay in
-  your cache; goldens are hashes.
+  [evidence tags](../../CONTRIBUTING.md#evidence-tags)).
+  - `Fact::c` is confirmed: read in a document or the firmware, or seen in a run.
+  - A literal shared with another phone cites the measurement that shows the two are the same. A reuse nobody
+    measured is `[D]`.
+  - Sources that disagree make a `Fact::Candidates`, never a guess.
+- No firmware bytes in the repository:
+  - a product folder holds names, sizes and SHA-256 digests;
+  - the dies stay in your cache;
+  - goldens are hashes.
 
 ## A new phone
 
 ### Its catalog folder first
 
 `new-product` reads the product's folder in
-[the product catalog](../architecture/phones-as-data.md#the-product-catalog),
-`src/product-catalog/data/<generation>/<model>-<slug>/` (the 5140's is `dct4/5140-npl5`): `facts.yaml`, written by
-hand, and `builds.yaml`, from the firmware census (`ngfxe-fw census`). Fix a missing fact there first, then run
-`cargo xtask catalog gen`. A product type out of the implementation scope (a CDMA or TDMA radio, the `juno` family, a
-car phone or a terminal) is refused.
+[the product catalog](../architecture/phones-as-data.md#the-product-catalog): its `facts.yaml`, written by hand, and
+its `builds.yaml`, from the firmware census (`ngfxe-fw census`). The folder is
+`src/product-catalog/data/<generation>/<model>-<slug>/`, and the 5140's is `dct4/5140-npl5`.
+
+1. Fix a missing fact in the folder first.
+2. Run `cargo xtask catalog gen`.
+
+A product type out of the implementation scope is refused: a CDMA or TDMA radio, the `juno` family, a car phone or a
+terminal.
 
 ### Ask the tool, then write the skeleton
 
@@ -39,10 +61,14 @@ cargo xtask new-product <designator> --dry-run
 cargo xtask new-product <designator>
 ```
 
-The dry run prints the files it would write and what the folder names that ngfxe does not model (a node line, the main
-SoC, the power chip): add those first, as a part model or a [SoC revision](#a-soc-revision-the-node-has-no-row-for).
-The second command writes `src/emulator/libs/phones/ngfxe-products-upp/src/products/<slug>/` and runs `gen products`,
-`gen crates` and `gen ts`:
+1. Run the dry run. It prints the files it would write and what the folder names that ngfxe does not model (a node
+   line, the main SoC, the power chip).
+2. Add those first, as a part model or a [SoC revision](#a-soc-revision-the-node-has-no-row-for).
+3. Run the second command. It writes `src/emulator/libs/phones/ngfxe-products-upp/src/products/<slug>/` and runs
+   `gen products`, `gen crates` and `gen ts`.
+4. Add the `aliases` the folder lists.
+
+The files the second command writes:
 
 | File | The skeleton |
 |---|---|
@@ -50,15 +76,17 @@ The second command writes `src/emulator/libs/phones/ngfxe-products-upp/src/produ
 | `content.rs` | empty until a build is verified |
 | `machine-digests.tsv` | a header, no rows |
 
-Add the `aliases` the folder lists. `--parent P` writes a regional twin that shares its parent's builds;
-`--synthetic --family F` writes a product no folder holds, for a test. The 7250i's
+The 7250i's
 [`products/nhl4jx/mod.rs`](../../src/emulator/libs/phones/ngfxe-products-upp/src/products/nhl4jx/mod.rs) is the
 example to follow.
 
+`--parent P` writes a regional twin that shares its parent's builds. `--synthetic --family F` writes a product no
+folder holds, for a test.
+
 ### Boards, parts and the pairing
 
-Write one `Board` per HWID range, from the parts list and the service bulletins, its `id` `<slug>-<HWID>` (or
-`<slug>-r1` where no HWID is printed), with one node, id `upp`:
+Write one `Board` per HWID range, from the parts list and the service bulletins. Its `id` is `<slug>-<HWID>`, or
+`<slug>-r1` where no HWID is printed. It has one node, id `upp`:
 
 ```rust
 static NODE_0913: Node = Node {
@@ -88,19 +116,35 @@ pub static RH20_0913: Board = Board {
 };
 ```
 
-- Parts sit at their points (`Attach::Upp(UppPoint::…)`). A part the family lacks is a literal in `ngfxe-parts`,
-  never in a product. A part the family models under another number names that model by key, with the measurement:
-  `model: Fact::c(ModelKey("uemk-edge"), "…")`; one the firmware sees behave differently is a model of its own. A
-  literal two products share moves to the products crate's `src/shared/`, with the measurement that proves it.
-- The firmware pairing ([products](../architecture/phones-as-data.md#products)): the designator as the image
-  spells it; its `PackageRule`, how a firmware package (the installer Nokia shipped for a release) is read and laid
-  into flash; its landmark set, by key in `ngfxe_fw_mcu::sig::BUILTIN`; its DSP rule, `All(Lle)` for a new product, so
-  a build nobody verified runs the DSP's own code. Beside it, the product's reference variant: the product code (a
-  sales package, with its language and content packs) the reference die is built with.
-- Before a value is `Fact::c`, read it in the firmware or run it: the tables a shared literal rests on, the GenIO
-  lines, the external RAM window, the panel driver, the DSP program and mailbox layout, the reference variant's packs.
-- List the boards in `PRODUCT.boards` and the pairing's `boards` in order of preference: without `--board`, a
-  build runs on the first board of its pairing it is legal on. There is no other default.
+Parts sit at their points (`Attach::Upp(UppPoint::…)`).
+
+- A part the family lacks is a literal in `ngfxe-parts`, never in a product.
+- A part the family models under another number names that model by key, with the measurement:
+  `model: Fact::c(ModelKey("uemk-edge"), "…")`. One the firmware sees behave differently is a model of its own.
+- A literal two products share moves to the products crate's `src/shared/`, with the measurement that proves it.
+
+The firmware pairing ([products](../architecture/phones-as-data.md#products)) has:
+
+- the designator as the image spells it;
+- its `PackageRule`, how a firmware package (the installer Nokia shipped for a release) is read and laid into flash by
+  one of [the factory's lay procedures](../architecture/phones-as-data.md#the-factory);
+- its landmark set, by key in `ngfxe_fw_mcu::sig::BUILTIN`;
+- its DSP rule, `All(Lle)` for a new product, so a build nobody verified runs the DSP's own code.
+
+Beside it is the product's reference variant: the product code (a sales package, with its language and content packs)
+the reference die is built with.
+
+Before a value is `Fact::c`, read it in the firmware or run it:
+
+- the tables a shared literal rests on;
+- the GenIO lines;
+- the external RAM window;
+- the panel driver;
+- the DSP program and mailbox layout;
+- the reference variant's packs.
+
+List the boards in `PRODUCT.boards` and the pairing's `boards` in order of preference. Without `--board`, a build runs
+on the first board of its pairing it is legal on. There is no other default.
 
 ### Pin the boards
 
@@ -109,8 +153,9 @@ cargo xtask new-product <designator> --pin
 ```
 
 This builds xtask with your boards and writes each new board's
-[machine digest](../architecture/phones-as-data.md#stable-ids-and-the-machine-digest) to `machine-digests.tsv`. A row
-that differs is refused; `--pin --repin` moves it, and the commit names the value that moved.
+[machine digest](../architecture/phones-as-data.md#stable-ids-and-the-machine-digest) to `machine-digests.tsv`.
+
+A row that differs is refused. `--pin --repin` moves it, and the commit names the value that moved.
 
 ### Add a build and verify it
 
@@ -119,51 +164,96 @@ cargo xtask new-product <designator> --build <version>
 ```
 
 This adds an `Unverified` build, its identity and DSP program from `builds.yaml` (the 5140's 3.17 is `npl5-v0317`).
-Any build runs without a row; a row is for a build this project verifies
-([builds and dies](../architecture/phones-as-data.md#builds-and-dies)), written as its columns in
-`shared::builds::Verified`. It is `Verified` when, on the DSP's own code, it boots to idle, takes keys, makes and
-takes calls, plays tones, sends and takes texts and opens a GPRS session, and its dies and goldens are pinned:
 
-1. Its files: `ngfxe library index` hashes your firmware files; where a computer keeps them is its own index,
-   never the product file.
-2. Its dies: `ngfxe factory build <build>` builds the reference die from the package and the product file (`.pm`,
-   the phone's factory data); `ngfxe factory build <build>-bare` from the package alone.
-3. Its pins, `BuildPins`: the package, the product file and the MCU image by name, size and SHA-256 (as the
-   factory's `stamp.json` records them), the members the reference variant takes, and the board.
-4. Its content caps in `content.rs`, measured on the die: its folders (`ngfxe-fw fs list`), each content kind
-   installed by cable (`ngfxe run --install`) and by infrared and read back, its size limits read in the firmware.
-5. Its status, `BuildStatus::Verified`: the dies' SHA-256s (`ngfxe factory build --json`), the DSP they were
-   recorded on, and the golden shard of its menu set (the screen hashes of every build that walks those menus: the
-   7250i walks the 6610i's, `rm37`), named in `shared/builds.rs`.
-6. Its scenario goldens: `ngfxe scenario record` runs the menu set's scripts (`tests/scenarios/menus/`) and writes
-   the frames and an `index.html` outside the tree; look, then `ngfxe scenario accept` writes the shard under
-   `tests/golden/scenarios/upp/`. Its table in `tests/scenarios/builds.toml` names its `menus`. The menu set also
-   walks the internet row (`tests/tests/internet_row.rs`, which takes every build): `inet-deck`, a page typed into Go
-   to address, and with Java `ota-hello` and `app-hello`, an app taken over the air from the operator and from a site,
-   and `app-jnet`, Net test taken from a site and let on the network as often as it asks.
+Any build runs without a row. A row is for a build this project verifies
+([builds and dies](../architecture/phones-as-data.md#builds-and-dies)), written as its columns in
+`shared::builds::Verified`.
+
+A build is `Verified` when its dies and goldens are pinned and, on the DSP's own code, it:
+
+- boots to idle;
+- takes keys;
+- makes and takes calls;
+- plays tones;
+- sends and takes texts;
+- opens a GPRS session.
+
+To verify a build:
+
+1. Its files: `ngfxe library index` hashes your firmware files. Where a computer keeps them is its own index, never
+   the product file.
+2. Its dies: `ngfxe factory build <build>` builds the reference die from the package and the product file (`.pm`, the
+   phone's factory data), and `ngfxe factory build <build>-bare` from the package alone. Where the build's pins name no
+   product file (the 3220's 06.22 and the 5140's 3.17), its reference die is laid from the package alone, and
+   `<build>-bare` names that same die. [The firmware you bring](running-ngfxe.md#the-firmware-you-bring) says where a
+   product file comes from.
+3. Its pins, `BuildPins`:
+   - the package and the product file, if any, by name, size and SHA-256, and the decrypted MCU image by size and
+     SHA-256 (as the factory's `stamp.json` records them);
+   - the members the reference variant takes;
+   - the board.
+4. Its content caps in `content.rs`, measured on the die:
+   - its folders (`ngfxe-fw fs list`);
+   - each content kind installed by cable (`ngfxe run --install`) and by infrared, and read back;
+   - its size limits, read in the firmware.
+5. Its status, `BuildStatus::Verified`:
+   - the dies' SHA-256s (`ngfxe factory build --json`);
+   - the DSP they were recorded on;
+   - the golden shard of its menu set (the screen hashes of every build that walks those menus), named in
+     `shared/builds.rs`. The 7250i walks the 6610i's menus, `rm37`.
+6. Its scenario goldens:
+   1. Run `ngfxe scenario record`. It runs the menu set's scripts (`tests/scenarios/menus/`) and writes the frames
+      and an `index.html` outside the tree.
+   2. Look at them.
+   3. Run `ngfxe scenario accept`. It writes the shard under `tests/golden/scenarios/upp/`.
+
+   Its table in `tests/scenarios/builds.toml` names its `menus`.
+
+   The menu set also walks the internet row (`tests/tests/internet_row.rs`, which takes every build):
+
+   - `inet-deck`, a page typed into *Go to address*;
+   - with Java, `ota-hello` and `app-hello`, an app taken over the air from the operator and from a site;
+   - with Java, `app-jnet`, Net test taken from a site and let on the network as often as it asks.
+
    The row's trial holds each cell to the step it was measured to end at (`ngfxe-trial-builds`' `src/upp.rs`).
 7. Its test facts: a row in the trials' build table, `tools/testkits/ngfxe-trial-builds/src/upp.rs`, each fact with
-   where it was measured; a trial that needs a fact nobody measured skips the build.
-8. The recordable goldens (such as `tests/golden/build-table.tsv`): run the trials with `NGFXE_TRIAL_RECORD` set to
-   a folder outside the repository, read the rows and commit them; then `cargo xtask gen ts`.
+   where it was measured. A trial that needs a fact nobody measured skips the build.
+8. The recordable goldens (such as `tests/golden/build-table.tsv`):
+   1. Run the trials with `NGFXE_TRIAL_RECORD` set to a folder outside the repository.
+   2. Read the rows.
+   3. Commit them.
+   4. Run `cargo xtask gen ts`.
 
 A change to what a verified build shows is a [golden move](../../CONTRIBUTING.md#golden-moves).
 
 ### Skin, limitations, checks
 
-Skin. Without one, the phone is drawn generically from its board. A skin is a package in the assets
-([adding a skin](adding-a-skin.md)); the product's `default_skin` names it (`nhl-4jx/green`: the package, then the
+#### Skin
+
+Without a skin, the phone is drawn generically from its board. A skin is a package in the assets
+([adding a skin](adding-a-skin.md)). The product's `default_skin` names it (`nhl-4jx/green`: the package, then the
 look).
 
-Known limitations. A fact the documents leave open is `Fact::Unknown`, with its reason; a part recorded and not
-modelled is said in the product module's docs; a model below its target fidelity has a row in
-[the known limitations](../reference/known-limitations.md), held to the code by `cargo xtask check-debt`.
+#### Known limitations
 
-What nothing models yet. `ngfxe run --coverage` ends with a table to steer a bring-up by: each register no model
-answers, each read a default answered and each address no block decodes, most-read first, with the pc that first
-reached it, then a row per block. `--coverage-out FILE` writes every row, sorted, so two runs compare line by line.
+- A fact the documents leave open is `Fact::Unknown`, with its reason.
+- A part recorded and not modelled is said in the product module's docs.
+- A model below its target fidelity has a row in [the known limitations](../reference/known-limitations.md), held to
+  the code by `cargo xtask check-debt`.
 
-The checks, all in [the gate](../../CONTRIBUTING.md#the-gate) (`cargo xtask validate`):
+#### What nothing models yet
+
+`ngfxe run --coverage` ends with a table to steer a bring-up by:
+
+- each register no model answers, each read a default answered and each address no block decodes, most-read first,
+  with the pc that first reached it;
+- then a row per block.
+
+`--coverage-out FILE` writes every row, sorted, so two runs compare line by line.
+
+#### The checks
+
+These checks are all in [the gate](../../CONTRIBUTING.md#the-gate) (`cargo xtask validate`):
 
 | Check | Catches |
 |---|---|
@@ -175,59 +265,84 @@ The checks, all in [the gate](../../CONTRIBUTING.md#the-gate) (`cargo xtask vali
 
 ## A board revision
 
-A board revision is a new HWID range of a product already written: a service bulletin replaced a part with another the
-family models. Write:
+A board revision is a new HWID range of a product already written, where a service bulletin replaced a part with
+another the family models.
 
-- a new `Board`, id `<slug>-<HWID>`, frozen once registered: it is hashed into the configuration id of every phone
-  a person keeps;
-- its HWID: `hwid: Fact::c(HwidRange::one("1465"), "…")`, or `HwidRange { first, last }`; first in the catalog
-  folder's `boards.hwid` cell (then `catalog gen`), which the lints read. The resolver never picks a board by
-  HWID: the HWID appears in refusals and in the board's name;
-- its parts: the previous board's literals by reference, the changed position a literal of its own, in a node of
-  its own;
-- its bulletins: each an `Ev` saying old → new by position, code and marking, cumulative;
+Write:
+
+- a new `Board`, id `<slug>-<HWID>`, frozen once registered. It is hashed into the configuration id of every phone a
+  person keeps.
+- its HWID: `hwid: Fact::c(HwidRange::one("1465"), "…")`, or `HwidRange { first, last }`. Write it first in the
+  catalog folder's `boards.hwid` cell, which the lints read, then run `catalog gen`.
+- its parts: the previous board's literals by reference, the changed position a literal of its own, in a node of its
+  own.
+- its bulletins: each an `Ev` saying old → new by position, code and marking, cumulative.
 - a minimum build, where the bulletin sets one:
-  `Legality::min_sw(ImageRole::Mcu, Some(PartRef::Mem(&combo::COMBO_4347029)), "4.63", ev)`; an older build runs on
-  the first board it is legal on;
+  `Legality::min_sw(ImageRole::Mcu, Some(PartRef::Mem(&combo::COMBO_4347029)), "4.63", ev)`. An older build runs on
+  the first board it is legal on.
 - its place, appended to `PRODUCT.boards` and the pairing's `boards`.
 
-Interchangeable parts at one position are `Fitment::Alternatives { parts, default, ev }` (the RH-20's panels: `--lcd`
-picks one); a die missing from a package is `Fitment::NotFitted`. A part the firmware cannot tell from a modelled one
-is recorded in `bulletins` and runs as the part it replaces (the 7250i's UEMK 4376001 as UEMK 4370825).
+The resolver never picks a board by HWID. The HWID appears in refusals and in the board's name.
 
-Write what a changed part changes in the machine as a value of the board (the 7250i's HWID 1465 memory has a 2 MiB RAM
-window, the earlier boards' 1 MiB), run a build on the new board, and pin it. HWIDs, legality and bulletins do not reach
-the machine digest; a changed part does, and a changed part literal moves every board that fits it (each re-pinned with
-`--repin`). A new board also joins the section shapes' golden, `tests/golden/schema/shapes.tsv`, recorded again with
+Interchangeable parts at one position are `Fitment::Alternatives { parts, default, ev }`, such as the RH-20's panels
+(`--lcd` picks one). A die missing from a package is `Fitment::NotFitted`.
+
+A part the firmware cannot tell from a modelled one is recorded in `bulletins` and runs as the part it replaces (the
+7250i's UEMK 4376001 as UEMK 4370825).
+
+Then:
+
+1. Write what a changed part changes in the machine as a value of the board. The 7250i's HWID 1465 memory has a
+   2 MiB RAM window, the earlier boards' 1 MiB.
+2. Run a build on the new board.
+3. Pin it.
+
+HWIDs, legality and bulletins do not reach the machine digest. A changed part does, and a changed part literal moves
+every board that fits it (each re-pinned with `--repin`).
+
+A new board also joins the section shapes' golden, `tests/golden/schema/shapes.tsv`, recorded again with
 `NGFXE_TRIAL_RECORD`.
 
 ### A SoC revision the node has no row for
 
-A SoC revision runs only when three agree: its `SiliconRev` in `ngfxe-parts`' `upp` module (its id, marking, code,
-process, package and `UppRevFacts`); a row in the node crate's `REVISIONS`
-(`src/emulator/libs/nodes/ngfxe-node-upp/src/capabilities.rs`), with the evidence that the line's blocks serve it; and
-the family's `CAPABILITIES.silicon` (`src/emulator/libs/phones/ngfxe-products-upp/src/lib.rs`). `ngfxe-assembly`'s
-`tests/capabilities.rs` holds them equal; a revision without them is refused in words, never built as another die of
-its line. A second package of one chip marking adds the package to the id (`upp8m-v3.5-pbga173`). A difference the
+A SoC revision runs only when three agree:
+
+- its `SiliconRev` in `ngfxe-parts`' `upp` module (its id, marking, code, process, package and `UppRevFacts`);
+- a row in the node crate's `REVISIONS` (`src/emulator/libs/nodes/ngfxe-node-upp/src/capabilities.rs`), with the
+  evidence that the line's blocks serve it;
+- the family's `CAPABILITIES.silicon` (`src/emulator/libs/phones/ngfxe-products-upp/src/lib.rs`).
+
+`ngfxe-assembly`'s `tests/capabilities.rs` holds them equal. A revision without them is refused in words, never built
+as another die of its line.
+
+A second package of one chip marking adds the package to the id (`upp8m-v3.5-pbga173`). A difference the
 firmware can see is a value of the die's facts that its block reads (`UppRevFacts`, `Lead3MegacellFacts`,
-`TikuRevFacts`), never a branch on the die's id. A contested value is a candidate:
+`TikuRevFacts`), never a branch on the die's id. A contested value is a candidate, as the 6220's A-die NOR's
+identity is (`ngfxe-parts`' `nor` module):
 
 ```rust
-asic_id: Fact::Candidates {
-    values: &[(0x1131, Ev::s("survey:boards")), (0x1135, Ev::u("survey:boards"))],
+jedec: Fact::Candidates {
+    values: &[
+        (JedecId { mfr: 0x00EC, dev: 0x22F8, ext: 0x701D }, Ev::s("survey:boards (chosen)")),
+        (JedecId { mfr: 0x00EC, dev: 0x22F8, ext: 0x7011 }, Ev::s("survey:boards (the 04.07 pair)")),
+    ],
     chosen: 0,
 },
 ```
 
 ## User hardware
 
-Connectors. A `Connector { id, kind, points, options, default, ev }`
-(`src/emulator/libs/phones/ngfxe-desc/src/connector.rs`) says where each line of a socket lands: a power-chip pin, a
-host port (`fbus`) or a GenIO pin. The family's (`charger-jack`, `pop-port`, `sim`, `cover`) are in
-`src/emulator/libs/phones/ngfxe-products-upp/src/shared/connectors.rs`. Their ids are final: replay logs, scenarios,
-skins and the apps name them. `new-product` names a board's connectors from its folder's `parts.connector` cell.
+### Connectors
 
-Accessories:
+A `Connector { id, kind, points, options, default, ev }` (`src/emulator/libs/phones/ngfxe-desc/src/connector.rs`)
+says where each line of a socket lands: a power-chip pin, a host port (`fbus`) or a GenIO pin.
+
+- The family's connectors (`charger-jack`, `pop-port`, `sim`, `cover`) are in
+  `src/emulator/libs/phones/ngfxe-products-upp/src/shared/connectors.rs`.
+- Their ids are final. Replay logs, scenarios and the apps name them.
+- `new-product` names a board's connectors from its folder's `parts.connector` cell.
+
+### Accessories
 
 | Kind | Today | Model | Attached |
 |---|---|---|---|
@@ -236,28 +351,43 @@ Accessories:
 | `AccessoryKind::Identified { class, ty, version }` | identified headset, loopset, handsfree, car kit, music stand, at `pop-port` | `ngfxe-part-input`'s `aci` | while running on a phone with the Pop-Port's line (`--fit pop-port=empty`, as the apps make every phone), or when made (`--fit pop-port=car-kit`) |
 
 An identified accessory is offered only on a build whose own table holds its identity (`Build::accessory_ids`). In the
-app, whatever a person plugs in is a *Live* row of the phone's configuration, kept with the phone
+app, whatever a person plugs in is a Live row of the phone's configuration, kept with the phone
 (`PhoneOptions::kept_plug`).
 
-To add an accessory of an existing kind, write a literal in
-`src/emulator/libs/phones/ngfxe-products-upp/src/shared/accessories.rs` with its evidence, and list it in its
-connector's `options` and in the module's tests' `ALL`. A pin accessory needs a plug key of its function on a
-power-chip input among its connector's lines, at one connector only. A new kind is a variant in `ngfxe-desc`
-(`ConnectorKind`, `AccessoryKind`, `KeyFunction`, `CompanionPin`), with its model in its kind's part crate and a saved
-section of its own ([state and saves](../architecture/machine.md#state-and-saves)). On the firmware, measure what the
-phone reads: the line's level, an identity in the build's table. The catalogue's `tests/connectors.rs` holds every
-board to the rules. A PC on the cable or infrared is a [host link](../architecture/apps.md#host-links), not an
-accessory.
+To add an accessory of an existing kind:
 
-Battery packs. A `BatteryPack { name, capacity_mah, r_int_mohm }` is a literal in `ngfxe-parts`' `power` module:
-its capacity from its manual, its internal resistance chosen `[S]`, its item in the catalog's `hardware.yaml`. A
-board's `battery` reaches the machine digest, so a change re-pins the board.
+1. Write a literal in `src/emulator/libs/phones/ngfxe-products-upp/src/shared/accessories.rs`, with its evidence.
+2. List it in its connector's `options`.
+3. List it in the module's tests' `ALL`.
+
+A pin accessory needs a plug key of its function on a power-chip input among its connector's lines, at one connector
+only.
+
+A new kind is a variant in `ngfxe-desc` (`ConnectorKind`, `AccessoryKind`, `KeyFunction`, `CompanionPin`). It has its
+model in its kind's part crate, and a saved section of its own
+([state and saves](../architecture/machine.md#state-and-saves)). On the firmware, measure what the phone reads: the
+line's level, an identity in the build's table.
+
+Notes:
+
+- The catalogue's `tests/connectors.rs` holds every board to the rules.
+- A PC on the cable or infrared is a [host link](../architecture/apps.md#host-links), not an accessory.
+
+### Battery packs
+
+A `BatteryPack { name, capacity_mah, r_int_mohm }` is a literal in `ngfxe-parts`' `power` module:
+
+- its capacity from its manual;
+- its internal resistance chosen `[S]`;
+- its item in the catalog's `hardware.yaml`.
+
+A board's `battery` reaches the machine digest, so a change re-pins the board.
 
 ## What a change touches
 
-The highest level that is new decides the cost: a phone of a modelled family is data, a family is crates
-([data, not code](../architecture/overview.md#data-not-code)). Where each fact goes:
-[the catalogue's table](../../src/emulator/libs/phones/README.md#where-a-fact-goes).
+The highest level that is new decides the cost. A phone of a modelled family is data, and a family is crates
+([data, not code](../architecture/overview.md#data-not-code)).
+[The catalogue's table](../../src/emulator/libs/phones/README.md#where-a-fact-goes) says where each fact goes.
 
 | Change | Touches |
 |---|---|
@@ -271,7 +401,9 @@ The highest level that is new decides the cost: a phone of a modelled family is 
 | a new ISA | a decoder crate and a core crate ([adding a processor](adding-a-processor.md)) |
 | a new family ([families](../architecture/phones-as-data.md#families)) | a feature in `ngfxe-catalogue` selecting its products crate (crates, never behaviour: [the family-feature rule](../architecture/overview.md#family-feature-rule)) and one of the same name in `ngfxe-assembly` bundling its node crates; the products crate with its `Capabilities`; its pairings' package rule (a lay procedure, in `Capabilities::procedures`) and an identifier for its images |
 
-A model key runs only where its family's `Capabilities::models` lists it, and `CATALOGUE.model_keys()` lists every key
-the catalogue uses. The node crate resolves each key it attaches through its own table (`ngfxe-node-upp`'s
-`capabilities::model_keys`), as the catalogue cannot see model crates ([the descriptor rule](../architecture/overview.md#descriptor-rule)); the
+A model key runs only where its family's `Capabilities::models` lists it. `CATALOGUE.model_keys()` lists every key the
+catalogue uses.
+
+The catalogue cannot see model crates ([the descriptor rule](../architecture/overview.md#descriptor-rule)). So the
+node crate resolves each key it attaches through its own table, `ngfxe-node-upp`'s `capabilities::model_keys`. The
 assembly's `tests/capabilities.rs` holds that table to the family's list.

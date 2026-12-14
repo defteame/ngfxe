@@ -23,12 +23,17 @@ describe("the page's commands", () => {
     // no Refresh among the phone instances: the list stays current by itself
     expect(ids).not.toContain("refresh");
     expect(placed.find((g) => g.menu === "Go to")?.items.map((i) => i.id)).toEqual(["skins", "keymap"]);
-    // Help: the quick guide, which the bars' Guide opens too
+    // Help: the quick guide and Credits and notices, which the bars' Guide and Credits open too
     const help = placed.at(-1)?.items ?? [];
-    expect(help.map((i) => i.words)).toEqual(["Quick guide"]);
+    expect(help.map((i) => i.words)).toEqual(["Quick guide", "Credits and notices"]);
     help[0]?.run();
     expect(h.store.getState().dialog).toBe("guide");
     s.closeDialog();
+    help[1]?.run();
+    expect(h.store.getState().dialog).toBe("credits");
+    s.closeDialog();
+    // found by the README's word for it and either spelling of licence
+    expect(help[1]?.keywords).toEqual(expect.arrayContaining(["acknowledgements", "licence", "license", "thanks"]));
     const phones = s.library?.phones ?? [];
     expect(phones.length).toBeGreaterThan(0);
     for (const p of phones) {
@@ -58,11 +63,12 @@ describe("the page's commands", () => {
     page?.items.find((i) => i.id === "notices")?.run();
     expect(h.store.getState().dialog).toBe("notices");
     h.store.getState().closeDialog();
-    // *Try other emulators* under Help, from anywhere, found by the phones it is for too; it opens its dialog
+    // *Try other projects* under Help, from anywhere, found by the phones it is for too, and by its old words; it
+    // opens its dialog
     const emulators = placed.find((g) => g.id === "emulators");
     expect(emulators?.menu).toBe("Help");
-    expect(emulators?.items.map((i) => [i.id, i.words])).toEqual([["emulators", "Try other emulators"]]);
-    expect(emulators?.items[0]?.keywords).toEqual(expect.arrayContaining(["dct-3", "retro-phone"]));
+    expect(emulators?.items.map((i) => [i.id, i.words])).toEqual([["emulators", "Try other projects"]]);
+    expect(emulators?.items[0]?.keywords).toEqual(expect.arrayContaining(["dct-3", "retro-phone", "other emulators"]));
     expect(emulators?.items[0]?.icon).toBe(UsersIcon);
     emulators?.items[0]?.run();
     expect(h.store.getState().dialog).toBe("emulators");

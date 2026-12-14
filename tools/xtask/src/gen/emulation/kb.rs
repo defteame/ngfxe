@@ -14,7 +14,8 @@
 //!   one family and one platform;
 //! - [`VOCABULARY_PATH`], the catalog's half of `check-no-model-names`' vocabulary: every designator's and alias's
 //!   `PREFIX-digits` stem, every four-digit model number and series name of the names (`N95`, `C7-00`), every name
-//!   of letters alone (`N-Gage`), and the HWIDs the `boards.hwid` cells name ([`hwids`] says how they are read);
+//!   of letters alone, whole (`N-Gage`, `N-Gage QD`), and the HWIDs the `boards.hwid` cells name ([`hwids`] says how
+//!   they are read);
 //! - [`FAMILIES_PATH`], the inventory's families with their generations, which the kb's test holds to `FamilySlug`
 //!   both ways.
 //!
@@ -270,11 +271,11 @@ pub(crate) fn series(name: &str) -> Option<&str> {
         .flatten()
 }
 
-/// A name of letters alone, its first word (`N-Gage` of `N-Gage QD`); `None` where it holds a digit.
+/// A name of letters alone, whole (`N-Gage QD`): a name of several words is matched as one, for its first word may be a
+/// common one; `None` where it holds a digit.
 pub(crate) fn letters_name(name: &str) -> Option<&str> {
-    (!name.bytes().any(|c| c.is_ascii_digit()) && name != UNKNOWN_MODEL)
-        .then(|| name.split_whitespace().next())
-        .flatten()
+    let name = name.trim();
+    (!name.is_empty() && !name.bytes().any(|c| c.is_ascii_digit()) && name != UNKNOWN_MODEL).then_some(name)
 }
 
 /// The HWIDs a `boards.hwid` statement names: after each word `HWID` (or `HWIDs`), the chain of four-digit tokens it
@@ -461,7 +462,8 @@ mod tests {
         for not in ["9998", "Q-Abc", "Q8", "Q5-0", "Abc Def 2.0", "616", "Q955"] {
             assert_eq!(series(not), None, "{not}");
         }
-        assert_eq!(letters_name("Abc-Def QD"), Some("Abc-Def"));
+        assert_eq!(letters_name("Abc-Def QD"), Some("Abc-Def QD"));
+        assert_eq!(letters_name("Abc Defg"), Some("Abc Defg"));
         assert_eq!(letters_name("unknown"), None);
         assert_eq!(letters_name("ZZ-6"), None);
         assert_eq!(stem("ZZZ-4JX"), "ZZZ-4");

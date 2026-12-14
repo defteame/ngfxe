@@ -23,7 +23,8 @@ pub(crate) enum Kind {
     /// or a string, case ignored) — as a hex literal's value or as a delimited token —, and as a decimal literal
     /// written with its leading zero.
     Hwid,
-    /// A model name with letters (`N-Gage`); matched case-insensitively, its `-` optional or `_`.
+    /// A model name of letters, whole (`N-Gage`, `N-Gage QD`); matched case-insensitively, each `-` or space in it
+    /// optional, `-`, `_` or a space.
     ModelName,
     /// A four-digit marketing number (`6220`); matched with digit boundaries, and as a decimal literal's value only
     /// around `==`, `!=` or before `=>`.

@@ -169,6 +169,9 @@ async function click(expression, what) {
   }
 }
 const sel = (selector) => `document.querySelector(${js(selector)})`;
+/** The photos, year by year: the gallery of the pictured types, which the steps on Select and Compare open by name
+ *  (the list's bare address opens DCT-4, year by year). */
+const PHOTOS = "/products?q=has:photo&view=gallery&group=year";
 /** An expression for the first element matching `selector` whose text starts with `text`. */
 const withText = (selector, text) =>
   `[...document.querySelectorAll(${js(selector)})].find((el) => el.textContent.trim().startsWith(${js(text)}))`;
@@ -1171,25 +1174,27 @@ const STEPS = {
     return { rows: all, differing };
   },
 
-  async "the list opens in the photos, year by year"() {
-    // a bare address (the overview's tile, the top bar's Products) opens the gallery of pictured types, by year
+  async "the list opens in DCT-4, year by year"() {
+    // a bare address (the overview's tile, the top bar's Products) opens the gallery of the DCT-4 types, by year: the
+    // Filters menu's Generation: DCT-4, every type with a picture or without
     await go("/");
     await click(`${withText("a", "Product types")}`, "the overview's tile");
     // the address stays bare: it is the opening view's
     await wait(`location.pathname === "/products" && location.search === ""`);
     const shown = await wait(
-      `(() => { const imgs = [...document.querySelectorAll("[data-card] img")]; return imgs.length === 3 && imgs.every((i) => i.complete && i.naturalWidth > 0) ? { cards: [...document.querySelectorAll("[data-card]")].map((c) => c.dataset.card), years: [...document.querySelectorAll("[data-testid=gallery] button[aria-expanded]")].map((b) => b.textContent) } : null; })()`,
-      "the photos, drawn",
+      `(() => { const imgs = [...document.querySelectorAll("[data-card] img")]; return document.querySelectorAll("[data-card]").length === 6 && imgs.length === 2 && imgs.every((i) => i.complete && i.naturalWidth > 0) ? { cards: [...document.querySelectorAll("[data-card]")].map((c) => c.dataset.card), pictured: [...document.querySelectorAll("[data-card]")].filter((c) => c.querySelector("img")).map((c) => c.dataset.card), years: [...document.querySelectorAll("[data-testid=gallery] button[aria-expanded]")].map((b) => b.textContent) } : null; })()`,
+      "the DCT-4 cards, the pictures drawn",
     );
-    expect(shown.cards, ["ZA-1", "ZA-3", "YA-100"], "the models with a picture, by date");
-    expect(shown.years, ["Year:20032", "Year:20041", "Year:20071"], "a group a year, its product types counted");
+    expect(shown.cards, ["ZD-7", "ZA-1", "ZA-3", "ZC-5", "ZB-10", "ZE-9"], "the DCT-4 models, by date");
+    expect(shown.pictured, ["ZA-1", "ZA-3"], "the pictured ones with their pictures");
+    expect(shown.years, ["Year:20033", "Year:20042", "Year:none2"], "a group a year, its product types counted");
     expect(await page.eval(`${sel("[data-view-choice=gallery]")}.getAttribute("aria-checked")`), "true", "the gallery");
     // the top bar's Products leads there too; an address that says a view is shown as it says
     await go("/hardware");
     await click(`${withText("nav a", "Products")}`, "the top bar's Products");
     await wait(
-      `location.pathname === "/products" && location.search === "" && document.querySelectorAll("[data-card]").length === 3`,
-      "the photos again",
+      `location.pathname === "/products" && location.search === "" && document.querySelectorAll("[data-card]").length === 6`,
+      "the DCT-4 cards again",
     );
     await go("/products?view=table");
     await wait(`document.querySelectorAll("[data-row]").length === 11`, "the table, as the address says");
@@ -1199,7 +1204,7 @@ const STEPS = {
 
   async "Select, two cards, Compare"() {
     await page.eval(`window.localStorage.removeItem("ngfxe.catalog.compare")`);
-    await go("/products");
+    await go(PHOTOS);
     await wait(`document.querySelectorAll("[data-card] img").length === 3`, "the photos by year");
     // before Select no box shows; with it, every card's
     expect(await page.eval(`${sel("[data-tick]")} === null`), true, "no box before Select");
@@ -1220,7 +1225,7 @@ const STEPS = {
       "the two cards' boxes ticked",
     );
     expect(await page.eval(`${sel("[data-testid=panel]")} === null`), true, "no panel opened");
-    expect(await location(), "/products", "the address unchanged");
+    expect(await location(), PHOTOS, "the address unchanged");
     await click(sel("[data-testid=select-compare]"), "Compare");
     await wait(`[...document.querySelectorAll("[data-compare]")].length === 2`, "the comparison");
     expect(await location(), "/compare?ids=ZA-1,YA-100", "the two compared");
@@ -1245,7 +1250,7 @@ const STEPS = {
       await second.eval(`window.__notReloaded = true`);
       // the first tab ticks one more, in the list
       await page.send("Page.bringToFront");
-      await go("/products");
+      await go(PHOTOS);
       await wait(`document.querySelectorAll("[data-card] img").length === 3`, "the photos by year");
       await click(sel("[data-testid=select-bar] button[aria-pressed]"), "Select");
       await click(sel("[data-card='ZA-3'] a"), "ZA-3's card");

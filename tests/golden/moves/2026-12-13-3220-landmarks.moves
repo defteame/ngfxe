@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-13): the 3220's 06.22 on a landmark set of its own (dct4_0622). The DCT-4 set's windows match
+# neither 06.22's assert handler nor its reset routine, so a run resolved 4 of its 6 landmarks there and caught no assert
+# or unplanned reset. With its own set a run resolves all six, assert_fail at 0x013500A0 and hw_reset_generate at
+# 0x010CA768. No machine behaviour changes and no die moves: only the line a run prints of what it resolved, and the
+# snapshot's `panic` section, which keeps the landmarks.
+#
+# Fails without it: tests/tests/session_landmarks.rs (rh37-v0622 resolves 4 of 6) and tests/tests/snapshot_plans.rs
+# (its rewind case: run A writes no capture).
+#
+# [C:run: the A/B's boot, DSP, DR4T and scenario legs on eleven builds, base e9b41eaf1a] The 3220's units move in two
+# ways alone: the `landmarks` line of a run's output (4/6 to 6/6, with the two addresses) and the snapshots' `panic`
+# section (its landmark fields). Every screen, sound, checkpoint, exit code and verdict holds; boot-idle prints no
+# `landmarks` line and does not move; no other build moves.
+expect boot/rh37-v0622/boot.out
+expect boot/rh37-v0622/*.snap#panic
+expect dsp/rh37-v0622/dsp.out
+expect dr4t/rh37-v0622/dr4t.out
+expect scenarios/*/rh37-v0622/*/run.out
+expect scenarios/starts/rh37-v0622/*/*.snap#panic
+expect scenarios/starts/rh37-v0622/*/maker-*.txt
+
+# The 3220's rewind plan (the long A/B's plans leg): its capture is now written and its restored runs run.
+expect plans/rewind/rh37-v0622/**

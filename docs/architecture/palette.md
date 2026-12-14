@@ -232,6 +232,10 @@ a held step at least 1.08:1 past its hover (what a click shows under a mouse).
 | `--switch-pressed` | `--input` | `--background` | 1.28:1 | 1.16 to 1.3 | 1.12:1 past `--switch-hover` |
 | `--switch-pressed` | `--input` | `--card` | 1.28:1 | 1.16 to 1.3 | 1.12:1 past `--switch-hover` |
 | `--switch-pressed` | `--input` | `--popover` | 1.28:1 | 1.16 to 1.3 | 1.12:1 past `--switch-hover` |
+| `--selected` | the ground | `--background` | 1.11:1 | 1.1 to 1.6 |  |
+| `--selected` | the ground | `--card` | 1.11:1 | 1.1 to 1.6 |  |
+| `--selected` | the ground | `--popover` | 1.11:1 | 1.1 to 1.6 |  |
+| `--selected-card` | `--card` | `--card` | 1.10:1 | 1.1 to 1.6 |  |
 | `--primary-hover` | `--primary` | `--background` | 1.12:1 | 1.12 to 1.18 |  |
 | `--primary-hover` | `--primary` | `--card` | 1.12:1 | 1.12 to 1.18 |  |
 | `--primary-hover` | `--primary` | `--popover` | 1.12:1 | 1.12 to 1.18 |  |
@@ -295,9 +299,9 @@ The hue as shipped (blue); every other preset is held to the same pairs.
 | `--primary` | oklch(0.720 0.150 255) | #5fa7ff |
 | `--primary-tint` | oklch(0.720 0.150 255 / 12.0%) | #18212b |
 | `--primary-edge` | oklch(0.720 0.150 255 / 30.0%) | #263c56 |
-| `--selected` | oklch(0.720 0.150 255 / 7.0%) | #14191f |
+| `--selected` | oklch(0.720 0.150 255 / 15.0%) | #1a2532 |
 | `--selected-border` | oklch(0.720 0.150 255 / 70.0%) | #4779b7 |
-| `--selected-card` | oklch(0.236 0.011 255) | #1b1f23 |
+| `--selected-card` | oklch(0.278 0.022 255) | #212933 |
 | `--destructive` | oklch(0.740 0.140 25) | #f7857d |
 | `--destructive-tint` | oklch(0.740 0.140 25 / 12.0%) | #2a1c1c |
 | `--destructive-edge` | oklch(0.740 0.140 25 / 30.0%) | #543230 |
@@ -387,11 +391,11 @@ menu's well too, with the well's own tokens.
 | `--warning` | `--menu-well` | 8.69:1 | 4.5:1 |
 | `--warning` | `--menu-control` | 7.69:1 | 4.5:1 |
 | `--warning` | `--stage` | 8.69:1 | 4.5:1 |
-| `--foreground` | `--selected-card` | 12.71:1 | 4.5:1 |
-| `--foreground` | `--selected` | 13.53:1 | 4.5:1 |
+| `--foreground` | `--selected-card` | 11.23:1 | 4.5:1 |
+| `--foreground` | `--selected` | 11.84:1 | 4.5:1 |
 | `--foreground` | `--primary-tint` | 12.49:1 | 4.5:1 |
 | `--foreground` | `--selection` | 10.08:1 | 4.5:1 |
-| `--muted-foreground` | `--selected-card` | 5.76:1 | 4.5:1 |
+| `--muted-foreground` | `--selected-card` | 5.09:1 | 4.5:1 |
 | `--muted-foreground` | `--destructive-tint` | 5.67:1 | 4.5:1 |
 | `--menu-muted` | `--tint` over `--menu-well` | 6.40:1 | 4.5:1 |
 | `--menu-muted` | `--tint` over `--menu-control` | 5.38:1 | 4.5:1 |
@@ -479,6 +483,10 @@ a held step at least 1.08:1 past its hover (what a click shows under a mouse).
 | `--switch-pressed` | `--input` | `--background` | 1.27:1 | 1.16 to 1.3 | 1.12:1 past `--switch-hover` |
 | `--switch-pressed` | `--input` | `--card` | 1.27:1 | 1.16 to 1.3 | 1.12:1 past `--switch-hover` |
 | `--switch-pressed` | `--input` | `--popover` | 1.27:1 | 1.16 to 1.3 | 1.12:1 past `--switch-hover` |
+| `--selected` | the ground | `--background` | 1.25:1 | 1.1 to 1.6 |  |
+| `--selected` | the ground | `--card` | 1.27:1 | 1.1 to 1.6 |  |
+| `--selected` | the ground | `--popover` | 1.29:1 | 1.1 to 1.6 |  |
+| `--selected-card` | `--card` | `--card` | 1.23:1 | 1.1 to 1.6 |  |
 | `--primary-hover` | `--primary` | `--background` | 1.13:1 | 1.12 to 1.18 |  |
 | `--primary-hover` | `--primary` | `--card` | 1.13:1 | 1.12 to 1.18 |  |
 | `--primary-hover` | `--primary` | `--popover` | 1.13:1 | 1.12 to 1.18 |  |

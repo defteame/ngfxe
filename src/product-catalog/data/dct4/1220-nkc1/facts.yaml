@@ -30,7 +30,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 3
   packages: 7
   mcu_sw_versions: 7
   first_version: "05.01"
@@ -116,7 +116,58 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/1220-nkc1/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2006*/http://www.nokia.com.br/BaseProject/Sites/Nokia_Brazil_28064/CDA/Categories/Celulares/Modelos/Nokia1220/*"
+    image_url: "https://web.archive.org/web/20061219094557id_/http://www.nokia.com.br:80/BaseProject/Sites/Nokia_Brazil_28064/CDA/Categories/Celulares/Modelos/Nokia1220/_Content/_Static_Files/hd_celu_celu_mode_1220_main.jpg"
+    date_read: "2026-12-10"
+    sha256: "cad4ea49919d87084e5067eda6cbaffbfd5a83b4b7cb1f27ee99de9023c41563"
+    bytes: 104612
+    width: 220
+    height: 400
+    file_sha256: "20b927f16216f0d7b91f3b184a9125b7f34c290b21993f6b4552addb514ba4cb"
+    file_bytes: 17318
+    file_width: 220
+    file_height: 400
+    note: "front on, dark blue, the screen reading NOKIA 1220 over soft keys in Portuguese, white ground, the top of the page's picture behind it (blue dots, a raised hand); the phone's part of the main picture of Nokia Brasil's 1220 page (2006); Nokia Mexico's 1220 page served the same file"
+  - file: "dct4/1220-nkc1/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-latinoamerica.com/NOKIA_LTA_65/Find_and_Compare/Archived_phones/*"
+    image_url: "https://web.archive.org/web/20110105050933id_/http://www.nokia-latinoamerica.com/NOKIA_LTA_65/Find_and_Compare/Archived_phones/images/1220.jpg"
+    date_read: "2026-12-10"
+    sha256: "d5fae84af027914a992a6855d0a3cf6d36ea875963e1c9effaed20c694463cf0"
+    bytes: 3260
+    width: 96
+    height: 96
+    file_sha256: "ee99c89fcb3f9dacc75ce954fb78e1d791d43d1c71bc567d0841a01e3ca0f6f6"
+    file_bytes: 1386
+    file_width: 96
+    file_height: 96
+    note: "the dark blue front at an angle beside the back, white ground; the 1220's picture in Nokia Latin America's list of archived phones (as archived in 2011); only this small copy is archived"
+  - file: "dct4/1220-nkc1/front.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2004*/http://www.nokia.com.br/BaseProject/Sites/Nokia_Brasil_28064/CDA/Categories/Celulares/Modelos/*"
+    image_url: "https://web.archive.org/web/20040905021149id_/http://www.nokia.com.br:80/BaseProject/Sites/Nokia_Brasil_28064/CDA/Categories/Celulares/Modelos/_Content/_Static_Files/aparelho_1220.jpg"
+    date_read: "2026-12-10"
+    sha256: "674d94a29a45a12ea7c5c3c489757396d508822da91810a29fef1714e3f02f6a"
+    bytes: 3445
+    width: 133
+    height: 126
+    file_sha256: "6e22183914c06021349c26b9cd34807b6975285cfbb6369a0b63b3bb081fea08"
+    file_bytes: 1968
+    file_width: 133
+    file_height: 126
+    note: "front on, black, the games menu (Jogos) on the screen, white ground; the 1220's picture in Nokia Brasil's list of phone models (2004); only this small copy is archived"
 
 identity:
   designator:

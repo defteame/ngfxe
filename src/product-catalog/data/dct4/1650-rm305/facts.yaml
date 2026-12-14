@@ -29,7 +29,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 2
   packages: 23
   mcu_sw_versions: 12
   first_version: "04.11"
@@ -115,7 +115,41 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/1650-rm305/lead.webp"
+    original_format: "gif"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090213153644/http://europe.nokia.com:80/find-products/devices/nokia-1650"
+    image_url: "https://web.archive.org/web/20081205141707id_/http://europe.nokia.com/EUROPE_NOKIA_COM_3/Find_and_Compare/1650/img/main_phoneimage.gif"
+    date_read: "2026-12-09"
+    sha256: "055d48f94eb40322a9631f96485b7e1507afe03ebb99f37f3b2dfdace5982336"
+    bytes: 21769
+    width: 135
+    height: 320
+    file_sha256: "b603fece158116616496915ab9afd9c4c5d4ab51051c60a4c733724035b5b2b1"
+    file_bytes: 7246
+    file_width: 135
+    file_height: 320
+    note: "front on, white ground; the product picture of Nokia Europe's 1650 page (2008-2009)"
+  - file: "dct4/1650-rm305/front.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds3.nokia.com/pressphotos/public/global/devices/1650/*"
+    image_url: "https://web.archive.org/web/20160127000526id_/http://nds3.nokia.com/pressphotos/public/global/devices/1650/03_n1650_lowres.jpg"
+    date_read: "2026-12-09"
+    sha256: "a32a0d4f1c35e2509954ea2ee20c22243753e5d40560d710400e92cf901a4e31"
+    bytes: 27681
+    width: 286
+    height: 550
+    file_sha256: "f138ae93043a34e67254540974404c3c90c2b22bcd7f901fc47ffc62a2850c71"
+    file_bytes: 12390
+    file_width: 286
+    file_height: 550
+    note: "the front a little turned, a stereo headset beside it, white ground; the press photo bank's low-resolution picture 03_n1650; the bank's page for the 1650 and its other pictures are not archived"
 
 identity:
   designator:

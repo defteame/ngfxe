@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // A dialog a menu's row opened gives the keyboard back to the menu's button, the row being gone with its menu; where the
-// button is gone too, to the first control of its card; and where the menu was gone before the dialog opened, still
-// to its button.
+// button is gone too, to the first control of its card; where the menu was gone before the dialog opened, still to its
+// button; and for a menu in a sheet, named by its own title, to the button that controls the sheet.
 
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -75,6 +75,34 @@ describe("the keyboard given back to a menu's opener", () => {
     button.remove();
     expect(close(h.result.current)).toBe(true);
     expect(focused()).toBe("Start");
+  });
+
+  it("is the button that controls a menu's sheet, the menu named by its title (a phone-shaped window's)", () => {
+    const button = document.createElement("button");
+    button.textContent = "Settings";
+    button.setAttribute("aria-controls", "sheet");
+    document.body.append(button);
+    // the sheet, its menu named by its title, the keyboard on its row as the dialog opens (its own opened at once)
+    const sheet = document.createElement("div");
+    sheet.id = "sheet";
+    sheet.setAttribute("role", "dialog");
+    const m = document.createElement("div");
+    m.setAttribute("role", "menu");
+    m.setAttribute("aria-label", "Settings");
+    const row = document.createElement("div");
+    row.setAttribute("role", "menuitem");
+    row.tabIndex = -1;
+    m.append(row);
+    sheet.append(m);
+    document.body.append(sheet);
+    act(() => {
+      row.focus();
+    });
+    const h = renderHook(({ open }) => useOpenerFocus(open), { initialProps: { open: false } });
+    h.rerender({ open: true });
+    sheet.remove();
+    expect(close(h.result.current)).toBe(true);
+    expect(focused()).toBe("Settings");
   });
 
   it("is the menu's button where the menu was gone as the dialog opened", () => {

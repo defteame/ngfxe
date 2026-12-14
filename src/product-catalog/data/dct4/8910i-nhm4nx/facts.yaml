@@ -30,12 +30,12 @@ summary:
   display_in: null
   battery_mah: 750
   photos: 4
-  packages: 2
+  packages: 5
   mcu_sw_versions: 1
   first_version: "05.31"
   last_version: "05.31"
-  census: "none"
-  builds: null
+  census: "joined"
+  builds: 4
   documents: "full"
 
 about:
@@ -500,23 +500,80 @@ boards:
 
 firmware:
   census:
-    value: "no package of the library names this product type and no shelf is named for its model"
-    evidence: "[C:run]"
-    source: "census:dct4 designators the images name"
+    - value: "no package of the library names this product type and no shelf is named for its model"
+      evidence: "[C:run]"
+      source: "census:dct4 designators the images name"
+    - value: "4 builds; packages that name the type: ok 6; more on its shelf that name no type: failed 1; images by role: loader 83 mcu 4 ppm 134; versions 03.02 to 05.31; dates 21-02-03 to 24-08-04; decryption supported 4"
+      evidence: "[C:fw]"
+      source: "census:dct4-other per product type; the census of 2026-12-09"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
   library:
-    value: "2 packages; 1 MCU SW version, 05.31"
-    evidence: "[C]"
-    source: "prior:manifest row 107"
+    - value: "2 packages; 1 MCU SW version, 05.31"
+      evidence: "[C]"
+      source: "prior:manifest row 107"
+    - value: "4 packages on the second shelf, every one new to the DCT-4 library's census; 4 MCU SW versions, 03.02 to 05.31"
+      evidence: "[C:fw]"
+      source: "census:dct4-other per product type"
+      note: "the record's 2 packages are not all identified: FTD_nhm4nx5.310 is a flash file of the netmonitor collection the record files under the type (prior:work), not a package of the second shelf by name, size or digest; the other one is not identified and may be one of the second shelf's, so summary.packages counts 5, not the sum 6"
   record:
     value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
     evidence: "[C]"
     source: "prior:manifest by family"
     note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.02, 04.46, 05.25, 05.31"
+    evidence: "[C:fw]"
+    source: "census:dct4-other versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4-other accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "the earliest builds hold the TI925T's whole MMU set-up, the later builds none of it; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4-other core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4-other block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:88BE 0020:88DC 0089:8874 00EC:22F2 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 327420; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4-other DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "16-17 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+  tasks:
+    value: "50-51 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+  drivers:
+    value: "31-34 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; bluetooth ollie; clock pll; display lcd_color, lcd_color_lds171, lcd_color_s6b33a3, lcd_color_sed15g14; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+  product_codes:
+    value: "32 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4-other for the catalog"
 
 hardware:
   - item: "upp8m-v2"
-    basis: "documents"
+    basis: "both"
     from:
+      - "firmware.asic_ids"
       - "silicon.main_asic"
   - item: "uemk"
     basis: "documents"
@@ -551,6 +608,34 @@ hardware:
     basis: "documents"
     from:
       - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "bt-driver-ollie"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-lds171"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-s6b33a3"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g14"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
 
 open_questions:
   conflicts:
@@ -569,6 +654,7 @@ open_questions:
 sources:
   readings:
     - "reading:dct4"
+    - "census:dct4-other"
   record:
     - row: 107
       designator: "NHM-4NX"

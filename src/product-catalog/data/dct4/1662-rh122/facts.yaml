@@ -26,7 +26,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 4
   packages: 18
   mcu_sw_versions: 4
   first_version: "03.10"
@@ -112,7 +112,77 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/1662-rh122/lead.webp"
+    original_format: "png"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090413175002/http://europe.nokia.com/find-products/devices/nokia-1662"
+    image_url: "https://web.archive.org/web/20091026143113id_/http://www.nokia.com/PRODUCT_METADATA_0/Products/Phones/1000-series/1662/images/1662_main_phoneimage.png"
+    date_read: "2026-12-09"
+    sha256: "3af17d6d06b1297b04560a5d08adec2984ba3c76a5a16fe19da8bb404b77b646"
+    bytes: 21338
+    width: 160
+    height: 314
+    file_sha256: "6e5af60b0549fa2980fb9e553d99a7a3a2fb8ea410f4b8641f510306c1807294"
+    file_bytes: 6116
+    file_width: 160
+    file_height: 314
+    note: "front on, transparent ground; the product picture of Nokia's 1662 pages (2009), whose specifications name the colours Black and Blue (the Flash presentation shows the two with one front)"
+  - file: "dct4/1662-rh122/back-black.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20091002135757/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/1000-series/1662/flash/main/1662_main.swf"
+    image_url: "https://web.archive.org/web/20091002135757id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/1000-series/1662/flash/main/1662_main.swf"
+    date_read: "2026-12-09"
+    sha256: "7d2cc29b3264e826e3f262dd1291c209d3f6b3e06e55211977957283a82db20a"
+    bytes: 6683
+    width: 128
+    height: 300
+    file_sha256: "deca4df427df0cd0615e1cd5870c9d5479fe730cbbb45984a4398eb8c7ee6f51"
+    file_bytes: 1466
+    file_width: 128
+    file_height: 300
+    note: "the back square on, black ground; the black back of the Flash presentation of Nokia's 1662 pages (2009), taken out unchanged without its transparency mask"
+  - file: "dct4/1662-rh122/back-blue.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20091002135757/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/1000-series/1662/flash/main/1662_main.swf"
+    image_url: "https://web.archive.org/web/20091002135757id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/1000-series/1662/flash/main/1662_main.swf"
+    date_read: "2026-12-09"
+    sha256: "ca20c4be10b30c25c59a715c17b8ca3f4e58c3feb4ad4f4fccf837217e1023aa"
+    bytes: 6972
+    width: 128
+    height: 300
+    file_sha256: "ca13f466df5250fa1bd0c1037a29cf64079f516c593eaadeb7a6ea6aef4464ff"
+    file_bytes: 1598
+    file_width: 128
+    file_height: 300
+    note: "the back square on, a dark blue cover, black ground; the blue back of the Flash presentation of Nokia's 1662 pages (2009), taken out unchanged without its transparency mask"
+  - file: "dct4/1662-rh122/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20091006150057/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/1000-series/1662/flash/specifications/1662_specifications.swf"
+    image_url: "https://web.archive.org/web/20091006150057id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/1000-series/1662/flash/specifications/1662_specifications.swf"
+    date_read: "2026-12-09"
+    sha256: "ce193e6dbe8f59c73c50c5071fc5f1d2dd49bce9a7e759a332aff54231573f77"
+    bytes: 12236
+    width: 152
+    height: 300
+    file_sha256: "ade6fc89179e9c8aa3cac38857584d19992f34e5e053ca5cc014f3a1617c7b02"
+    file_bytes: 7646
+    file_width: 152
+    file_height: 300
+    note: "the front at an angle, black ground; the phone picture of the Flash presentation of the specifications page of Nokia's 1662 pages (2009), taken out unchanged without its transparency mask"
 
 identity:
   designator:

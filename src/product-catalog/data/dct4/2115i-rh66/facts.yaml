@@ -31,7 +31,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 5
   packages: 3
   mcu_sw_versions: 0
   first_version: null
@@ -117,7 +117,92 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2115i-rh66/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2006*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20060619175704id_/http://www.nokiausa.com:80/images/phn/126x208/ph_2115i_abm.jpg"
+    date_read: "2026-12-10"
+    sha256: "f0afcfc6d2c1d6fc511ff12054d06868d42b354de9d136f5cdb71c2e3085cb7d"
+    bytes: 4508
+    width: 126
+    height: 208
+    file_sha256: "19269c9e516a21bd1f64d36298609bcc40d6e7ebc0df3e94780b6b62f6893508"
+    file_bytes: 4112
+    file_width: 126
+    file_height: 208
+    note: "the 2115i front on, silver with a blue-grey front, white ground; the 2115i's phone picture on Nokia USA's pages (2006); only this small copy is archived, and its phone selector showed it smaller"
+  - file: "dct4/2115i-rh66/front.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2006*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20060623072749id_/http://www.nokiausa.com:80/images/phn/2115i-center-top.jpg"
+    date_read: "2026-12-10"
+    sha256: "f791b99a9adabfbf27a1af0463a1000a12d536b32173ac16afe32652001a1dda"
+    bytes: 10680
+    width: 206
+    height: 284
+    file_sha256: "4a8531319b06f35896596b4bc494f29b2a1cdbd816426acf99f4f71d5163650a"
+    file_bytes: 6976
+    file_width: 206
+    file_height: 284
+    note: "the 2115i front on, pale grey ground, its lowest keys cut off: the top middle piece of the picture of Nokia USA's 2115i page (2006), whose layout set the rest of the phone in another piece"
+  - file: "dct4/2115i-rh66/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060213100345/http://nokia.com.mx:80/medias/phones/2116/home_flash_custom_2116.swf"
+    image_url: "https://web.archive.org/web/20060213100345id_/http://nokia.com.mx:80/medias/phones/2116/home_flash_custom_2116.swf"
+    date_read: "2026-12-10"
+    sha256: "7f674db61a13f44c720707e92fd560286aa80acd7f18f2a9b85308b6605d790e"
+    bytes: 95486
+    width: 412
+    height: 324
+    file_sha256: "e8b26cd215c4da566094a6ba3be47b85714612f4bda7919f5ecf6a0d81ac93c2"
+    file_bytes: 20040
+    file_width: 412
+    file_height: 324
+    note: "the 2116 front on beside a side view, dark blue with a blue-grey front, a pale blue-grey ground; the phone picture of the Flash presentation of Nokia Mexico's 2116 page (2006), taken out unchanged"
+  - file: "dct4/2115i-rh66/front-2.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2006*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20060619175716id_/http://www.nokiausa.com:80/images/phn/126x208/ph_2116i_abm.jpg"
+    date_read: "2026-12-10"
+    sha256: "b4defef8bb8bdd23661e368dcdd13a16f983c21c4fc7e2cbdccbc8d1d7728444"
+    bytes: 4535
+    width: 126
+    height: 208
+    file_sha256: "046696b4ff906071f6bcad3d2e45403a15fbab04968e641f7421eb867494b50d"
+    file_bytes: 4180
+    file_width: 126
+    file_height: 208
+    note: "the 2116i front on, the metroPCS name under its keys, white ground; the 2116i's phone picture on Nokia USA's pages (2006); only this small copy is archived"
+  - file: "dct4/2115i-rh66/group-2.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-latinoamerica.com/NOKIA_LTA_65/Get_Support/Product_Support/Support_for_Phones/2116/*"
+    image_url: "https://web.archive.org/web/20110105223652id_/http://www.nokia-latinoamerica.com/NOKIA_LTA_65/Get_Support/Product_Support/Support_for_Phones/2116/2116_126x126.jpg"
+    date_read: "2026-12-10"
+    sha256: "90c441874abb78402ebb93c756d9715d8cdad4cbc5070708ec24b70eeca33743"
+    bytes: 6104
+    width: 126
+    height: 126
+    file_sha256: "3db0f5063cb9efa75c8a1f4d9f213c8bfffb45fd2e3065064ad69be706a3e208"
+    file_bytes: 2552
+    file_width: 126
+    file_height: 126
+    note: "the 2116 front at an angle beside its back, dark blue, white ground; the picture of Nokia Latin America's 2116 support page (as archived in 2011); only this small copy is archived"
 
 identity:
   designator:

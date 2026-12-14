@@ -209,9 +209,12 @@ silicon:
       evidence: "[D]"
       source: "census:dct4 core"
   clocks:
-    value: "26 MHz VCXO beside the RF IC is the baseband system clock, divided by 2 to 13 MHz inside UPP (D2800); 32 kHz sleep/RTC clock in UEMCLite"
-    evidence: "[C:fw]"
-    source: "doc:rh64/1600_rh-64_service_manual p. 160, 168"
+    - value: "26 MHz VCXO beside the RF IC is the baseband system clock, divided by 2 to 13 MHz inside UPP (D2800); 32 kHz sleep/RTC clock in UEMCLite"
+      evidence: "[C:fw]"
+      source: "doc:rh64/1600_rh-64_service_manual p. 160, 168"
+    - value: "memory clocking speed 52 MHz; the burst flash runs at 52 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rh64/1600_rh-64_service_manual p. 168"
   dsp:
     - value: "one DSP in UPP (TI Lead3 phase2+ stated for the UPP4Mv3 of the shared text)"
       evidence: "[C:fw]"

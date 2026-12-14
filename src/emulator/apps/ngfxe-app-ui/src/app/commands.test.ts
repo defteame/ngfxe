@@ -41,12 +41,17 @@ describe("the app's command service", () => {
     expect(at(ctx(home))).toEqual(["Start new", "Start", "Phone instances", "Go to", "Help", "Appearance"]);
     const p = await phone();
     expect(at(ctx(p))).toEqual(["Phone", "Emulator", "View", "Help", "Appearance"]);
-    // the quick guide under Help in both, once, and first under a running phone's; *Try other emulators* after it in
-    // both, once (the page's own, as the top bars' button)
+    // the quick guide under Help in both, once, and first under a running phone's; Credits and notices after it in
+    // both, once (Home's own, a running phone's Help's); *Try other projects* after them in both, once (the page's own,
+    // as the top bars' link)
     const help = (c: Ctx) => APP_COMMANDS.placed("palette", c).filter((g) => g.menu === "Help");
-    expect(help(ctx(home)).flatMap((g) => g.items.map((i) => i.words))).toEqual(["Quick guide", "Try other emulators"]);
+    expect(help(ctx(home)).flatMap((g) => g.items.map((i) => i.words))).toEqual([
+      "Quick guide",
+      "Credits and notices",
+      "Try other projects",
+    ]);
     expect(help(ctx(p))[0]?.items.map((i) => i.words)).toEqual(["Quick guide"]);
-    for (const once of ["Quick guide", "Try other emulators"])
+    for (const once of ["Quick guide", "Credits and notices", "Try other projects"])
       expect(
         help(ctx(p))
           .flatMap((g) => g.items.map((i) => i.words))

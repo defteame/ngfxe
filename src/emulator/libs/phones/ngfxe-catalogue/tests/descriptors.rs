@@ -1224,7 +1224,7 @@ fn every_sketch_board_is_listed_and_its_facts_counted() {
             ("nhm5", 104, 52, 0),
             ("nse1-up8r", 81, 40, 0),
             ("nse1-up8p", 81, 40, 0),
-            ("ra2", 105, 40, 4),
+            ("ra2", 105, 40, 3),
             ("rm356", 45, 28, 1),
             ("rm84", 81, 37, 4),
             ("rm86", 44, 27, 0),

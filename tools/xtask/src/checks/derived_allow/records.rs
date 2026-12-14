@@ -257,9 +257,9 @@ pub(super) fn skin(
             Verdict::Allowed(rules.originals.rule.clone())
         } else {
             Verdict::Refused(format!(
-                "skin-original: a skin package holds no original: put {name} in ngfxe-originals \
-                 (skins/<package>/<look>-<view>-original.<ext>), give its `sha256` and `size` in its picture's \
-                 `original`, and take the file out of the commit"
+                "skin-original: a skin package holds no original: put {name} outside the repository, in the \
+                 originals folder (skins/<package>/<look>-<view>-original.<ext>), give its `sha256` and `size` in \
+                 its picture's `original`, and take the file out of the commit"
             ))
         };
     }

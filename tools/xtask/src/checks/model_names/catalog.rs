@@ -117,6 +117,8 @@ pub(super) const CATALOG: &[Entry] = &[
     n("8414", Hwid, CATALOG_SOURCE), // dct4/6600-nhl10
     // ---- ModelName ----
     n("N-Gage", ModelName, CATALOG_SOURCE),
+    n("N-Gage QD", ModelName, CATALOG_SOURCE),
+    n("Remote Camera", ModelName, CATALOG_SOURCE),
     // ---- ModelNumber ----
     n("1100", ModelNumber, CATALOG_SOURCE),
     n("1101", ModelNumber, CATALOG_SOURCE),

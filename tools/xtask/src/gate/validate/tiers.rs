@@ -1131,6 +1131,7 @@ gen-ts fast
 gen-flag-map fast
 gen-crates fast
 gen-env fast
+gen-thanks fast
 catalog-check fast
 gen-emulation fast
 npm-licences fast
@@ -1163,6 +1164,7 @@ golden-trials default upp
 scenarios-default default upp
 midlets default
 phone-media default upp
+nor-dump default
 internet default upp
 parity-ab default-only
 parity-ab-long long-twin

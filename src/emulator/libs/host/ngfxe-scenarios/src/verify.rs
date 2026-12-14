@@ -30,7 +30,7 @@ pub(crate) fn verify_mode(s: &Setup, rules: &Rules, snapshot_check: bool, keep: 
     };
     let durations = load_durations(&s.dies_root);
     let t0 = Instant::now();
-    // --snapshot-check: a booted twin of each run from a snapshot (`same`)
+    // --snapshot-check: a booted twin of each run from a snapshot (`same`), both keeping each phase's end state
     let mut all: Vec<Job> = s.todo.clone();
     let mut twins: BTreeMap<usize, usize> = BTreeMap::new();
     if snapshot_check {
@@ -39,9 +39,11 @@ pub(crate) fn verify_mode(s: &Setup, rules: &Rules, snapshot_check: bool, keep: 
                 let mut w = j.work.clone().into_os_string();
                 w.push("-boot");
                 twins.insert(i, all.len());
+                all[i].end_state = true;
                 all.push(Job {
                     work: PathBuf::from(w),
                     boot: true,
+                    end_state: true,
                     ..j.clone()
                 });
             }
@@ -88,7 +90,7 @@ pub(crate) fn verify_mode(s: &Setup, rules: &Rules, snapshot_check: bool, keep: 
     if !twins.is_empty() {
         last.push_str(&format!("; {} started from a snapshot and also booted: ", twins.len()));
         if v.diff == 0 {
-            last.push_str("every one the same, line for line");
+            last.push_str("every one the same, line for line and in its end state");
         } else {
             last.push_str(&format!("{} DIFFER", v.diff));
         }
@@ -177,12 +179,13 @@ fn verdicts(
             let restored = res.get(i).and_then(Option::as_ref).unwrap_or(&empty);
             let st = s.starts.get(&i).and_then(|k| made.get(k)).cloned().unwrap_or_default();
             let booted = res.get(tw).and_then(Option::as_ref).unwrap_or(&empty);
-            let (same_run, note) = same::same_runs(booted, restored, &st);
+            let (same_run, note) = same::same_runs(booted, restored, &st, &|a, b| same::machine_states(&s.exe, a, b));
             same_ok = same_run;
             t.diff += usize::from(!same_run);
             line.push_str(&format!(
-                "\n          restored: {} -- {note}",
-                if same_run { "SAME" } else { "DIFF" }
+                "\n          restored: {} -- {}",
+                if same_run { "SAME" } else { "DIFF" },
+                note.replace('\n', "\n          ")
             ));
         }
         say(con, &line);

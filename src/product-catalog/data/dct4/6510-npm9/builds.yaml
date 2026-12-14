@@ -1,6 +1,6 @@
 schema: 7
 designator: "NPM-9"
-census: "none"
+census: "joined"
 
 library:
   - row: 7
@@ -10,5 +10,105 @@ library:
     first_version: "04.21"
     last_version: "04.21"
     source: "prior:manifest row 7"
+  - row: null
+    designator: "NPM-9"
+    packages: 4
+    mcu_sw_versions: 3
+    first_version: "04.06"
+    last_version: "04.21"
+    source: "the second DCT-4 shelf, its 5 packages of the type, every one new to the DCT-4 library's census, less 1 the record's row may count already: census:dct4-other per product type"
+census_packages: 3
 
-builds: []
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:88BE"
+  - "0020:88DC"
+  - "0089:8874"
+  - "00EC:22F2"
+
+builds:
+  - build: "a4eab786116426d0352b399662774bc953fb3e8f8a0904290740765ded197a48"
+    version: "04.06"
+    version_source: "identity-block"
+    date: "18-06-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-9"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npm96104.060"
+        size: 5414999
+        sha256: "47d74f93705b9712a57e507388b351a2fcf127afd81502a5ecb3a4af7faac971"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "cdc3a541bfd38e0761373f2707526d44c827a04f60629c415a7ce0e5f53ce382"
+    packages:
+      - file: "npm-9_v4.06.exe"
+        size: 20055275
+        sha256: "44623a52ff647d5fc5c2bd149e328c7a5b34690647e28da758dfc4b69b093a06"
+  - build: "f16a08dc01763a73a6e7e42af566d49863c7132615fbdf01f02e9fc96bca2862"
+    version: "04.12"
+    version_source: "identity-block"
+    date: "28-08-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-9"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npm96104.120"
+        size: 5435597
+        sha256: "dcdddabff45af05d044e032668b8bd8b2ce52cdfe1d77ef1b88f6930e53a0d70"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "db8f91d460498a7ec49cc656346673c3830abab26dc59f8d846aaf0d6d9a78fc"
+    packages:
+      - file: "npm9_412.exe"
+        size: 20251959
+        sha256: "fa95a4090df56fff41f162fd10b83012447f8b885d9d837c959444d191e45aa3"
+  - build: "8fd6ca35d1e6e2a05626636dbc7da9555164c959b192735749bc552e584d79b7"
+    version: "04.21"
+    version_source: "identity-block"
+    date: "19-12-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-9"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npm96104.210"
+        size: 5435101
+        sha256: "1662f4b736840097237410813e479a6ed6c07220d82ae4c6e2119e34e7905b19"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "d047601c8894cc2614defc7dc8c832152ac6594ee819231783cc3e2bc99ba486"
+    packages:
+      - file: "npm-9_v4.21.exe"
+        size: 20333976
+        sha256: "a03d4ba9e3b968fce8f924e679b144df84ffd9382528083bceadbab01eec4089"

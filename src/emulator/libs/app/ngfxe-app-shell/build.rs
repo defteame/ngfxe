@@ -6,8 +6,8 @@
 //! the build, and listed in `$OUT_DIR/skins.rs` in id order: its id, its manifest's canonical text (written to
 //! `$OUT_DIR/skins/<id>.json`, `include_str!`) and each picture a page loads with its SHA-256, bytes and pixel size,
 //! computed from the file (the manifest records none of them). Only what ships is read (`Package::shipped`): originals
-//! are held outside the repository, in ngfxe-originals, and the build does not need them; `cargo xtask skins check`
-//! holds the cutouts to their originals where available.
+//! are held outside the repository, and the build does not need them; `cargo xtask skins check` holds the cutouts to
+//! their originals where available.
 //!
 //! The core gets the manifests and the pictures' facts only: the page fetches the pictures beside itself
 //! (`cargo xtask web` copies the packages there; the desktop app embeds them with the page), and the core carries none

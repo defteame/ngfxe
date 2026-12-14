@@ -102,6 +102,13 @@ function controls(): HTMLElement[] {
         <RadioCard value="a" title="Minimal" />
       </RadioCards>
       <TextLink href="#a">Credits</TextLink>
+      <span>
+        (
+        <TextLink href="#b" ring="edge">
+          pull request
+        </TextLink>
+        )
+      </span>
     </div>,
   );
   return [...container.querySelectorAll<HTMLElement>("button, input, select, a[href], [role='tab'], [role='radio']")];
@@ -195,11 +202,16 @@ describe("the keyboard's focus ring", () => {
     for (const [slot, words] of [
       ["button", "Default"],
       ["button", "Link"],
+      ["text-link", "Credits"],
     ] as const) {
       const el = by(drawn, slot, words);
       expect(el, slot).toBeDefined();
       if (el) expect(offsetOf(el), `${slot} ${words}`).toBe("apart");
     }
+    // a link with brackets right beside it ("(pull request)"): on its words' edge, so the ring paints over neither
+    const bracketed = by(drawn, "text-link", "pull request");
+    expect(bracketed).toBeDefined();
+    if (bracketed) expect(offsetOf(bracketed)).toBe("edge");
     // filled in the ring's hue (a checked box, a chosen radio, a switch that is on), apart, as a button's fill: on the
     // fill the ring would only grow the mark, a focus no one sees; with no grey edge of its own, still one line
     const box = by(drawn, "checkbox");

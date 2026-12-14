@@ -295,7 +295,7 @@ fn derive_refuses_what_the_model_forbids() {
 /// The built-in sets' identities (`SetDef::identity`), which a session's replay log records for the set it resolved:
 /// a regenerated set moves them, and a replay of a log recorded with the old set then refuses (its `Signatures` blob
 /// differs) instead of running with other landmarks. Pin the new values in the commit that changes a set.
-const PINNED_IDENTITY: [(&str, &str); 2] = [
+const PINNED_IDENTITY: [(&str, &str); 3] = [
     (
         "dct4",
         "b542ada31d1640b1d9726e85edb7d67ab3be10932fdd8eaa2cce93711940eb64",
@@ -303,6 +303,10 @@ const PINNED_IDENTITY: [(&str, &str); 2] = [
     (
         "dct4_uem",
         "1ba79fbf3056caf4c9ac48ed2e6d4f4a36cf9824c446e41907245892e84030c3",
+    ),
+    (
+        "dct4_0622",
+        "b703d5a4ddf2c60feb79cf9b52472385483daed1d542aa3272d957d53d1007d8",
     ),
 ];
 

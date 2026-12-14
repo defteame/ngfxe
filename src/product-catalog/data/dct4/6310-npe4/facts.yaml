@@ -29,12 +29,12 @@ summary:
   display_in: "1.7"
   battery_mah: 1100
   photos: 7
-  packages: 2
+  packages: 7
   mcu_sw_versions: 1
   first_version: "05.10"
   last_version: "05.10"
-  census: "none"
-  builds: null
+  census: "joined"
+  builds: 4
   documents: "full"
 
 about:
@@ -598,23 +598,77 @@ boards:
 
 firmware:
   census:
-    value: "no package of the library names this product type and no shelf is named for its model"
-    evidence: "[C:run]"
-    source: "census:dct4 designators the images name"
+    - value: "no package of the library names this product type and no shelf is named for its model"
+      evidence: "[C:run]"
+      source: "census:dct4 designators the images name"
+    - value: "4 builds; packages that name the type: ok 8; more on its shelf that name no type: ok 1; images by role: data-file 60 loader 36 mcu 4; versions 04.20 to 05.10; dates 04-03-02 to 30-09-04; decryption supported 4"
+      evidence: "[C:fw]"
+      source: "census:dct4-other per product type; the census of 2026-12-09"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
   library:
-    value: "2 packages; 1 MCU SW version, 05.10"
-    evidence: "[C]"
-    source: "prior:manifest row 3"
+    - value: "2 packages; 1 MCU SW version, 05.10"
+      evidence: "[C]"
+      source: "prior:manifest row 3"
+    - value: "6 packages on the second shelf, every one new to the DCT-4 library's census; 4 MCU SW versions, 04.20 to 05.10"
+      evidence: "[C:fw]"
+      source: "census:dct4-other per product type"
+      note: "the record's 2 packages are not all identified: FTD_npe4__05.100 is a flash file of the netmonitor collection the record files under the type (prior:work), not a package of the second shelf by name, size or digest; the other one is not identified and may be one of the second shelf's, so summary.packages counts 7, not the sum 8"
   record:
     value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
     evidence: "[C]"
     source: "prior:manifest by family"
     note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "04.20, 04.31, 05.01, 05.10"
+    evidence: "[C:fw]"
+    source: "census:dct4-other versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120"
+    evidence: "[C:fw]"
+    source: "census:dct4-other accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4-other core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4-other block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0004:227E 0020:88DA 0020:88DC 0089:8872 0089:8874 0089:8876"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 327420; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4-other DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "18-19 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "46 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform"
+  drivers:
+    value: "36 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; bluetooth ollie; camera cam; clock pll; display lcd, lcd_fds0242, lcd_sed15b0; dma dma; dsp-interface mdi; flash flash; indicators pwm, vibra; keypad kbd; pmic uem; sim sim, sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct4-other flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "77 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4-other for the catalog"
 
 hardware:
   - item: "upp8m-v1"
-    basis: "documents"
+    basis: "both"
     from:
+      - "firmware.asic_ids"
       - "silicon.main_asic"
   - item: "uem"
     basis: "documents"
@@ -649,6 +703,26 @@ hardware:
     basis: "documents"
     from:
       - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bt-driver-ollie"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-fds0242"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-sed15b0"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
 
 open_questions:
   conflicts:
@@ -667,6 +741,7 @@ open_questions:
 sources:
   readings:
     - "reading:dct4"
+    - "census:dct4-other"
   record:
     - row: 3
       designator: "NPE-4"

@@ -894,6 +894,14 @@ function Board({ density }: { density: Density }) {
         <p className="text-body text-muted-foreground">
           Fonts and sounds are listed in <TextLink href="#credits">Credits</TextLink>.
         </p>
+        {/* a link with brackets right beside it: its ring on its words' edge, clear of them */}
+        <p className="text-body text-muted-foreground">
+          The 8310 came with a contributor&apos;s change (
+          <TextLink href="#credits" ring="edge">
+            pull request #110
+          </TextLink>
+          ).
+        </p>
         <Callout variant="destructive">The build failed: the firmware files are not a set.</Callout>
         <Callout variant="warning">Its picture is wider than the outlines.</Callout>
         <Callout>No phone models yet.</Callout>

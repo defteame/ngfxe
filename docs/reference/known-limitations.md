@@ -2,43 +2,79 @@
 
 # Known limitations
 
-What ngfxe does not do yet, or does more simply than the phone: by phone and feature (the detail behind
-[the phones](phones.md)), by app, then each hardware model's simplifications, for developers. The firmware runs
-unmodified; the shortfalls are in the hardware models and the emulated network around it.
+What ngfxe does not do yet, or does more simply than the phone. The firmware runs unmodified. The shortfalls are in the
+hardware models and the emulated network around it.
+
+The page goes from what a user meets to what a developer needs:
+
+- [the phones](#the-phones) and [their features](#by-feature), the detail behind [the phones' page](phones.md);
+- [the web app and the desktop app](#the-web-app-and-the-desktop-app);
+- [other limits](#other-limits);
+- [each hardware model's simplifications](#the-hardware-models), for developers.
 
 ## The phones
 
-- Offered in both apps and on the command line: the Nokia 6220 (RH-20), 6610i (RM-37), 3220 (RH-37), 5140
-  (NPL-5) and 7250i (NHL-4JX).
-- The Nokia 6230 (RH-12, on the TIKU chip) is still being brought up. A developer build of the command line
-  (`--features tiku`) runs its firmware to the idle screen with its panel, keys and SIM, its DSPs on their own code,
-  its sound (the start-up tune, key tones, a ringing tone), the FBUS cable and its radio on the virtual network: it
-  camps, calls with the far end heard, and sends and receives short messages, with no packet data (GPRS, WAP, MMS)
-  yet. It has no infrared, memory card or microphone, and takes nothing a person adds. Its factory image comes from
-  the package's first boot without the variant's own settings (wallpaper, bookmarks, download links, menu shortcuts,
-  certificates): the phone keeps its firmware's. The image is not published yet, as it holds two flash memories. The
-  apps offer it marked *Early* only where set for it: the web app with the flag `models.early` (on in dev and in a
-  local build), the desktop app built with `--features tiku`. Both make its image from a person's own installer by
-  the same first boot, which takes a few minutes (about four and a half in Chrome on a busy computer). Each phone
-  keeps both its flash memories, the NOR and the NAND (the gallery's storage). It runs at about a quarter of real time
-  on the desktop, slower during a call and slower in a browser. Its status bar shows its power, battery, lights and
-  vibra, and its screen dims with its light. It has no charger, headset or SIM-out keys yet.
-- The DSP stand-in (high-level emulation, `--dsp hle`) is offered only for the 6220's and the 6610i's builds. Every
-  phone's default, and the only mode of the others, runs the DSP's own code (low-level emulation, LLE).
-- The Nokia 8310 (NHM-7, on the early UPP8M v1.1) is still being brought up, and the apps hold it back. No build of it
-  is registered, so the gate runs none and no flash image is built for it. The command line runs a person's own image
-  of it on the DSP's own code; [its bring-up notes](../architecture/families/upp.md#early-upp-bring-up) say what works.
+Five phones are offered in both apps and on the command line: the Nokia 6220 (RH-20), 6610i (RM-37), 3220 (RH-37),
+5140 (NPL-5) and 7250i (NHL-4JX).
+
+The DSP stand-in (high-level emulation, `--dsp hle`) is offered only for the 6220's and the 6610i's builds. Every
+phone's default, and the only mode of the others, runs the DSP's own code (low-level emulation, LLE).
+
+Two more phones are still being brought up. The README's [In the works](../../README.md#in-the-works) says where each
+stands.
+
+### The Nokia 6230
+
+The Nokia 6230 (RH-12, on the TIKU chip) is still being brought up.
+
+A developer build of the command line (`--features tiku`) runs:
+
+- its firmware to the idle screen, with its panel, keys and SIM;
+- its DSPs on their own code;
+- its sound: the start-up tune, key tones, a ringing tone;
+- the FBUS cable;
+- its radio on the virtual network: it camps, calls with the far end heard, and sends and receives short messages.
+
+What is missing:
+
+- It has no packet data (GPRS, WAP, MMS) yet.
+- It has no infrared, memory card or microphone, and takes nothing a person adds.
+- It has no charger, headset or SIM-out keys yet.
+
+Its flash image:
+
+- Its factory image comes from the package's first boot without the variant's own settings (wallpaper, bookmarks,
+  download links, menu shortcuts, certificates): the phone keeps its firmware's.
+- The image is not published yet, as it holds two flash memories.
+
+In the apps:
+
+- The apps offer it marked *Early* only where set for it: the web app with the flag `models.early` (on in dev and in a
+  local build), the desktop app built with `--features tiku`.
+- Both make its image from a person's own installer by the same first boot, which takes a few minutes (about four and
+  a half in Chrome on a busy computer).
+- Each phone keeps both its flash memories, the NOR and the NAND (the gallery's storage).
+- It runs at about a quarter of real time on the desktop, slower during a call and slower in a browser.
+- Its status bar shows its power, battery, lights and vibra, and its screen dims with its light.
+
+### The Nokia 8310
+
+The Nokia 8310 (NHM-7, on the early UPP8M v1.1) is still being brought up, and the apps hold it back.
+
+- No build of it is registered, so the gate runs none. It has no package rule, so no flash image is built for it.
+- The command line runs a person's own image of it on the DSP's own code.
+  [Its bring-up notes](../architecture/families/upp.md#early-upp-bring-up) say what works.
 
 ## By feature
 
 | Feature | What is missing or simplified | Phones |
 |---|---|---|
 | Calls | Speech calls only, one at a time: no data calls (CSD, HSCSD), no call waiting, hold or conference. The far end is ngfxe's: by the number dialled, an echo test, music on hold or a tune. | all five |
-| Speech in a call | With the DSP's own code, both ways through the phone's codec (full rate; EFR and AMR as options); the far end sends frames for full rate, EFR and AMR 12.2 only, so AMR's other modes are silent. With the stand-in there is no speech codec: ngfxe plays the far end's sound to the earpiece itself, and the microphone is heard only as the echo test's echo. | all five; the stand-in on the 6220 and 6610i |
+| Speech in a call | With the DSP's own code, both ways through the phone's codec (full rate; EFR and AMR as options; the 6610i has no AMR); the far end sends frames for full rate, EFR and AMR 12.2 only, so AMR's other modes are silent. With the stand-in there is no speech codec: ngfxe plays the far end's sound to the earpiece itself, and the microphone is heard only as the echo test's echo. | all five; the stand-in on the 6220 and 6610i |
 | Voice recorder | Records silence with the stand-in. | 6220 (the stand-in's one phone with a recorder) |
-| Data | GPRS with coding schemes CS-1 to CS-4; no EDGE (EGPRS). With the stand-in, one packet-data timeslot. | EDGE: 6220, 3220, 5140 |
+| Data | GPRS on one packet-data timeslot, in coding scheme CS-1; no EDGE (EGPRS). With the DSP's own code, the command line can name CS-2 to CS-4 (`--net cs=`). | EDGE: 6220, 3220, 5140 |
 | Data connections | With the DSP's own code, a new data connection opened just after a download can fail ("Connection not available") until the phone finds the cell again, about 20 s later. It happens when the key's tone starts at one moment of a radio frame: at 1 of 24 moments tried on the 5140, at none of 64 on the other four. The Silent profile, which turns keypad tones off, avoids it. | 5140 |
-| Multimedia messages | With the stand-in, the 6220 04.08 whose settings came with the operator's welcome fetches a message it is notified of only on its own retry, minutes later; on the DSP's own code at once. | 6220 04.08 |
+| Multimedia messages | With the stand-in, the 6220 04.08 whose settings came with the operator's welcome fetches the echo of a message it sent (`--mms-echo`) only on its own retry, minutes later; on the DSP's own code at once. With the stand-in, the 6610i 04.40 never starts to fetch a message from the network; on the DSP's own code it fetches it at once. | 6220 04.08, 6610i 04.40 |
 | Network | One emulated cell and operator: no handover, frequency hopping or ciphering, no neighbour cells. The stand-in reaches the network message by message, not in radio bursts, with no measurement reports. | all five |
 | Java apps on the web | A Java app that asks only for pictures over HTTP gets them as the browser would, fitted to the screen, when page conversion is on. | 6220, 3220, 5140 |
 | Java's `https://` | Does not connect. The 5140 asks the operator's proxy for a tunnel, which ngfxe's proxy does not offer; the 3220 makes its own secure connection, older than today's servers accept. The other three phones offer no `https://` to Java. | 5140, 3220 |
@@ -48,46 +84,53 @@ unmodified; the shortfalls are in the hardware models and the emulated network a
 | Infrared | Slow infrared (SIR) only. PC tools reach it through `ngfxe irda gateway` ([how](../guide/running-ngfxe.md#infrared)). | 6220, 6610i, 5140, 7250i (the 3220 has none) |
 | FBUS cable | The UART sets no error bits and does not detect a PC's rate: both ends always run at the phone's. | all five |
 | A request the firmware cannot take | Some requests of old PC tools make the firmware reset the phone, gnokii's `--getprofile` among them. The apps start the phone again from its memory and say so; `ngfxe run` ends. | all five |
+| Asserts and resets | On the 3220's 06.22 ngfxe finds the assert handler by its shape and its own message alone: no run there has hit an assert yet, so that one stops a run and is rewound to is inferred, not seen. An unplanned reset is caught. | 3220 |
 | Accessories | The stereo headset and the TTY adapter (HDA-10) are not offered: no identity is known for either. | all five |
 | Functional covers | The 3220's Fun Shell: its presence, its link and the Java suite it installs; not its own software, its LEDs (the app draws them) or its motion sensor. The 5140's GPS shell: its link only, no GPS answers. | 3220, 5140 |
 | Push-to-talk | The operator's service inside the emulated network, with its test peers; two emulated phones in one group only from the command line (`--poc-link`). | 5140 |
 | Battery | The ADC converts at once. With the stand-in, the burst-timed battery sample and its interrupt never come. | all five; the sample: 6220, 6610i |
 | Bluetooth, memory card | None of the five phones has either. The 6230's card slot is empty, and it has no Bluetooth model. | 6230 |
+| Replay logs from 0.4.3 and earlier | A log those versions recorded from power-on plays back with the chip id ngfxe now gives these phones (it was the pair's other), so after the firmware reads the id it may end elsewhere than its session did: a log names no version or chip id to tell it by. A log that starts from a snapshot plays back as recorded. | 6220, 3220, 5140 |
 | Snapshots, rewind, replays | A snapshot restores only in the DSP mode it was taken in. The apps keep a rewind ring (`--rewind 100M:4`) whose capture is offered only after a failure: there is no stepping back on demand. The apps record each session's replay log, and only `ngfxe run --replay` plays one back. | all five |
 
 ## The web app and the desktop app
 
-Both run the same core, so a phone behaves the same in each; what differs is what each can reach on your computer.
+Both run the same core, so a phone behaves the same in each. What differs is what each can reach on your computer.
 
 | Feature | Web app | Desktop app |
 |---|---|---|
 | Platform | a browser | Windows only |
 | Real web pages in the phone's browser | through the site's gateway (`ngfxe-gateway`), where the site has one: on the hosted site, to public addresses on ports 80, 443 and 8080; off without one | your computer's own connection |
-| Java's own connections (`socket://`, `datagram://`) | the gateway's relay, where the site switches it on: on ngfxe.com, TCP to ports 80, 110, 143, 443, 993, 995 and 8080 and no UDP; a gateway you run yourself can also allow chosen UDP ports ([the relay](../../src/hosting/apps/ngfxe-gateway/README.md#the-relay)) | TCP and UDP to the public internet, any port but 25 |
+| Java's own connections (`socket://`, `datagram://`) | the gateway's relay, where the site switches it on: on ngfxe.com, TCP to ports 80, 110, 143, 443, 993, 995 and 8080 and no UDP; a gateway you run yourself can also allow chosen UDP ports ([the relay](../../src/hosting/apps/ngfxe-gateway/README.md#the-relay)) | TCP and UDP to the public internet, any port but TCP's 25 |
 | PC tools over the FBUS cable or infrared | through `ngfxe bridge` on your computer, once the browser has asked you ([how](../guide/running-ngfxe.md#bridge)); not in Safari on an `https` site | the app listens on TCP itself |
 | Camera and microphone | the browser's, as it allows | the computer's, which the app asks once per phone |
 | The DSP stand-in | a second module: switching restarts the core, the phone stopped | one core runs both |
-| The DSP's own code | translated to WebAssembly; fast only on a cross-origin isolated page, slow elsewhere | translated to native code |
+| The DSP's own code | translated to WebAssembly; a call's first seconds are slower on a page that is not cross-origin isolated | translated to native code |
 | Snapshots | kept in the browser's storage, each also downloaded | files |
 | The 6230 (*Early*) | its own module, downloaded on a page that holds or makes one, where the page offers it | in a build with `--features tiku` |
 
-The command line (`ngfxe run`) has more DSP choices (`null`, `shadow`, `replay:FILE`), plays replay logs back and links
-two push-to-talk phones; it plays no sound (`--audio-out` writes a WAV file), and its camera and microphone are a file,
-a test pattern, the built-in phrase or none.
+The command line (`ngfxe run`) differs from both:
+
+- It has more DSP choices: `null`, `shadow` and `replay:FILE`.
+- It plays replay logs back, and links two push-to-talk phones.
+- It plays no sound. `--audio-out` writes a WAV file.
+- Its camera and microphone are a file, a test pattern, the built-in phrase or none.
 
 ## Other limits
 
 - The network is emulated: one virtual cell with just enough of an operator to register, page, call, text, carry
   multimedia messages and GPRS. Real sites are reached only when asked (`--net internet=host`, or the apps' internet
   setting).
-- No firmware is included in the repository: you provide your own
+- No firmware is included in the repository. You provide your own
   ([the firmware you bring](../guide/running-ngfxe.md#the-firmware-you-bring)).
-- No reference phone is measured: timings come from data sheets and the firmware's own behaviour; a value chosen without
-  them is tagged `[S]` in the code, and one not known `[U]` ([evidence tags](../../CONTRIBUTING.md#evidence-tags)).
+- No reference phone is measured. Timings come from data sheets and the firmware's own behaviour. A value chosen
+  without them is tagged `[S]` in the code, and one not known `[U]`
+  ([evidence tags](../../CONTRIBUTING.md#evidence-tags)).
 
 ## The hardware models
 
-Each device model sits on one rung, and moves up only when something measurable breaks without the next:
+For developers. Each device model sits on one rung, and moves up only when something measurable breaks without the
+next:
 
 | Rung | Name | What the model does |
 |---|---|---|
@@ -109,7 +152,7 @@ const FIDELITY: Fidelity = Fidelity { device: "cbus", rung: Rung::L1, target: Ru
 ```
 
 A shortcut that is no model's own (a node's seam, a stand-in) is an entry of its module's one list, beside the code it
-describes, each entry with its comment:
+describes:
 
 ```rust
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -120,16 +163,25 @@ const DEBT: &[Fidelity] = &[
 ```
 
 A model below its `target` has a row in the table below, keyed `<crate>::<device>`. `cargo xtask check-debt` holds
-the declarations to the table: a model below its target without its row, a row whose rung or target differs from the
-code, a row not so keyed, a `ported` row that no declaration backs, or a DSP slot a registered build declares `Null`
-that the `dsp-null` row does not name (`<build id> <slot path>`) each fail. It cannot see a model that declares no
-`Fidelity`.
+the declarations to the table. Each of these fails:
 
-Rows keyed by a TIKU crate (`ngfxe-node-tiku`, `ngfxe-ip-tiku`) are about the 6230's chip. The six rows at their target
-describe a shortcut that target allows, and `check-debt` reports them as rows that can close. Own code means the
-DSP runs its firmware's program (LLE, every phone's default); the stand-in is high-level emulation (`--dsp hle`).
+- a model below its target without its row;
+- a row whose rung or target differs from the code;
+- a row not so keyed;
+- a `ported` row that no declaration backs;
+- a DSP slot a registered build declares `Null` that the `dsp-null` row does not name (`<build id> <slot path>`).
+
+The check cannot see a model that declares no `Fidelity`.
 
 ### The table
+
+How to read it:
+
+- Rows keyed by a TIKU crate (`ngfxe-node-tiku`, `ngfxe-ip-tiku`) are about the 6230's chip.
+- The six rows at their target describe a shortcut that target allows. `check-debt` reports them as rows that can
+  close.
+- "Own code" means the DSP runs its firmware's program (LLE, every phone's default). "The stand-in" is high-level
+  emulation (`--dsp hle`).
 
 <!-- DEBT-TABLE-BEGIN -->
 

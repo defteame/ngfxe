@@ -196,7 +196,7 @@ describe("the desktop's shell", () => {
     expect(h.store.getState().route).toBe("home");
   });
 
-  it("gives way where its bar has no room, in order: Guide, Home's word, the palette's hint, Overrides, the environment's name, Privacy", async () => {
+  it("gives way where its bar has no room, in order: Credits, Guide, Home's word, the palette's hint, Overrides, the environment's name, Privacy", async () => {
     const local: EnvFile = { schema: "ngfxe.env/1", env: "local", public: false, overrides: "any" };
     setPage(local, resolveFlags("?flag.skins.editor=on", local, null));
     /** Whether `el` is drawn: neither it nor what holds it hidden. */
@@ -207,6 +207,7 @@ describe("the desktop's shell", () => {
     const bar = () => must(document.querySelector<HTMLElement>("[data-top-bar]"));
     // each part's test of a bar (none but the running phone's has them) and what it takes
     const parts: [(b: HTMLElement) => boolean, number][] = [
+      [(b) => b.querySelector('[data-project-link="credits"]') !== null, 40],
       [(b) => b.querySelector('[data-project-link="guide"]') !== null, 40],
       [(b) => b.querySelector("[data-way-home] span")?.classList.contains("sr-only") === false, 50],
       [(b) => drawn(b.querySelector("[data-palette-hint]")), 46],
@@ -214,7 +215,7 @@ describe("the desktop's shell", () => {
       [(b) => drawn(b.querySelector("[data-env-badge]")), 50],
       [(b) => b.querySelector('[data-project-link="privacy"]') !== null, 40],
     ];
-    // the bar measured by hand: `room` wide, its content 600 px and what each part still shown takes
+    // the bar measured by hand: `room` wide, its content 600 px and what each part still shown takes (896 with all)
     const measured = (room: number) => {
       const top = (el: HTMLElement) => el.hasAttribute("data-top-bar");
       vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
@@ -230,14 +231,15 @@ describe("the desktop's shell", () => {
     };
     try {
       for (const [room, away] of [
-        [856, 0],
-        [830, 1],
-        [780, 2],
-        [740, 3],
-        [700, 4],
-        [660, 5],
-        [620, 6],
-        [500, 6],
+        [896, 0],
+        [870, 1],
+        [830, 2],
+        [780, 3],
+        [740, 4],
+        [700, 5],
+        [660, 6],
+        [620, 7],
+        [500, 7],
       ] as const) {
         measured(room);
         await phone();
@@ -249,9 +251,12 @@ describe("the desktop's shell", () => {
           away < 4,
           away < 5,
           away < 6,
+          away < 7,
         ]);
-        // Guide left to the Help menu under 896 px of bar, where it would take another part's room
-        if (away < 1) expect(bar().querySelector('[data-project-link="guide"]')).toHaveClass("@max-4xl:hidden");
+        // Credits left to the Help menu under 1024 px of bar, Guide under 896, where each would take another part's
+        // room
+        if (away < 1) expect(bar().querySelector('[data-project-link="credits"]')).toHaveClass("@max-5xl:hidden");
+        if (away < 2) expect(bar().querySelector('[data-project-link="guide"]')).toHaveClass("@max-4xl:hidden");
         // never the way Home, the menus or the phone's state
         expect(within(bar()).getByRole("button", { name: "Home" })).toBeInTheDocument();
         expect(screen.getByRole("menubar")).toBeInTheDocument();

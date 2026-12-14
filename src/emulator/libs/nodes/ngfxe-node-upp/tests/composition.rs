@@ -25,11 +25,11 @@ const CPU: By = By::Cpu(0x0123_4568);
 #[test]
 fn dspmif_reads_the_asic_id_through_the_bus() {
     let bf = facts("rh20-0901");
-    assert_eq!(bf.asic_id, 0x1130, "the board's ASIC id");
+    assert_eq!(bf.asic_id, 0x1131, "the board's ASIC id");
     let mut n = node_from(&bf, &UppOptions::default(), 0x0100_0100);
     let f = n.fab_mut();
     let id = f.read(HARNESS, 2, 0x0600_B000);
-    assert_eq!(id, 0x1130, "DSPMIF+0 must read the configured ASIC id through the bus");
+    assert_eq!(id, 0x1131, "DSPMIF+0 must read the configured ASIC id through the bus");
     assert_eq!(id & 0x0FF0, 0x0130, "the id readers' family check, 0x01357604");
     assert_eq!((id >> 12) & 0xF, 1);
     assert_eq!((id >> 8) & 0xF, 1);
@@ -83,7 +83,7 @@ fn dspmif_ebusc_and_lead3mmi_through_the_bus() {
     let f = n.fab_mut();
     assert!(!f.devs().dspmif().started());
     assert_eq!(f.read(HARNESS, 2, 0x0600_B004), 0);
-    assert_eq!(f.read(HARNESS, 2, 0x0600_B000), 0x1130);
+    assert_eq!(f.read(HARNESS, 2, 0x0600_B000), 0x1131);
     assert_eq!(f.read(HARNESS, 2, 0x0600_C006), 0x201F);
     f.write(HARNESS, 2, 0x0600_C006, 0x0100);
     assert!(f.devs().ebusc().fwe(0));
@@ -190,5 +190,5 @@ fn the_chipset_s_state_carries_into_a_twin() {
     assert!(fb.devs().ebusc().fwe(0));
     assert_eq!(fb.devs().uem().adc_read(6), 0x155);
     assert_eq!(fb.devs().pll()[1].settling, settling);
-    assert_eq!(fb.read(AT, 2, 0x0600_B000), 0x1130);
+    assert_eq!(fb.read(AT, 2, 0x0600_B000), 0x1131);
 }

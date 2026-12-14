@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
-// *Try other emulators*: other people's emulators (`@ngfxe/brand/project`'s `OTHER_EMULATORS`), in the kit's small info
+// *Try other projects*: other people's projects (`@ngfxe/brand/project`'s `OTHER_EMULATORS`), in the kit's small info
 // dialog, its title and its line over a card for each. A card: its name, and whose it is at its right (under the name
-// where the row has no room); what it runs; then its site, the card's main button, and its source, a quiet one, each
-// with the arrow of an outside page; where the two cannot share a line (a phone's width, a touch layout) the source
-// stands under the site, drawn back by its padding so its words line up with the card's. Each opens in a new tab, from
-// the desktop app in the system's browser (its window hands every new window to it), and is named whole for a screen
-// reader (`../../model/emulators/words.ts`). The focus goes in as it opens: opened by the keyboard, onto its × (the
-// kit's dialog passes over links, and the card's buttons are links: the first Tab reaches the site); by a pointer, onto
-// the dialog itself. It goes back to whoever opened it as it closes (a menu's row: the menu's button), else to the
-// running phone; Escape, × and, on a phone's window, Close at its foot close it. Opened from the top bars' button, the
-// Settings menu's item where a bar has no room, a running phone's Help menu and the palette.
+// where the row has no room); what it runs; then its site, the card's main button, and its source, a link's look (its
+// underline: it reads as something to press with no hover on a phone), each its words alone; where the two cannot share
+// a line (a phone's width, a touch layout) the source stands under the site, drawn back by its padding so its words
+// line up with the card's. Each opens in a new tab, from the desktop app in the system's browser (its window hands
+// every new window to it), and is named whole for a screen reader (`../../model/emulators/words.ts`). The focus goes in
+// as it opens: opened by the keyboard, onto its × (the kit's dialog passes over links, and the card's buttons are
+// links: the first Tab reaches the site); by a pointer, onto the dialog itself. It goes back to whoever opened it as it
+// closes (a menu's row: the menu's button), else to the running phone; Escape, × and, on a phone's window, Close at its
+// foot close it. Opened from the top bars' button, the Settings menu's item where a bar has no room, a running phone's
+// Help menu and the palette.
 
-import { ArrowUpRightIcon } from "lucide-react";
 import { useId } from "react";
 
 import { OTHER_EMULATORS, type OtherEmulator } from "@ngfxe/brand/project";
@@ -66,12 +66,11 @@ function EmulatorCard({ e, desktop }: { e: OtherEmulator; desktop: boolean }) {
                 data-emulator-link="site"
               >
                 {siteWords(e)}
-                <ArrowUpRightIcon aria-hidden="true" />
               </a>
             </Button>
             <Button
               asChild
-              variant="ghost"
+              variant="link"
               size="sm"
               pull="start"
               className="-mb-[calc((var(--spacing-control-sm)-var(--text-body--line-height))/2)]"
@@ -84,7 +83,6 @@ function EmulatorCard({ e, desktop }: { e: OtherEmulator; desktop: boolean }) {
                 data-emulator-link="source"
               >
                 {sourceWords(e)}
-                <ArrowUpRightIcon aria-hidden="true" />
               </a>
             </Button>
           </div>

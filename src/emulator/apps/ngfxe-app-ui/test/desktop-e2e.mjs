@@ -608,9 +608,9 @@ async function launcherFrom(p, s) {
   };
 }
 
-/** The desktop app's privacy on Home: no notice; the top bar's links, Guide, Privacy and *Try other emulators* (each
- *  its sign and its name), Privacy opening the desktop's own words in a small dialog (no parts under headings, nothing
- *  of a browser or a gateway), Escape closing it. */
+/** The desktop app's privacy on Home: no notice; the top bar's links, Guide, Privacy, Credits and *Try other
+ *  projects* (each its words alone, no sign), Privacy opening the desktop's own words in a small dialog (no parts under
+ *  headings, nothing of a browser or a gateway), Escape closing it. */
 async function desktopPrivacy(p) {
   const notice = await p.eval(`!!document.querySelector("[data-privacy]")`);
   const links = await p.eval(
@@ -637,9 +637,10 @@ async function desktopPrivacy(p) {
       !notice &&
       JSON.stringify(links) ===
         JSON.stringify([
-          ["guide", "Guide", true],
-          ["privacy", "Privacy", true],
-          ["emulators", "Try other emulators", true],
+          ["guide", "Guide", false],
+          ["privacy", "Privacy", false],
+          ["credits", "Credits", false],
+          ["emulators", "Try other projects", false],
         ]) &&
       dialog.place === "desktop" &&
       dialog.text.includes("ngfxe runs on this computer") &&

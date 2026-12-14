@@ -26,7 +26,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 4
   packages: 11
   mcu_sw_versions: 2
   first_version: "03.70"
@@ -112,7 +112,77 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/1661-rh121/lead.webp"
+    original_format: "png"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090220024720/http://europe.nokia.com/find-products/devices/nokia-1661"
+    image_url: "https://web.archive.org/web/20091026142806id_/http://www.nokia.com/PRODUCT_METADATA_0/Products/Phones/1000-series/1661/Images/1661_main_phoneimage.png"
+    date_read: "2026-12-09"
+    sha256: "4ed221dc97a2956adbccfdeaa8bbf1265c974783eaf4e737b97c6d33deadbf77"
+    bytes: 15186
+    width: 160
+    height: 314
+    file_sha256: "774801012e8479552e80ba29491ac66772f7166349342c98819b09ace1b63dce"
+    file_bytes: 5400
+    file_width: 160
+    file_height: 314
+    note: "front on, transparent ground; the product picture of Nokia's 1661 pages (2009), whose specifications name the colours Black and Grey (the Flash presentation shows the two with one front)"
+  - file: "dct4/1661-rh121/back-grey.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "grey"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081114070849/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/1000-series/1661/flash/main/1661_main.swf"
+    image_url: "https://web.archive.org/web/20081114070849id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/1000-series/1661/flash/main/1661_main.swf"
+    date_read: "2026-12-09"
+    sha256: "ff17abf6ebe41c7ade4d968f0173680795f6aba1be7eb605e471cb8c062948c3"
+    bytes: 7096
+    width: 128
+    height: 300
+    file_sha256: "2dd71415779103d48e0179e6992d072baa85144f3c689954a510f9d536382db9"
+    file_bytes: 1578
+    file_width: 128
+    file_height: 300
+    note: "the back square on, a light grey cover, black ground; the grey back of the Flash presentation of Nokia's 1661 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/1661-rh121/back-black.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081114070849/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/1000-series/1661/flash/main/1661_main.swf"
+    image_url: "https://web.archive.org/web/20081114070849id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/1000-series/1661/flash/main/1661_main.swf"
+    date_read: "2026-12-09"
+    sha256: "daf6835662d1cba878af5dd29bfd928086c2a1189c2d94d267697afc279599ce"
+    bytes: 6026
+    width: 128
+    height: 300
+    file_sha256: "6e1fecd6cfeb779c300a364a433c785e1302eca86c6bccbe7bc7b1963ff4b392"
+    file_bytes: 1370
+    file_width: 128
+    file_height: 300
+    note: "the back square on, a dark cover, black ground; the black back of the Flash presentation of Nokia's 1661 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/1661-rh121/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081108021145/http://www.nokia.com/A4136001?newsid=1266167"
+    image_url: "https://web.archive.org/web/20120425222440id_/http://hugin.info/3009/R/1266103/278880.jpg"
+    date_read: "2026-12-09"
+    sha256: "f7d6e5516f18754dca46aec39a1808a89b2b7a950e7bd0eee9e0d7fa1fa2f3e1"
+    bytes: 40442
+    width: 113
+    height: 170
+    file_sha256: "1117ea3fe7d44b3a89488ba5e701d0c571cf3a77e0dd7bb66281e0f579d0b5cb"
+    file_bytes: 2148
+    file_width: 113
+    file_height: 170
+    note: "the front at an angle, white ground; the picture of the 1661 in Nokia's press release of 4 November 2008, served by Nokia's news distributor (Hugin); only this small copy is archived"
 
 identity:
   designator:

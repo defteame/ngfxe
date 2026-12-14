@@ -29,12 +29,12 @@ summary:
   display_in: null
   battery_mah: null
   photos: 1
-  packages: 0
-  mcu_sw_versions: null
-  first_version: null
-  last_version: null
+  packages: 2
+  mcu_sw_versions: 1
+  first_version: "03.76"
+  last_version: "03.76"
   census: "joined"
-  builds: 8
+  builds: 9
   documents: "full"
 
 about:
@@ -326,10 +326,14 @@ boards:
 
 firmware:
   census:
-    value: "8 builds; versions 03.28 to 04.17; dates 26-05-05 to 19-09-06; decryption supported 8; builds shared with RM-13"
-    evidence: "[C:fw]"
-    source: "census:dct4 per product type; the census of 2026-10-08"
-    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "8 builds; versions 03.28 to 04.17; dates 26-05-05 to 19-09-06; decryption supported 8; builds shared with RM-13"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type; the census of 2026-10-08"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "the second shelf holds 2 packages whose product-type files name RM-33 (RM-33_dp_v_41.0_mcusw03.76.exe, RM-33_dp_v_41.1_mcusw03.76.exe); the census read 1 build there (depth full), new to this list: 03.76, dated 19-09-05, decryption supported; its image names RM-13, RM-33"
+      evidence: "[C:fw]"
+      source: "census:dct4-other per product type; the census of 2026-12-09"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256: every package of the second shelf is"
   library:
     value: "no package in the library"
     evidence: "[C]"
@@ -339,9 +343,13 @@ firmware:
     evidence: "[U]"
     note: "not listed separately"
   versions:
-    value: "03.28, 03.60, 03.61, 03.78, 03.94, 04.10, 04.16, 04.17"
-    evidence: "[C:fw]"
-    source: "census:dct4 versions (versions as the images spell them)"
+    - value: "03.28, 03.60, 03.61, 03.78, 03.94, 04.10, 04.16, 04.17"
+      evidence: "[C:fw]"
+      source: "census:dct4 versions (versions as the images spell them)"
+    - value: "03.76"
+      evidence: "[C:fw]"
+      source: "census:dct4-other versions (versions as the images spell them)"
+      note: "the second shelf's build"
   asic_ids:
     value: "the containers accept 1052 2051; by build: 03.28: 1052; 03.60 to 04.17: 1052 2051"
     evidence: "[C:fw]"
@@ -366,10 +374,14 @@ firmware:
     source: "census:dct4 flash, names and platform"
     note: "the parts the builds know, not the part a board carries"
   dsp:
-    value: "interface names MADI MDI; distinct programs by CodeId: adsp 8 cdsp 8; bytes: adsp 917504 cdsp 389600-389712; head (count/first byte/fill): cdsp 0000/6A/5e805f80"
-    evidence: "[C:fw]"
-    source: "census:dct4 DSP programs"
-    note: "a CodeId is the SHA-256 of the program as the image holds it"
+    - value: "interface names MADI MDI; distinct programs by CodeId: adsp 8 cdsp 8; bytes: adsp 917504 cdsp 389600-389712; head (count/first byte/fill): cdsp 0000/6A/5e805f80"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+      note: "a CodeId is the SHA-256 of the program as the image holds it"
+    - value: "the second shelf's build adds 1 distinct program by CodeId in each slot, adsp and cdsp; bytes: adsp 917504 cdsp 389712"
+      evidence: "[D]"
+      source: "census:dct4-other DSP programs"
+      note: "a CodeId is the SHA-256 of the program as the image holds it; a TIKU program's end is found by rule"
   self_tests:
     - value: "23 start-up self-tests named, incl. NAND FLASH ID, LPRF IF, BT WAKEUP, CAMERA IF; no IR IF"
       evidence: "[C:fw]"
@@ -386,6 +398,10 @@ firmware:
     value: "MIDP 1.0 2.0, CLDC 1.1"
     evidence: "[C:fw]"
     source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "7 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4-other for the catalog"
 
 hardware:
   - item: "tikuedge-v1"
@@ -491,6 +507,7 @@ sources:
   readings:
     - "reading:dct4"
     - "census:dct4"
+    - "census:dct4-other"
   record:
     - row: 212
       designator: "RM-33"

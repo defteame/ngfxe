@@ -1597,6 +1597,15 @@ fn events_write_the_json_a_page_reads() {
                 findings: Vec::new(),
                 files: vec!["front.webp".into()],
                 front: Some("front.webp".into()),
+                pictures: Some(vec![PictureCredit {
+                    credit: "Jane Doe, 2024".into(),
+                    licence: Some("CC-BY-4.0".into()),
+                    terms: None,
+                    sources: vec![PictureSource {
+                        url: "https://example.com/mine".into(),
+                        archive: None,
+                    }],
+                }]),
             }],
             drafts: vec![SkinDraft {
                 id: "my-skin".into(),

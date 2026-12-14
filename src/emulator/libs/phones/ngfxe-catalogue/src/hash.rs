@@ -70,6 +70,12 @@ pub fn machine_config_id(board: &Board) -> String {
 /// kind and agent count), compared on load. A board outside the reference set ends with `#<its pinned machine
 /// digest>` (16 hex digits; `#unpinned` before its row is pinned, which the tests refuse).
 pub(crate) fn config_id_in(catalogue: &Catalogue, board: &Board) -> String {
+    config_id_with(board, catalogue.pinned_digest(board.id))
+}
+
+/// [`config_id_in`]'s string with `pin` as the board's pinned digest (a correction's digest before,
+/// [`crate::corrections`]); a reference board's carries none.
+pub(crate) fn config_id_with(board: &Board, pin: Option<u64>) -> String {
     let mut s = String::from(board.id);
     for node in board.nodes {
         s.push('+');
@@ -80,7 +86,7 @@ pub(crate) fn config_id_in(catalogue: &Catalogue, board: &Board) -> String {
         }
     }
     if !crate::is_reference(board.id) {
-        match catalogue.pinned_digest(board.id) {
+        match pin {
             Some(d) => s.push_str(&alloc::format!("#{d:016x}")),
             None => s.push_str("#unpinned"),
         }

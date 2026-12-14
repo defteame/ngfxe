@@ -2,7 +2,7 @@
 // The built-in sounds' credits: each work of another's (the music) with its author's credit verbatim, its page, licence
 // and the files made of it; the project's own sounds get one closing line. From the sounds' manifest
 // (`@ngfxe/core/sound-credits.json`, `cargo xtask gen ts`), so the words are the same offline, in the desktop app and
-// on the site. Read by Credits and licences alone, in a chunk of its own.
+// on the site. Read by Credits and notices alone, in a chunk of its own.
 
 import credits from "@ngfxe/core/sound-credits.json" with { type: "json" };
 

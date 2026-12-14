@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 12
   packages: 12
   mcu_sw_versions: 7
   first_version: "03.50"
@@ -114,7 +114,222 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/5000-rm362/lead.webp"
+    original_format: "png"
+    view: "front"
+    colour: "cyber green"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090201114058/http://europe.nokia.com/find-products/devices/nokia-5000"
+    image_url: "https://web.archive.org/web/20080722145504id_/http://nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/images/5000_main_phoneimage.png"
+    date_read: "2026-12-09"
+    sha256: "c73bbcded8fa46c8a47f9202d6b4fdc20daede781d2b679f92ba09e7609a62ce"
+    bytes: 45844
+    width: 136
+    height: 300
+    file_sha256: "1370a236192b03cd71375f854001e2abbd1c9010914f1b9d727db43ef4f4b671"
+    file_bytes: 5544
+    file_width: 136
+    file_height: 300
+    note: "front on, transparent ground; the product picture of Nokia's 5000 pages (2008-2009), whose text names the colours perfect purple, cyber green and neon blue"
+  - file: "dct4/5000-rm362/front-neon-blue.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "neon blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080722145626/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_main.swf"
+    image_url: "https://web.archive.org/web/20080722145626id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_main.swf"
+    date_read: "2026-12-09"
+    sha256: "5e440259b6551823ebc57f2a4bbfb9d0d6c6d8c64a8a98abe0b21ba61874de2c"
+    bytes: 10920
+    width: 136
+    height: 300
+    file_sha256: "3f540eb4fbcb2490f0aa04db41f5325394a289c81a5a3f3894e6cabb76901b6d"
+    file_bytes: 5840
+    file_width: 136
+    file_height: 300
+    note: "the neon blue phone front on, black ground; from the Flash presentation of Nokia's 5000 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/5000-rm362/back-neon-blue.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "neon blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080722145626/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_main.swf"
+    image_url: "https://web.archive.org/web/20080722145626id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_main.swf"
+    date_read: "2026-12-09"
+    sha256: "20cb88750d952fb1748022a30bdf5996655b9465d1d13ef484b13b52f224aef5"
+    bytes: 8558
+    width: 136
+    height: 300
+    file_sha256: "424243dae48661e31ff8b31964d165a2fb782d495271443ed8ec18580a411d1f"
+    file_bytes: 4190
+    file_width: 136
+    file_height: 300
+    note: "the neon blue phone from the back, square on, black ground; from the Flash presentation of Nokia's 5000 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/5000-rm362/front-perfect-purple.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "perfect purple"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080722145626/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_main.swf"
+    image_url: "https://web.archive.org/web/20080722145626id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_main.swf"
+    date_read: "2026-12-09"
+    sha256: "02e3b21ddc9565892952c74288b9e73ccad86b46b43ad96595ab248991b40721"
+    bytes: 10928
+    width: 136
+    height: 300
+    file_sha256: "6c05abeb6014107b5b8035527fc72e343e1253006f9e9b0e7f3062bd0d5217d7"
+    file_bytes: 5900
+    file_width: 136
+    file_height: 300
+    note: "the perfect purple phone front on, black ground; from the Flash presentation of Nokia's 5000 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/5000-rm362/back-perfect-purple.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "perfect purple"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080722145626/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_main.swf"
+    image_url: "https://web.archive.org/web/20080722145626id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_main.swf"
+    date_read: "2026-12-09"
+    sha256: "5ab48dcf4a4fc1df1ea1705b185f0f543dd857a0c55671cd59d266c153f5ee18"
+    bytes: 6073
+    width: 136
+    height: 300
+    file_sha256: "f10f66ac59a91ef23fae8781e915ff3bda8e04c1879f347d3e7fdd3cda085d30"
+    file_bytes: 2544
+    file_width: 136
+    file_height: 300
+    note: "the perfect purple phone from the back, square on, black ground; from the Flash presentation of Nokia's 5000 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/5000-rm362/back-cyber-green.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "cyber green"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080722145626/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_main.swf"
+    image_url: "https://web.archive.org/web/20080722145626id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_main.swf"
+    date_read: "2026-12-09"
+    sha256: "7b0e3041de8cbaed5d4900d7c5fdd7073176607a06ff5aeae7b6d3b31e61c47e"
+    bytes: 9120
+    width: 136
+    height: 300
+    file_sha256: "3451414485e418434ad60b883773188788e6c25fadeb7c8d503450bf4dbd6d98"
+    file_bytes: 4344
+    file_width: 136
+    file_height: 300
+    note: "the cyber green phone from the back, square on, black ground; from the Flash presentation of Nokia's 5000 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/5000-rm362/detail-cyber-green.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "cyber green"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080730050359/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_specifications.swf"
+    image_url: "https://web.archive.org/web/20080730050359id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_specifications.swf"
+    date_read: "2026-12-09"
+    sha256: "178b5696d4a99273241a4662bd0113f75156f4ac93282cbe68c1620b48bf60fd"
+    bytes: 13867
+    width: 200
+    height: 280
+    file_sha256: "b69f03d8570c23bd6d93a9319a006acf82566a0643cdc8a82ec91ec54f3ff90e"
+    file_bytes: 8270
+    file_width: 200
+    file_height: 280
+    note: "the back close up, the camera and its ring, black ground; from the Flash presentation of the specifications page of Nokia's 5000 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/5000-rm362/angled-cyber-green.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "cyber green"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080730050359/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_specifications.swf"
+    image_url: "https://web.archive.org/web/20080730050359id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_specifications.swf"
+    date_read: "2026-12-09"
+    sha256: "9797dcffe4a9385d4b12e8e03ec05ea7553be9c186cd935239e2b478ca29f7b5"
+    bytes: 12407
+    width: 144
+    height: 292
+    file_sha256: "ce2b5a0a91449766d96a51d990d6d36c6020f552c5b45cf08cfd5c708cfd46d7"
+    file_bytes: 7508
+    file_width: 144
+    file_height: 292
+    note: "the front at an angle, the radio on the display, black ground; from the Flash presentation of the specifications page of Nokia's 5000 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/5000-rm362/angled-cyber-green-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "cyber green"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080730050359/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_specifications.swf"
+    image_url: "https://web.archive.org/web/20080730050359id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_specifications.swf"
+    date_read: "2026-12-09"
+    sha256: "822c5fba37c0240bd652a6ae400a9dc8af6a9861b65eb8bd13be0e2f4af159bd"
+    bytes: 12189
+    width: 140
+    height: 290
+    file_sha256: "18700154b32b630bb2ebb9f39a7129b4bf8253393f2afc6c4c49140f1851633f"
+    file_bytes: 7468
+    file_width: 140
+    file_height: 290
+    note: "the front at an angle, a message being sent on the display, black ground; from the Flash presentation of the specifications page of Nokia's 5000 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/5000-rm362/angled-cyber-green-3.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "cyber green"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080730050359/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_specifications.swf"
+    image_url: "https://web.archive.org/web/20080730050359id_/http://www.nokia.com.au/PRODUCT_METADATA_0/Products/Phones/5000-series/5000/flash/5000_specifications.swf"
+    date_read: "2026-12-09"
+    sha256: "ad2cdecc5f1209bf9c4cc306d746082e29ed10d6b7b7a44497aa111229af88f5"
+    bytes: 12308
+    width: 163
+    height: 300
+    file_sha256: "92a0275b2098f1d2bf0a71e892866ef7a9f47fb154bf433979c50b14d554634c"
+    file_bytes: 7202
+    file_width: 163
+    file_height: 300
+    note: "the front at an angle, the start screen on the display, black ground; from the Flash presentation of the specifications page of Nokia's 5000 pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/5000-rm362/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120326161555/http://www.developer.nokia.com/Devices/Device_specifications/5000/"
+    image_url: "https://web.archive.org/web/20120329043420id_/http://www.developer.nokia.com/Devices/Device_specifications/5000/5000_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "15f57c2572cc530cacba411a0890b32e4ebd6a7d392071bfac56681c058e203a"
+    bytes: 34889
+    width: 302
+    height: 189
+    file_sha256: "48a3b33008cf25e8a5cbda94cc48742807ef9ed683c831511ba0590618d98332"
+    file_bytes: 6200
+    file_width: 302
+    file_height: 189
+    note: "five views: the neon blue phone front on, from the back and from a side, and a side each of the purple and the green phone, white ground; Nokia Developer's device picture of the 5000 (2012), its 70 px detail squares left out"
+  - file: "dct4/5000-rm362/angled-cyber-green-4.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "cyber green"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20080405120458/http://www.nokia.com/A4136001?newsid=1205731"
+    image_url: "https://web.archive.org/web/20251007011801id_/http://hugin.info/3009/R/1205697/247799.jpg"
+    date_read: "2026-12-09"
+    sha256: "703fe14f6abba6341b0c368f53cb3839cc1fc726180a2be85de4e3035bf184b2"
+    bytes: 38276
+    width: 113
+    height: 170
+    file_sha256: "f7f268924230f120a64508a9383e0100422ba97b9d1459e5f407bfd28bb1970d"
+    file_bytes: 1916
+    file_width: 113
+    file_height: 170
+    note: "the front at an angle, pale blue-grey ground; the picture of the 5000 in Nokia's press release of 2 April 2008, served by Nokia's news distributor (Hugin); only this small copy is archived"
 
 identity:
   designator:

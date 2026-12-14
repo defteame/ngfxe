@@ -13,9 +13,9 @@
 //!   display copy in the assets' `product-catalog/<generation>/<folder>/` (`file_sha256`, `file_bytes`), **a file in
 //!   plain git**.
 //!
-//! Every original is kept outside the repository, in ngfxe-originals. A catalog photo (a file in a `photos/` folder
-//! under the catalog's `data/`, or named `photo.jpg` or `photo-original.*` there) is refused when it is outside a
-//! product folder (`photo-place`), unrecorded or of another digest (`photo-record`), **a Git LFS pointer**
+//! Every original is kept outside the repository, in the originals folder. A catalog photo (a file in a `photos/`
+//! folder under the catalog's `data/`, or named `photo.jpg` or `photo-original.*` there) is refused when it is outside
+//! a product folder (`photo-place`), unrecorded or of another digest (`photo-record`), **a Git LFS pointer**
 //! (`photo-lfs`, `lead-copy-lfs`) or **an original** (`photo-original`), whatever else it is.
 //!
 //! **History** (`guard --history`): a commit's files are judged by the records that commit holds, under the checkout's
@@ -230,10 +230,10 @@ pub(crate) fn judge(view: &View, rules: &policy::Derived, files: &[(&str, &[u8])
         {
             if !lfs_era {
                 out.push(Verdict::Refused(format!(
-                    "photo-original: an original in the repository. The catalog's originals are kept in ngfxe-originals at \
-                     `registry/originals/<generation>/<folder>/` (rule `{}`), whatever a record says: record it with \
-                     `original_held: \"local\"` and `original_format` (its `sha256`, `bytes`), and take the file out of \
-                     the commit",
+                    "photo-original: an original in the repository. The catalog's originals are kept outside it, in \
+                     the originals folder at `product-catalog/<generation>/<folder>/` (rule `{}`), whatever a record \
+                     says: record it with `original_format` and the original's `sha256`, `bytes`, `width` and \
+                     `height`, and take the file out of the commit",
                     rules.photos.originals.rule
                 )));
                 continue;
@@ -248,8 +248,8 @@ pub(crate) fn judge(view: &View, rules: &policy::Derived, files: &[(&str, &[u8])
                 out.push(Verdict::Refused(format!(
                     "photo-original: a new original in the repository (its object {oid} is none of the catalog's originals \
                      committed before the rule `{}`). Originals stay outside the repository; only display copies are \
-                     committed: record it with `original_held: \"local\"` and `original_format` (its `sha256`, \
-                     `bytes`), and take the file out of the commit",
+                     committed: record it with `original_format` and the original's `sha256`, `bytes`, `width` and \
+                     `height`, and take the file out of the commit",
                     rules.photos.originals.rule
                 )));
                 continue;

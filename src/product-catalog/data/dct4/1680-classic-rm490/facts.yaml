@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 5
   packages: 1
   mcu_sw_versions: 1
   first_version: "06.22"
@@ -114,7 +114,9 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - same_as: "RM-394"
+    note: "a GSM 850/1900 type of the 1680 classic, which the 1680 classic's L1/L2 service manual names: the same casing"
 
 identity:
   designator:

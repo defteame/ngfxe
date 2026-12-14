@@ -29,6 +29,7 @@ use ngfxe_fw_core::{
 };
 use ngfxe_fw_mcu::header::McuHeader;
 use ngfxe_fw_media::{Media, PrebuiltSet};
+use ngfxe_fw_proto::die::{DieReport, RegionKind};
 use ngfxe_fw_proto::frame::{Body, Capabilities, ErrorDoc, Event, ExportBody, Listing, ReadBody, Reply, Status};
 use ngfxe_fw_proto::node::{
     CheckDto, DiagnosticDto, EvidenceDto, FacetDto, FitDto, FormatDto, GapDto, IntegrityDto, IntegrityStateDto,
@@ -276,6 +277,17 @@ fn file_name(name: &str, range: Option<(u64, u64)>) -> String {
     }
 }
 
+/// The map of a NOR as read, its flash image's ([`crate::nor`]): the MCU's region says that its bytes here are stored
+/// scrambled.
+fn stored_map(mut r: DieReport) -> DieReport {
+    for region in r.regions.iter_mut().filter(|g| g.kind == RegionKind::Mcu) {
+        region
+            .note
+            .push_str("; stored scrambled here, as read off the chip: its @die holds it decrypted");
+    }
+    r
+}
+
 fn structure_of(path: &str, range: ByteRange, spans: Vec<HexSpan>) -> Structure {
     Structure {
         path: path.to_owned(),
@@ -420,7 +432,16 @@ impl Server {
             let looks = McuHeader::parse(head.get(..len).unwrap_or_default())
                 .is_some_and(|h| h.has_peak() || h.entry_word >> 24 == 0xEA);
             if looks {
-                report = inspect(&crate::package::bytes(&self.session, n)?);
+                let bytes = crate::package::bytes(&self.session, n)?;
+                report = if crate::nor::is_stored(&bytes, bytes.len() as u64) {
+                    // a NOR as read: its flash image's map, which places its parts at the same addresses
+                    crate::nor::unscramble(&bytes)
+                        .ok()
+                        .and_then(|u| inspect(&u.die))
+                        .map(stored_map)
+                } else {
+                    inspect(&bytes)
+                };
             }
         }
         match report {
@@ -544,6 +565,27 @@ impl Server {
             at = node.parent;
         }
         Ok(None)
+    }
+
+    /// The name the flash image of a NOR as read (its view `@die`, [`crate::nor`]) is exported under: the NOR's, a
+    /// flash image's (`<NOR> flash image.nor`); `None` for any other node.
+    fn flash_image_name(&self, n: NodeId, cx: &OpCtx<'_>) -> Result<Option<String>, Error> {
+        let node = self.session.node(n)?;
+        let (NodeKind::View, Some(parent)) = (node.kind, node.parent) else {
+            return Ok(None);
+        };
+        if node.name.to_string() != format!("@{}", crate::nor::DIE)
+            || !self
+                .session
+                .interpretation(parent, cx)?
+                .is_some_and(|c| c.format == crate::nor::DCT4_NOR_STORED)
+        {
+            return Ok(None);
+        }
+        let path = self.session.path_of(parent)?;
+        let nor = crate::package::last_segment(path.as_str());
+        let stem = nor.rsplit_once('.').map_or(nor, |(s, _)| s);
+        Ok(Some(file_name(&format!("{stem} flash image.nor"), None)))
     }
 
     /// Whether `path` goes on into a store of a person's phone, where its steps are the person's names: such a path is
@@ -851,10 +893,17 @@ impl Server {
             }
             _ => None,
         };
+        // a NOR as read's flash image, whole: under the NOR's name, as a flash image the apps import
+        let image = match range {
+            None => self.flash_image_name(n, cx)?,
+            Some(_) => None,
+        };
         let name = file.as_ref().map_or_else(
             || {
-                let node = crate::package::last_segment(node.path.as_str());
-                file_name(node, range.map(|_| (r.start, r.end)))
+                image.unwrap_or_else(|| {
+                    let node = crate::package::last_segment(node.path.as_str());
+                    file_name(node, range.map(|_| (r.start, r.end)))
+                })
             },
             |f| f.save_as.clone(),
         );

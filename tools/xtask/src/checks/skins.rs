@@ -14,10 +14,10 @@
 //!
 //! **A built-in picture view**: its picture is `<look>-<view>.webp`, a **lossless WebP with alpha** whose long edge is
 //! at most [`MAX_EDGE`] pixels, made from its original by its recipe. The original (`sha256` and `size` given) is kept
-//! in ngfxe-originals ([`HELD`]) as `skins/<package>/<look>-<view>-original.<ext>`, never in the package's folder. The
-//! pixel check (`ngfxe_skin::v5::cutout::verify`) makes a view again only with `--originals DIR`: each original read
-//! there, held to its `sha256` and `size`, and the picture to it pixel for pixel. Without it each view says *not made
-//! again*, a note, never a failure.
+//! in the originals folder ([`HELD`]) as `skins/<package>/<look>-<view>-original.<ext>`, never in the package's folder.
+//! The pixel check (`ngfxe_skin::v5::cutout::verify`) makes a view again only with `--originals DIR`: each original
+//! read there, held to its `sha256` and `size`, and the picture to it pixel for pixel. Without it each view says *not
+//! made again*, a note, never a failure.
 //!
 //! **A family this build leaves out**: a package that fits no registered board is refused, unless every product it
 //! names is in the product catalog and of a family this build registers none of (the `tiku` packages without the
@@ -57,12 +57,12 @@ pub(crate) use skins;
 /// The built-in packages' folder.
 pub(crate) const DIR: &str = skins!("");
 
-/// ngfxe-originals' folder of the skins' originals: `skins/<package>/`.
+/// Where the skins' originals are in the originals folder: `skins/<package>/`.
 pub(crate) const SKINS: &str = "skins";
 
-/// Where a built-in view's original is kept: the private repository of originals, ngfxe-originals, in its
-/// `skins/<package>/` ([`SKINS`]).
-pub(crate) const HELD: &str = "ngfxe-originals";
+/// Where a built-in view's original is kept, as the findings name it: outside the repository, in the originals
+/// folder's `skins/<package>/` ([`SKINS`]).
+pub(crate) const HELD: &str = "the originals folder";
 
 /// The longest edge of a built-in cutout, pixels (`docs/decisions.md#skin-cutouts`). A lossless cutout that long is
 /// about 7.7 MiB (scaled from a measured 2,480 × 3,508 cutout of 5.6 MiB), under the 8 MiB a frontend loads of one file
@@ -180,7 +180,7 @@ fn device_of(f: &BoardFace) -> Device {
     )
 }
 
-/// `cargo xtask skins check [--originals DIR]`'s arguments: ngfxe-originals' folder, where the kept originals are read.
+/// `cargo xtask skins check [--originals DIR]`'s arguments: the originals folder, where the kept originals are read.
 ///
 /// # Errors
 /// An argument it does not take, or `--originals` without its folder.
@@ -198,8 +198,8 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     {
         return list_twins(root, which);
     }
-    const USAGE: &str = "usage: cargo xtask skins check [--originals <dir>] (ngfxe-originals' folder: each view made again \
-                         from its kept original)";
+    const USAGE: &str = "usage: cargo xtask skins check [--originals <dir>] (the originals folder: each view made \
+                         again from its kept original)";
     let assets = match rest {
         [c] if c == "check" => None,
         [c, flag, dir] if c == "check" && flag == "--originals" && !dir.starts_with("--") => Some(Path::new(dir)),
@@ -211,7 +211,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     Ok(check(root, assets)?.print())
 }
 
-/// `cargo xtask skins check`: `assets`, ngfxe-originals' folder where the kept originals are read (none:
+/// `cargo xtask skins check`: `assets`, the originals folder where the kept originals are read (none:
 /// every view *not made again*).
 ///
 /// # Errors
@@ -224,8 +224,8 @@ pub(crate) fn check(root: &Path, assets: Option<&Path>) -> Result<Report> {
     r.note(format!("{} built-in packages", packages.len()));
     if assets.is_none() {
         r.note(format!(
-            "the built-in views' originals are kept outside the repository ({HELD}): `cargo xtask skins check \
-             --originals <its folder>` makes each view again from its own, pixel for pixel"
+            "the built-in views' originals are kept outside the repository, in {HELD}: `cargo xtask skins check \
+             --originals <dir>` makes each view again from its own, pixel for pixel"
         ));
     }
     Ok(r)
@@ -400,7 +400,7 @@ fn check_one(
 
     let boards = fit_boards(r, facts, p, products);
     // a built-in picture view: its picture a lossless WebP with alpha, at most 4K long, its original's
-    // cutout by a recipe; its original kept in ngfxe-originals by the rule's name
+    // cutout by a recipe; its original kept in the originals folder by the rule's name
     let sizes = f.sizes();
     for l in &p.looks {
         for v in l.views() {
@@ -413,7 +413,7 @@ fn check_one(
             let at = a.join(SKINS).join(&p.id);
             let (with, found) = f.with_originals(|o| std::fs::read(at.join(&o.file)).ok());
             for e in &found.errors {
-                r.fail(format!("{}: {} (in {}): {e}", p.id, HELD, at.display()));
+                r.fail(format!("{}: in {HELD} ({}): {e}", p.id, at.display()));
             }
             for n in &found.notes {
                 r.fail(format!("{}: {n} in {}", p.id, at.display()));
@@ -532,7 +532,7 @@ fn left_out(facts: &ngfxe_catalog_facts::Facts, p: &Package, built: &[&str]) -> 
 
 /// A built-in picture view's rules: its picture `<look>-<view>.webp`, a lossless WebP whose long edge is
 /// [`MAX_EDGE`] at most (`size`, read from its file), made from its original by a recipe; its original kept in
-/// ngfxe-originals ([`HELD`]) — not in the package — by the name `<look>-<view>-original.<ext>`.
+/// the originals folder ([`HELD`]) — not in the package — by the name `<look>-<view>-original.<ext>`.
 fn photo_view(r: &mut Report, f: &Folder, look: &str, v: &View, size: Option<[u16; 2]>) {
     let at = format!("{}/{look}: the view {}", f.package.id, v.name());
     let (picture, stem) = names(look, &v.name());
@@ -764,7 +764,7 @@ mod tests {
         assert!(r.ok(), "{:?}", r.failures);
         assert!(
             r.notes.iter().any(|n| n.contains("not made again")),
-            "without ngfxe-originals each view says so: {:?}",
+            "without the originals folder each view says so: {:?}",
             r.notes
         );
     }

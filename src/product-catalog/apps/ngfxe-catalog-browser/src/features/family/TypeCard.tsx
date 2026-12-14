@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { KeyValue, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
 
-import { type Phone, firstSentence, inheritsFrom, known } from "../../model/account.ts";
+import { type Phone, firstSentence, inheritsFrom, known, picturesSameAs } from "../../model/account.ts";
 import { yearOf } from "../../model/dates.ts";
 import { factsOf, int, map, str, strs } from "../../model/facts.ts";
 import { href } from "../../model/routes.ts";
@@ -46,12 +46,18 @@ function buildsWords(r: ProductRow): string {
   return [count(builds, "build"), span(versions), span(years)].filter((x) => x !== null).join(", ");
 }
 
-/** What a type's own folder holds, or what it overrides of its model's. */
+/** The types whose account or specification a type shows (`same_as` in `about` or `spec`), not its pictures alone. */
+const sectionsFrom = (facts: ProductDetail["facts"]): string[] =>
+  [str(map(facts?.about).same_as), str(map(facts?.spec).same_as)].filter((s): s is string => s !== null);
+
+/** What a type's own folder holds, or what it overrides of its model's. A type that shows another's pictures alone
+ *  (the 6500 of the 6800's builds) holds its own account and specification, and says whose pictures it shows. */
 function holdsWords(detail: ProductDetail, phone: Phone | null): string {
   const facts = detail.facts;
   const pictures = phone?.pictures ?? [];
   const ownPictures = pictures.filter((p) => p.from === null).length;
-  if (inheritsFrom(facts).length > 0) {
+  const theirs = pictures.find((p) => p.from !== null)?.from ?? null;
+  if (sectionsFrom(facts).length > 0) {
     // the cells written beside `same_as`, which override the model's
     const overrides = ["about", "spec"].flatMap((section) => {
       const own = map(facts?.[section]);
@@ -74,7 +80,7 @@ function holdsWords(detail: ProductDetail, phone: Phone | null): string {
   return `its own folder: ${[
     paragraphs === 0 ? "the account not written" : `${count(paragraphs, "paragraph")} of the account`,
     cells === 0 ? "the specification not written" : `${count(cells, "cell")} of the specification`,
-    ownPictures === 0 ? "no pictures" : count(ownPictures, "picture"),
+    ownPictures > 0 ? count(ownPictures, "picture") : theirs !== null ? `the pictures of ${theirs}` : "no pictures",
   ].join(", ")}`;
 }
 
@@ -118,11 +124,13 @@ export function TypeCard({
             <span className="font-mono font-strong">{row.id}</span>
           </Link>
           <span className="text-note text-muted-foreground" data-testid="role">
-            {from.length > 0
+            {sectionsFrom(facts).length > 0
               ? `inherits ${from.join(", ")}`
-              : row.id === lead
-                ? "the model's own folder"
-                : "a type of its own, sold under the model's name"}
+              : from.length > 0
+                ? `shows the pictures of ${picturesSameAs(facts) ?? from.join(", ")}`
+                : row.id === lead
+                  ? "the model's own folder"
+                  : "a type of its own, sold under the model's name"}
           </span>
         </div>
         {line !== undefined && line !== null ? (

@@ -15,7 +15,7 @@
 //!
 //! A deliberate binary passes by a record that names it with its SHA-256 (a skin package's pictures by its manifest, a
 //! product's photo by its `facts.yaml`) under `[derived]` ([`crate::checks::derived_allow`], which also refuses the
-//! catalog photos and skin originals its rules name; originals are kept in ngfxe-originals,
+//! catalog photos and skin originals its rules name; originals are kept outside the repository,
 //! `docs/decisions.md#catalog-originals-kept-out`), or by a hand row of `[guard].allow`. `--push` refuses a push that
 //! carries a Git LFS pointer: the repository holds no Git LFS file.
 
@@ -379,7 +379,7 @@ pub(crate) fn check_commits(root: &Path, history: bool) -> Result<Report> {
         if let Some(first) = pointers.first() {
             r.fail(format!(
                 "the push carries {} Git LFS pointer(s) ({first}{}): the repository holds no Git LFS file (every \
-                 committed picture is ordinary git, the high-resolution sources are held in ngfxe-originals) — \
+                 committed picture is ordinary git, the high-resolution sources are held outside it) — \
                  commit the file itself, or hold it outside and record it held",
                 pointers.len(),
                 if pointers.len() > 1 { ", …" } else { "" }

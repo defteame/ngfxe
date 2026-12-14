@@ -44,7 +44,7 @@ import { countsUrl } from "../model/counts/counts";
 import { StartFailure } from "./StartFailure";
 import { Starting } from "./Starting";
 
-/** Credits and licences: its own chunk, loaded the first time it opens. */
+/** Credits and notices: its own chunk, loaded the first time it opens. */
 const CreditsDialog = chunk(() => import("../features/credits/CreditsDialog").then((m) => m.CreditsDialog));
 /** The quick guide: its own chunk, loaded the first time it opens. */
 const GuideDialog = chunk(() => import("../features/guide/GuideDialog").then((m) => m.GuideDialog));
@@ -130,7 +130,7 @@ function AppBody() {
   // *Try it* (`?try=<id>`): its page until its phone opens, or why it cannot
   const trying = useApp((s) => s.tryIt !== null);
   const dropping = useDrop(store, core);
-  // Credits and licences' chunk and the quick guide's, fetched the first time each opens; each kept once it has opened
+  // Credits and notices' chunk and the quick guide's, fetched the first time each opens; each kept once it has opened
   // (it closes with its own motion)
   const creditsOpen = useOpenedOnce(useApp((s) => s.dialog === "credits"));
   const guideOpen = useOpenedOnce(useApp((s) => s.dialog === "guide"));

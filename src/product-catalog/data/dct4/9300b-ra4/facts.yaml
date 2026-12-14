@@ -32,10 +32,10 @@ summary:
   display_in: null
   battery_mah: null
   photos: 1
-  packages: 0
-  mcu_sw_versions: null
-  first_version: null
-  last_version: null
+  packages: 2
+  mcu_sw_versions: 1
+  first_version: "4.55.01"
+  last_version: "4.55.01"
   census: "joined"
   builds: 5
   documents: "full"
@@ -777,9 +777,13 @@ firmware:
     source: "census:dct4 per product type; the census of 2026-10-08"
     note: "a build is a distinct plaintext; a shared build counts under each type it serves"
   library:
-    value: "no package in the library"
-    evidence: "[C]"
-    source: "prior:manifest row 216"
+    - value: "no package in the library"
+      evidence: "[C]"
+      source: "prior:manifest row 216"
+    - value: "2 packages on its shelf 9300b RA-4.zip (their product-type files name it): RA4_LTA_Amer_522.7_1.0.exe, RA4_LTA_Amer_522.7_1.1.exe; they carry the builds 4.55.01"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type (its package records); the census of 2026-10-08"
+      note: "the record's manifest does not count them"
   record:
     value: "library: no package of its own (rides RAE-6's)"
     evidence: "[C]"
@@ -987,6 +991,11 @@ open_questions:
       record: "the cellular engine 'STUF; UPP' with the UPP unidentified; its flash '32 Mbit' (prior:work the hardware families)"
       finding: "'StUF = Stacked UPP + Flash'; the 9300i's diagram names UPP8M v4.2 + 64 Mbit; the text's 32 Mbit sentence is the 9500's, carried over; no code or marking is printed anywhere"
       source: "reading:dct4: doc:rae6/Iss1/06-rae6-BB p. 10, 12-13; doc:ra8/Iss1/06-ra8-BB p. 10"
+    - about: "firmware.library"
+      kind: "firmware"
+      record: "no package in the library (prior:manifest row 216)"
+      finding: "the library's shelf 9300b RA-4.zip holds 2 packages of the type (RA4_LTA_Amer_522.7_1.0.exe, RA4_LTA_Amer_522.7_1.1.exe); the census opened them, and the cell firmware.census counts them"
+      source: "census:dct4 per product type (the census of 2026-10-08, its package records)"
   questions:
     - question: "the UPP inside the StUF (the 9300i's diagram says UPP8M v4.2 for the same part name 'V11.2E'; what 'V11.2E' encodes is not explained) and its flash: 64 Mbit by the diagrams, 32 Mbit by a sentence carried over from the 9500's text; the CMT image goes into it"
       closes_by: "hardware"

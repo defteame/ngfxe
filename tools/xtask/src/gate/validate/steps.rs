@@ -503,6 +503,7 @@ pub(super) static STEPS: &[Row] = &[
     ),
     Row::new("gen-crates", "gen crates --check", In::Fast, Run::Check(|root| crates::run(root, true, false, &crate::ship::web::for_the_layout()))),
     Row::new("gen-env", "gen env --check", In::Fast, Run::Check(|root| crate::r#gen::env::generate(root, true))),
+    Row::new("gen-thanks", "gen thanks --check", In::Fast, Run::Check(|root| crate::r#gen::thanks::generate(root, true))),
     Row::new("catalog-check", "catalog check", In::Fast, Run::Check(crate::catalog::check)),
     Row::new("gen-emulation", "gen emulation --check", In::Fast, Run::Check(|root| crate::r#gen::emulation::run(root, true))),
     Row::new("npm-licences", "npm licences", In::Fast, Run::Check(crate::ship::npm::licences)),
@@ -710,6 +711,23 @@ pub(super) static STEPS: &[Row] = &[
         }),
     )
     .on_builds("upp"),
+    // a phone's NOR read off the chip (`NGFXE_NOR_DUMP`, a person's file outside git) unscrambled: its MCU the
+    // factory's flash image byte for byte but the phone's own bytes, its language pack its installer's; a loud skip
+    // without it
+    Row::new(
+        "nor-dump",
+        "a phone's NOR read off the chip: its MCU the factory's, its language pack its installer's (nor_dump)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["nor_dump"],
+            args: &["--ignored"],
+            threads: Threads::Quota,
+            envs: &[],
+            harness: Harness::Mimic,
+            needs: Needs::Die,
+        }),
+    ),
     // the internet row (internet_row): on each DSP it offers, every build loads mix.test's deck from the canned internet,
     // the content adapted and as served, and where it runs Java takes Hello over the air from the operator and from a
     // site of the internet in both settings, and runs Net test's own connections to the canned echo, each cell within
@@ -1280,10 +1298,10 @@ pub(super) static STEPS: &[Row] = &[
         }),
     )
     .on_builds("upp"),
-    // the 15 snapshot plans, the --pc-hist B2 leg included
+    // the 30 snapshot plans, the --pc-hist B2 leg included
     Row::new(
         "snapshot-plans",
-        "snapshot plans (15, byte-identical restores)",
+        "snapshot plans (30, byte-identical restores)",
         In::Long,
         Run::Trial(Trial {
             package: "ngfxe-tests",

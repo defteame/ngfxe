@@ -1,6 +1,6 @@
 schema: 7
 designator: "NHM-4NX"
-census: "none"
+census: "joined"
 
 library:
   - row: 107
@@ -10,5 +10,138 @@ library:
     first_version: "05.31"
     last_version: "05.31"
     source: "prior:manifest row 107"
+  - row: null
+    designator: "NHM-4NX"
+    packages: 3
+    mcu_sw_versions: 4
+    first_version: "03.02"
+    last_version: "05.31"
+    source: "the second DCT-4 shelf, its 4 packages of the type, every one new to the DCT-4 library's census, less 1 the record's row may count already: census:dct4-other per product type"
+census_packages: 4
 
-builds: []
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:88BE"
+  - "0020:88DC"
+  - "0089:8874"
+  - "00EC:22F2"
+  - "00EC:22FA"
+
+builds:
+  - build: "5fc54a8f99823738b70ce7145f18f382e2c20e50444ef2b26717f56268dc53d3"
+    version: "03.02"
+    version_source: "identity-block"
+    date: "21-02-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-4NX"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhm4nx3.020"
+        size: 6151510
+        sha256: "153317bb933ea89f1319974cb76b6a1d2711a57711494de1346ab7f9c6b01555"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "296bc6fd3dd20f9b3400be4c53ed4651839c089f41d04ccb8896f37179b3f610"
+    packages:
+      - file: "nhm-4nx_v3.02.exe"
+        size: 20263003
+        sha256: "5bd86524474e83f175e10c8ac64012c508cb73210749494f80582979bcdae02a"
+  - build: "ba416cc6b24459c5949366701d2010e5b477063c4b6035bf5ac691c9201dbf26"
+    version: "04.46"
+    version_source: "identity-block"
+    date: "02-07-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-4NX"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhm4nx4.460"
+        size: 6159438
+        sha256: "368c5bae305d37750351cbbfec141009056b6297f62a02382126081bd257c08e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "58d106eb4a75313a805b5c6db669ebdecca845fbbabe663205aeeecb32822968"
+    packages:
+      - file: "nhm-4nx_dp_v_21.0_mcusw4.46-Oct08-112742.exe"
+        size: 20923746
+        sha256: "de051df380945777a7fc25e1b593460534dde753e6c2221564d08d0e55681eee"
+  - build: "6f583312861a29aececf40fe34dd013097c8aa88775b2e3884e3fa24ef2f1aba"
+    version: "05.25"
+    version_source: "identity-block"
+    date: "14-01-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-4NX"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhm4nx5.250"
+        size: 5967214
+        sha256: "46cab86cc1052bfaea3c1b81f2aabfd32f628782c3ffb74778440942efb58360"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "8081dd81ddb8c92f0ac56378615787b062c8ad4e993929afdbbfe4541e5713e7"
+    packages:
+      - file: "nhm4nx_525.exe"
+        size: 19818157
+        sha256: "185cb9c5cd182081343e245cebb360229c813205f9d186f47f71931a292e46a4"
+  - build: "1678be3aa5d3358a7001380e4956055b7ba29be5ac56563078438349e8f5853f"
+    version: "05.31"
+    version_source: "identity-block"
+    date: "24-08-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-4NX"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhm4nx5.310"
+        size: 5967798
+        sha256: "4d4bac0cd69d4ae77c6989131d0a7dca8db08e94f750677600400013c83734ea"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "6a9cc0f9e7f7ad00ffb148ddb9f12ad8878ee78f63891a1a8c9f211190f6dfea"
+    packages:
+      - file: "nhm-4nx_dp_v_31[1].0_mcusw5.31-Sep07-153252.exe"
+        size: 19825110
+        sha256: "a7e5b8a9b4a6f8ad2e0bb15f3375b58410238c1420597a6baf40ed3a876fa07e"

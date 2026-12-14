@@ -742,7 +742,7 @@ const PHONE_DIALOGS = [
   ["Incoming call", "dialog-call"],
   ["About this phone", "dialog-about"],
   ["Edit keyboard map", "dialog-keymap-editor"],
-  ["Credits and licences", "dialog-credits"],
+  ["Credits and notices", "dialog-credits"],
   ["Diagnostics", "dialog-diagnostics"],
   ["Privacy", "dialog-privacy"],
   ["Quick guide", "dialog-guide"],

@@ -32,10 +32,10 @@ summary:
   display_in: "1.5"
   battery_mah: 760
   photos: 4
-  packages: 0
-  mcu_sw_versions: null
-  first_version: null
-  last_version: null
+  packages: 3
+  mcu_sw_versions: 3
+  first_version: "3.10"
+  last_version: "3.16"
   census: "joined"
   builds: 5
   documents: "full"
@@ -311,9 +311,13 @@ firmware:
     source: "census:dct4 per product type; the census of 2026-10-08"
     note: "a build is a distinct plaintext; a shared build counts under each type it serves"
   library:
-    value: "no package in the library"
-    evidence: "[C]"
-    source: "prior:manifest row 53"
+    - value: "no package in the library"
+      evidence: "[C]"
+      source: "prior:manifest row 53"
+    - value: "3 packages on its shelf 5140b NPL-4.zip (their product-type files name it): NPL-4_v_13_0_US_mcusw_3_15.exe, NPL-4_v_14_0_US_mcusw_3_16.exe, NPL-4_v_9_0_US_mcusw_3_10.exe; they carry the builds 3.10, 3.15, 3.16"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type (its package records); the census of 2026-10-08"
+      note: "the record's manifest does not count them"
   versions:
     value: "3.10, 3.13, 3.15, 3.16, 3.17"
     evidence: "[C:fw]"

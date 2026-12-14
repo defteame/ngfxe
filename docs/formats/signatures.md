@@ -131,7 +131,8 @@ used. `ngfxe-fw mcu landmarks IMAGE --signatures FILE` resolves a file over an i
 ## Which set a run uses
 
 `ngfxe run IMAGE` resolves the built-in set the firmware's registered build, else its pairing, names by key (`dct4`;
-`dct4_uem` exists, but no firmware names it); a firmware naming none gets none, and no set reads a TIKU image yet.
+the 3220's 06.22 names its own, `dct4_0622`; `dct4_uem` exists, but no firmware names it); a firmware naming none
+gets none, and no set reads a TIKU image yet.
 `--signatures FILE` resolves a /1 file instead; a file that cannot be read or breaks a rule leaves the run going with
 interception off, which it says. `--no-landmarks` (not with `--signatures`) runs with no set, intercepting nothing. The
 replay log records the set (a file by its text's SHA-256, a built-in set by its identity), and `ngfxe run --replay`

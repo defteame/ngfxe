@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The page as its shell lays it out (`./shell.ts`), and the provider (`./ShellProvider.tsx`): a change of shell waits
-// while an overlay is open, what the bars hold follows the window at once.
+// while an overlay of the page's own is open, never for a modal dialog; what the bars hold follows the window at once.
 
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -196,6 +196,30 @@ describe("the shell's provider", () => {
       vi.advanceTimersByTime(1000);
     });
     expect(out.at(-1)?.shell).toBe("phone");
+  });
+
+  it("makes a change of shell at once under a modal dialog, which stands apart from the shell (a phone's width under Storage…)", () => {
+    vi.useFakeTimers();
+    const out: ShellLayout[] = [];
+    const { rerender } = render(page(DESKTOP_LAYOUT, out));
+    const dialog = document.createElement("div");
+    const gone = overlayRef("dialog")(dialog);
+    rerender(page(PHONE, out));
+    // the phone's shell behind the dialog at once, as a page opened at that width has it: no desktop's top bar cut
+    expect(out.at(-1)?.shell).toBe("phone");
+    if (typeof gone === "function") gone();
+    // a field with the keyboard still holds it (a keyboard coming up)
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.focus();
+    rerender(page(DESKTOP_LAYOUT, out));
+    expect(out.at(-1)?.shell).toBe("phone");
+    field.blur();
+    field.remove();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(out.at(-1)?.shell).toBe("desktop");
   });
 
   it("is the page's own outside a provider", () => {

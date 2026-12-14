@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 4
   packages: 18
   mcu_sw_versions: 5
   first_version: "06.46"
@@ -114,7 +114,75 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2323-classic-rm543/lead.webp"
+    original_format: "png"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090405172324/http://europe.nokia.com/find-products/devices/nokia-2323-classic"
+    image_url: "https://web.archive.org/web/20091026144557id_/http://www.nokia.com/PRODUCT_METADATA_0/Products/Phones/2000-series/2323_classic/Images/2323_main_phoneimage.png"
+    date_read: "2026-12-09"
+    sha256: "8eb91619a70a0b6536c3a012c16c8cb06f0a46ee2622bb1e5c9fbbc9c6af4b40"
+    bytes: 22861
+    width: 160
+    height: 314
+    file_sha256: "2f2cc1cfcf0fdccb9ab07696eb0e076b6ca952a3483b8f0a3c69001dcc7c850d"
+    file_bytes: 5912
+    file_width: 160
+    file_height: 314
+    note: "black, front on, transparent ground; the product picture of Nokia's 2323 classic pages (2009)"
+  - file: "dct4/2323-classic-rm543/back.webp"
+    original_format: "jpg"
+    view: "back"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081128055654/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/2000-series/2323_classic/flash/main/2323_main.swf"
+    image_url: "https://web.archive.org/web/20081128055654id_/http://europe.nokia.com/PRODUCT_METADATA_0/Products/Phones/2000-series/2323_classic/flash/main/2323_main.swf"
+    date_read: "2026-12-09"
+    sha256: "f60a5bdf8b23ed9d2d317925b8ed3cf6397dc1590fa2871d0602e69ef2368870"
+    bytes: 11275
+    width: 130
+    height: 300
+    file_sha256: "0dc21e53e99dfebb6fd7db5c07381248e03c3cce94ccfd2ecda4189546988189"
+    file_bytes: 3972
+    file_width: 130
+    file_height: 300
+    note: "black, the back square on, black ground; the back of the Flash presentation of Nokia's 2323 classic pages (2008), taken out unchanged without its transparency mask"
+  - file: "dct4/2323-classic-rm543/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20110904090943/http://www.developer.nokia.com/Devices/Device_specifications/2323_classic/"
+    image_url: "https://web.archive.org/web/20120329043953id_/http://www.developer.nokia.com/Devices/Device_specifications/2323_classic/2323_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "ae877f90b316454bdc101ce284bf3b3e4d173cd0334535a5bd4dd4f636a5a18d"
+    bytes: 23766
+    width: 302
+    height: 198
+    file_sha256: "7baf885a2f21e2d0d526993039444a5347f0738904021d38933bf570cf52be86"
+    file_bytes: 4474
+    file_width: 302
+    file_height: 198
+    note: "two black phones, one lying on its side, one front on, white ground; Nokia Developer's device picture of the 2323 classic (2011-2012), its 70 px detail squares left out"
+  - file: "dct4/2323-classic-rm543/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20081108021145/http://www.nokia.com/A4136001?newsid=1266167"
+    image_url: "https://web.archive.org/web/20120425222416id_/http://hugin.info/3009/R/1266104/278881.jpg"
+    date_read: "2026-12-09"
+    sha256: "16c197d7074dc4ac70dc6755560718158e81e17bc5cc56dd38d1a58ef853a360"
+    bytes: 42473
+    width: 113
+    height: 170
+    file_sha256: "2179fd4ba93ce4abaa68d6456de8482caf3ce532cebcd9082c2fed359cc63657"
+    file_bytes: 2542
+    file_width: 113
+    file_height: 170
+    note: "black, the front at an angle, white ground; the picture of the 2323 classic in Nokia's press release of 4 November 2008, served by Nokia's news distributor (Hugin); only this small copy is archived"
 
 identity:
   designator:

@@ -2925,7 +2925,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 5
     packages: 3
     mcu_sw_versions: 2
     first_version: "03.05"
@@ -3462,7 +3462,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 5
     packages: 5
     mcu_sw_versions: 4
     first_version: "02.80"
@@ -3648,7 +3648,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 3
     packages: 7
     mcu_sw_versions: 7
     first_version: "05.01"
@@ -3903,7 +3903,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 2
     packages: 23
     mcu_sw_versions: 12
     first_version: "04.11"
@@ -3967,7 +3967,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 2
     packages: 0
     mcu_sw_versions: null
     first_version: null
@@ -4021,7 +4021,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 4
     packages: 11
     mcu_sw_versions: 2
     first_version: "03.70"
@@ -4095,7 +4095,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 4
     packages: 18
     mcu_sw_versions: 4
     first_version: "03.10"
@@ -4172,7 +4172,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 5
     packages: 14
     mcu_sw_versions: 5
     first_version: "05.61"
@@ -4229,13 +4229,13 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
-    census: "none"
-    builds: null
+    photos: 5
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "05.61"
+    last_version: "05.61"
+    census: "joined"
+    builds: 1
     documents: "full"
     announced_from: "2008-04-02"
     released_from: "2008-07-01"
@@ -4250,8 +4250,10 @@ products:
       - "led-driver"
       - "display-colour-128x160"
       - "combo-nor256-psram32"
+      - "arm7tdmi-be32"
+      - "lead3-one-program"
     conflicts_with_the_record: 1
-    conflicts_with_the_firmware: 0
+    conflicts_with_the_firmware: 1
     conflicts_in_the_documents: 0
     questions: 1
     unknown_cells:
@@ -4285,7 +4287,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 5
     packages: 1
     mcu_sw_versions: 1
     first_version: "06.22"
@@ -4460,7 +4462,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 5
     packages: 3
     mcu_sw_versions: 0
     first_version: null
@@ -4519,7 +4521,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 6
     packages: 0
     mcu_sw_versions: null
     first_version: null
@@ -5144,7 +5146,7 @@ products:
     conflicts_with_the_record: 0
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 2
-    questions: 0
+    questions: 1
     unknown_cells:
       - "identity.announced"
       - "identity.released"
@@ -5181,7 +5183,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 2
     packages: 9
     mcu_sw_versions: 0
     first_version: null
@@ -5481,7 +5483,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 1
     packages: 0
     mcu_sw_versions: null
     first_version: null
@@ -5540,7 +5542,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 1
     packages: 1
     mcu_sw_versions: 1
     first_version: "06.88"
@@ -5600,7 +5602,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 4
     packages: 18
     mcu_sw_versions: 5
     first_version: "06.46"
@@ -5660,7 +5662,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 4
     packages: 30
     mcu_sw_versions: 6
     first_version: "06.46"
@@ -5718,7 +5720,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 4
     packages: 0
     mcu_sw_versions: null
     first_version: null
@@ -6564,7 +6566,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 5
     packages: 10
     mcu_sw_versions: 6
     first_version: "03.62"
@@ -6626,7 +6628,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 5
     packages: 1
     mcu_sw_versions: 0
     first_version: null
@@ -6686,7 +6688,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 4
     packages: 26
     mcu_sw_versions: 5
     first_version: "04.56"
@@ -6743,13 +6745,13 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 4
     packages: 5
     mcu_sw_versions: 2
     first_version: "04.56"
     last_version: "05.28"
-    census: "no-build"
-    builds: null
+    census: "joined"
+    builds: 4
     documents: "full"
     announced_from: "2008-04-02"
     released_from: "2008-09-01"
@@ -6762,8 +6764,10 @@ products:
       - "cam-smia"
       - "display-colour-128x160"
       - "nor128"
+      - "arm7tdmi-be32"
+      - "lead3-one-program"
     conflicts_with_the_record: 1
-    conflicts_with_the_firmware: 0
+    conflicts_with_the_firmware: 1
     conflicts_in_the_documents: 0
     questions: 0
     unknown_cells:
@@ -6797,7 +6801,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 4
     packages: 1
     mcu_sw_versions: 1
     first_version: "05.40"
@@ -6875,7 +6879,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 3
     packages: 33
     mcu_sw_versions: 4
     first_version: "08.20"
@@ -6937,7 +6941,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 3
     packages: 0
     mcu_sw_versions: null
     first_version: null
@@ -6995,7 +6999,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 5
     packages: 19
     mcu_sw_versions: 7
     first_version: "03.62"
@@ -7057,7 +7061,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 5
     packages: 0
     mcu_sw_versions: null
     first_version: null
@@ -7118,7 +7122,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 5
     packages: 1
     mcu_sw_versions: 1
     first_version: "05.45"
@@ -7735,10 +7739,10 @@ products:
     display_in: "1.5"
     battery_mah: 760
     photos: 21
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
+    packages: 3
+    mcu_sw_versions: 5
+    first_version: "03.60"
+    last_version: "04.60"
     census: "joined"
     builds: 15
     documents: "full"
@@ -8106,7 +8110,7 @@ products:
     pmic:
       - "UEM v4.4"
     dsp: "Lead3, API (v1.x) [C]"
-    ui: "S30"
+    ui: "S40 1st (96x65)"
     announced: "2002-03-12"
     released: "2002-Q2"
     form_factor: "bar"
@@ -8141,7 +8145,7 @@ products:
       - "lcd-s6b0727x"
       - "lcd-sed15b0"
     conflicts_with_the_record: 1
-    conflicts_with_the_firmware: 2
+    conflicts_with_the_firmware: 3
     conflicts_in_the_documents: 0
     questions: 2
     unknown_cells:
@@ -8390,7 +8394,7 @@ products:
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 1
-    questions: 0
+    questions: 1
     unknown_cells:
       - "identity.announced"
       - "identity.released"
@@ -8727,7 +8731,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 12
     packages: 12
     mcu_sw_versions: 7
     first_version: "03.50"
@@ -8789,7 +8793,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 12
     packages: 0
     mcu_sw_versions: null
     first_version: null
@@ -8915,12 +8919,12 @@ products:
     display_in: null
     battery_mah: 720
     photos: 14
-    packages: 7
+    packages: 8
     mcu_sw_versions: 4
     first_version: "03.05"
     last_version: "83.05"
     census: "joined"
-    builds: 4
+    builds: 5
     documents: "full"
     announced_from: "2002-11-04"
     released_from: "2003-01-01"
@@ -8981,7 +8985,7 @@ products:
     first_version: null
     last_version: null
     census: "joined"
-    builds: 1
+    builds: 2
     documents: "none"
     announced_from: "2002-11-04"
     released_from: "2003-01-01"
@@ -9118,10 +9122,10 @@ products:
     display_in: "1.5"
     battery_mah: 760
     photos: 4
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "3.10"
+    last_version: "3.16"
     census: "joined"
     builds: 5
     documents: "full"
@@ -10871,12 +10875,12 @@ products:
     display_in: "1.7"
     battery_mah: 1100
     photos: 7
-    packages: 2
+    packages: 7
     mcu_sw_versions: 1
     first_version: "05.10"
     last_version: "05.10"
-    census: "none"
-    builds: null
+    census: "joined"
+    builds: 4
     documents: "full"
     announced_from: "2001-03-21"
     released_from: "2002-02-11"
@@ -10890,6 +10894,11 @@ products:
       - "audio-amp"
       - "display-mono-96x65"
       - "nor64"
+      - "upp-core-with-mmu-setup"
+      - "lead3-one-program"
+      - "bt-driver-ollie"
+      - "lcd-fds0242"
+      - "lcd-sed15b0"
     conflicts_with_the_record: 0
     conflicts_with_the_firmware: 1
     conflicts_in_the_documents: 1
@@ -10929,12 +10938,12 @@ products:
     display_in: "1.7"
     battery_mah: 1100
     photos: 12
-    packages: 2
+    packages: 11
     mcu_sw_versions: 1
     first_version: "07.00"
     last_version: "07.00"
-    census: "none"
-    builds: null
+    census: "joined"
+    builds: 9
     documents: "partial"
     announced_from: "2002-03-12"
     released_from: "2002-11-21"
@@ -10949,6 +10958,8 @@ products:
       - "audio-amp"
       - "display-mono-96x65"
       - "nor64"
+      - "upp-core-with-mmu-setup"
+      - "lead3-one-program"
     conflicts_with_the_record: 0
     conflicts_with_the_firmware: 1
     conflicts_in_the_documents: 0
@@ -10988,12 +10999,12 @@ products:
     display_in: null
     battery_mah: null
     photos: 1
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
-    census: "none"
-    builds: null
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "8.01.2"
+    last_version: "8.01.2"
+    census: "joined"
+    builds: 1
     documents: "full"
     announced_from: "2002-01-07"
     released_from: "2002-07-01"
@@ -11007,6 +11018,9 @@ products:
       - "battery-blb3"
       - "display-mono-96x65"
       - "nor64"
+      - "upp-core-with-mmu-setup"
+      - "lead3-head-006c"
+      - "lcd-sed15b0"
     conflicts_with_the_record: 0
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 1
@@ -11047,12 +11061,12 @@ products:
     display_in: null
     battery_mah: null
     photos: 1
-    packages: 0
+    packages: 3
     mcu_sw_versions: null
     first_version: null
     last_version: null
-    census: "none"
-    builds: null
+    census: "joined"
+    builds: 3
     documents: "full"
     announced_from: "2002-11-18"
     released_from: "2002-11-26"
@@ -11074,7 +11088,8 @@ products:
       - "boards.hwid"
   - folder: "dct4/6360-npw2nx"
     designator: "NPW-2NX"
-    aliases: []
+    aliases:
+      - "NPW-2"
     model: "6360"
     names:
       - "6360"
@@ -11102,12 +11117,12 @@ products:
     display_in: null
     battery_mah: null
     photos: 1
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
-    census: "none"
-    builds: null
+    packages: 4
+    mcu_sw_versions: 1
+    first_version: "01.59"
+    last_version: "01.59"
+    census: "joined"
+    builds: 4
     documents: "partial"
     announced_from: "2001-11-06"
     released_from: null
@@ -11119,6 +11134,10 @@ products:
       - "ir-other"
       - "display-mono-96x65"
       - "nor64"
+      - "upp-core-with-mmu-setup"
+      - "lead3-head-006c"
+      - "bt-driver-ollie"
+      - "lcd-sed15b0"
     conflicts_with_the_record: 0
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 0
@@ -11273,13 +11292,13 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 7
     packages: 0
     mcu_sw_versions: null
     first_version: null
     last_version: null
     census: "joined"
-    builds: 4
+    builds: 5
     documents: "none"
     announced_from: null
     released_from: null
@@ -11356,12 +11375,12 @@ products:
     display_in: null
     battery_mah: 750
     photos: 10
-    packages: 2
+    packages: 6
     mcu_sw_versions: 1
     first_version: "04.21"
     last_version: "04.21"
-    census: "none"
-    builds: null
+    census: "joined"
+    builds: 3
     documents: "full"
     announced_from: "2001-11-19"
     released_from: "2002-02-01"
@@ -11376,6 +11395,10 @@ products:
       - "ir-other"
       - "display-mono-96x65"
       - "nor64"
+      - "upp-core-with-mmu-setup"
+      - "lead3-one-program"
+      - "bt-driver-ollie"
+      - "lcd-sed15b0"
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 1
     conflicts_in_the_documents: 0
@@ -11415,12 +11438,12 @@ products:
     display_in: null
     battery_mah: null
     photos: 1
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
-    census: "none"
-    builds: null
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "01.01"
+    last_version: "02.38"
+    census: "joined"
+    builds: 3
     documents: "full"
     announced_from: "2003-09-11"
     released_from: null
@@ -11435,6 +11458,12 @@ products:
       - "led-driver"
       - "display-colour-128x128"
       - "nor64"
+      - "arm7tdmi-be32"
+      - "lead3-head-006b"
+      - "blocks-upp-25"
+      - "lcd-color-lds172"
+      - "lcd-color-sed15g10ito"
+      - "lcd-color-x4"
     conflicts_with_the_record: 0
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 1
@@ -11508,7 +11537,8 @@ products:
       - "boards.hwid"
   - folder: "dct4/6590-nsm9dx"
     designator: "NSM-9DX"
-    aliases: []
+    aliases:
+      - "NSM-9"
     model: "6590"
     names:
       - "6590"
@@ -11535,12 +11565,12 @@ products:
     display_in: null
     battery_mah: 750
     photos: 7
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
-    census: "none"
-    builds: null
+    packages: 2
+    mcu_sw_versions: 2
+    first_version: "40.44"
+    last_version: "40.55"
+    census: "joined"
+    builds: 2
     documents: "full"
     announced_from: "2002-03-18"
     released_from: "2002-11-26"
@@ -11552,6 +11582,9 @@ products:
       - "tea5757"
       - "display-mono-96x65"
       - "nor64"
+      - "upp-core-with-mmu-setup"
+      - "lead3-one-program"
+      - "lcd-sed15b0"
     conflicts_with_the_record: 0
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 0
@@ -11861,12 +11894,12 @@ products:
     display_in: null
     battery_mah: 1000
     photos: 7
-    packages: 2
+    packages: 3
     mcu_sw_versions: 2
     first_version: "04.17"
     last_version: "05.58"
     census: "joined"
-    builds: 2
+    builds: 3
     documents: "full"
     announced_from: null
     released_from: "2003-07-09"
@@ -12059,10 +12092,10 @@ products:
     display_in: null
     battery_mah: 850
     photos: 2
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
+    packages: 4
+    mcu_sw_versions: 4
+    first_version: "3.92"
+    last_version: "5.90"
     census: "joined"
     builds: 13
     documents: "full"
@@ -12088,7 +12121,7 @@ products:
       - "lcd-color-sed15g10ito"
       - "kbd-flip-mcu"
     conflicts_with_the_record: 1
-    conflicts_with_the_firmware: 0
+    conflicts_with_the_firmware: 1
     conflicts_in_the_documents: 1
     questions: 0
     unknown_cells:
@@ -12125,10 +12158,10 @@ products:
     display_in: null
     battery_mah: 900
     photos: 6
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
+    packages: 2
+    mcu_sw_versions: 2
+    first_version: "4.48"
+    last_version: "4.52"
     census: "joined"
     builds: 6
     documents: "none"
@@ -12141,7 +12174,7 @@ products:
       - "lcd-color-amazon"
       - "upp-unnamed"
     conflicts_with_the_record: 0
-    conflicts_with_the_firmware: 0
+    conflicts_with_the_firmware: 1
     conflicts_in_the_documents: 0
     questions: 1
     unknown_cells:
@@ -12377,7 +12410,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 11
     packages: 14
     mcu_sw_versions: 3
     first_version: "05.22"
@@ -12436,7 +12469,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 11
     packages: 0
     mcu_sw_versions: null
     first_version: null
@@ -12871,6 +12904,7 @@ products:
     category: "phone"
     main_asic:
       - "UPP8M v3.5"
+      - "UPP8M v4.2/4.3"
       - "OMAP1510"
     pmic:
       - "UEMK_EDGE"
@@ -12897,6 +12931,7 @@ products:
     released_from: "2005-02-08"
     hardware:
       - "upp8m-v3"
+      - "upp8m-v4"
       - "omap1510"
       - "uemk-edge"
       - "zocus"
@@ -12926,9 +12961,9 @@ products:
       - "link-xbus"
       - "tsc2046"
     conflicts_with_the_record: 2
-    conflicts_with_the_firmware: 0
-    conflicts_in_the_documents: 1
-    questions: 4
+    conflicts_with_the_firmware: 2
+    conflicts_in_the_documents: 2
+    questions: 3
     unknown_cells:
       - "boards.hwid"
   - folder: "dct4/8280-rh10"
@@ -13143,12 +13178,12 @@ products:
     display_in: null
     battery_mah: 830
     photos: 10
-    packages: 5
+    packages: 8
     mcu_sw_versions: 1
     first_version: "04.03"
     last_version: "04.03"
-    census: "none"
-    builds: null
+    census: "joined"
+    builds: 3
     documents: "partial"
     announced_from: "2002-02-19"
     released_from: null
@@ -13163,6 +13198,9 @@ products:
       - "hall-sensor"
       - "display-mono-84x48"
       - "combo-nor64-sram4"
+      - "upp-core-with-mmu-setup"
+      - "lead3-one-program"
+      - "bt-driver-ollie"
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 1
     conflicts_in_the_documents: 0
@@ -13201,12 +13239,12 @@ products:
     display_in: null
     battery_mah: 750
     photos: 4
-    packages: 2
+    packages: 5
     mcu_sw_versions: 1
     first_version: "05.31"
     last_version: "05.31"
-    census: "none"
-    builds: null
+    census: "joined"
+    builds: 4
     documents: "full"
     announced_from: "2002-11-04"
     released_from: null
@@ -13220,6 +13258,13 @@ products:
       - "led-driver"
       - "display-colour-96x65"
       - "combo-nor64-sram4"
+      - "arm7tdmi-be32"
+      - "lead3-one-program"
+      - "blocks-upp-25"
+      - "bt-driver-ollie"
+      - "lcd-color-lds171"
+      - "lcd-color-s6b33a3"
+      - "lcd-color-sed15g14"
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 1
     conflicts_in_the_documents: 0
@@ -13338,10 +13383,10 @@ products:
     display_in: null
     battery_mah: null
     photos: 1
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "4.55.01"
+    last_version: "4.55.01"
     census: "joined"
     builds: 5
     documents: "full"
@@ -13380,7 +13425,7 @@ products:
       - "lcd-sed15g0"
       - "link-xbus"
     conflicts_with_the_record: 3
-    conflicts_with_the_firmware: 0
+    conflicts_with_the_firmware: 1
     conflicts_in_the_documents: 0
     questions: 5
     unknown_cells: []
@@ -14145,7 +14190,7 @@ products:
       - "lead3-wd2"
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 0
-    conflicts_in_the_documents: 0
+    conflicts_in_the_documents: 1
     questions: 1
     unknown_cells: []
   - folder: "dct4/7610b-rh52"
@@ -14477,12 +14522,12 @@ products:
     questions: 3
     unknown_cells:
       - "boards.hwid"
-  - folder: "dct4/pt-6-pt6"
+  - folder: "dct4/remote-camera-pt6"
     designator: "PT-6"
     aliases: []
-    model: "PT-6"
+    model: "Remote Camera"
     names:
-      - "PT-6"
+      - "Remote Camera"
     generation: "dct4"
     family: "wd2"
     nodes:
@@ -14494,7 +14539,7 @@ products:
     pmic: []
     dsp: "Lead3, MDI (WD2 boot)"
     ui: "Symbian OS 6.1 (Series60/0.9 token)"
-    announced: null
+    announced: "2004-09-23"
     released: null
     form_factor: null
     line: null
@@ -14503,7 +14548,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 2
     packages: 4
     mcu_sw_versions: 18
     first_version: "3.20"
@@ -14511,7 +14556,7 @@ products:
     census: "joined"
     builds: 18
     documents: "none"
-    announced_from: null
+    announced_from: "2004-09-23"
     released_from: null
     hardware:
       - "arm9-wd2-by-part"
@@ -14522,7 +14567,6 @@ products:
     questions: 1
     unknown_cells:
       - "identity.label"
-      - "identity.announced"
       - "identity.released"
       - "identity.dates"
       - "silicon.main_asic"
@@ -14581,7 +14625,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 4
     packages: 0
     mcu_sw_versions: null
     first_version: null
@@ -15262,7 +15306,7 @@ products:
     conflicts_with_the_record: 0
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 2
-    questions: 0
+    questions: 2
     unknown_cells:
       - "identity.dates"
   - folder: "dct4/6230b-rh28"
@@ -16347,7 +16391,7 @@ products:
     first_version: "03.28"
     last_version: "04.17"
     census: "joined"
-    builds: 8
+    builds: 9
     documents: "full"
     announced_from: "2005-04-07"
     released_from: "2005-01-01"
@@ -16469,12 +16513,12 @@ products:
     display_in: null
     battery_mah: null
     photos: 1
-    packages: 0
-    mcu_sw_versions: null
-    first_version: null
-    last_version: null
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "03.76"
+    last_version: "03.76"
     census: "joined"
-    builds: 8
+    builds: 9
     documents: "full"
     announced_from: "2005-04-07"
     released_from: "2005-01-01"
@@ -16504,12 +16548,12 @@ products:
     questions: 3
     unknown_cells:
       - "identity.dates"
-  - folder: "dct4/dte-1-dte1"
+  - folder: "dct4/d211-dte1"
     designator: "DTE-1"
     aliases: []
-    model: "DTE-1"
+    model: "D211"
     names:
-      - "DTE-1"
+      - "D211"
     generation: "dct4"
     family: "unknown"
     nodes: []
@@ -16529,7 +16573,7 @@ products:
     volume_cc: null
     display_in: null
     battery_mah: null
-    photos: 0
+    photos: 2
     packages: 4
     mcu_sw_versions: null
     first_version: null

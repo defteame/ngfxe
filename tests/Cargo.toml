@@ -440,6 +440,10 @@ name = "fw_studio"
 harness = false    # the facade's identify against the CLI's, over the cache and NGFXE_FIRMWARES
 
 [[test]]
+name = "nor_dump"
+harness = false   # a phone's NOR read off the chip against its die and its pack (NGFXE_NOR_DUMP), --ignored
+
+[[test]]
 name = "images"
 harness = false # the real dies published, served and fetched
 

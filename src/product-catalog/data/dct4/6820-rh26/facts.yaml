@@ -29,10 +29,10 @@ summary:
   display_in: null
   battery_mah: 850
   photos: 2
-  packages: 0
-  mcu_sw_versions: null
-  first_version: null
-  last_version: null
+  packages: 4
+  mcu_sw_versions: 4
+  first_version: "3.92"
+  last_version: "5.90"
   census: "joined"
   builds: 13
   documents: "full"
@@ -297,9 +297,13 @@ firmware:
     source: "census:dct4 per product type; the census of 2026-10-08"
     note: "a build is a distinct plaintext; a shared build counts under each type it serves"
   library:
-    value: "no package in the library"
-    evidence: "[C]"
-    source: "prior:manifest row 61"
+    - value: "no package in the library"
+      evidence: "[C]"
+      source: "prior:manifest row 61"
+    - value: "4 packages on its shelf 6820b RH-26.zip (their images name it or their product-type files name it): RH-26_dp_v_1.0_MCUSW3_92.exe, RH-26_dp_v_2.0_MCUSW4_83.exe, RH-26_dp_v_2.1_MCUSW5_86.exe, RH-26_dp_v_3.0_MCUSW5_90.exe; they carry the builds 3.92, 4.83, 5.86, 5.90"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type (its package records); the census of 2026-10-08"
+      note: "the record's manifest does not count them"
   versions:
     value: "3.19, 3.21, 3.70, 3.92, 4.22, 4.25, 4.83, 5.27, 5.28, 5.30, 5.86, 5.88, 5.90"
     evidence: "[C:fw]"
@@ -444,6 +448,11 @@ open_questions:
       record: null
       finding: "128 x 128 (system chapter) against 130 x 130 (feature list)"
       source: "reading:dct4"
+    - about: "firmware.library"
+      kind: "firmware"
+      record: "no package in the library (prior:manifest row 61)"
+      finding: "the library's shelf 6820b RH-26.zip holds 4 packages of the type (RH-26_dp_v_1.0_MCUSW3_92.exe, RH-26_dp_v_2.0_MCUSW4_83.exe, RH-26_dp_v_2.1_MCUSW5_86.exe, RH-26_dp_v_3.0_MCUSW5_90.exe); the census opened them, and the cell firmware.census counts them"
+      source: "census:dct4 per product type (the census of 2026-10-08, its package records)"
   questions: []
 
 sources:

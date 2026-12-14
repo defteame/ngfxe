@@ -66,8 +66,6 @@ const DARK = {
 
 /** Shared by both modes: the marks that read the hue, the live mark. */
 const BOTH = {
-  // a chosen value: a light tint of the hue (its line, 3:1, is each mode's)
-  selected: "color-mix(in oklab, var(--primary) 7%, transparent)",
   live: "oklch(0.55 0.21 27)",
   "live-foreground": "oklch(0.99 0 0)",
   // a state's mark: the status colours, the faint words' grey for a quiet one
@@ -168,6 +166,8 @@ export default defineTheme({
   ],
   light: {
     ...BOTH,
+    // a chosen value: a light tint of the hue (a card's the same, the schema's own; its line, 3:1, is each mode's)
+    selected: "color-mix(in oklab, var(--primary) 7%, transparent)",
     background: LIGHT.page,
     foreground: LIGHT.words,
     card: LIGHT.raised,
@@ -278,6 +278,10 @@ export default defineTheme({
   },
   dark: {
     ...BOTH,
+    // a chosen value, on a row and on a card: more of the hue than light's, which a dark ground all but swallows (7%
+    // read as no tint at all); 15%, the most a chosen card's muted words allow at 4.5:1 in every hue
+    selected: "color-mix(in oklab, var(--primary) 15%, transparent)",
+    "selected-card": "color-mix(in oklab, var(--primary) 15%, var(--card))",
     background: DARK.page,
     foreground: DARK.words,
     card: DARK.raised,

@@ -340,6 +340,11 @@ fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<
         }
     };
     let mut ins = open::inputs(&o, builtin, clock.unix_seconds(), placement);
+    // a replay's RTC: the state its log's header pins, the one the logged machine started with (its options name no
+    // `--rtc` file: `replay::options`); none where the logged session had none
+    if let Some(rtc) = log.and_then(|l| l.header.rtc) {
+        ins.rtc = Some(Ok(Some(rtc)));
+    }
     // an image of a family being brought up: each option its node does not take is refused by name before anything
     // runs (run::bringup)
     #[cfg(feature = "tiku")]

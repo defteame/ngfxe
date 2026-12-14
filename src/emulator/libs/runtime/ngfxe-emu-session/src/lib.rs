@@ -35,6 +35,7 @@ use ngfxe_emu_proto::options::SessionOptions;
 pub(crate) mod accessory;
 pub(crate) mod api;
 mod command;
+pub(crate) mod die_ids;
 mod drivers;
 pub mod dsp;
 mod end;

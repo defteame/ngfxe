@@ -121,8 +121,8 @@ struct RefBoard {
 
 fn ref_silicon(id: &str) -> RefSilicon {
     let (title, asic_id) = match id {
-        "upp8m-v3.01b2" => ("UPP8M v3.01B2 (F751542A, C035; 4375017)", 0x1130),
-        "upp8m-v3.5" => ("UPP8M v3.5 (F751542I, C035; 4375019)", 0x1131),
+        "upp8m-v3.01b2" => ("UPP8M v3.01B2 (F751542A, C035; 4375017)", 0x1131),
+        "upp8m-v3.5" => ("UPP8M v3.5 (F751542I, C035; 4375019)", 0x1130),
         "upp8m-v2.2" => ("UPP8M v2.2 (F751986B, C035; 4370873)", 0x1120),
         other => panic!("no reference silicon {other}"),
     };

@@ -11,3 +11,4 @@ pub(crate) mod emulation;
 pub(crate) mod env;
 pub(crate) mod pairs;
 pub(crate) mod products;
+pub(crate) mod thanks;

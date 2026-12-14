@@ -28,7 +28,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 11
   packages: 0
   mcu_sw_versions: null
   first_version: null
@@ -114,7 +114,9 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - same_as: "RM-438"
+    note: "the GSM 850/1900 (US) type of the 7100 Supernova: the same casing"
 
 identity:
   designator:

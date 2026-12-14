@@ -401,6 +401,39 @@ pub(in crate::web) async fn kept_state(
     Ok((!die.is_empty()).then_some((die, at)))
 }
 
+/// What the zip of a phone that never ran adds, by its path in the folder: the memory it would start with, its flash
+/// image laid as its first die (`ngfxe_app_shell::startdie::first_die`), so the zip brings the phone back, whole, in a
+/// browser without that image. Nothing for a phone with no image named.
+///
+/// # Errors
+/// Its image does not read, or does not lay: an export without it would bring nothing back.
+async fn first_memory(store: &Store, dir: &PhoneDir) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let Some(record) = ngfxe_app_shell::web::phones::record_of(store, dir)
+        .await
+        .filter(|r| !r.image.is_empty())
+    else {
+        return Ok(Vec::new());
+    };
+    let bytes = match read_any(store, &record.image).await {
+        Ok(Some(b)) => b,
+        Ok(None) => {
+            return Err(format!(
+                "it has never run and its flash image {} is not here",
+                record.image
+            ));
+        }
+        Err(e) => return Err(format!("it has never run and its flash image does not read ({e})")),
+    };
+    let name = record.image.rsplit('/').next().unwrap_or(&record.image);
+    let die = ngfxe_app_shell::startdie::first_die(name, &bytes)?;
+    let rel = dir
+        .die()
+        .strip_prefix(&format!("{}/", dir.path))
+        .map(str::to_owned)
+        .ok_or_else(|| "its memory's place is outside its folder".to_owned())?;
+    Ok(vec![(rel, die)])
+}
+
 /// Export given up: `stage`, what it was doing, did not answer in [`STAGE_MS`].
 fn unanswered(stage: &str) -> String {
     format!("Export: {}: nothing exported", not_answered(stage))
@@ -491,6 +524,23 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
         }
     };
     let with = state.as_ref().map_or(&[][..], |s| s.with.as_slice());
+    // a phone that never ran (no memory kept, none committed) carries the memory it would start with
+    let first = if state.is_none() && !files.iter().any(|r| format!("{}/{r}", dir.path) == die_path) {
+        // boxed: its reads' future is large and would otherwise sit in this frame
+        match within(STAGE_MS, Box::pin(first_memory(&store, &dir))).await {
+            Some(Ok(first)) => first,
+            Some(Err(e)) => {
+                failed(w, format!("Export: {e}: nothing exported"));
+                return;
+            }
+            None => {
+                failed(w, unanswered("reading the phone's flash image"));
+                return;
+            }
+        }
+    } else {
+        Vec::new()
+    };
     // those the folder has no file of yet
     let mut files = files;
     for (rel, _) in with {
@@ -543,6 +593,18 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
             Ok(header) => {
                 give(&header);
                 give(&b);
+            }
+            Err(e) => {
+                failed(w, format!("Export: {e}: nothing exported"));
+                return;
+            }
+        }
+    }
+    for (rel, b) in &first {
+        match zip.file(&format!("{slug}/{rel}"), b, unix) {
+            Ok(header) => {
+                give(&header);
+                give(b);
             }
             Err(e) => {
                 failed(w, format!("Export: {e}: nothing exported"));

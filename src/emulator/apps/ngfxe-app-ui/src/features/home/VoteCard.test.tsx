@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Home's card of the vote for the next phone: right after the privacy notice in a browser, first in the desktop app;
-// its question and its two links, each an outside page in a new tab (the system's browser from the desktop app), marked
-// by its arrow and named whole; closed for good by its button, and remembered.
+// its question and its two links, each an outside page in a new tab (the system's browser from the desktop app), its
+// words alone, with no arrow, and named whole; closed for good by its button, and remembered.
 
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -61,6 +61,8 @@ describe("Home's card of the vote for the next phone", () => {
     expect(card.firstElementChild?.querySelector("svg")).not.toBeNull();
     expect(card).toHaveTextContent(`${VOTE_QUESTION}${VOTE_WORDS}${ROADMAP_LINK}`);
     const [vote, roadmap] = links(card, false);
+    // the two links a clear step apart, so they read as two
+    expect(vote?.parentElement).toHaveClass("gap-x-5");
     for (const [link, href, words] of [
       [vote, PHONE_VOTE, VOTE_WORDS],
       [roadmap, ROADMAP_URL, ROADMAP_LINK],
@@ -68,11 +70,11 @@ describe("Home's card of the vote for the next phone", () => {
       expect(link).toHaveAttribute("href", href);
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noreferrer");
-      // its words, its whole name starting with them, its arrow after them, the two held on one line
+      // its words alone, no arrow (its whole name says it opens in a new tab), held on one line
       expect(link).toHaveTextContent(words);
       expect(link?.getAttribute("aria-label")?.startsWith(words)).toBe(true);
       expect(link?.getAttribute("aria-label")).toMatch(/\(opens in a new tab\)$/);
-      expect(link?.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+      expect(link?.querySelector("svg")).toBeNull();
       expect(link).toHaveClass("whitespace-nowrap");
     }
     expect(within(card).getByRole("button", { name: VOTE_CLOSE })).toBeInTheDocument();

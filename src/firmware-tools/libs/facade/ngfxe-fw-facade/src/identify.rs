@@ -4,8 +4,9 @@
 //! outcome, length and SHA-256, a Phoenix container's facts (role, records, `C2`/`C3`, CPU base, erase areas), a DCT-4
 //! MCU image's or die's facts (identity, entry, MCU span, PPM base, checksum, their canonical texts), a decrypted TIKU
 //! image's (identity, window, entry, the two DSP programs) and a pack's (a language pack's letter and languages, a
-//! content pack's files). `ngfxe-fw identify` prints it (`--json`, and its text form read off the same value) and the
-//! studio shows it through the dispatcher. The command line's golden
+//! content pack's files). A phone's NOR as read off the chip ([`crate::nor`]) is told by its flash image: the MCU's
+//! facts and, beside them, its language pack's. `ngfxe-fw identify` prints it (`--json`, and its text form read off the
+//! same value) and the studio shows it through the dispatcher. The command line's golden
 //! (`src/firmware-tools/apps/ngfxe-fw-cli/tests/golden/identify.txt`) holds the printed bytes;
 //! `tests/tests/fw_studio.rs` tests the two surfaces on real inputs.
 
@@ -16,11 +17,12 @@ use ngfxe_fw_census::record::Platform;
 use ngfxe_fw_core::{Error, NodeId, OpCtx, Outcome};
 use ngfxe_fw_mcu::checksum::mcu_checksum;
 use ngfxe_fw_mcu::entry::EntryError;
+use ngfxe_fw_mcu::header::McuHeader;
 use ngfxe_fw_mcu::ident::IdentError;
 use ngfxe_fw_mcu::tiku::{dsp as tiku_dsp, header as tiku_header};
 use ngfxe_fw_mcu::{DCT4_LINK_BASE, ImageFacts, image_facts};
 use ngfxe_fw_proto::identify::{
-    ChecksumFacts, EntryFacts, FactTexts, IdentifyRecord, IdentityFacts, McuFacts, PhoenixFacts, TikuFacts,
+    ChecksumFacts, EntryFacts, FactTexts, IdentifyRecord, IdentityFacts, McuFacts, PackFacts, PhoenixFacts, TikuFacts,
     TikuProgramFacts,
 };
 
@@ -166,6 +168,13 @@ pub fn tiku_facts(b: &[u8]) -> Option<TikuFacts> {
     })
 }
 
+/// What the window at the header's `+0x8C` of the image or die `b` says of itself as a pack, where one is there.
+#[must_use]
+pub fn window_pack(b: &[u8]) -> Option<PackFacts> {
+    let at = McuHeader::parse(b)?.ppm_base().checked_sub(DCT4_LINK_BASE)?;
+    pack_facts(b.get(usize::try_from(at).ok()?..)?)
+}
+
 /// A Phoenix container's facts.
 #[must_use]
 pub fn phoenix_facts(c: &FlashFile) -> PhoenixFacts {
@@ -218,6 +227,15 @@ pub fn record(s: &Session, n: NodeId, input: &str, ctx: &OpCtx<'_>) -> Result<Id
             {
                 r.pack = pack_facts(&w).map(Box::new);
             }
+        }
+        // a NOR as read off the chip: its flash image's facts, the MCU's own identity and its language pack beside it;
+        // none where it does not unscramble (its language pack's banner is not the MCU's)
+        if crate::nor::is_stored(&b, b.len() as u64) {
+            if let Ok(u) = crate::nor::unscramble(&b) {
+                r.mcu = Some(mcu_facts(&u.die));
+                r.pack = window_pack(&u.die).map(Box::new);
+            }
+            return Ok(r);
         }
         if is_mcu(&b) {
             r.mcu = Some(mcu_facts(&b));

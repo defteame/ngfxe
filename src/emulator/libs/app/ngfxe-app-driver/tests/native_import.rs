@@ -523,3 +523,94 @@ fn the_list_s_files_no_phone_runs_go_at_the_next_scan_once() {
     assert!(said.iter().all(|e| e["type"] != "notice"), "{said:?}");
     core.stop();
 }
+
+/// Every dialog answered with the one file `0` (a save dialog's).
+struct SaveTo(std::path::PathBuf);
+
+impl ngfxe_app_shell::native::dialogs::Dialogs for SaveTo {
+    fn ask(&self, _: &ngfxe_app_shell::native::dialogs::Ask) -> Vec<std::path::PathBuf> {
+        vec![self.0.clone()]
+    }
+}
+
+/// A native core over `root` (its dialogs `dialogs`), its library listed: the core, its events and the library.
+fn core_over(
+    root: &Path,
+    dialogs: Arc<dyn ngfxe_app_shell::native::dialogs::Dialogs>,
+) -> (NativeCore, Receiver<Value>, Value) {
+    let roots = Roots::under(root);
+    std::fs::create_dir_all(&roots.config).unwrap();
+    let (tx, rx) = channel();
+    let options = Options {
+        dialogs,
+        ..Options::new(roots, false)
+    };
+    let core = NativeCore::start(options, Arc::new(Tap(Mutex::new(tx)))).unwrap();
+    core.post(json!({ "protocol": PROTOCOL, "command": { "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" } }).to_string());
+    let lib = next(&rx, "the library", Duration::from_secs(120), |e| {
+        e["type"] == "library" && e["busy"] == false
+    });
+    (core, rx, lib)
+}
+
+/// A phone that never ran, exported, comes back on a computer without its flash image, and starts and runs: its zip
+/// carries the memory it would start with (its image laid as its first die on the board's NOR), so the import takes it
+/// as any other instance.
+#[test]
+fn a_phone_that_never_ran_exported_comes_back_without_its_image_and_runs() {
+    let scratch = TempDir::new("native-import-never-ran").expect("a scratch directory");
+    let d = scratch.path();
+    let long = Duration::from_secs(120);
+    let zip = d.join("out").join("mine.zip");
+    // the first computer: its image, a phone made of it and never started, exported
+    let (core, rx, _) = core_over(&d.join("one"), Arc::new(SaveTo(zip.clone())));
+    let send = |c: Value| core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());
+    let mine = d.join("mine.bin");
+    std::fs::write(&mine, runnable()).unwrap();
+    send(json!({ "type": "drop", "paths": [mine.display().to_string()] }));
+    let (_, r) = until(&rx, "the image's import", long, |e| e["type"] == "import_report");
+    assert_eq!((&r["images"], left_of(&r)), (&json!(1), Vec::<String>::new()), "{r}");
+    // made once the scan that follows the import lists it
+    let image = mine.display().to_string();
+    let lib = next(&rx, "the library with the image", long, |e| {
+        e["type"] == "library" && e["busy"] == false && image_keys(e).contains(&image)
+    });
+    let defaults = lib["defaults"].clone();
+    send(json!({ "type": "make_phone", "image": image, "name": "Mine", "options": defaults, "dsp": "hle" }));
+    let (_, made) = until(&rx, "the phone made", long, |e| {
+        e["type"] == "made" || e["type"] == "failed"
+    });
+    let key = made["key"].as_str().unwrap_or_else(|| panic!("{made}")).to_owned();
+    send(json!({ "type": "export", "key": key }));
+    let (_, saved) = until(&rx, "the zip written", long, |e| {
+        e["type"] == "saved" || e["type"] == "failed"
+    });
+    assert_eq!(saved["type"], "saved", "{saved}");
+    core.stop();
+    // its memory in the zip: the image at the start of the board's NOR
+    let files = ngfxe_app_shell::zip::read(&std::fs::read(&zip).unwrap()).unwrap();
+    let nor = files
+        .iter()
+        .find(|(n, _)| n.ends_with("/media/upp.nor"))
+        .unwrap_or_else(|| panic!("no memory in {:?}", files.iter().map(|(n, _)| n).collect::<Vec<_>>()));
+    assert_eq!(nor.1.len(), 16 << 20);
+    assert_eq!(nor.1.get(..runnable().len()), Some(&runnable()[..]));
+    // another computer, with no image of it: the zip dropped is taken in, and the phone starts and runs
+    let (core, rx, _) = core_over(&d.join("two"), Arc::new(ngfxe_app_shell::native::dialogs::NoDialogs));
+    let send = |c: Value| core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());
+    send(json!({ "type": "drop", "paths": [zip.display().to_string()] }));
+    let (_, r) = until(&rx, "the zip's import", long, |e| e["type"] == "import_report");
+    assert_eq!((&r["phones"], left_of(&r)), (&json!(1), Vec::<String>::new()), "{r}");
+    let lib = next(&rx, "the library with the phone", long, |e| {
+        e["type"] == "library" && e["busy"] == false && e["phones"].as_array().is_some_and(|p| !p.is_empty())
+    });
+    let phone = lib["phones"][0]["key"].as_str().expect("its key").to_owned();
+    send(json!({ "type": "open", "key": phone, "options": lib["defaults"], "from": "kept", "dsp": "hle" }));
+    next(&rx, "the phone running", long, |e| {
+        e["type"] == "state" && e["state"] == "running"
+    });
+    next(&rx, "the phone's steps", long, |e| {
+        e["type"] == "status" && e["steps"].as_u64().is_some_and(|s| s >= 1_000)
+    });
+    core.stop();
+}

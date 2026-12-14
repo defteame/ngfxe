@@ -531,15 +531,19 @@ pub struct Amr {
 
 // --- lle_ladder: the noisy-channel rung ------------------------------------------------------------------------------
 
-/// The noisy-channel rung's departures from its bands on a build (`lle_ladder`), measured and pinned against the bands
-/// fixed before the runs: at 2,800 ppm three of the seven valid reports name class 1 where the band asked for half —
-/// every one within a class, the spread one reporting period's 1,368 bits give \[D\]; at 46,000 ppm 2 of 128 posted
-/// blocks are lost (two CCCH blocks) where the band asked 5–60 % — the coder's fire code traps the Viterbi decoder's
-/// short error bursts \[D, C: the reference with trapping loses 2.6 %\].
+/// The noisy-channel rung's results on a build (`lle_ladder`), measured and pinned beside the bands fixed before the
+/// runs, which a run repeats exactly \[C: two runs of each\]: at 2,800 ppm the valid reports' RXQUAL-FULL, three of
+/// the six in class 1, the band's half — every one within a class, the spread one reporting period's 1,368 bits give
+/// \[D\]; at 46,000 ppm 3 of 128 posted blocks lost where the band asked 5–60 % — the coder's fire code traps the
+/// Viterbi decoder's short error bursts \[D, C: the reference with trapping loses 2.6 %\]. Measured with the network
+/// named `ngfxe`: its MM INFORMATION at the first registration takes one LAPDm frame where the earlier name took two
+/// (`tests/golden/moves/2026-12-04-network-name.moves`), so the dedicated phase ends one reporting period sooner — six
+/// valid reports at every rung, not seven, and the noise, fixed per frame, meets other blocks at 46,000 ppm. With the
+/// earlier name restored the same code gives the seven reports and 2 of 128 \[C: a run of each\].
 #[derive(Clone, Copy, Debug)]
 pub struct Noisy {
     /// The valid reports' RXQUAL-FULL at 2,800 ppm.
-    pub rxqual_2800: [u8; 7],
+    pub rxqual_2800: &'static [u8],
     /// The posted blocks lost, of the blocks posted, at 46,000 ppm.
     pub bler_46000: (u32, u32),
 }
@@ -775,7 +779,7 @@ pub struct Facts {
     /// trial's family models (the 7250's and the 5100's older generation of DSP software). A trial that branches on
     /// family A or B selects builds of A or B, never the rest.
     pub program: Option<ProgramFamily>,
-    /// The die id `DSP_UPPIdR` answers on its UPP generation (v3 `0x1130`, v2.2 `0x1120`)
+    /// The die id `DSP_UPPIdR` answers on its default board's die (v3.01B2 `0x1131`, v3.5 `0x1130`, v2.2 `0x1120`)
     /// \[C\]: what the bare LLE rigs give the DSP (`lle_boot`, `lle_timing`).
     pub upp_id: u16,
     /// `DSP_DMIfCtrlR2`'s start value on its UPP generation (v3 `0x50FC`, v2.2 `0x18FC`) \[C\]:
@@ -803,8 +807,16 @@ pub struct Facts {
     pub codecs: Option<Codecs>,
     /// Its AMR codec's entry points (`dsp_amr`); `None` where the build carries no AMR codec.
     pub amr: Option<Amr>,
-    /// The noisy-channel rung's pinned departures (`lle_ladder`): measured on RM-37 03.10 alone.
+    /// The noisy-channel rung's pins (`lle_ladder`): measured on RM-37 03.10 alone.
     pub noisy: Option<Noisy>,
+    /// The pair-status tripwire in the GPRS attach (`lle_gprs`): its first site and the times it trips, where the
+    /// build's packet path runs a pair whose two halves write one status bit (SPRU374G §2.2) \[C: the runs\]; `None`
+    /// where it never trips or the attach does not run.
+    pub pair_status: Option<(u32, u64)>,
+    /// Where its uplink bursts reach the cell against their nominal instant, τ (64 a bit period), with its board's
+    /// transmit lead (`lle_ladder`'s access rung): `None` at it, timing 0; a build whose program places them elsewhere
+    /// names where, its cause in its row.
+    pub burst_timing: Option<i32>,
     /// The speed measurement's stretches (the lab's `speed`).
     pub speed: Option<SpeedStretches>,
     /// The stretches `xlat_schedules` runs (`None`: the trial does not sample the build).
@@ -814,8 +826,9 @@ pub struct Facts {
     /// synthesiser at work (RM-37 04.40's from 73.8 M to 193.5 M steps) — and the phone's registration through its own
     /// DSP code (the location update accepted at ~0.19–0.20 G steps) to the idle screen.
     pub web_lle_boot: Option<u64>,
-    /// The snapshot plans sample it (`snapshot_plans`, and the A/B's `--long` leg: five plans on each of three builds —
-    /// both RH-20 builds and RM-37's first).
+    /// The snapshot plans sample it (`snapshot_plans`, and the A/B's `--long` leg: five plans on each of six builds —
+    /// both RH-20 builds and RM-37's first on the DSP stand-in they were recorded on, and the 5140, the 7250i and the
+    /// 3220 on the DSP's own code).
     pub snapshot_plans: bool,
     /// Where its DSP program keeps the kernels the bare-harness trials call; `None` until they are read (a build added
     /// has its row before its kernels are read, and the trials that call them run on the rows that have them).
@@ -856,6 +869,8 @@ impl Facts {
             codecs: None,
             amr: None,
             noisy: None,
+            pair_status: None,
+            burst_timing: None,
             speed: None,
             schedules: None,
             web_lle_boot: None,
@@ -870,12 +885,16 @@ impl Facts {
     }
 }
 
-/// NHL-4JX (the 7250i), MCU 05.41: its die's UPP generation's two values (UPP8M v2.2, the 6610i's) and nothing else
-/// read. Its DSP program is laid out as family B's, but no trial has measured it (it becomes `Some(B)` when one does),
-/// and no trial's pins are read on it: the trials that need a pin select the rows that have it. `lights` holds it as a
-/// plain phone.
+/// NHL-4JX (the 7250i), MCU 05.41: its die's UPP generation's two values (UPP8M v2.2, the 6610i's), and the GPRS
+/// attach's pair-status tripwire: its packet path is RM-37 03.10's two bytes later, the pair the same two instructions
+/// (`SFTL AC0, #1` and `SFTL AR1, #-1` at `0x84D651` and `0x84D653`, 03.10's at `0x84D64F` and `0x84D651`, in the same
+/// function with the same data addresses) \[C: the images' code\], tripped six times in the attach as on RM-37
+/// \[C: `lle_gprs`\]. Its DSP program is laid out as family B's, but the trials that select family B's rows have not
+/// measured it (it becomes `Some(B)` when they do: their pins name RM-37's addresses), and their pins are not read on
+/// it. `lights` holds it as a plain phone.
 pub static NHL4JX_0541: Facts = Facts {
     lights: Some(LightsCase::Plain),
+    pair_status: Some((0x84_D653, 6)),
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
@@ -885,15 +904,25 @@ pub static NHL4JX_0541: Facts = Facts {
             jnet: Some(3_892_576_256),
         },
     }),
+    snapshot_plans: true,
     ..Facts::unmeasured("nhl4jx-v0541", 0x1120, 0x18FC)
 };
 
 /// NPL-5 (the 5140), MCU 3.17 (brought up): its die's UPP generation's two values (UPP8M v3.5 in its 173-ball package,
-/// the 3220's part, the 6220's v3 die) and nothing else read. Its DSP program is the later generation's (the
-/// mailbox of 250/500, the top bank), a family no trial models (`None`); the trials that need another pin select the
-/// rows that have it. `lights` holds its torch.
+/// the 3220's part, the 6220's v3 die), and where its bursts reach the cell: 32 τ (2 quarter bits) after their nominal
+/// instant with the HELGO85's lead, which was fitted on the 3220's 06.22 \[C: `lle_ladder`\]. Its frame runs 2
+/// quarter bits behind 06.22's against the same air (the CTSI's frame counter at the cell's frame boundary, camped:
+/// 2 less in each of its two frame states) \[C: a run of each\], while it opens every transmit window at 06.22's
+/// compare (`CTSITTR` 1,684: the same code reading the same initialised word, at `0x7093` against 06.22's `0x709A`)
+/// and puts a burst's bits at the same sample of the stream: its 36 words of the ramp's lead (`0x70A1`, read at
+/// `0x8636CE`) take the place of the first symbol's samples, which follow 06.22's 32 (`0x70A8`, at `0x864D53`)
+/// \[C: the images' code; C: the lab's `rf-traffic`, the streams' phase steps aligned\]. The 2 quarter bits are its
+/// receive alignment, whose constant is not located \[U\]. Its DSP program is the later generation's (the mailbox of
+/// 250/500, the top bank), a family no trial models (`None`); the trials that need another pin select the rows that
+/// have it. `lights` holds its torch.
 pub static NPL5_0317: Facts = Facts {
     lights: Some(LightsCase::Torch),
+    burst_timing: Some(32),
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
@@ -903,6 +932,7 @@ pub static NPL5_0317: Facts = Facts {
             jnet: Some(3_290_955_776),
         },
     }),
+    snapshot_plans: true,
     ..Facts::unmeasured("npl5-v0317", 0x1130, 0x50FC)
 };
 
@@ -910,7 +940,7 @@ pub static NPL5_0317: Facts = Facts {
 pub static RH20_0408: Facts = Facts {
     id: "rh20-0408",
     program: Some(ProgramFamily::A),
-    upp_id: 0x1130,
+    upp_id: 0x1131,
     dmif_ctrl_r2: 0x50FC,
     batch: Some(Batch {
         fork: 468_000_000,
@@ -984,6 +1014,8 @@ pub static RH20_0408: Facts = Facts {
         cod_amr: 0x43_6417,
     }),
     noisy: None,
+    pair_status: None,
+    burst_timing: None,
     speed: Some(SpeedStretches {
         busy: (14_000_000, 24_000_000),
         asleep: None,
@@ -1045,7 +1077,7 @@ pub static RH20_0408: Facts = Facts {
 pub static RH20_0634: Facts = Facts {
     id: "rh20-0634",
     program: Some(ProgramFamily::A),
-    upp_id: 0x1130,
+    upp_id: 0x1131,
     dmif_ctrl_r2: 0x50FC,
     batch: Some(Batch {
         fork: 116_000_000,
@@ -1114,6 +1146,8 @@ pub static RH20_0634: Facts = Facts {
         cod_amr: 0x43_64E5,
     }),
     noisy: None,
+    pair_status: None,
+    burst_timing: None,
     speed: Some(SpeedStretches {
         busy: (17_600_000, 27_600_000),
         asleep: None,
@@ -1187,10 +1221,12 @@ pub static RH37_0622: Facts = Facts {
     }),
     amr: None,
     noisy: None,
+    pair_status: None,
+    burst_timing: None,
     speed: None,
     schedules: None,
     web_lle_boot: None,
-    snapshot_plans: false,
+    snapshot_plans: true,
     kernels: None,
     held_tune: Some(HeldTune {
         tune: "the 3220's v06.22",
@@ -1280,9 +1316,11 @@ pub static RM37_0310: Facts = Facts {
     }),
     amr: None,
     noisy: Some(Noisy {
-        rxqual_2800: [1, 1, 2, 2, 0, 1, 0],
-        bler_46000: (2, 128),
+        rxqual_2800: &[1, 1, 2, 0, 1, 0],
+        bler_46000: (3, 128),
     }),
+    pair_status: Some((0x84_D651, 6)),
+    burst_timing: None,
     speed: Some(SPEED_RM37),
     schedules: Some(("boot and the first band scan, idle, the call at FR", Stretches::FamilyB)),
     web_lle_boot: None,
@@ -1358,6 +1396,8 @@ pub static RM37_0410: Facts = Facts {
     }),
     amr: None,
     noisy: None,
+    pair_status: Some((0x84_D651, 6)),
+    burst_timing: None,
     speed: Some(SPEED_RM37),
     schedules: None,
     web_lle_boot: None,
@@ -1433,6 +1473,8 @@ pub static RM37_0420: Facts = Facts {
     }),
     amr: None,
     noisy: None,
+    pair_status: Some((0x84_D651, 6)),
+    burst_timing: None,
     speed: Some(SPEED_RM37),
     schedules: None,
     web_lle_boot: None,
@@ -1508,6 +1550,8 @@ pub static RM37_0440: Facts = Facts {
     }),
     amr: None,
     noisy: None,
+    pair_status: Some((0x84_D651, 6)),
+    burst_timing: None,
     speed: Some(SPEED_RM37),
     schedules: Some(("the start-up tune", Stretches::Tune)),
     web_lle_boot: Some(260_000_000),

@@ -2,11 +2,28 @@
 
 # Hosting ngfxe yourself
 
-A site of ngfxe is static files, since the emulator runs in each visitor's browser, and, for the phones' internet,
-one small server beside them: the gateway, `ngfxe-gateway`
-([the phone's internet](../architecture/apps.md#the-phones-internet)). There is no backend and no database: what
-visitors make stays in their browsers. For yourself alone, [`npm run preview`](running-ngfxe.md#the-web-app) is
-enough. `deploy/` holds the ways to run both ([its index](../../deploy/README.md)).
+How to serve ngfxe to others from a site of your own, with its gateway. This page is for people who run such a site.
+
+For yourself alone, [`npm run preview`](running-ngfxe.md#the-web-app) is enough.
+
+On this page:
+
+- [What a site is](#what-a-site-is)
+- [The static site](#the-static-site): build it, lay an environment's files over it, serve it
+- [The environment files](#the-environment-files): what differs between sites
+- [The gateway](#the-gateway): its Helm chart, or a plain container
+- [A private site](#a-private-site), behind an access code
+- [The local stack](#the-local-stack): a whole site on this computer
+- [A gateway beside the preview](#a-gateway-beside-the-preview): the phones' internet under `npm run preview`
+
+## What a site is
+
+A site of ngfxe is static files, since the emulator runs in each visitor's browser. For the phones' internet, a site
+also has one small server beside the files: the gateway, `ngfxe-gateway`
+([the phone's internet](../architecture/apps.md#the-phones-internet)). `deploy/` holds the ways to run both
+([its index](../../deploy/README.md)).
+
+There is no backend and no database. What visitors make stays in their browsers.
 
 | Part | What | Made by |
 |---|---|---|
@@ -14,41 +31,16 @@ enough. `deploy/` holds the ways to run both ([its index](../../deploy/README.md
 | the gateway | a stateless server on an origin of its own, called with CORS | its image, from `src/hosting/apps/ngfxe-gateway` |
 | flash images (optional) | a published folder at `/images/` or on another host, which `env.json` names | `ngfxe factory publish --out DIR` |
 
-Without a registry of your own, the app offers no flash images to download: ngfxe's registry answers ngfxe's own sites
-only. People still build theirs from firmware or import them. The flash images are Nokia's firmware: a registry of your
-own is for you, or for people you know have the right to them.
+Without a registry of your own, the app offers no flash images to download, since ngfxe's registry answers ngfxe's
+own sites only. People still build theirs from firmware or import them.
 
-## The local stack
-
-`deploy/local/` runs a whole site on this computer with [Docker Compose](https://docs.docker.com/compose/): the app on
-[nginx](https://nginx.org) with the site's headers (the firmware studio at `/studio/`, a published images folder at
-`/images/`) and a gateway built from this checkout.
-
-```sh
-cd deploy/local
-cp .env.example .env                                  # the ports, the images folder, the gateway's internet
-ngfxe factory publish --out ../../../ngfxe-images     # the registry's flash images, beside the checkout
-docker compose up -d --build                          # the first build takes several minutes
-```
-
-Open `http://127.0.0.1:8433/`, not `localhost`: the gateway answers one origin. `.env` sets the ports, the images
-folder, the phones' internet (`NGFXE_GW_INTERNET`: the trials' canned sites, offline, or `network`) and their direct
-connections (`NGFXE_GW_RELAY`). `docker compose down` stops it. `cargo xtask app local-trial --port FIRST` builds,
-checks and removes a stack of its own.
-
-## A gateway beside the preview
-
-For the phones' internet under `npm run preview`, start a gateway at the repository's root:
-
-```sh
-NGFXE_GW_ENV=local NGFXE_GW_ORIGIN=http://127.0.0.1:8431 NGFXE_GW_INTERNET=canned:tests/scenarios/internet \
-  cargo run --release -p ngfxe-gateway
-```
-
-It listens on `127.0.0.1:8434`, where the preview's page looks, and needs no access code. `NGFXE_GW_INTERNET=network`
-reaches the public internet instead of the test sites.
+The flash images are Nokia's firmware. A registry of your own is for you, or for people you know have the right to
+them.
 
 ## The static site
+
+You build the site in a checkout of the repository. [Building from source](running-ngfxe.md#building-from-source) says
+how to get one and what you need.
 
 Build once, then lay an environment's files over the app:
 
@@ -58,25 +50,45 @@ cargo xtask app render --env-file my-env.json --out DIR/app   # your environment
 cargo xtask app render --env local --out DIR/app              # or one of deploy/env/
 ```
 
-The render checks the environment file and writes `env.json` and `_headers`. On a site with an access code it also
-writes `pass/gate.json` and points the installed app's start (`manifest.webmanifest`) at the access link's page, so
-render over the build, as above.
+The render checks [the environment file](#the-environment-files) and writes `env.json` and `_headers`. On a site with
+an access code it also writes `pass/gate.json`, and points the installed app's start (`manifest.webmanifest`) at the
+access link's page. So render over the build, as above.
 
 Serve `DIR/app/` at the site's root and `DIR/studio/` at `/studio/`, over HTTPS, from a static host that applies
-`_headers`: the content security policy (the gateway's origin in its `connect-src`), the cross-origin isolation that
-makes the phone's own DSP code faster, and the service worker's caching. With `--env local`, `--nginx FILE` also
-writes them as the local stack's nginx server block.
+`_headers`. That file holds:
+
+- the content security policy, with the gateway's origin in its `connect-src`;
+- the cross-origin isolation that makes a call's first seconds faster with the DSP's own code;
+- the service worker's caching.
+
+With `--env local`, `--nginx FILE` also writes these headers as the nginx server block of
+[the local stack](#the-local-stack).
 
 ## The environment files
 
-`env.json` (`ngfxe.env/1`) holds what differs between sites; the build is the same. Start from a small file for a site
-open to all -- `{ "schema": "ngfxe.env/1", "env": "mine", "public": true, "registry": null, "links": null }`, a site
-with no registry, no PC tools and no internet for the phones beyond the operator -- and add the fields below
-as your site has them: its own origins (`app`, `site`), its gateway (`internet`), its PC tools (`links`: `"bridge"`)
-and, behind an access code, its `gate` in place of `"public": true`. Without `public` its Diagnostics say it is
-behind an access code; without `links` its pages aim at `ngfxe bridge` on the visitor's computer, whose addresses its
-content security policy leaves out. `deploy/env/` holds ngfxe's own three files (`prod.json`, the public release's)
-to compare with.
+`env.json` (`ngfxe.env/1`) holds what differs between sites. The build is the same for all of them.
+
+Start from a small file for a site open to all:
+
+```json
+{ "schema": "ngfxe.env/1", "env": "mine", "public": true, "registry": null, "links": null }
+```
+
+This site has no registry, no PC tools and no internet for the phones beyond the operator. Add the fields below as
+your site has them:
+
+- its own origins: `app` and `site`;
+- its gateway: `internet`;
+- its PC tools: `links`, set to `"bridge"`;
+- behind an access code, its `gate` in place of `"public": true`.
+
+Notes:
+
+- Without `public`, the site's *Diagnostics* say it is behind an access code.
+- Without `links`, the site's pages aim at `ngfxe bridge` on the visitor's computer, whose addresses the site's
+  content security policy leaves out.
+
+`deploy/env/` holds ngfxe's own three files (`prod.json`, the public release's) to compare with.
 
 | Field | What |
 |---|---|
@@ -94,10 +106,12 @@ to compare with.
 ## The gateway
 
 `deploy/charts/ngfxe-gateway` is a [Helm](https://helm.sh) chart for one environment's gateway on
-[Kubernetes](https://kubernetes.io) 1.30 or later, its pod
-[restricted](https://kubernetes.io/docs/concepts/security/pod-security-standards/) and its file system read-only. It
-is published to `oci://ghcr.io/defteame/charts/ngfxe-gateway` with every release (`X.Y.Z`) and every build of `main`
-(`X.Y.Z-dev.N`), its image's digest in its values.
+[Kubernetes](https://kubernetes.io) 1.30 or later. Its pod is
+[restricted](https://kubernetes.io/docs/concepts/security/pod-security-standards/) and its file system read-only.
+
+The chart is published to `oci://ghcr.io/defteame/charts/ngfxe-gateway` with every release (`X.Y.Z`), and from `main`
+whenever the gateway has changed since it was last published (`X.Y.(Z+1)-dev.N`). Each published chart carries its
+image's digest in its values.
 
 ```sh
 helm install gw oci://ghcr.io/defteame/charts/ngfxe-gateway --version VERSION \
@@ -115,22 +129,30 @@ helm install gw oci://ghcr.io/defteame/charts/ngfxe-gateway --version VERSION \
 | `log`, `abuse`, `stop` | the gateway's own log kept on the pod, shipped to the cluster's collector with `log.ship`; the abusers' addresses, in a folder no log shipper sees; how a stop drains |
 | `extraEnv` | any other gateway variable, such as `NGFXE_GW_OWN` (the server's own addresses, refused) |
 
-[`values.yaml`](../../deploy/charts/ngfxe-gateway/values.yaml) explains every value and the variable it sets;
-[the gateway's README](../../src/hosting/apps/ngfxe-gateway/README.md) every variable. With the relay on, the gateway
-reaches the web's and mail's ports of public addresses: give it a network policy that allows that and nothing private.
-CPU is a request, never a limit.
+[`values.yaml`](../../deploy/charts/ngfxe-gateway/values.yaml) explains most values and names most of the variables
+they set. [The gateway's README](../../src/hosting/apps/ngfxe-gateway/README.md) explains every variable.
+
+Notes:
+
+- With the relay on, the gateway reaches the web's and mail reading's ports of public addresses. Give it a network
+  policy that allows that and nothing private.
+- CPU is a request, never a limit.
 
 `cargo xtask gateway image --tag TAG --port FIRST` builds and tests the image (`linux/amd64`) and pushes nothing.
 `cargo xtask deploy check` renders the chart with each of its `ci/` values and checks the workflows, with no account
 touched.
 
-As a plain container, set the variables yourself; `prod` and `dev` also need `NGFXE_GW_BUILD`, the image's digest
-(`sha256:` and 64 lower-case hexadecimal digits). The gateway must be reachable at the URL `env.json` names.
+As a plain container, set the variables yourself. `prod` and `dev` also need `NGFXE_GW_BUILD`, the image's digest
+(`sha256:` and 64 lower-case hexadecimal digits).
+
+The gateway must be reachable at the URL `env.json` names.
 
 ## A private site
 
-An access code keeps a site to the people you invite: 22 to 64 characters of base64url (22 hold 128 random bits).
-The gateway holds its SHA-256 in lower-case hexadecimal, never the code. With [OpenSSL](https://www.openssl.org):
+An access code keeps a site to the people you invite. It is 22 to 64 characters of base64url (22 hold 128 random
+bits). The gateway holds its SHA-256 in lower-case hexadecimal, never the code.
+
+With [OpenSSL](https://www.openssl.org):
 
 ```sh
 CODE=$(openssl rand -base64 16 | tr '+/' '-_' | tr -d '=')   # 22 characters
@@ -138,6 +160,53 @@ printf %s "$CODE" | sha256sum                                # the gate's value
 ```
 
 `env.json`'s `gate` and `internet.cookie` and the gateway's `NGFXE_GW_COOKIE` (by default `__Secure-ngfxe_code_<env>`)
-name the same cookie, whose domain must hold both the site and the gateway. A visitor opens the site once through
-`/pass/#<code>`; the page keeps the code in the cookie, and the gateway admits only requests that carry it. Keeping the
-static pages themselves private is your host's job.
+name the same cookie. Its domain must hold both the site and the gateway.
+
+A visitor opens the site once through `/pass/#<code>`. The page keeps the code in the cookie, and the gateway admits
+only requests that carry it.
+
+Keeping the static pages themselves private is your host's job.
+
+## The local stack
+
+`deploy/local/` runs a whole site on this computer with [Docker Compose](https://docs.docker.com/compose/):
+
+- the app on [nginx](https://nginx.org) with the site's headers (the firmware studio at `/studio/`, a published images
+  folder at `/images/`);
+- a gateway built from this checkout.
+
+To run it:
+
+```sh
+cd deploy/local
+cp .env.example .env                                  # the ports, the images folder, the gateway's internet
+ngfxe factory publish --out ../../../ngfxe-images     # the registry's flash images, beside the checkout
+docker compose up -d --build                          # the first build takes several minutes
+```
+
+[The command line](running-ngfxe.md#the-command-line) says where `ngfxe` comes from.
+
+Open `http://127.0.0.1:8433/`, not `localhost`, since the gateway answers one origin. `docker compose down` stops the
+stack.
+
+`.env` sets:
+
+- the ports;
+- the images folder;
+- the phones' internet (`NGFXE_GW_INTERNET`): the trials' canned sites (offline) or `network`;
+- the phones' direct connections (`NGFXE_GW_RELAY`).
+
+`cargo xtask app local-trial --port FIRST` builds, checks and removes a stack of its own.
+
+## A gateway beside the preview
+
+For the phones' internet under `npm run preview`, start a gateway at the repository's root:
+
+```sh
+NGFXE_GW_ENV=local NGFXE_GW_ORIGIN=http://127.0.0.1:8431 NGFXE_GW_INTERNET=canned:tests/scenarios/internet \
+  cargo run --release -p ngfxe-gateway
+```
+
+It listens on `127.0.0.1:8434`, where the preview's page looks. It needs no access code.
+
+`NGFXE_GW_INTERNET=network` reaches the public internet instead of the test sites.

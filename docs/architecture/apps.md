@@ -406,10 +406,12 @@ die checks. It never parses firmware itself: every byte and fact comes from the 
 
 A phone's whole flash image (`phone.dct4-nor`) opens to its parts as views: `@fm` the FileManager's files, `@cnt` the
 3220's Gallery volume (whose files are under `@cnt!/`), `@pmm` the permanent memory's records, `@window` the language
-pack and `@mcu`. The Contents view lists the files and the records, with a picture's preview beside them, and saves one
-file or all of them under safe names. They are a person's, and people paste a log into a report, so no line of the log, a
-notice or a job names a file. The files a phone came with are told by the list in its exported folder, or by its build's
-image in the die cache.
+pack and `@mcu`. A phone's NOR read off the chip, its MCU stored scrambled as its installer's records give it
+(`phone.dct4-nor-stored`), opens to one view, `@die`: its flash image, the MCU decrypted as the factory decrypts an
+installer's and every other byte as read. Exported, it makes a phone (*New from flash image*). The Contents view lists
+the files and the records, with a picture's preview beside them, and saves one file or all of them under safe names.
+They are a person's, and people paste a log into a report, so no line of the log, a notice or a job names a file. The
+files a phone came with are told by the list in its exported folder, or by its build's image in the die cache.
 
 What the flash still holds of deleted files and of older copies has views of its own (`@fm:all`, `@pmm:history`,
 `@cnt:history`). The Contents view lists the deleted files among the others, and the older copies when asked for. A

@@ -1,6 +1,6 @@
 schema: 7
 designator: "RH-25"
-census: "none"
+census: "joined"
 
 library:
   - row: 32
@@ -10,5 +10,134 @@ library:
     first_version: null
     last_version: null
     source: "prior:manifest row 32"
+  - row: null
+    designator: "RH-25"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "01.01"
+    last_version: "02.38"
+    source: "the second DCT-4 shelf, its packages of the type, every one new to the DCT-4 library's census: census:dct4-other per product type"
+census_packages: 3
 
-builds: []
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0001:277E"
+  - "0004:227E"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0020:88DE"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22FA"
+
+builds:
+  - build: "ba16c00d0fea3990101d0040114ec02b801880df434bd1a4012c031e31ec3a3b"
+    version: "01.01"
+    version_source: "identity-block"
+    date: "09-29-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-25"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+      - "1124"
+      - "1126"
+      - "1130"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh25_01.01f"
+        size: 4514195
+        sha256: "1bd81a5391cb0e7c890ad897b046902c1e4aab6adc94598b0282bb9b72c17ba8"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "c9cd853eeafc698a941c6f2e549d02d10e8a707b3ca6dcc02950b23443a9e896"
+    packages:
+      - file: "RH-25_v_1.0_mcusw_01.01_16-Oct-03.exe"
+        size: 7260387
+        sha256: "17d5fe55a7c8fa883cde7a83c7bb8b68cafafd62e9e0e2cf95decd1ea91ad190"
+  - build: "d6167adc1c0c94660607fbad1075154aa401ed0c6c76891263ac9b02e492e45c"
+    version: "01.24"
+    version_source: "identity-block"
+    date: "11-26-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-25"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+      - "1124"
+      - "1126"
+      - "1130"
+      - "2140"
+      - "2141"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh25_01.24f"
+        size: 4548485
+        sha256: "9aeef0af327eca9510170699e7e7c62a0952ffac636a846f0d643cf2f79192d3"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "bbea063d0b71a6cc99e88ec379c5251a27205e32df57192fd6c1adb5a82c6fad"
+    packages:
+      - file: "RH-25_v_2.0_mcusw_01.24_23-Mar-04.exe"
+        size: 7338179
+        sha256: "9de1ccf81207052a038c5175f415e36437615e1dbd1237d581ed618585687910"
+  - build: "133c3b44630803b32a285dbc972c03fccc9a5bf400ffa4ff1263bdabc07b5042"
+    version: "02.38"
+    version_source: "identity-block"
+    date: "08-25-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-25"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+      - "1124"
+      - "1126"
+      - "1130"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "22d6827db94032e7557a23489f546dcfc274eff57d0f1fe9ee054cf9df098486"
+    images:
+      - role: "mcu"
+        name: "rh25_02.38f"
+        size: 4585735
+        sha256: "bdf1e04291fea7ba10ebc762bb3253e3b312c3e9461be5e112c8d7436e0ab5ec"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "e127802335d1b5429b50338b2cf14dce9f4fdf4920a0216e67cb4971e3fa2984"
+    packages:
+      - file: "RH-25_v_3.0_mcusw_02.38_02-Mar-05.exe"
+        size: 7572729
+        sha256: "0653cb441f42bf869d09a28227ffcfd349b882e2579a7e3a91a89c2bb73621fc"

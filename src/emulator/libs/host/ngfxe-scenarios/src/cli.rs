@@ -138,7 +138,8 @@ pub enum Cmd {
         #[arg(long, conflicts_with = "snapshot_check")]
         no_snapshot: bool,
         /// Run each run that starts from a snapshot twice, booted and restored, and require the same output from its
-        /// first screen on
+        /// first screen on (the run statistics, which each run counts from its own start, reported beside) and the
+        /// same machine at each phase's end
         #[arg(long)]
         snapshot_check: bool,
         /// Run on each build's flash image made without a product file (BUILD-bare), against the same goldens

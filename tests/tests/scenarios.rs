@@ -431,6 +431,7 @@ fn job(d: &Defs, g: &Golden, name: &str, build: &str, record: bool, boot: bool) 
         record,
         golden: g.for_run(&d.scenarios[si], build),
         boot,
+        end_state: false,
     }
 }
 
@@ -490,30 +491,50 @@ fn which_runs_start_from_the_booted_phone() {
     );
 }
 
-#[test]
-fn a_restored_run_is_the_booted_one() {
-    let boot_out = "OSMO boot\nSCN ok     idle step=338 hash=AB region=0,0,1,1 waited=300\nSCN key    lsk step=338 \
-                    down\nSCN result PASS step=400 checkpoints=1\nsteps     400\n";
-    let rest_out = "restored  s.snap at step 337\nSCN ok     idle step=338 hash=AB region=0,0,1,1 waited=0\nSCN key    \
-                    lsk step=338 down\nSCN result PASS step=400 checkpoints=1\nsteps     400\n";
-    let scratch = TempDir::new("scenarios-same").expect("a scratch directory");
-    let d = scratch.path();
-    let phase = |name: &str, out: &str, err: &str| {
-        let pw = d.join(name).join("phase1");
-        std::fs::create_dir_all(&pw).unwrap();
-        std::fs::write(pw.join("run.txt"), format!("ngfxe ...\n{out}{err}")).unwrap();
-        JobResult {
-            phases: vec![Parsed {
+/// A run of a `--snapshot-check` pair in `d/<name>`, from its phases' stdout, stderr and end state (the machine it
+/// ended in, when it kept one): its `run.txt` files as a job writes them. A name starting with `r` is the run restored
+/// at step 337.
+fn pair_run(d: &Path, name: &str, phases: &[(&str, &str, Option<&[u8]>)]) -> JobResult {
+    let phases = phases
+        .iter()
+        .enumerate()
+        .map(|(i, (out, err, state))| {
+            let pw = d.join(name).join(format!("phase{}", i + 1));
+            std::fs::create_dir_all(&pw).unwrap();
+            std::fs::write(pw.join("run.txt"), format!("ngfxe ...\n{out}{err}")).unwrap();
+            if let Some(state) = state {
+                std::fs::write(pw.join(job::END_STATE), state).unwrap();
+            }
+            Parsed {
                 dir: pw.display().to_string(),
                 stdout_lines: out.lines().count(),
                 ..Parsed::default()
-            }],
-            ok: true,
-            start: name.starts_with('r').then_some(337),
-            ..JobResult::default()
-        }
-    };
-    let st = start::Start {
+            }
+        })
+        .collect();
+    JobResult {
+        phases,
+        ok: true,
+        start: name.starts_with('r').then_some(337),
+        ..JobResult::default()
+    }
+}
+
+/// The tests' stand-in for the end states' compare (`same::machine_states`, which runs `ngfxe snapshot diff`): the two
+/// files byte for byte, the booted run's size when they agree.
+fn by_bytes(booted: &Path, restored: &Path) -> Result<u64, String> {
+    let read = |p: &Path, who: &str| std::fs::read(p).map_err(|e| format!("no end state ({who}): {e}"));
+    let (b, r) = (read(booted, "booted")?, read(restored, "restored")?);
+    if b == r {
+        Ok(b.len() as u64)
+    } else {
+        Err(String::from("the end states differ"))
+    }
+}
+
+/// The start a pair's restored run took: the idle screen, met at step 338.
+fn pair_start(d: &Path) -> start::Start {
+    start::Start {
         key: String::from("k"),
         build: String::from("b"),
         line: String::from("screen idle"),
@@ -522,25 +543,227 @@ fn a_restored_run_is_the_booted_one() {
         at: 338,
         step: 337,
         ..start::Start::default()
-    };
-    let booted = phase("b", boot_out, "POLL boot-time\nlate line\n");
-    let (same_run, note) = same::same_runs(&booted, &phase("r1", rest_out, "late line\n"), &st);
+    }
+}
+
+#[test]
+fn a_restored_run_is_the_booted_one() {
+    let boot_out = "OSMO boot\nSCN ok     idle step=338 hash=AB region=0,0,1,1 waited=300\nSCN key    lsk step=338 \
+                    down\nSCN result PASS step=400 checkpoints=1\nsteps     400\n";
+    let rest_out = "restored  s.snap at step 337\nSCN ok     idle step=338 hash=AB region=0,0,1,1 waited=0\nSCN key    \
+                    lsk step=338 down\nSCN result PASS step=400 checkpoints=1\nsteps     400\n";
+    let scratch = TempDir::new("scenarios-same").expect("a scratch directory");
+    let d = scratch.path();
+    let st = pair_start(d);
+    let phone: Option<&[u8]> = Some(b"phone");
+    let booted = pair_run(d, "b", &[(boot_out, "POLL boot-time\nlate line\n", phone)]);
+    let (same_run, note) = same::same_runs(
+        &booted,
+        &pair_run(d, "r1", &[(rest_out, "late line\n", phone)]),
+        &st,
+        &by_bytes,
+    );
     assert!(same_run, "{note}");
     let (same_run, note) = same::same_runs(
         &booted,
-        &phase("r2", &rest_out.replace("400\n", "401\n"), "late line\n"),
+        &pair_run(
+            d,
+            "r2",
+            &[(rest_out.replace("400\n", "401\n").as_str(), "late line\n", phone)],
+        ),
         &st,
+        &by_bytes,
     );
     assert!(!same_run);
     assert!(note.contains("stdout line"), "{note}");
-    let (same_run, note) = same::same_runs(&booted, &phase("r3", rest_out, "other line\n"), &st);
+    let (same_run, note) = same::same_runs(
+        &booted,
+        &pair_run(d, "r3", &[(rest_out, "other line\n", phone)]),
+        &st,
+        &by_bytes,
+    );
     assert!(!same_run);
     assert!(note.contains("stderr line"), "{note}");
     let unstarted = JobResult {
         start: None,
-        ..phase("r4", rest_out, "")
+        ..pair_run(d, "r4", &[(rest_out, "", phone)])
     };
-    assert!(!same::same_runs(&booted, &unstarted, &st).0);
+    assert!(!same::same_runs(&booted, &unstarted, &st, &by_bytes).0);
+}
+
+/// The end of a run's report in LLE mode: the Lead3's line with `rates` rate changes, `idles` idles (and wakes), the
+/// first at step `first`, its release's and the rings' steps (`-`: none in the run; one release where there is a
+/// step), the MDI tap's records and the cell's last uplink: the run statistics, each counted from the run's start.
+/// The rest is the machine's: the Lead3's pc, gate, instructions, cycles and rate, the uplink's counts.
+fn lle_report(rates: u32, idles: u32, first: &str, (released, rings): (&str, &str), m2d: u32, last: &str) -> String {
+    format!(
+        "lead3     pc 0x425139, gate GateReasons(idle); 100834172 instruction(s), 156282651 cycle(s) at 18/1 master \
+         tick(s) a cycle ({rates} rate change(s)); {} release(s), 0 hold(s), 0 reset pulse(s), {idles} idle(s) (first \
+         at step {first}, last at step 399), {idles} wake(s), 0 stop(s)\n\
+         lead3     released at step {released}; the rings ready (SSSR bit 0) at step {rings}\n\
+         mdi.tap   the DSP took {m2d} m2d record(s) and posted {m2d} d2m; 0 wipe(s), 0 desync(s)\n\
+         mfi.cell  the uplink: 41 burst(s) to the network's receiver; 41 heard, 0 lost; 1 access burst(s) to the RACH \
+         (0 of 11 bits, 0 of another colour), 10 block(s) taken, 0 failed their check; the last: {last}\n",
+        u32::from(released != "-")
+    )
+}
+
+#[test]
+fn a_restored_run_counts_its_statistics_from_the_restore() {
+    let scratch = TempDir::new("scenarios-statistics").expect("a scratch directory");
+    let d = scratch.path();
+    let st = pair_start(d);
+    let screens = |waited: u32| {
+        format!(
+            "SCN ok     idle step=338 hash=AB region=0,0,1,1 waited={waited}\nSCN result PASS step=400 \
+             checkpoints=1\nsteps     400\n"
+        )
+    };
+    let boot_out = format!(
+        "OSMO boot\n{}{}",
+        screens(300),
+        lle_report(4, 1000, "20", ("12", "12"), 85, "Some(Heard { frame: 1650 })")
+    );
+    let rest_out = format!(
+        "restored  s.snap at step 337\n{}{}",
+        screens(0),
+        lle_report(1, 90, "338", ("-", "338"), 21, "None")
+    );
+    // stderr: the note on the options each run prints first, a detector's line in the boot alone, then the same line
+    let lle = "ngfxe run: --dsp not given: upp.dsp runs lle (the rule for every RH-19 build that states no default of \
+               its own)\n";
+    let (boot_err, rest_err) = (
+        format!("{lle}[L1c] in the boot\n[L1c] late\n"),
+        format!("{lle}[L1c] late\n"),
+    );
+    let phone: Option<&[u8]> = Some(b"phone");
+    let booted = pair_run(d, "b", &[(boot_out.as_str(), boot_err.as_str(), phone)]);
+    // the same machine: the statistics are left out of the compare, and reported beside
+    let (same_run, note) = same::same_runs(
+        &booted,
+        &pair_run(d, "r1", &[(rest_out.as_str(), rest_err.as_str(), phone)]),
+        &st,
+        &by_bytes,
+    );
+    assert!(same_run, "{note}");
+    for beside in [
+        "lead3 rate changes 4/1, releases 1/0, idles 1000/90, first idle at step 20/338, wakes 1000/90, released at \
+         step 12/-, rings ready at step 12/338; mdi.tap m2d records 85/21, d2m 85/21; mfi.cell last uplink",
+        "1 phase(s) ending in the same machine (5 byte(s))",
+    ] {
+        assert!(note.contains(beside), "{note}");
+    }
+    // another note on the options
+    let hle = rest_err.replace("runs lle", "runs hle");
+    let (same_run, note) = same::same_runs(
+        &booted,
+        &pair_run(d, "r0", &[(rest_out.as_str(), hle.as_str(), phone)]),
+        &st,
+        &by_bytes,
+    );
+    assert!(!same_run);
+    assert!(note.contains("phase 1, stderr's note 1 on the options"), "{note}");
+    // the same lines, another machine at the end
+    let (same_run, note) = same::same_runs(
+        &booted,
+        &pair_run(
+            d,
+            "r2",
+            &[(rest_out.as_str(), rest_err.as_str(), Some(b"phonf".as_slice()))],
+        ),
+        &st,
+        &by_bytes,
+    );
+    assert!(!same_run);
+    assert!(note.contains("phase 1: the end states differ"), "{note}");
+    // no end state kept
+    let r3 = pair_run(d, "r3", &[(rest_out.as_str(), rest_err.as_str(), None)]);
+    let (same_run, note) = same::same_runs(&booted, &r3, &st, &by_bytes);
+    assert!(!same_run);
+    assert!(note.contains("phase 1: no end state (restored)"), "{note}");
+    let state = |r: &JobResult| Path::new(&r.phases[0].dir).join(job::END_STATE);
+    let why = same::machine_states(Path::new("no-ngfxe-here"), &state(&booted), &state(&r3)).unwrap_err();
+    assert!(why.starts_with("no end state (restored): "), "{why}");
+    // the machine's fields on a line of statistics are compared
+    let other = rest_out.replace("100834172 instruction(s)", "100834173 instruction(s)");
+    let (same_run, note) = same::same_runs(
+        &booted,
+        &pair_run(d, "r4", &[(other.as_str(), rest_err.as_str(), phone)]),
+        &st,
+        &by_bytes,
+    );
+    assert!(!same_run);
+    assert!(
+        note.contains("stdout line 4 from idle") && note.contains("100834173"),
+        "{note}"
+    );
+    // a line of statistics alone that the booted run printed and the restored one did not: a stall in the boot
+    let stalled = boot_out.replace(
+        "lead3     released",
+        "lead3     1 stall(s) on the rings' gate: the first at step 30 (pc 0x0123AB), through at step 31\nlead3     \
+         released",
+    );
+    let (same_run, note) = same::same_runs(
+        &pair_run(d, "b2", &[(stalled.as_str(), boot_err.as_str(), phone)]),
+        &pair_run(d, "r5", &[(rest_out.as_str(), rest_err.as_str(), phone)]),
+        &st,
+        &by_bytes,
+    );
+    assert!(same_run, "{note}");
+    assert!(note.contains("stalls 1/(none)"), "{note}");
+    // a later phase boots in both runs: its statistics count from the same start and are compared
+    let later = |rates: u32| {
+        format!(
+            "OSMO boot\nSCN ok     menu step=900 hash=CD region=0,0,1,1\nSCN result PASS step=950 \
+             checkpoints=1\nsteps     950\n{}",
+            lle_report(rates, 300, "20", ("12", "12"), 40, "None")
+        )
+    };
+    let two = |name: &str, rates: u32| {
+        let (first, err) = if name.starts_with('r') {
+            (&rest_out, &rest_err)
+        } else {
+            (&boot_out, &boot_err)
+        };
+        pair_run(
+            d,
+            name,
+            &[
+                (first.as_str(), err.as_str(), phone),
+                (later(rates).as_str(), lle, Some(b"phone, later".as_slice())),
+            ],
+        )
+    };
+    let (same_run, note) = same::same_runs(&two("b3", 4), &two("r6", 4), &st, &by_bytes);
+    assert!(same_run, "{note}");
+    let (same_run, note) = same::same_runs(&two("b4", 4), &two("r7", 5), &st, &by_bytes);
+    assert!(!same_run);
+    assert!(note.contains("phase 2, stdout line 5 from the start"), "{note}");
+}
+
+#[test]
+fn the_end_states_hold_the_machine_alone() {
+    // `ngfxe snapshot diff --json`'s line
+    let line = |ds: &str, equal: bool| {
+        format!(r#"{{"a":"A","b":"B","differences":[{ds}],"equal":{equal},"schema":null,"sections_differing":1}}"#)
+    };
+    assert_eq!(same::machine_verdict(&line("", true)), Ok(()));
+    // the scripted user's section alone: the restored run resumed its script with its first line met at once
+    let user = r#"{"section":"scenario","text":"scenario+0: no row -- 49428 bytes in A, 49428 bytes in B"}"#;
+    assert_eq!(same::machine_verdict(&line(user, false)), Ok(()));
+    // a part of the machine, beside the scripted user's
+    let dsp = r#"{"section":"upp.lead3","text":"upp.lead3+12: no row -- 900 bytes in A, 900 bytes in B"}"#;
+    let why = same::machine_verdict(&line(&format!("{user},{dsp}"), false)).unwrap_err();
+    assert!(
+        why.contains("1 part(s) of the machine (upp.lead3)") && why.contains("upp.lead3+12"),
+        "{why}"
+    );
+    // a header field: no section
+    let steps = r#"{"section":null,"text":"header steps: A 900 (0x384), B 901 (0x385)"}"#;
+    let why = same::machine_verdict(&line(steps, false)).unwrap_err();
+    assert!(why.contains("(the header)"), "{why}");
+    // not the command's verdict
+    assert!(same::machine_verdict("error: cannot read A").is_err());
 }
 
 // ---------------------------------------------------------------------------------------------------------------

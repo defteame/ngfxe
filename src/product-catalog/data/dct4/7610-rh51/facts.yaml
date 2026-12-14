@@ -227,9 +227,12 @@ silicon:
       evidence: "[D]"
       source: "census:dct4 core"
   clocks:
-    value: "26 MHz VCXO (G501, Nokia 4510417) through the RF IC; 32.768 kHz sleep clock from the PMIC (B250); three DPLLs (MCU, DSP, accessory); MCU <= 130 MHz, DSP <= 156 MHz; SDRAM 123.5 MHz; flash interface 123.5/3 MHz; MMC about 8.66 MHz; CBUS 1 MHz; DBUS 13 MHz; CCP <= 108 Mbit/s; USB 6 MHz resonator"
-    evidence: "[C:fw]"
-    source: "doc:rh51/Iss3/07-rh51-sysmod p. 7-10, p. 14, p. 17; doc:rh51/Schematics 5.0 sheet A-3"
+    - value: "26 MHz VCXO (G501, Nokia 4510417) through the RF IC; 32.768 kHz sleep clock from the PMIC (B250); three DPLLs (MCU, DSP, accessory); MCU <= 130 MHz, DSP <= 156 MHz; SDRAM 123.5 MHz; flash interface 123.5/3 MHz; MMC about 8.66 MHz; CBUS 1 MHz; DBUS 13 MHz; CCP <= 108 Mbit/s; USB 6 MHz resonator"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/07-rh51-sysmod p. 7-10, p. 14, p. 17; doc:rh51/Schematics 5.0 sheet A-3"
+    - value: "at reset release the MCU runs on the 26 MHz clock of the VCXO, the DSP held in reset; no external clock reaches UPP_WD2 before the VCXO starts"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/07-rh51-sysmod p. 10"
   dsp:
     - value: "one Lead3 (C55x) inside UPP_WD2; the MCU<->DSP interface is the UPP's MDI unchanged (API RAM at 0x0C100000, window 0x7F0; DSPMIF at 0x0C14B000); the DSP program sits at the cipher window's start (0xA000) in the core image; phase (ph2+ / ph3) [U] [C:fw]"
       evidence: "[U] [C:fw]"
@@ -544,6 +547,11 @@ open_questions:
       record: "'GSM/EDGE' (prior:work the classification, from the PA's name)"
       finding: "GPRS multislot class 6, no EDGE (the 7610, 6670 and 6260; the 3230 has EGPRS class 5, downlink only)"
       source: "reading:dct4: doc:rh51/Iss3/01-rh51-gen p. 6"
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "a wiki page gives the 7610 two chips, a DCT4 UPP_WD2 modem and a Texas Instruments OMAP 1510 application processor, its CPU a 123 MHz ARM925T; Nokia's parts list has one main ASIC, D370 UPP_WD2 v3.2E, and no OMAP part, and the system-module chapter puts the MCU, the DSP and the control logic in UPP_WD2: the documents' reading stands (the 123 MHz is near the board's memory clock of 123.5 MHz, the catalog: silicon.clocks)"
+      source: "https://lpcwiki.miraheze.org/wiki/Nokia_7610, read 2026-12-09; doc:rh51/Iss3/02-rh51-partslist p. 19; doc:rh51/Iss3/07-rh51-sysmod p. 6-7"
   questions:
     - question: "no service document names the MCU core of UPP_WD2 (every chapter says only \"MCU\"); the pairing v2.x = TI925T, v3.2 / v3.2E = ARM926EJ-S is survey:tiku-wd2's measurement on seven images, applied per die [D]"
       closes_by: "hardware"

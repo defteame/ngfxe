@@ -24,6 +24,7 @@ import {
   KeyboardIcon,
   PlayIcon,
   PlusIcon,
+  ScrollTextIcon,
   SettingsIcon,
   ShieldCheckIcon,
   SmartphoneIcon,
@@ -32,6 +33,7 @@ import {
 } from "lucide-react";
 
 import { EMULATORS_KEYWORDS, EMULATORS_WORDS } from "../model/emulators/words";
+import { CREDITS_TITLE } from "../model/credits/words";
 import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../model/guide/quickGuide";
 import { NOTICES_KEYWORDS, NOTICES_TITLE } from "../model/notices/recent";
 import { PRIVACY_TITLE } from "../model/privacy/notice";
@@ -201,6 +203,25 @@ export const HOME: readonly PageRegistration[] = [
         icon: CircleHelpIcon,
         run: () => s.openDialog("guide"),
       },
+      // Credits and notices: others' work in ngfxe, as the top bar opens it (a running phone's Help has its own)
+      {
+        id: "credits",
+        words: CREDITS_TITLE,
+        keywords: [
+          "credits",
+          "licence",
+          "license",
+          "attribution",
+          "notices",
+          "contributors",
+          "thanks",
+          "acknowledgements",
+          "music",
+          "pictures",
+        ],
+        icon: ScrollTextIcon,
+        run: () => s.openDialog("credits"),
+      },
     ],
   },
 ];
@@ -253,7 +274,7 @@ export const APPEARANCE: readonly PageRegistration[] = [
     ],
   },
   {
-    // other people's emulators, as the top bars' button opens them: under Help, at Home and while a phone runs
+    // other people's projects, as the top bars' link opens them: under Help, at Home and while a phone runs
     id: "emulators",
     menu: "Help",
     kind: "actions",

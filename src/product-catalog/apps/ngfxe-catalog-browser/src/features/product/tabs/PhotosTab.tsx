@@ -11,6 +11,7 @@ import { rowsOf } from "../../../model/facts.ts";
 import { humanize } from "../../../model/fields.ts";
 import { FACTS } from "../../../model/generated/schema.ts";
 import type { ProductDetail } from "../../../model/wire.ts";
+import { useLookups } from "../../../store/hooks.ts";
 import { Empty } from "../../../shared/ui/Empty.tsx";
 import { Section } from "../../../shared/ui/Section.tsx";
 import { RichText } from "../../parts/index.ts";
@@ -33,6 +34,7 @@ export function PhotosTab({
   model: string;
   onOpen: (picture: Picture) => void;
 }): ReactNode {
+  const lookups = useLookups();
   const all = phone.pictures;
   if (all.length === 0) {
     return (
@@ -45,11 +47,13 @@ export function PhotosTab({
   }
   const grid = pictureGrid(all);
   const from = all[0]?.from ?? null;
+  // the type whose pictures these are, where they are another's, by its model and designator as the gallery says it
+  const fromModel = from === null ? null : (lookups.productById.get(from)?.model ?? null);
   return (
     <div className="flex flex-col gap-page-gap">
       <Section
-        title={`Every picture of the ${model}`}
-        note={`Views across, colours down${from !== null ? `; the pictures of ${from}` : ""}`}
+        title={from === null ? `Every picture of the ${model}` : `Every picture the ${model} shows`}
+        note={`Views across, colours down${from !== null ? `; the pictures of ${fromModel === null ? "" : `${fromModel} `}${from}` : ""}`}
       >
         <div className="overflow-x-auto overscroll-x-contain">
           <table className="border-separate border-spacing-1.5 text-body" data-testid="photo-grid">

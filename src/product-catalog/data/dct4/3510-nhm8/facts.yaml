@@ -19,7 +19,7 @@ summary:
   pmic:
     - "UEM v4.4"
   dsp: "Lead3, API (v1.x) [C]"
-  ui: "S30"
+  ui: "S40 1st (96x65)"
   announced: "2002-03-12"
   released: "2002-Q2"
   form_factor: "bar"
@@ -693,7 +693,11 @@ identity:
     - value: "S30"
       evidence: "[D]"
       source: "prior:manifest row 160"
-      note: "derived from the display class and the die"
+      note: "derived from the display class and the die; the images correct it to Series 40 (the next statement, and open_questions.conflicts)"
+    - value: "by the images: Series 40, its first edition, the 3510i's software line in monochrome and without Java: 41 of the 43 OS tasks the 3510's builds name are the 3510i's, the Series 40 line's file, permanent-memory, GPRS and WAP tasks among them, and 14 or 15 the 2300's, none of the tasks the 2300 alone has"
+      evidence: "[C:fw] [D]"
+      source: "census:dct4 flash, names and platform (the OS tasks of the builds 5.00 and 5.02 against the 3510i's 04.42 and 05.35 and the 2300's 6.64 and 8.11)"
+      note: "the tasks are read in the images; the series is derived from them, as no document names one (the manual's 'Jack style' UI with two soft keys)"
   announced:
     value: "2002-03-12"
     evidence: "[W]"
@@ -1111,6 +1115,11 @@ open_questions:
       record: "the MCU-DSP interface of this die class is the API (v1.x) (prior:work the families)"
       finding: "the builds name MDI tasks and drivers, and their DSP program has the head of the other UPP builds (count 0x00FE)"
       source: "census:dct4 DSP programs"
+    - about: "identity.ui_platform"
+      kind: "firmware"
+      record: "S30, derived from the display class and the die (prior:manifest row 160)"
+      finding: "Series 40: the builds are the 3510i's software line in monochrome and without Java, 41 of their 43 OS tasks the 3510i's and 14 or 15 the 2300's, none of the tasks the 2300 alone has"
+      source: "census:dct4 flash, names and platform, against prior work"
   questions:
     - question: "the library's package names '6500' and '8310' under NHM-8"
       closes_by: "documents"

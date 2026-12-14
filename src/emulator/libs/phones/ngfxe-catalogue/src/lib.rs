@@ -18,6 +18,7 @@
 //!   rules.
 //! - [`caps`]: the content caps indexes, which link no catalogue.
 //! - [`media`]: a board's flash dies.
+//! - [`corrections`]: the UPP8M v3 dies' ids as the boards had them before their correction, for earlier snapshots.
 //!
 //! The image identity is an input here ([`FirmwareIdentity`]); `ngfxe-fw-mcu` parses the image.
 
@@ -30,6 +31,7 @@ pub mod card;
 pub mod catalogue;
 pub mod composition;
 pub mod connectors;
+pub mod corrections;
 mod cstr;
 pub mod dsp;
 pub mod face;

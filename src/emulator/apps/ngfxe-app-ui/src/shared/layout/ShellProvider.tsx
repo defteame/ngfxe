@@ -2,21 +2,30 @@
 // The page's shell layout (`./shell.ts`'s `shellLayout`), kept current for the page from the kit's layout model, the
 // window's size and the host. Every part of a shell reads it here (`useShellLayout`), so they all agree.
 //
-// A change of shell waits while the page is busy (`@ngfxe/ui-kit/overlay`'s `pageBusy`: an overlay open, or a field
-// with the keyboard, as when a window turns or a keyboard comes up), so the page does not change under what the person
-// is doing. What the bars hold and how the menu stands follow the window at once. Outside a provider (a part drawn
-// alone, a test's) a part reads the page's own layout in a browser, with no wait.
+// A change of shell waits while the page is busy with its own parts (`shellBusy`: a menu, a drawer or a popover open,
+// anchored in the shell, or a field with the keyboard, as when a window turns or a keyboard comes up), so the page does
+// not change under what the person is doing. A modal dialog does not hold it: it stands over the page apart from the
+// shell and stays as the shell behind it changes, so a window narrowed to a phone's width under one (Settings ›
+// Storage…) shows the phone's shell behind it, as a page opened at that width does, never a desktop's top bar cut at
+// the window's edge. What the bars hold and how the menu stands follow the window at once. Outside a provider (a part
+// drawn alone, a test's) a part reads the page's own layout in a browser, with no wait.
 
 import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useLayout } from "@ngfxe/ui-kit/layout";
-import { pageBusy } from "@ngfxe/ui-kit/overlay";
+import { fieldHasKeyboard, overlayOpen } from "@ngfxe/ui-kit/overlay";
 
 import { shellLayout, shellOf, type Host, type ShellLayout } from "./shell";
 import { useWindowArea } from "./window";
 
 /** How often a change of shell that waits looks again, milliseconds. */
 const RETRY_MS = 400;
+
+/** Whether a change of shell waits: an overlay of the page's own open (any but a modal dialog, which stands apart from
+ *  the shell), or a field with the keyboard. */
+function shellBusy(): boolean {
+  return overlayOpen(["dialog"]) || fieldHasKeyboard();
+}
 
 const Given = createContext<ShellLayout | null>(null);
 
@@ -31,7 +40,7 @@ export function ShellProvider({ host, children }: { host: Host; children: ReactN
     if (kept === wanted) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const settle = () => {
-      if (pageBusy()) {
+      if (shellBusy()) {
         timer = setTimeout(settle, RETRY_MS);
         return;
       }

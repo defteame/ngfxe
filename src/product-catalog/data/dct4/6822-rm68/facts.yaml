@@ -28,10 +28,10 @@ summary:
   display_in: null
   battery_mah: 900
   photos: 6
-  packages: 0
-  mcu_sw_versions: null
-  first_version: null
-  last_version: null
+  packages: 2
+  mcu_sw_versions: 2
+  first_version: "4.48"
+  last_version: "4.52"
   census: "joined"
   builds: 6
   documents: "none"
@@ -271,9 +271,13 @@ firmware:
     source: "census:dct4 per product type; the census of 2026-10-08"
     note: "a build is a distinct plaintext; a shared build counts under each type it serves"
   library:
-    value: "no row of prior work: the type is not in prior:manifest"
-    evidence: "[C]"
-    source: "prior:manifest"
+    - value: "no row of prior work: the type is not in prior:manifest"
+      evidence: "[C]"
+      source: "prior:manifest"
+    - value: "2 packages on its shelf 6822b RM-68.zip (their images name it or their product-type files name it): RM-68_dp_v_1_0_MCUSW4_48.exe, RM-68_dp_v_1_1_MCUSW4_48.exe; they carry the builds 4.48, 4.52"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type (its package records); the census of 2026-10-08"
+      note: "the record's manifest does not count them"
   versions:
     value: "4.46, 4.48, 4.49, 4.50, 4.52, 5.21"
     evidence: "[C:fw]"
@@ -351,7 +355,12 @@ hardware:
       - "firmware.asic_ids"
 
 open_questions:
-  conflicts: []
+  conflicts:
+    - about: "firmware.library"
+      kind: "firmware"
+      record: "the type is not in the record's manifest (prior:manifest)"
+      finding: "the library's shelf 6822b RM-68.zip holds 2 packages of the type (RM-68_dp_v_1_0_MCUSW4_48.exe, RM-68_dp_v_1_1_MCUSW4_48.exe); the census opened them, and the cell firmware.census counts them"
+      source: "census:dct4 per product type (the census of 2026-10-08, its package records)"
   questions:
     - question: "what separates RM-68 from RM-69 (a market, band or operator variant): no document read names it, and the two share every build the census reads"
       closes_by: "documents"

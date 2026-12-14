@@ -2,7 +2,14 @@ schema: 7
 designator: "RM-68"
 census: "joined"
 
-library: []
+library:
+  - row: null
+    designator: "RM-68"
+    packages: 2
+    mcu_sw_versions: 2
+    first_version: "4.48"
+    last_version: "4.52"
+    source: "the DCT-4 library, its shelf 6822b RM-68.zip: the packages of the type, which the record's manifest does not count: census:dct4 per product type"
 census_packages: 8
 
 flash_ids:

@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-10): the UPP8M v3 dies answer the ids their releases' accepted-id lists give them, 0x1131 on
+# v3.01B2 (the 6220's first boards) and 0x1130 on v3.5 (the 6220's later boards, the 3220 and the 5140); up to 0.4.2
+# the pair was the other way round. MACHINE_BEHAVIOUR stays 31: the dies hold, and a snapshot of an earlier version
+# restores with the id it was saved with and goes on as it did (docs/architecture/machine.md, the UPP node's numbers).
+#
+# [C:run] Only the four builds on a v3 die move (rh20-0408 and rh20-0634 on rh20-0901, rh37-v0622, npl5-v0317); the
+# 6610i's and the 7250i's builds hold. On those four:
+# - every run's silicon line names the die's other id;
+# - the 3220's and the 5140's configuration hash (their re-pinned machine digests) is another in the headers of their
+#   snapshots and traces, and in their snapshots' identity list;
+# - the DSPMIF's id is another in every snapshot; the DR4T traces hold up to the firmware's read of DSPMIF+0 and
+#   differ from there: after the other id the firmware's path is a little longer (four trace records more in some
+#   664 thousand, two memory reads more), so every later state moves a little (the address space's counters, the
+#   PLLs' lock deadlines, the NOR's, the DSP's and the poll detector's sections);
+# - the clock scenario on 06.34 reads its clock a second earlier.
+# Every screen and checkpoint holds, and the six v3 dies made again equal their pins.
+
+# The boots: stdout's silicon line and every snapshot.
+expect boot/rh20-0408/boot.out
+expect boot/rh20-0408/s-*.snap
+allow boot/rh20-0408/s.snap
+allow boot/rh20-0408/boot.err
+expect boot/rh20-0634/boot.out
+expect boot/rh20-0634/s-*.snap
+allow boot/rh20-0634/s.snap
+allow boot/rh20-0634/boot.err
+expect boot/rh37-v0622/boot.out
+expect boot/rh37-v0622/s-*.snap
+allow boot/rh37-v0622/s.snap
+allow boot/rh37-v0622/boot.err
+expect boot/npl5-v0317/boot.out
+expect boot/npl5-v0317/s-*.snap
+allow boot/npl5-v0317/s.snap
+allow boot/npl5-v0317/boot.err
+
+# The DR4T traces from the firmware's read of the id on, and stdout's silicon line.
+expect dr4t/rh20-0408/dr4t.out
+expect dr4t/rh20-0408/s.dr4t
+expect dr4t/rh20-0634/dr4t.out
+expect dr4t/rh20-0634/s.dr4t
+expect dr4t/rh37-v0622/dr4t.out
+expect dr4t/rh37-v0622/s.dr4t
+expect dr4t/npl5-v0317/dr4t.out
+expect dr4t/npl5-v0317/s.dr4t
+
+# The DSP log's run: stdout's silicon line.
+expect dsp/rh20-0408/dsp.out
+allow dsp/rh20-0408/dsp.err
+expect dsp/rh20-0634/dsp.out
+allow dsp/rh20-0634/dsp.err
+expect dsp/rh37-v0622/dsp.out
+allow dsp/rh37-v0622/dsp.err
+expect dsp/npl5-v0317/dsp.out
+allow dsp/npl5-v0317/dsp.err
+
+# The scenarios: each run's silicon line, and the starts (the booted phone's snapshot and its maker's logs).
+expect scenarios/*/rh20-0408/phase1/run.out
+allow scenarios/*/rh20-0408/phase*/run.out
+expect scenarios/starts/rh20-0408/**
+expect scenarios/*/rh20-0634/phase1/run.out
+allow scenarios/*/rh20-0634/phase*/run.out
+expect scenarios/starts/rh20-0634/**
+expect scenarios/*/rh37-v0622/phase1/run.out
+allow scenarios/*/rh37-v0622/phase*/run.out
+expect scenarios/starts/rh37-v0622/**
+expect scenarios/*/npl5-v0317/phase1/run.out
+allow scenarios/*/npl5-v0317/phase*/run.out
+expect scenarios/starts/npl5-v0317/**
+
+# The clock scenario on 06.34: the clock read a second earlier.
+allow scenarios/rtc-clock/rh20-0634/rtc.txt
+
+# The snapshot plans on rh20-0408, rh20-0634, rh37-v0622 and npl5-v0317 (the long A/B's plans leg): each run's silicon
+# line, every snapshot, and the points that fall a few steps later (their snapshots' names, and the commands that name
+# them).
+expect plans/*/rh20-0408/**
+expect plans/*/rh20-0634/**
+expect plans/*/rh37-v0622/**
+expect plans/*/npl5-v0317/**

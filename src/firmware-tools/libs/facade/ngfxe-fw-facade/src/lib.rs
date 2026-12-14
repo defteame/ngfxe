@@ -20,6 +20,7 @@
 //! - [`pm`]: a `.pm` imported into the flat PMM of an MCU image; the virgin PMM;
 //! - [`fm`]: a die's files, and a die held against a UCP's content list;
 //! - [`die`]: the laid die, the static die, and a finished die inspected;
+//! - [`nor`]: a phone's NOR as read off the chip, its MCU in the stored form, and the flash image made from it;
 //! - [`identify`]: what `ngfxe-fw identify` says of a node, one record for every surface;
 //! - [`set`]: the files a person gives for a phone, each identified by its content;
 //! - `phone` (feature `studio`): a phone's whole flash image, its stores as views, its files, records and structure, with
@@ -94,7 +95,8 @@ pub mod registry {
             .with(ngfxe_fmt_phoenix::formats())
             .with(ngfxe_fmt_ppm::formats())
             .with(ngfxe_fmt_pm::formats())
-            .with(ngfxe_fmt_symbian::formats());
+            .with(ngfxe_fmt_symbian::formats())
+            .with(crate::nor::formats());
         #[cfg(feature = "studio")]
         let families = families.with(crate::phone::formats());
         families.build()
@@ -107,6 +109,7 @@ pub mod decrypt;
 pub mod die;
 pub mod fm;
 pub mod identify;
+pub mod nor;
 pub mod package;
 pub mod phoenix;
 #[cfg(feature = "studio")]

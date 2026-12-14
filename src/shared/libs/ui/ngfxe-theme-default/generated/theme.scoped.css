@@ -409,10 +409,10 @@
   --primary: var(--hue-dark);
   --primary-foreground: var(--hue-dark-text);
   --ring: var(--hue-dark);
-  --selected: color-mix(in oklab, var(--primary) 7%, transparent);
+  --selected: color-mix(in oklab, var(--primary) 15%, transparent);
   --selected-border: color-mix(in oklab, var(--primary) 70%, transparent);
   --selection: color-mix(in oklab, var(--edit-point) 28%, transparent);
-  --selected-card: color-mix(in oklab, var(--primary) 7%, var(--card));
+  --selected-card: color-mix(in oklab, var(--primary) 15%, var(--card));
   --primary-hover: color-mix(in oklab, var(--primary), var(--primary-foreground) 6%);
   --primary-pressed: color-mix(in oklab, var(--primary), var(--primary-foreground) 11%);
   --primary-tint: color-mix(in oklab, var(--primary) 12%, transparent);
@@ -501,13 +501,13 @@
   --menu-selected-border: var(--selected-border);
   --focus-glow: color-mix(in oklab, color-mix(in oklab, var(--ring) 45%, white) 80%, transparent);
   --hl-colour: color-mix(in oklab, var(--ring) 50%, white);
-  --selected-card: color-mix(in oklab, var(--primary) 7%, var(--card));
   --primary-hover: color-mix(in oklab, var(--primary), var(--primary-foreground) 6%);
   --primary-pressed: color-mix(in oklab, var(--primary), var(--primary-foreground) 11%);
   --primary-tint: color-mix(in oklab, var(--primary) 12%, transparent);
   --primary-edge: color-mix(in oklab, var(--primary) 30%, transparent);
   --drawn-focus: var(--ring);
-  --selected: color-mix(in oklab, var(--primary) 7%, transparent);
+  --selected: color-mix(in oklab, var(--primary) 15%, transparent);
+  --selected-card: color-mix(in oklab, var(--primary) 15%, var(--card));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -553,10 +553,10 @@
     --primary: var(--hue-dark);
     --primary-foreground: var(--hue-dark-text);
     --ring: var(--hue-dark);
-    --selected: color-mix(in oklab, var(--primary) 7%, transparent);
+    --selected: color-mix(in oklab, var(--primary) 15%, transparent);
     --selected-border: color-mix(in oklab, var(--primary) 70%, transparent);
     --selection: color-mix(in oklab, var(--edit-point) 28%, transparent);
-    --selected-card: color-mix(in oklab, var(--primary) 7%, var(--card));
+    --selected-card: color-mix(in oklab, var(--primary) 15%, var(--card));
     --primary-hover: color-mix(in oklab, var(--primary), var(--primary-foreground) 6%);
     --primary-pressed: color-mix(in oklab, var(--primary), var(--primary-foreground) 11%);
     --primary-tint: color-mix(in oklab, var(--primary) 12%, transparent);
@@ -644,13 +644,13 @@
     --menu-selected-border: var(--selected-border);
     --focus-glow: color-mix(in oklab, color-mix(in oklab, var(--ring) 45%, white) 80%, transparent);
     --hl-colour: color-mix(in oklab, var(--ring) 50%, white);
-    --selected-card: color-mix(in oklab, var(--primary) 7%, var(--card));
     --primary-hover: color-mix(in oklab, var(--primary), var(--primary-foreground) 6%);
     --primary-pressed: color-mix(in oklab, var(--primary), var(--primary-foreground) 11%);
     --primary-tint: color-mix(in oklab, var(--primary) 12%, transparent);
     --primary-edge: color-mix(in oklab, var(--primary) 30%, transparent);
     --drawn-focus: var(--ring);
-    --selected: color-mix(in oklab, var(--primary) 7%, transparent);
+    --selected: color-mix(in oklab, var(--primary) 15%, transparent);
+    --selected-card: color-mix(in oklab, var(--primary) 15%, var(--card));
   }
 }
 

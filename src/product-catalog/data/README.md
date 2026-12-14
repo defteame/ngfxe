@@ -65,8 +65,8 @@ Read a product type in [the catalog browser](../apps/ngfxe-catalog-browser/READM
   variant with no date of its own shows its model's. An expected date is no release; "unknown" means no source said
   ([the rules](SCHEMA.md#a-date)).
 - **What the images say stands beside what the documents say.** A statement that begins "by the images" was read by
-  the firmware census in the product's own builds (`census:dct4`, `census:bb5`, `census:dct3`). It never replaces a
-  document's statement; where the two disagree, `open_questions.conflicts` says so.
+  the firmware census in the product's own builds (`census:dct4`, `census:dct4-other`, `census:bb5`, `census:dct3`).
+  It never replaces a document's statement; where the two disagree, `open_questions.conflicts` says so.
 - **A BB5 or DCT-3 product type says how deep its firmware facts go** (`summary.depth`): `full`, every package of the
   type read; `sampled`, one to four of its packages read; `listed`, the archive's names alone. The DCT-4 library was
   read whole, and its product types carry no depth.
@@ -80,14 +80,17 @@ Read a product type in [the catalog browser](../apps/ngfxe-catalog-browser/READM
 | Source | What it gives | Cited as |
 |---|---|---|
 | Nokia's service documents: service manuals, parts lists, schematics, bulletins | identity, silicon, memory, parts and boards, read product type by product type | `reading:dct4`, `reading:bb5`, `reading:dct3`; a page by its document set (`doc:…`) |
-| the firmware census | every build (a digest, the version and date as the image spells them, the accepted ASIC ids, the DSP programs) and the firmware cells: the core by what the code does, the hardware block table, the RAM, the flash parts, the drivers and self-tests | `census:dct4`, `census:bb5`, `census:dct3` |
+| the firmware census | every build (a digest, the version and date as the image spells them, the accepted ASIC ids, the DSP programs) and the firmware cells: the core by what the code does, the hardware block table, the RAM, the flash parts, the drivers and self-tests | `census:dct4`, `census:dct4-other`, `census:bb5`, `census:dct3` |
 | the record the catalog started from | the DCT-4 library's manifest, a hardware matrix read from parts lists, earlier surveys | `prior:manifest`, `prior:matrix`, `prior:work` |
 | public web pages | the account, the specification, the dates | each listed once in the folder's `sources.web` |
 | Nokia's published pictures | the pictures | each picture's record in `photos` |
 
 The census read the DCT-4 library whole, but for its [locked shelves](#locked-shelves), and the DCT-3 collection whole;
-of the BB5 library it read 51 product types in full, 152 from samples and one from its listing alone. A phone whose
-account is not written holds `[U]` in its `about` and `spec` cells.
+of the BB5 library it read 51 product types in full, 152 from samples and one from its listing alone. It read a second
+shelf of DCT-4 firmware from public archives whole too (`census:dct4-other`): its GSM and TDMA builds are listed with
+the library's, and the builds of its CDMA flash-file sets, whose identity blocks mostly name the first product of their
+software line, are listed under no product type. A phone whose account is not written holds `[U]` in its `about` and
+`spec` cells.
 
 **The pictures** are display copies of every product picture Nokia published, the lead first, each recorded with where
 it was found ([the rules](SCHEMA.md#the-pictures)). They are kept in ngfxe-assets, in `product-catalog/`, and are not
@@ -98,22 +101,22 @@ for one's removal.
 ## Counts
 
 <!-- @generated begin products-counts: `cargo xtask catalog gen` -->
-467 product types. The firmware census read 1664 distinct builds for 391 of them (1992 rows: a shared build is listed under each type it serves); 30 with their packages on locked shelves, 18 with packages and no build read, 28 with no firmware in the library. The record's manifest and the other libraries' listings count 9894 packages.
+467 product types. The firmware census read 1703 distinct builds for 403 of them (2039 rows: a shared build is listed under each type it serves); 30 with their packages on locked shelves, 17 with packages and no build read, 17 with no firmware in the library. The record's manifest and the other libraries' listings count 9950 packages.
 
 | Family | Product types | Car phones and terminals | With an application processor | With an auxiliary DSP | With builds | Build rows |
 |---|---:|---:|---:|---:|---:|---:|
 | `dct3` `mad` | 40 | 2 | 1 | 1 | 32 | 127 |
-| `dct4` `upp` | 180 | 6 | 7 | 2 | 130 | 735 |
+| `dct4` `upp` | 180 | 6 | 7 | 2 | 142 | 780 |
 | `dct4` `wd2` | 14 | 1 | 0 | 1 | 14 | 157 |
-| `dct4` `tiku` | 28 | 0 | 0 | 0 | 19 | 145 |
+| `dct4` `tiku` | 28 | 0 | 0 | 0 | 19 | 147 |
 | `dct4` `unknown` | 1 | 1 | 0 | 0 | 1 | 2 |
 | `bb5` `rap` | 199 | 0 | 37 | 0 | 190 | 810 |
 | `bb5` `juno` | 5 | 0 | 0 | 0 | 5 | 16 |
-| **all** | 467 | 10 | 45 | 4 | 391 | 1992 |
+| **all** | 467 | 10 | 45 | 4 | 403 | 2039 |
 
 Service documents behind the cells: full 400, partial 24, sibling 17, none 26.
 
-Photos: 134 product types with pictures of their own, 571 pictures (Nokia press photo 323, picture from Nokia's site 248); 53 showing a related product type's (`same_as`); 280 none.
+Photos: 156 product types with pictures of their own, 669 pictures (Nokia press photo 342, picture from Nokia's site 327); 67 showing a related product type's (`same_as`); 244 none.
 <!-- @generated end products-counts -->
 
 ## The products
@@ -132,15 +135,15 @@ How much of the schema the documents and the images fill, cell by cell:
 |---|---:|---:|---:|---:|
 | The account | 3171 | 440 | 1 | 2731 |
 | The specification | 8124 | 970 | 1 | 7154 |
-| Identity | 4680 | 4341 | 226 | 339 |
+| Identity | 4680 | 4342 | 226 | 338 |
 | Silicon | 3804 | 3591 | 669 | 213 |
 | Memory and media | 2375 | 2090 | 163 | 285 |
 | Parts | 6538 | 5899 | 302 | 639 |
 | Boards and hardware-id variants | 1007 | 637 | 53 | 370 |
-| Firmware | 4891 | 4871 | 0 | 20 |
-| **all** | 34590 | 22839 | 1415 | 11751 |
+| Firmware | 5008 | 4988 | 0 | 20 |
+| **all** | 34707 | 22957 | 1415 | 11750 |
 
-46650 statements in all. A cell is unknown when it holds nothing but `[U]` statements. The firmware section's cells beyond the census's and the record's are there only for the product types whose builds the census read.
+46840 statements in all. A cell is unknown when it holds nothing but `[U]` statements. The firmware section's cells beyond the census's and the record's are there only for the product types whose builds the census read.
 <!-- @generated end products-coverage -->
 
 ## Corrections to the record
@@ -207,12 +210,15 @@ generations.
 | [6070b](dct4/6070b-rm167/facts.yaml) | `RM-167` | `the builds' identity field spells the type 'RM-166'` |  | `[C:fw]` | census:dct4 designators the images name |
 | [6101b](dct4/6101b-rm77/facts.yaml) | `RM-77` | `the builds' identity field spells the type 'RM-76'` |  | `[C:fw]` | census:dct4 designators the images name |
 | [6102i](dct4/6102i-rm162/facts.yaml) | `RM-162` | `the builds' identity field spells the type 'RM-161'` |  | `[C:fw]` | census:dct4 designators the images name |
+| [6360](dct4/6360-npw2nx/facts.yaml) | `NPW-2NX` | `NPW-2` | the spelling the 6360's packages and images carry: the 01.59 build's identity block names NPW-2 and the packages' names spell it (npw2_159.exe, NPW-2_dp_v_3.0_mcu_sw_1.59.exe and the rest); no package or image names NPW-2NX | `[C:fw]` | census:dct4-other designators the images name |
 | [6500](dct4/6500-nhl6u/facts.yaml) | `NHL-6U` | `the builds' identity field spells the type 'NHL-6', 'NSB-9'` |  | `[C:fw]` | census:dct4 designators the images name |
+| [6590](dct4/6590-nsm9dx/facts.yaml) | `NSM-9DX` | `NSM-9` | the spelling the 6590's packages and images carry: their product-type files and the identity blocks of 40.44 and 40.55 name NSM-9; none names NSM-9DX | `[C:fw]` | census:dct4-other designators the images name |
 | [6610](dct4/6610-nhl4u/facts.yaml) | `NHL-4U` | `the builds' identity field spells the type 'NHL-4'` |  | `[C:fw]` | census:dct4 designators the images name |
 | [6820](dct4/6820-rh26/facts.yaml) | `RH-26` | `the builds' identity field spells the type 'NHL-9'` |  | `[C:fw]` | census:dct4 designators the images name |
 | [6822](dct4/6822-rm68/facts.yaml) | `RM-68` | `the builds' identity field spells the type 'RM-69'` |  | `[C:fw]` | census:dct4 designators the images name |
 | [8910](dct4/8910-nhm4/facts.yaml) | `NHM-4` | `NHM-4N` | the documents know NHM-4 (8910) and NHM-4NX (8910i) only; NHM-4N is the name of one netmonitor package the library files as an 8910 -- which of the two it is, the census decides (prior:manifest row 170) | `[S]` | reading:dct4 (#170); prior:manifest row 170 |
 | [8910](dct4/8910-nhm4/facts.yaml) | `NHM-4` | `not settled by the census: no image of this product type was read (no shelf in the library root)` |  | `[C:run]` | census:dct4 designators the images name |
+| [8910](dct4/8910-nhm4/facts.yaml) | `NHM-4` | `settled for the 8910 by the second shelf's census: its packages and images name NHM-4` | the 8910's packages name NHM-4 in their product-type files, and the images of 03.59, 04.02 and 04.03 name it; no package or image read names NHM-4N | `[C:fw]` | census:dct4-other designators the images name |
 | [9300b](dct4/9300b-ra4/facts.yaml) | `RA-4` | `the builds' identity field spells the type 'RAE-6'` |  | `[C:fw]` | census:dct4 designators the images name |
 | [6670](dct4/6670-rh67/facts.yaml) | `RH-67` | `the builds' identity field spells the type 'RH-51'` |  | `[C:fw]` | census:dct4 designators the images name |
 | [6670b](dct4/6670b-rh68/facts.yaml) | `RH-68` | `the builds' identity field spells the type 'RH-51'` |  | `[C:fw]` | census:dct4 designators the images name |
@@ -318,7 +324,7 @@ generations.
 | `6255.zip` | 21 | `RM-19` | census:dct4 out-of-scope packages |
 | `6265.zip` | 1 | `RM-66` | census:dct4 out-of-scope packages |
 | `6268.zip` | 3 | `RM-66` | census:dct4 out-of-scope packages |
-| `6276.zip` | 1 | none — no service document was read and no source names its type designator | census:dct4 out-of-scope packages |
+| `6276.zip` | 1 | none — no service document was read and no source names its type designator; by its contents a 6275 (RM-154) package [D]: its directory lists BL200V0300.nep, BL200V0300.lba and the rest at the names and sizes of the files the second shelf's 6275 set holds unpacked beside its own 6276NB package (CDR_BL200V0300_6276NB_01), a TIKU flash file that accepts 1051 1052 2051 as the 6275's builds do, of the 6275's non-R-UIM line BL200, whose BL200V0400 build names RM-154; the BL200V0300 image's own identity block is not read. The DCT-3 collection holds the same package | census:dct4 out-of-scope packages; census:dct4-other the 6275 sets |
 | `8280.zip` | 6 | `RH-10` | census:dct4 out-of-scope packages |
 | `8280i.zip` | 3 | none — by its name a variant of the 8280 ('RH-10'); its own type designator is not stated | census:dct4 out-of-scope packages |
 | `2112.zip` | 8 | `RH-57` | census:dct4 out-of-scope packages |
@@ -335,6 +341,7 @@ generations.
 | `2355.zip` | 2 | `RM-121` | census:dct4 out-of-scope packages |
 | `2865.zip` | 1 | `RM-193` | census:dct4 out-of-scope packages |
 | `Nokia_DCT3_firmwares (loose CDMA NFP archives)` | 74 | `RH-3`, `RH-3DNG`, `RH-3P`, `RH-10`, `RH-17`, `RH-27`, `RH-34`, `RH-44`, `RH-48`, `RH-55`, `RH-57`, `RH-61`, `RH-66`, `RH-71`, `RM-11`, `RM-19`, `RM-20`, `RM-60`, `RM-66`, `RM-97`, `RM-121`, `NHP-2AX`, `NPD-1`, `NPD-1AW`, `NPD-4AW`, `RM-41`, `RM-59`, `RM-61`, `RM-96`, `RM-193` | census:dct3 what did not open, the DCT-3 folder; reading:dct3 |
+| `the second DCT-4 shelf (loose CDMA NFP archives)` | 6 | `RH-17`, `RH-34`, `RM-11`, `NHP-2AX` | census:dct4-other per product type |
 
 ### Family-level corrections
 
@@ -490,7 +497,7 @@ generations.
 | [N91](bb5/n91-rm43/facts.yaml) `RM-43`, [N91](bb5/n91-rm158/facts.yaml) `RM-158` | `silicon.main_asic` | HELEN2 on the N91 (prior:work the hardware families; prior:matrix's row 'HELEN2ES2.0') | HELEN3 / OMAP1710: both schematic sets label D4800 HELEN3PS2.0_N3 and the board photographs show an OMAP 1710 marking; the parts list prints HELEN2ES2.0 | reading:bb5, Appendix E |
 | [N91](bb5/n91-rm158/facts.yaml) `RM-158` | `identity.relations` | RM-158 = the N91 8 GB (prior:work, from a web source) | RM-158 is the GSM-only type without WLAN ('N91-5' 4 GB; 'N91-6 / RM-158R' on the 8 GB board); the N91 8GB ('N91-2', board 1ZP) is RM-43 | reading:bb5, Appendix E |
 
-### Product by product: the images against the record and the documents (69)
+### Product by product: the images against the record and the documents (77)
 
 | Products | About | The record or the documents | The images | Source |
 |---|---|---|---|---|
@@ -501,18 +508,26 @@ generations.
 | [1100](dct4/1100-rh38/facts.yaml) `RH-38`, [2300](dct4/2300-rm5/facts.yaml) `RM-5` | `firmware.census` | prior work's DCT-4 MCU images 'all readable but one' (prior:work method) | 2 of this product type's 7 builds stay encrypted: the tools' own key recovery finds no key for them | census:dct4 decryption, against prior work |
 | [1220](dct4/1220-nkc1/facts.yaml) `NKC-1` | `firmware.census` | prior work's DCT-4 MCU images 'all readable but one' (prior:work method) | 3 of this product type's 7 builds stay encrypted: the tools' own key recovery finds no key for them | census:dct4 decryption, against prior work |
 | [1260](dct4/1260-nkw1/facts.yaml) `NKW-1` | `firmware.census` | prior work's DCT-4 MCU images 'all readable but one' (prior:work method) | 1 of this product type's 5 builds stay encrypted: the tools' own key recovery finds no key for them | census:dct4 decryption, against prior work |
+| [1680 classic](dct4/1680-classic-rm395/facts.yaml) `RM-395` | `firmware.library` | no package in the library (prior:manifest row 117) | the library's shelf 1680c RM-395.zip holds one package, RM-395_dp_00.34_ams_sw-05.61.exe, which opens to the build 05.61 (its image names RM-394) and carries no product-type file; the census attributes the package to RM-394 by its image, so its first statement on this type finds no shelf named for the model | census:dct4 per product type (the census of 2026-10-08, its package records) |
 | [2220](dct4/2220-rh40/facts.yaml) `RH-40` | `firmware.census` | prior work's DCT-4 MCU images 'all readable but one' (prior:work method) | 6 of this product type's 8 builds stay encrypted: the tools' own key recovery finds no key for them | census:dct4 decryption, against prior work |
 | [2220](dct4/2220-rh42/facts.yaml) `RH-42` | `firmware.census` | prior work's DCT-4 MCU images 'all readable but one' (prior:work method) | 3 of this product type's 5 builds stay encrypted: the tools' own key recovery finds no key for them | census:dct4 decryption, against prior work |
 | [2260](dct4/2260-rh39/facts.yaml) `RH-39`, [2260](dct4/2260-rh41/facts.yaml) `RH-41` | `firmware.census` | prior work's DCT-4 MCU images 'all readable but one' (prior:work method) | 1 of this product type's 2 builds stay encrypted: the tools' own key recovery finds no key for them | census:dct4 decryption, against prior work |
 | [2300](dct4/2300-rm4/facts.yaml) `RM-4` | `firmware.census` | prior work's DCT-4 MCU images 'all readable but one' (prior:work method) | 3 of this product type's 9 builds stay encrypted: the tools' own key recovery finds no key for them | census:dct4 decryption, against prior work |
 | [2651](dct4/2651-rh54/facts.yaml) `RH-54` | `identity.relations` | the documents: the US variant of RH-53 (the 2650), one manual and one engine family for both | its two builds are its own and are not the 2650's kind. Its two packages name RH-54 in their product-type files, and the images spell RH-54 in their identity fields and their file names (rh54_03.780, rh54_05.230): the census's join of the builds to the type holds. They are images of 1.6 million bytes where RH-53's seven are of 5.6 million; their containers accept ten ASIC ids (0120 0121 1021 1120 1130 1131 1201 2140 2142 2201) where RH-53's accept six (0120 0121 1120 1130 1131 2142); their RAM marks are 0x00022000 and 0x000E0000 where RH-53's are 0x000C0000 and 0x03000000; and they spell their dates month first (10-26-04, 07-04-05) where RH-53's spell the day first | census:dct4 per product type (the census of 2026-10-08, its package and image records); survey:dossiers |
+| [2680 slide](dct4/2680-slide-rm393/facts.yaml) `RM-393` | `firmware.library` | 5 packages; 2 MCU SW versions, 04.56 to 05.28 (prior:manifest row 92) | the census reads 14 packages on its shelf 2680s RM-393.zip, which carry the builds 04.56, 04.91, 05.28, 06.17: its last version is 06.17 (rm393_CareDP_50.0_06.17.exe, rm393_CareDP_50.10_06.17.exe) | census:dct4 per product type (the census of 2026-10-08, its package records) |
 | [3220b](dct4/3220b-rh49/facts.yaml) `RH-49` | `firmware.library` | no package in the library (prior:manifest row 51) | the library's shelf 'doc:rh49' holds three installers whose product-type files name RH-49 (RH-49dp_v_1.00__mcu03.60.exe, RH-49dp_v_1.10__mcu03.60.exe, RH-49dp_v_2.00__mcu04.54.exe); the census opened them, and the cell firmware.census counts them | census:dct4 per product type (the census of 2026-10-08, its package records); survey:dossiers |
+| [3510](dct4/3510-nhm8/facts.yaml) `NHM-8` | `identity.ui_platform` | S30, derived from the display class and the die (prior:manifest row 160) | Series 40: the builds are the 3510i's software line in monochrome and without Java, 41 of their 43 OS tasks the 3510i's and 14 or 15 the 2300's, none of the tasks the 2300 alone has | census:dct4 flash, names and platform, against prior work |
 | [5140](dct4/5140-npl4/facts.yaml) `NPL-4` | `firmware.library` | no package in the library (prior:manifest row 53) | the library's shelf 'doc:npl4-5140b' holds three installers whose product-type files name NPL-4 (NPL-4_v_9_0_US_mcusw_3_10.exe, NPL-4_v_13_0_US_mcusw_3_15.exe, NPL-4_v_14_0_US_mcusw_3_16.exe); the census opened them, and the cell firmware.census counts them | census:dct4 per product type (the census of 2026-10-08, its package records); survey:dossiers |
 | [5140i](dct4/5140i-rm104/facts.yaml) `RM-104` | `firmware.library` | 9 MCU SW versions, 03.33 to 04.91 (prior:manifest row 68) | the census reads nine builds of eight versions, 03.33 to 03.91 (31-05-05 to 01-06-07); none is a 04.91 | census:dct4 per product type (the census of 2026-10-08); survey:dossiers |
 | [6310](dct4/6310-npe4/facts.yaml) `NPE-4`, [6310i](dct4/6310i-npl1/facts.yaml) `NPL-1`, [6510](dct4/6510-npm9/facts.yaml) `NPM-9`, [8910i](dct4/8910i-nhm4nx/facts.yaml) `NHM-4NX` | `firmware.library` | 2 packages in the library (prior:manifest) | the census walked the library root and found no package, manifest, image or shelf that names this product type | census:dct4 designators the images name |
+| [6820](dct4/6820-rh26/facts.yaml) `RH-26` | `firmware.library` | no package in the library (prior:manifest row 61) | the library's shelf 6820b RH-26.zip holds 4 packages of the type (RH-26_dp_v_1.0_MCUSW3_92.exe, RH-26_dp_v_2.0_MCUSW4_83.exe, RH-26_dp_v_2.1_MCUSW5_86.exe, RH-26_dp_v_3.0_MCUSW5_90.exe); the census opened them, and the cell firmware.census counts them | census:dct4 per product type (the census of 2026-10-08, its package records) |
+| [6822](dct4/6822-rm68/facts.yaml) `RM-68` | `firmware.library` | the type is not in the record's manifest (prior:manifest) | the library's shelf 6822b RM-68.zip holds 2 packages of the type (RM-68_dp_v_1_0_MCUSW4_48.exe, RM-68_dp_v_1_1_MCUSW4_48.exe); the census opened them, and the cell firmware.census counts them | census:dct4 per product type (the census of 2026-10-08, its package records) |
 | [7250i](dct4/7250i-nhl4jx/facts.yaml) `NHL-4JX` | `parts.lights` | the system-module chapter puts both LED groups on the UEM's KLIGHT | the 5.41 build drives DLIGHT alone for both groups in every run, as the 6610i's does | survey:dossiers |
+| [7710](dct4/7710-rm12/facts.yaml) `RM-12` | `firmware.library` | 10 MCU SW versions, 02.20 to 04.58 (prior:manifest row 214) | the cellular engine's builds are eight, of eight versions, V2.200 (spelled Vp2.200) to V2.310 by their identity blocks, and the application engine's cores 2.08.1 to 4.58.0 by their version records; '02.20' and '04.58' read as fragments of file names, rm12pr20702.200 and the China 5.0 package's MCU4.58.0 [S] | survey:7710 the identity blocks and the version records, against prior work |
+| [7710](dct4/7710-rm12/facts.yaml) `RM-12` | `silicon.clocks` | OMAP clock 168 MHz (7710) (prior:work the Symbian models from public sources) | the APE's bootstrap sets DPLL1 to 150 MHz (12 MHz x 25 / 2) and runs the MPU and the DSP undivided, on every build: 150 MHz, as Nokia's chapters print | survey:7710 the core ROMs' bootstrap, against prior work |
 | [8910](dct4/8910-nhm4/facts.yaml) `NHM-4` | `firmware.library` | 5 packages in the library (prior:manifest) | the census walked the library root and found no package, manifest, image or shelf that names this product type | census:dct4 designators the images name |
-| [PT-6](dct4/pt-6-pt6/facts.yaml) `PT-6` | `silicon.family` | reading:dct3: 'other', a camera with a GSM engine, no platform | UPP_WD2 cores (18 builds): the image says what the package is | census:dct3 against prior work and the readings |
+| [9300b](dct4/9300b-ra4/facts.yaml) `RA-4` | `firmware.library` | no package in the library (prior:manifest row 216) | the library's shelf 9300b RA-4.zip holds 2 packages of the type (RA4_LTA_Amer_522.7_1.0.exe, RA4_LTA_Amer_522.7_1.1.exe); the census opened them, and the cell firmware.census counts them | census:dct4 per product type (the census of 2026-10-08, its package records) |
+| [Remote Camera](dct4/remote-camera-pt6/facts.yaml) `PT-6` | `silicon.family` | reading:dct3: 'other', a camera with a GSM engine, no platform | UPP_WD2 cores (18 builds): the image says what the package is | census:dct3 against prior work and the readings |
 | [7380](dct4/7380-rm111/facts.yaml) `RM-111` | `identity.names` | Nokia 7380 (prior:manifest; the service documents) | the builds' product strings name Nokia 7280 for RM-111 | census:dct4 method (the probe identity) |
 | [2690](bb5/2690-rm635/facts.yaml) `RM-635` | `firmware.census` | the subset's shelf '2730c RM-578.zip' and the package's name (rm578_CareDP_8.12_OperatorDP.exe) | one of this type's packages: its packing lists and 17 images name RM-635 (version 10.10) | census:bb5 misfiled members |
 | [2730 classic](bb5/2730-classic-rm578/facts.yaml) `RM-578` | `firmware.census` | the subset's shelf '2730c RM-578.zip' and the package's name (rm578_CareDP_8.12_OperatorDP.exe) | the package's packing lists and its 17 images are the 2690's (RM-635, version 10.10): the census lists it under RM-635 | census:bb5 misfiled members |
@@ -525,7 +540,7 @@ generations.
 | [N91](bb5/n91-rm43/facts.yaml) `RM-43`, [N91](bb5/n91-rm158/facts.yaml) `RM-158` | `silicon.main_asic` | HELEN2 (prior:work the hardware families); HELEN3 (the schematics); HELEN2ES2.0 (the parts list) | the application engine's flash algorithm is OMAP1710's ('OMAP1710 UNISTORE-II-1.2.1 ALG') and its containers accept the hardware ids of the other OMAP1710 phones: three readings, which die the board carries is the documents' to confirm | census:bb5 arrangement, SoC, against prior work and the readings |
 | [2710 Navigation Edition](bb5/2710-navigation-edition-rm586/facts.yaml) `RM-586`, [7020](bb5/7020-rm497/facts.yaml) `RM-497`, [C3-00](bb5/c3-00-rm614/facts.yaml) `RM-614`, [X2-00](bb5/x2-00-rm618/facts.yaml) `RM-618`, [X2-01](bb5/x2-01-rm709/facts.yaml) `RM-709` | `silicon.main_asic` | BCM21351 'Juno' (the documents, reading:bb5) | BB5 containers (the BB5 token, XSR 1.6, MuxOneNAND, the loaders ADA and RAP3NAND, a cellular software partition MCUSW) with no DSP partition; the software's one hardware driver file is hw_brcm_21331.c: both stand, the container's platform and the board's chip | census:bb5 image platform, against prior work and the readings |
 
-Beside these, 98 conflicts of Nokia's documents with each other are kept in the products' files (`open_questions.conflicts`), both readings each.
+Beside these, 100 conflicts of Nokia's documents with each other are kept in the products' files (`open_questions.conflicts`), both readings each.
 <!-- @generated end products-corrections -->
 
 ## Changing it

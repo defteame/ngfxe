@@ -3,9 +3,9 @@
 //! The lists as comma-separated tables (RFC 4180), in UTF-8 with a byte-order mark, so that a spreadsheet opens them with
 //! their letters right.
 //!
-//! A spreadsheet takes a cell that begins with `=`, `+`, `-` or `@` for a formula, and a message's sender chooses its
-//! words. Such a cell, and one that begins with a tab or a line break, is written with a `'` before it, which makes it
-//! text. A phone number with its `+` is one of them.
+//! A spreadsheet takes a cell that begins with `=`, `+`, `-` or `@` for a formula, whitespace of any kind before it
+//! passed over, and a message's sender chooses its words. Such a cell, and one that begins with a tab or a line break,
+//! is written with a `'` before it, which makes it text. A phone number with its `+` is one of them.
 
 use alloc::borrow::Cow;
 use alloc::string::String;
@@ -120,11 +120,15 @@ fn row<'t>(out: &mut String, cells: impl IntoIterator<Item = &'t str>) {
     out.push_str("\r\n");
 }
 
-/// Whether a spreadsheet may take `text` for a formula, spaces before it passed over as some do.
+/// Whether a spreadsheet may take `text` for a formula: the whitespace before it passed over as spreadsheets pass it
+/// over, of any kind (`char::is_whitespace`: the no-break, em and ideographic spaces among them), then a character a
+/// formula begins with (its full-width form too), or a tab or a line break in that whitespace.
 fn formula(text: &str) -> bool {
-    text.trim_start_matches([' ', '\u{A0}']).starts_with([
-        '=', '+', '-', '@', '\t', '\r', '\n', '\u{FF1D}', '\u{FF0B}', '\u{FF0D}', '\u{FF20}',
-    ])
+    let mut before = text.chars().take_while(|c| c.is_whitespace());
+    before.any(|c| matches!(c, '\t' | '\r' | '\n'))
+        || text
+            .trim_start_matches(char::is_whitespace)
+            .starts_with(['=', '+', '-', '@', '\u{FF1D}', '\u{FF0B}', '\u{FF0D}', '\u{FF20}'])
 }
 
 /// One cell, as text whatever it begins with.
@@ -150,6 +154,8 @@ pub fn cell(text: &str) -> Cow<'_, str> {
 
 #[cfg(test)]
 mod tests {
+    use alloc::format;
+
     use super::super::tests::sample;
     use super::*;
 
@@ -206,5 +212,21 @@ mod tests {
         assert_eq!(cell("two\nlines"), "\"two\r\nlines\"");
         assert_eq!(cell(""), "");
         assert_eq!(cell("x\",=1,\""), "\"x\"\",=1,\"\"\"");
+    }
+
+    /// Whitespace of any kind before a formula's first character is passed over, as a spreadsheet passes it over: the
+    /// ideographic space before `+` (the fuzzer's find), and the no-break space, the em space, a tab and a run of kinds
+    /// before each character a formula begins with. Whitespace before plain words leaves the cell as it is.
+    #[test]
+    fn whitespace_of_any_kind_before_a_formula_is_passed_over() {
+        assert!(cell("\u{3000}+1").starts_with("\"'"), "{:?}", cell("\u{3000}+1"));
+        for space in ["\u{3000}", "\u{A0}", "\u{2003}", "\t", "\u{2003}\u{3000} "] {
+            for start in ['=', '+', '-', '@', '\u{FF1D}', '\u{FF0B}', '\u{FF0D}', '\u{FF20}'] {
+                let evil = format!("{space}{start}1");
+                let c = cell(&evil);
+                assert!(c.starts_with("\"'") && c.ends_with('"'), "{evil:?}: {c:?}");
+            }
+        }
+        assert_eq!(cell("\u{3000}plain"), "\u{3000}plain");
     }
 }

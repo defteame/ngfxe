@@ -442,9 +442,16 @@ silicon:
       evidence: "[D]"
       source: "census:dct4 core"
   clocks:
-    value: "26 MHz VCTCXO; 32.768 kHz; DSP PLL (19,2); MCU clock [U], 123.5 MHz candidate [S]"
-    evidence: "[U] [S]"
-    source: "survey:tiku-wd2"
+    - value: "26 MHz VCTCXO; 32.768 kHz; DSP PLL (19,2); MCU clock [U], 123.5 MHz candidate [S]"
+      evidence: "[U] [S]"
+      source: "survey:tiku-wd2"
+    - value: "SDRAM: in synchronous mode the data is clocked out at up to 133 MHz"
+      evidence: "[C:fw]"
+      source: "Z/07-rh12-sysmod p. 17"
+      note: "the 6170 and 7270's chapter prints 123 MHz in the same sentence (the catalog: RM-47 silicon.clocks); no chapter of the 6230 states the MCU clock"
+    - value: "at start the build 05.50 switches the MCU to its PLL clock once, 8.3 ms after power-on (it sets bits 1 and 0 of the system control register and waits for bit 29 of the status register); before the switch the MCU runs on its reset clock; the build never writes the MCU PLL, programming the DSP PLL alone, with (19, 2), so the MCU PLL holds its pair from the on-chip ROM [D]; the sleep routine that would switch the clock away and back is not reached in the run"
+      evidence: "[C:run] [D]"
+      source: "survey:clocks the 6230's build 05.50 run from power-on, 127 s and ten minutes more at the idle screen"
   dsp:
     - value: "MDI to the C-DSP, MADI to the A-DSP"
       evidence: "[D]"
@@ -826,7 +833,15 @@ open_questions:
       record: "I2C for the Xpress-on functional cover (survey:tiku-wd2)"
       finding: "the cover's interface is drawn and every part of its path marked not assembled: no cover interface on the RH-12 board"
       source: "Z/08-rh12-schem p. 14; Z/02-rh12-parts"
-  questions: []
+  questions:
+    - question: "the MCU clock: no Nokia document of the 6230 states it"
+      closes_by: "hardware"
+      source: "survey:clocks"
+      answer: "narrowed [C:fw] [D]: the siblings' documents print MCU 124.8 MHz for the 7600's TIKU, from a 19.2 MHz reference (the catalog: NMM-3 silicon.clocks), a memory clock of 123.5 MHz for the UPP_WD2 of the 7610 and 6670 (the catalog: RH-51 silicon.clocks) and SDRAM up to 123 MHz for the TIKU of the 6170 and 7270 (the catalog: RM-47 silicon.clocks): about 123.5 MHz; the delay constant a real 6230 stores at start would settle it (05.50: at 0x0C124968, about 960 for a core at 123.5 MHz)"
+    - question: "the MCU's clock before the build switches it to the PLL, in the first 8.3 ms after power-on"
+      closes_by: "documents"
+      source: "survey:clocks"
+      answer: "narrowed [C:fw]: the UPP_WD2's chapter gives the MCU the 26 MHz clock at reset release, the DSP held in reset (the catalog: RH-51 silicon.clocks); nothing is printed for TIKU"
 
 sources:
   readings:

@@ -2,22 +2,36 @@
 
 # Registries: `ngfxe.registry/1`
 
-The format of a registry, a place the apps download content from, for whoever publishes or reads one: one JSON
-index at a URL (`registry.json` by convention), the files its entries name, each checked by SHA-256, optional parts,
-and an optional signature. Every kind of content shares one envelope; `flash-image/1` (a phone's whole flash memory, a
-[die](../architecture/overview.md#words)) is the kind the apps read today. Why it is so, and how the apps use it:
-[registries](../architecture/registry.md).
+A registry is a place the apps download content from. This page is its format, for whoever publishes a registry or
+reads one.
 
-`ngfxe-registry` reads and writes the envelope and checks a signature; `ngfxe-images` reads the flash images and
-fetches them; the web app's core has a twin of the reader (`src/emulator/libs/app/ngfxe-core/src/images/`), held to the
-Rust by the cases `cargo xtask gen ts` writes. The JSON Schema `schemas/ngfxe.registry-1.schema.json`
-([2020-12](https://json-schema.org/draft/2020-12)) describes the three documents for any validator, and
-`schemas/examples/registry.json` is an index of nine flash images (their hashes made up); `cargo xtask registry check`
-holds both to the reader.
+A registry is:
+
+- one JSON index at a URL, `registry.json` by convention;
+- the files its entries name, each checked by SHA-256;
+- optional parts;
+- an optional signature.
+
+Every kind of content shares one envelope. `flash-image/1` is the kind the apps read today: a phone's whole flash
+memory, a [die](../architecture/overview.md#words). [Registries](../architecture/registry.md) says why the format is
+so, and how the apps use it.
+
+Where it is read, written and described:
+
+| What | Where |
+|---|---|
+| the envelope read and written, a signature checked | `ngfxe-registry` |
+| the flash images read and fetched | `ngfxe-images` |
+| the twin of the reader in the web app's core, held to the Rust by the cases `cargo xtask gen ts` writes | `src/emulator/libs/app/ngfxe-core/src/images/` |
+| the JSON Schema ([2020-12](https://json-schema.org/draft/2020-12)) of the three documents (the index, a part, the signature), for any validator | `schemas/ngfxe.registry-1.schema.json` |
+| an example: an index of nine flash images, their hashes made up | `schemas/examples/registry.json` |
+
+`cargo xtask registry check` holds the schema and the example to the reader.
 
 ## The index
 
-JSON in UTF-8, at most 16 MiB. A field not marked optional is required; `null` is the same as absent.
+The index is JSON in UTF-8, at most 16 MiB. A field not marked optional is required, and `null` is the same as absent.
+Unknown fields are ignored everywhere.
 
 | Field | Rule |
 |---|---|
@@ -34,22 +48,34 @@ JSON in UTF-8, at most 16 MiB. A field not marked optional is required; `null` i
 | `parts` | further documents of entries ([parts](#parts)); optional |
 | `entries` | the [entries](#an-entry); may be empty |
 
-Short text is 1–80 characters, not only whitespace, with no control character; plain text may also hold line
-feeds; a safe name is 1–80 of `A-Z a-z 0-9 . _ -`, starting with a letter or a digit; a SHA-256 is 64
-lower-case hexadecimal digits; integers are JSON integers (`3`, never `3.0`). A URL is a relative path, resolved
-against the document that holds it as a web page's links are (segments of `A-Z a-z 0-9 . _ ~ + -`, never empty, `.`
-or `..`; no leading `/`, no query, no fragment), or an absolute `http` or `https` URL with a host, in printable ASCII,
-at most 2,048 bytes. Unknown fields are ignored everywhere.
+### The values
+
+The words for a value:
+
+- Short text is 1–80 characters, not only whitespace, with no control character.
+- Plain text may also hold line feeds.
+- A safe name is 1–80 of `A-Z a-z 0-9 . _ -`, starting with a letter or a digit.
+- A SHA-256 is 64 lower-case hexadecimal digits.
+- An integer is a JSON integer (`3`, never `3.0`).
+- A URL is at most 2,048 bytes, and is one of two things:
+  - a relative path, resolved against the document that holds it as a web page's links are. Its segments are of
+    `A-Z a-z 0-9 . _ ~ + -` and are never empty, `.` or `..`. It has no leading `/`, no query and no fragment.
+  - an absolute `http` or `https` URL with a host, in printable ASCII.
 
 ## Parts
 
-A large registry splits its entries into parts, so an app fetches only what it reads. The index names each part
-`{url, size, sha256}` (and optionally `title`, `kinds`, `products`, `count`); a reader fetches a part when its `kinds`
-name a kind it reads (or name none), checks its size and SHA-256, then reads it. A part is
-`{"schema": "ngfxe.registry.part/1", "entries": […]}` (with an optional `updated`), at most 16 MiB; a part's own
-`parts` are not read. A registry has at most 256 parts and 100,000 entries in all, and an id is unique across the index
-and its parts. A part's relative paths resolve against the part. Since the index holds every part's SHA-256 and every
-file's, the index alone stands for everything the registry serves.
+A large registry splits its entries into parts, so an app fetches only what it reads.
+
+- The index names each part as `{url, size, sha256}`, and optionally `title`, `kinds`, `products` and `count`.
+- A reader fetches a part when its `kinds` name a kind it reads, or name none. It checks the part's size and SHA-256,
+  then reads it.
+- A part is `{"schema": "ngfxe.registry.part/1", "entries": […]}`, with an optional `updated`, at most 16 MiB. A
+  part's own `parts` are not read.
+- A part's relative paths resolve against the part.
+- A registry has at most 256 parts and 100,000 entries in all. An id is unique across the index and its parts.
+
+The index holds every part's SHA-256, and each document holds the SHA-256 of every file it names. So the index alone
+stands for everything the registry serves.
 
 ## An entry
 
@@ -67,12 +93,12 @@ file's, the index alone stands for everything the registry serves.
 | `added`, `updated` | UTC; `updated` optional |
 | `tags` | up to 16 words of `[a-z0-9-]`, not starting with `-`, at most 32 characters each; optional |
 | `categories` | up to 8 paths of one to three such words (`ringtones/classic`); optional |
-| `requires` | `ngfxe`, the oldest ngfxe that reads it (`X.Y.Z`), and `products`, up to 64 type designators it is for (`RH-20`; absent: any); optional |
-| `links` | up to 32 `{rel, id, registry}`, `rel` a word of up to 32 characters (`needs`, `replaces`, `related`), of this registry or of the HTTPS index `registry` names; optional |
+| `requires` | `ngfxe` (optional), the oldest ngfxe that reads it (`X.Y.Z`), and `products`, up to 64 type designators it is for (`RH-20`; absent: any); optional |
+| `links` | up to 32 `{rel, id, registry}`: `rel` of `[a-z][a-z0-9-]*`, at most 32 characters (`needs`, `replaces`, `related`); `id` an entry of this registry, or of the HTTPS index the optional `registry` names; optional |
 | `data` | the kind's own fields, an object |
 
-Identity: an entry's kind's name and the SHA-256 of its first file's content (the unpacked bytes when it is
-encoded). The same identity offered by two registries is one thing.
+An entry's identity is its kind's name and the SHA-256 of its first file's content (of the unpacked bytes, when the
+file is encoded). The same identity offered by two registries is one thing.
 
 ## A file
 
@@ -89,7 +115,8 @@ encoded). The same identity offered by two registries is one thing.
 
 ## `flash-image/1`
 
-A die the factory made, the facts of [`ngfxe.images/1`](images-manifest.md#the-manifest) moved into the envelope:
+A `flash-image/1` entry is a die the factory made. Its fields are the facts of
+[`ngfxe.images/1`](images-manifest.md#the-manifest), moved into the envelope:
 
 | Where | Rule |
 |---|---|
@@ -99,27 +126,55 @@ A die the factory made, the facts of [`ngfxe.images/1`](images-manifest.md#the-m
 | `data` | `product`, `model`, `firmware`, `build`, `board`, `factory`, `machine_behaviour` (whole numbers from 1 to 2³² − 1), and optionally `firmware_date`, `board_title`, `hwid` (a string or `null`), `made`, each held to the manifest's rules |
 | `description` | its first line is the image's notes |
 
-`ngfxe factory publish` writes the id `<build>-r<factory>-m<machine_behaviour>`, the title `model (product), V
-firmware`, the version the firmware, the licence `NOASSERTION` and a notice that the firmware is Nokia's. Whether an
-image is the tested image of its firmware is never in the index: the app knows each build's tested die.
+`ngfxe factory publish` writes:
+
+- the id `<build>-r<factory>-m<machine_behaviour>`;
+- the title `model (product), V firmware`;
+- the firmware as the version;
+- the licence `NOASSERTION`;
+- a notice that the firmware is Nokia's.
+
+The index never says whether an image is the tested image of its firmware: the app knows each build's tested die.
 
 ## Reading
 
-- The whole document is refused for: more than 16 MiB; not JSON; not an object, or no `schema`; another family;
-  another major version (in words naming both); `name`, `updated`, `sequence` or `entries` missing or wrong; more than
-  256 parts or 100,000 entries. A part is refused whole for the same (a part has no `name` or `sequence`), or when its
-  size or SHA-256 is not the index's; the rest of the registry is still read.
-- An entry is skipped and said (`id: why`, or by its place, `entries[6]: …`) when it breaks a rule, repeats an id,
-  is of a kind or a kind's major this ngfxe does not read, or needs a newer ngfxe (`requires.ngfxe`).
-- What is dropped instead: an optional field of the index or of an entry that is wrong; a list's broken items, one
-  by one, and then whatever passes the list's maximum. A wrong optional field of a file refuses that file, and with it
-  the entry, as a wrong optional field of `flash-image/1`'s `data` does.
-- A reader of a folder takes its `registry.json`, and its `manifest.json` (`ngfxe.images/1`) only when the index
-  answers 404; `ngfxe factory publish --out` writes both.
+A reader refuses a whole document, skips an entry, or drops a field, by what is wrong.
+
+The whole document is refused when:
+
+- it is more than 16 MiB;
+- it is not JSON;
+- it is not an object, or has no `schema`;
+- its `schema` is of another family;
+- its `schema` is of another major version (the refusal names both in words);
+- `name`, `updated`, `sequence` or `entries` is missing or wrong;
+- it has more than 256 parts or 100,000 entries.
+
+A part is refused whole for the same reasons (a part has no `name` or `sequence`, and its `updated` is not checked),
+or when its size or SHA-256 is not the index's. The rest of the registry is still read.
+
+An entry is skipped, and the reader says so (`id: why`, or by its place, `entries[6]: …`), when it:
+
+- breaks a rule;
+- repeats an id;
+- is of a kind, or of a kind's major version, this ngfxe does not read;
+- needs a newer ngfxe (`requires.ngfxe`).
+
+Some faults drop only the faulty piece:
+
+- An optional field of the index or of an entry that is wrong is dropped.
+- A list's broken items are dropped one by one, and then whatever passes the list's maximum.
+
+In two places a wrong optional field is not dropped. In one of an entry's `files`, it refuses that file, and with it
+the entry; a preview with one is only dropped from `previews`. In `flash-image/1`'s `data`, it refuses the entry.
+
+A reader of a folder takes its `registry.json`. It takes the folder's `manifest.json` (`ngfxe.images/1`) only when the
+index answers 404. `ngfxe factory publish --out` writes both.
 
 ## The signature
 
-`<the index's URL>.sig` beside it (`registry.json.sig`; before a query, if the URL has one), JSON of at most 4 KiB:
+The signature is a file beside the index, at `<the index's URL>.sig` (`registry.json.sig`). If the URL has a query,
+`.sig` goes before it. The file is JSON of at most 4 KiB:
 
 | Field | Rule |
 |---|---|
@@ -127,39 +182,57 @@ image is the tested image of its firmware is never in the index: the app knows e
 | `key` | the signer's Ed25519 public key, 64 lower-case hexadecimal digits |
 | `signature` | Ed25519 ([RFC 8032](https://www.rfc-editor.org/rfc/rfc8032)) over the index's exact bytes, 128 lower-case hexadecimal digits |
 
-A signature is checked against keys the reader trusts, never against the index's own word alone:
+A signature is trusted only by a key the reader already holds: built in, given or pinned. A reader that holds no key
+for a registry checks the signature against the key the index itself names:
 
 - ngfxe's registry (`https://files.ngfxe.com/registry.json`): its signature is required, by one of the two keys
   built into the programs (`ngfxe-signing`).
-- Another registry, in the desktop app: the key is pinned when the registry is added (the one `signing.key`
-  names, once its signature holds). From then on every index must carry that key's signature, and changing keys means
-  adding the registry again; until a key is pinned, an unsigned index is read as unsigned.
-- Another registry, on the command line: checked against the key its own index names, pinned nowhere; an
-  unsigned index is read as unsigned.
+- Another registry, in the desktop app: its index is held to one key. That is the key given when the registry is
+  added, or else the key `signing.key` names the first time the index comes signed, pinned once that signature holds.
+  From then on every index must carry that key's signature, and changing keys means adding the registry again. Until
+  a key is held, an unsigned index is read as unsigned.
+- Another registry, on the command line: the signature is checked against the key its own index names, pinned
+  nowhere. An unsigned index is read as unsigned.
 - A `.sig` that no key can check (nothing pinned, no `signing.key`) refuses the index.
 - The sequence: the desktop app refuses a signed index whose `sequence` is lower than the last one it took from
-  that registry (an older index served again); the same sequence is the same index asked again.
+  that registry (an older index served again). The same sequence is the same index asked again.
 - The web app checks no signature: it trusts the registry its environment names.
 
-`ngfxe factory publish` writes an unsigned index (without `signing` or `parts`); when you publish again into a folder
-that held a signed one, remove the old `.sig` too, or readers refuse the folder.
+`ngfxe factory publish` writes an unsigned index, without `signing` or `parts`. When you publish again into a folder
+that held a signed index, remove the old `.sig` too, or readers refuse the folder.
 
 ## Serving
 
-- The index and its signature: `Cache-Control: no-cache` with an `ETag`. Parts and files named by their SHA-256:
-  `max-age=31536000, immutable`. The files `ngfxe factory publish --out` names by id are replaced when an image is
-  published again, so they are not immutable.
-- `.gz` as `application/gzip` without `Content-Encoding`; byte ranges (`Accept-Ranges`, a `206` with
-  `Content-Range`); `HEAD` as `GET` without the body.
-- For a web app on another origin, CORS on every answer: `Access-Control-Allow-Origin` (`*` for a public registry;
-  the app's origin, never `*`, with `Access-Control-Allow-Credentials: true` when it is asked with cookies), exposing
-  `Content-Range`, `Content-Length`, `ETag` and `Accept-Ranges`, and `Vary: Origin`. The app's requests are a `GET`
-  with at most `Range: bytes=N-`, so no preflight comes ([Fetch](https://fetch.spec.whatwg.org/)). A page served with
-  cross-origin isolation reads such an answer as it is; `Cross-Origin-Resource-Policy: cross-origin` lets the rest of a
-  page load the files too.
+Caching:
+
+| What | `Cache-Control` |
+|---|---|
+| the index and its signature | `no-cache`, with an `ETag` |
+| parts and files named by their SHA-256 | `max-age=31536000, immutable` |
+| the files `ngfxe factory publish --out` names by id | not immutable: they are replaced when an image is published again |
+
+Files and requests:
+
+- A `.gz` file is served as `application/gzip`, without `Content-Encoding`.
+- Byte ranges are served: `Accept-Ranges`, and a `206` with `Content-Range`.
+- `HEAD` answers as `GET` does, without the body.
+
+For a web app on another origin, every answer carries CORS:
+
+- `Access-Control-Allow-Origin`: `*` for a public registry. When the registry is asked with cookies, it is the app's
+  origin, never `*`, with `Access-Control-Allow-Credentials: true`. The web app always asks the registry its
+  `env.json` names with cookies. It asks without them only ngfxe's own registry, where its environment names none,
+  and one its address names (`?images=`).
+- `Content-Range`, `Content-Length`, `ETag` and `Accept-Ranges` are exposed.
+- `Vary: Origin`.
+
+The app's requests are a `GET` with at most `Range: bytes=N-`, so no preflight comes
+([Fetch](https://fetch.spec.whatwg.org/)). A page served with cross-origin isolation reads such an answer as it is.
+`Cross-Origin-Resource-Policy: cross-origin` lets the rest of a page load the files too.
 
 ## Versions
 
-A change that a /1 reader would misread is a new major version, which /1 readers refuse; an addition they may ignore
-keeps the version. A kind's major is its own (`flash-image/2`): a registry may list the same content under two majors
-for a while, and a reader takes the one it reads.
+- A change that a /1 reader would misread is a new major version, which /1 readers refuse.
+- An addition they may ignore keeps the version.
+- A kind's major version is its own (`flash-image/2`). A registry may list the same content under two majors for a
+  while, and a reader takes the one it reads.

@@ -69,6 +69,7 @@ import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../../../model/guide/quickGuide";
 import { PRIVACY_TITLE } from "../../../model/privacy/notice";
 import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
 import { EMULATORS_WORDS } from "../../../model/emulators/words";
+import { CREDITS_TITLE } from "../../../model/credits/words";
 import { ROADMAP_WORDS, VOTE_WORDS } from "../../../model/vote/words";
 import {
   createCommandService,
@@ -1046,8 +1047,21 @@ const PHONE: readonly PhoneRegistration[] = [
       },
       {
         id: "credits",
-        words: "Credits and licences",
-        keywords: ["licence", "attribution", "notices", "music", "sounds", "radio"],
+        words: CREDITS_TITLE,
+        keywords: [
+          "credits",
+          "licence",
+          "license",
+          "attribution",
+          "notices",
+          "contributors",
+          "thanks",
+          "acknowledgements",
+          "music",
+          "sounds",
+          "radio",
+          "pictures",
+        ],
         icon: ScrollTextIcon,
         run: () => {
           ctx.s.openDialog("credits");
@@ -1091,71 +1105,71 @@ const PHONE: readonly PhoneRegistration[] = [
   },
   {
     // the project's pages, one group: in a browser the landing site beside a hosted app (same tab: leaving asks first
-    // while the phone runs) and the source on GitHub (a new tab); on both hosts the vote for the next phone and the
-    // roadmap, outside pages (a new tab, and on the desktop the system's browser: the desktop app's window hands every
-    // new window to it), and *Try other emulators* (its dialog of other people's emulators' links)
+    // while the phone runs); on both hosts the source on GitHub, the vote for the next phone and the roadmap, outside
+    // pages (a new tab, and on the desktop the system's browser: the desktop app's window hands every new window to
+    // it), and *Try other projects* (its dialog of other people's projects' links)
     id: "links",
     menu: "Help",
     kind: "actions",
     at: ["menubar", "more"],
-    items: (ctx) => [
-      ...(ctx.links === null
-        ? []
-        : [
-            ...(ctx.links.site === null
-              ? []
-              : [
-                  {
-                    id: "site",
-                    words: "Website",
-                    icon: GlobeIcon,
-                    href: ctx.links.site,
-                    // the same tab: leaving asks first while the phone runs
-                    run: () => {
-                      if (ctx.links?.site) window.location.assign(ctx.links.site);
-                    },
-                  },
-                ]),
-            {
-              id: "source",
-              words: "GitHub",
-              icon: CodeXmlIcon,
-              href: REPOSITORY,
-              external: true,
-              run: () => {
-                window.open(REPOSITORY, "_blank", "noopener,noreferrer");
+    items: (ctx) => {
+      // a hosted app's own website (the desktop app has none: it has no tab to leave for one)
+      const site = ctx.links?.site ?? null;
+      return [
+        ...(site === null
+          ? []
+          : [
+              {
+                id: "site",
+                words: "Website",
+                icon: GlobeIcon,
+                href: site,
+                // the same tab: leaving asks first while the phone runs
+                run: () => {
+                  window.location.assign(site);
+                },
               },
-            },
-          ]),
-      {
-        id: "vote",
-        words: VOTE_WORDS,
-        icon: VoteIcon,
-        href: PHONE_VOTE,
-        external: true,
-        run: () => {
-          window.open(PHONE_VOTE, "_blank", "noopener,noreferrer");
+            ]),
+        {
+          id: "source",
+          words: "GitHub",
+          icon: CodeXmlIcon,
+          href: REPOSITORY,
+          external: true,
+          run: () => {
+            window.open(REPOSITORY, "_blank", "noopener,noreferrer");
+          },
         },
-      },
-      {
-        id: "roadmap",
-        words: ROADMAP_WORDS,
-        icon: MapIcon,
-        href: ROADMAP_URL,
-        external: true,
-        run: () => {
-          window.open(ROADMAP_URL, "_blank", "noopener,noreferrer");
+        {
+          id: "vote",
+          words: VOTE_WORDS,
+          icon: VoteIcon,
+          href: PHONE_VOTE,
+          external: true,
+          run: () => {
+            window.open(PHONE_VOTE, "_blank", "noopener,noreferrer");
+          },
         },
-      },
-      {
-        id: "emulators",
-        words: EMULATORS_WORDS,
-        icon: UsersIcon,
-        run: () => {
-          ctx.s.openDialog("emulators");
+        {
+          id: "roadmap",
+          words: ROADMAP_WORDS,
+          icon: MapIcon,
+          href: ROADMAP_URL,
+          external: true,
+          run: () => {
+            window.open(ROADMAP_URL, "_blank", "noopener,noreferrer");
+          },
         },
-      },
-    ],
+        {
+          id: "emulators",
+          words: EMULATORS_WORDS,
+          icon: UsersIcon,
+          run: () => {
+            ctx.s.openDialog("emulators");
+          },
+        },
+      ];
+    },
   },
 ];
 

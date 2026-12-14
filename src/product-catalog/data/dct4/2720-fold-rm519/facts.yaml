@@ -29,7 +29,7 @@ summary:
   volume_cc: null
   display_in: null
   battery_mah: null
-  photos: 0
+  photos: 3
   packages: 33
   mcu_sw_versions: 4
   first_version: "08.20"
@@ -115,7 +115,62 @@ spec:
     value: null
     evidence: "[U]"
 
-photos: []
+photos:
+  - file: "dct4/2720-fold-rm519/lead.webp"
+    original_format: "png"
+    view: "front"
+    pose: "closed"
+    colour: "deep red"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090523015849/http://europe.nokia.com/find-products/devices/nokia-2720-fold"
+    image_url: "https://web.archive.org/web/20091026144529id_/http://www.nokia.com/PRODUCT_METADATA_0/Products/Phones/2000-series/2720_fold/images/2720_main_phoneimage.png"
+    date_read: "2026-12-09"
+    sha256: "8781a0e4ca946ed533698601325e3c6cc72a4f1964b7bfa7156021bc881d3bda"
+    bytes: 20103
+    width: 160
+    height: 314
+    file_sha256: "f68a72123970d07509470af229a41bb5500785d736ac690225f8306e290dfb02"
+    file_bytes: 3762
+    file_width: 160
+    file_height: 314
+    note: "closed, front on, the outer display lit, transparent ground; the product picture of Nokia's 2720 fold pages (2009), whose specifications name the colours Black and Deep red"
+  - file: "dct4/2720-fold-rm519/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120821155726/http://www.developer.nokia.com/Devices/Device_specifications/2720_fold/"
+    image_url: "https://web.archive.org/web/20120329043914id_/http://www.developer.nokia.com/Devices/Device_specifications/2720_fold/2720_fold_main.jpg"
+    date_read: "2026-12-09"
+    sha256: "bc9611c321cc73abbc6747e5181334f42fd675fa481f2d613ee199903292652e"
+    bytes: 10170
+    width: 302
+    height: 198
+    file_sha256: "aaf6412d6ba4cee18981aa8e38cb5d47d1581311011aef79697761a662724ae8"
+    file_bytes: 4532
+    file_width: 302
+    file_height: 198
+    note: "three dark phones: one open front on, one open at an angle, one closed with its outer display lit, white ground; Nokia Developer's device picture of the 2720 fold (2012), its 70 px detail squares left out"
+  - file: "dct4/2720-fold-rm519/angled-open-deep-red.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "deep red"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20090521133510/http://www.nokia.com/A4136001?newsid=1315783"
+    image_url: "https://web.archive.org/web/20150125065752id_/http://hugin.info/3009/R/1315779/306407.jpg"
+    date_read: "2026-12-09"
+    sha256: "c20f3a43ac8e71b286e2082928638807e2bc794c51c108ac7d0e4b887fa9cc22"
+    bytes: 36870
+    width: 113
+    height: 170
+    file_sha256: "9cd49ca26ab68380e2bd79a7f24c624254461bfec7d8a9be11d06f9e06860808"
+    file_bytes: 1926
+    file_width: 113
+    file_height: 170
+    note: "open at an angle, white ground; the picture of the 2720 fold in Nokia's press release of 18 May 2009, served by Nokia's news distributor (Hugin); only this small copy is archived"
 
 identity:
   designator:

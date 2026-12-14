@@ -153,8 +153,8 @@ None of these phones has Bluetooth or a memory card.
 | SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
 | Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
-| Snapshots | works | taken and restored, also while the phone reads its cover ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
-| Rewind | untested | |
+| Snapshots | works | restored exactly in a new process, mid-call and mid-erase too, and while the phone reads its cover ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | works | the capture after a failure reaches the same failure again ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | The phone's own extras | partial | the Fun Shell cover: found, powered, read and linked, and its Java app installed; not its own software, its lights or its motion sensor ([Functional covers](known-limitations.md#by-feature)) |
 
 <!-- java-connections begin: Nokia 3220 -->
@@ -195,8 +195,8 @@ None of these phones has Bluetooth or a memory card.
 | SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
 | Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
-| Snapshots | works | taken and restored ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
-| Rewind | untested | |
+| Snapshots | works | restored exactly in a new process, mid-call and mid-erase too ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | works | the capture after a failure reaches the same failure again ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | The phone's own extras | partial | the torch, the compass and the thermometer work; push-to-talk works with the emulated operator's service ([Push-to-talk](known-limitations.md#by-feature)); the GPS shell is linked, and its app installs over the air, but it gives no GPS answers ([Functional covers](known-limitations.md#by-feature)) |
 
 <!-- java-connections begin: Nokia 5140 -->
@@ -236,8 +236,8 @@ None of these phones has Bluetooth or a memory card.
 | SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
 | Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
-| Snapshots | works | taken and restored ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
-| Rewind | untested | |
+| Snapshots | works | restored exactly in a new process, mid-call and mid-erase too ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | works | the capture after a failure reaches the same failure again ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | The phone's own extras | not on this phone | |
 
 <!-- java-connections begin: Nokia 7250i -->

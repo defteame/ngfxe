@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
-// The selection's details: its identity, its interpretation, a die region's facts, the diagnostics.
+// The selection's details: its identity, its interpretation, a die region's facts, the diagnostics. A phone's NOR as
+// read off the chip says where its flash image is: its view `@die`, which a person exports to make a phone of it.
 
 import { useStore } from "zustand";
 
-import type { DieRegion, Fetched, IdentifyRecord, SelectionView } from "@ngfxe/fw-studio-client";
+import type { DieRegion, Fetched, IdentifyRecord, PackFacts, SelectionView } from "@ngfxe/fw-studio-client";
 
+import { Button } from "@ngfxe/ui-kit/components/button";
+import { Callout } from "@ngfxe/ui-kit/components/form";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@ngfxe/ui-kit/components/table";
 import { cn } from "@ngfxe/ui-kit/utils";
 import {
+  count,
   dieLine,
   hex,
   hex8,
@@ -86,7 +90,42 @@ function Identity({ id, sized }: { id: Fetched<IdentifyRecord>; sized: boolean }
           <Field k="Canonical texts" mono>{`${m.e1.ident} · ${m.e1.entry} · ${m.e1.ppm}`}</Field>
         </>
       ) : null}
+      {r.pack ? <Pack p={r.pack} /> : null}
     </Grid>
+  );
+}
+
+/** A pack's line: a language pack's letter and banner, never the phone's identity, or a content pack's files. */
+function Pack({ p }: { p: PackFacts }) {
+  if (p.kind === "content") return <Field k="Content pack">{count(p.files ?? 0, "file")}</Field>;
+  return (
+    <Field k="Language pack">
+      {`${p.letter ?? "no letter"} · ${p.banner.join(" · ")} · ${count(p.languages.length, "language")}`}
+    </Field>
+  );
+}
+
+/** The format of a phone's whole NOR as read off the chip, its MCU in the stored form. */
+const STORED_NOR = "phone.dct4-nor-stored";
+
+/** Where a NOR as read keeps its flash image: its view `@die`, which ngfxe runs once exported and imported. */
+function StoredNor({ store, path }: { store: StudioStore; path: string }) {
+  return (
+    <Callout>
+      <div className="flex flex-col items-start gap-2">
+        <p>
+          Read off the chip: the MCU is stored scrambled, as the phone keeps it. Its flash image is below it (@die):
+          export that, then in ngfxe choose New from flash image › Import flash image to make a phone of it.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => store.getState().send({ type: "select", path: `${path}!/@die`, region: null })}
+        >
+          Show its flash image
+        </Button>
+      </div>
+    </Callout>
   );
 }
 
@@ -190,6 +229,7 @@ export function Details({ store }: { store: StudioStore }) {
         <Field k="Origin">{originText(r)}</Field>
         <Field k="Depth">{r.depth}</Field>
       </Grid>
+      {r.info?.format?.id === STORED_NOR ? <StoredNor store={store} path={r.path} /> : null}
       <Section title="Identity">
         <Identity id={s.identify} sized={r.size !== null} />
       </Section>

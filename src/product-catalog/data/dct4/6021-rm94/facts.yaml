@@ -481,9 +481,12 @@ silicon:
       evidence: "[D]"
       source: "census:dct4 core"
   clocks:
-    value: "VCTCXO 26 MHz G7501"
-    evidence: "[C:fw]"
-    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 22"
+    - value: "VCTCXO 26 MHz G7501"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 22"
+    - value: "Table 1, frequencies in baseband: 52 MHz memory clock, for the UPP and the flash"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/07-rm94-sysmod p. 11"
   dsp:
     - value: "one DSP inside UPP"
       evidence: "[C:fw]"

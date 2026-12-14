@@ -161,18 +161,19 @@ describe("Privacy where it is asked for", () => {
     expect([...bar().querySelectorAll("[data-project-link]")].map((x) => x.getAttribute("data-project-link"))).toEqual([
       "guide",
       "privacy",
+      "credits",
       "site",
       "source",
       "emulators",
     ]);
-    // a model's page shows no notice: Privacy among its bar's links, after Guide, its sign and its word
+    // a model's page shows no notice: Privacy among its bar's links, after Guide, its word alone
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Demo Phone (AB-12)" }));
     await screen.findByRole("heading", { level: 2, name: "Demo Phone" });
     expect(screen.queryByRole("region", { name: "Privacy" })).toBeNull();
     const privacy = await within(bar()).findByRole("button", { name: "Privacy" });
     expect(privacy).toHaveTextContent(/^Privacy$/);
-    expect(privacy.querySelector("svg")).not.toBeNull();
+    expect(privacy.querySelector("svg")).toBeNull();
     await user.click(privacy);
     const dialog = await screen.findByRole("dialog", { name: "Privacy" });
     expect(dialog).toHaveAttribute("data-privacy-dialog", "web");
@@ -271,6 +272,7 @@ describe("the desktop app's privacy", () => {
     expect([...bar.querySelectorAll("[data-project-link]")].map((x) => x.getAttribute("data-project-link"))).toEqual([
       "guide",
       "privacy",
+      "credits",
       "emulators",
     ]);
     await user.click(within(bar).getByRole("button", { name: "Privacy" }));

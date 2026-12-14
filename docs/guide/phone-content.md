@@ -2,31 +2,48 @@
 
 # Phone content
 
-What a phone holds can be looked at and taken off it: its photos and videos, pictures, tones and recordings, music, Java
-apps, themes and messages, and its contacts, calendar and calls. *Phone content* shows them and saves the ones you
-choose. *Export all content…* takes them all at once. Files can be added to a running phone, and deleted from it. All of
-this is in the web app and the desktop app, for the 6220, 6610i, 7250i, 5140 and 3220.
+How to see what is on a phone, save or export it, and add or delete files. This page is for people who use the web
+app, the desktop app or the command line.
+
+What a phone holds can be looked at and taken off it:
+
+- its photos and videos, pictures, tones and recordings, music, Java apps, themes and messages;
+- its contacts, calendar and calls.
+
+*Phone content* shows them and saves the ones you choose. *Export all content…* takes them all at once. Files can be
+added to a running phone, and deleted from it. All of this is in the web app and the desktop app, for the 6220, 6610i,
+7250i, 5140 and 3220.
+
+On this page:
+
+- [Opening it](#opening-it)
+- [Looking and saving](#looking-and-saving)
+- [Adding files, and deleting them](#adding-files-and-deleting-them)
+- [Contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls)
+- [Export all content](#export-all-content)
+- [Without the app](#without-the-app), on the command line
 
 ## Opening it
 
 - Beside a running phone, *Phone content* is a section of its menu.
-- For a phone that does not run, *Phone content…* is in its menu on Home. A phone that has never run shows the files of
-  its flash image.
+- For a phone that does not run, *Phone content…* is in its menu on Home. A phone that has never run shows the files
+  of its flash image.
 
 A running phone's files are read from its memory as ngfxe keeps it, about every ten seconds, so a new photo shows by
 itself after a moment. *Refresh* reads them at once, and its tooltip says when they were last read.
 
 ## Looking and saving
 
-The files are listed by kind, and under *All files* by the phone's own folders. Open a picture to see it. Other kinds have
-no preview: save the file to open it with a program of your own. *Apps and games* lists each Java app once, by its own name
-and icon. *Save* there takes all of its files: the app (`.jar`), its description (`.jad`) and what it saved.
+The files are listed by kind, and under *All files* by the phone's own folders. *Apps and games* lists each Java app
+once, by its own name and icon.
+
+Open a picture to see it. Other kinds have no preview. Save the file to open it with a program of your own.
 
 - The search finds any part of a name. In *All files* it looks in all the folders under the one you are in.
-- The button beside it sorts the list by name, date or size, in *All files* by kind too. Choose the same again to turn it
-  round, or *Default* for the list's own order.
-- The same button has *From the camera* and *Received*, which show only those, and *Show pre-built content*. Off, what came
-  with the phone is in none of the lists, and the numbers beside the kinds leave it out too.
+- The button beside it sorts the list by name, date or size, in *All files* by kind too. Choose the same again to turn
+  it round, or *Default* for the list's own order.
+- The same button has *From the camera* and *Received*, which show only those, and *Show pre-built content*. With
+  that off, what came with the phone is in none of the lists, and the numbers beside the kinds leave it out too.
 
 The order and *Show pre-built content* hold for every list until you close *Phone content*.
 
@@ -35,16 +52,21 @@ To save:
 - *Save* in a file's row or its preview saves that file.
 - Tick several and *Save 3 files* saves them. With nothing ticked, *Save all* saves what the list shows, no more and no
   less.
+- In *Apps and games*, *Save* takes all of an app's files: the app (`.jar`), its description (`.jad`) and what it
+  saved.
+
+In the desktop app these buttons read *Save…*, *Save 3 files…* and *Save all…*.
 
 In a browser the files are downloaded, several as one zip. The desktop app asks where they go, and starts at the folder
 you last used for that phone. It never writes over a file: the second `Image001.jpg` becomes `Image001 (2).jpg`. There,
 and in a zip, each file has the date the phone gave it.
 
-A saved file ends in what it is: `.jpg`, `.mid`, `.jar`. One of a kind ngfxe does not know gets `.bin` after its own name,
-unless that already ends in something a computer takes for a picture, a sound or plain data.
+A saved file ends in what it is: `.jpg`, `.mid`, `.jar`. One of a kind ngfxe does not know gets `.bin` after its own
+name, unless that already ends in something a computer takes for a picture, a sound, a video or plain data. Without an
+ending, or with a number as its ending (`v1.2`), its name stays as it is.
 
-The badges are information; every file can be saved whatever it has, the ones the phone itself does not let you send on
-among them.
+The badges are information. Every file can be saved whatever badges it has, including files the phone itself does not
+let you send on.
 
 | Badge | Means |
 |---|---|
@@ -54,39 +76,50 @@ among them.
 
 ## Adding files, and deleting them
 
-Both need the phone to run, and are done over its cable, as a PC does them.
+Both need the phone to run, and are done as a PC does them: deleting over its cable, adding by cable or by infrared.
 
-- *Add files…* is at the top of *Phone content* and of its kinds. It is the same as *Install content…*: the files go
-  through the same queue ([installing content](running-ngfxe.md#installing-content)), each to where the phone keeps its
-  kind. In a folder of the Gallery they go into that folder. Files dropped on the page go the same way.
-- *Delete…*, in a file's row, in its preview and for the files you ticked, deletes them from the phone, and asks first. It
-  deletes files in the Gallery's folders. The phone's own files, and one it is still writing, are left. Snapshots taken
-  before still hold a deleted file, and it can still be recovered from the phone's memory.
-- On the 6220, the 6610i and the 7250i, *Delete…* also deletes games and applications, the pre-built ones too. An app goes
-  with everything it saved. The 5140 and the 3220 keep a list of their apps that only the phone can change: delete an app
-  there in the phone's own menu.
+*Add files…* is at the top of *Phone content*, of its kinds except *Music*, and of a folder of the Gallery. It is the
+same as *Install content…*. The files go through the same queue
+([installing content](running-ngfxe.md#installing-content) lists the files a phone takes), each to where the phone keeps
+its kind. In a folder of the Gallery, pictures and tones go into that folder. Files dropped on the page go the same way.
+
+*Delete…* is in a file's row, in its preview and for the files you ticked. It deletes them from the phone, and asks
+first.
+
+- It deletes files in the Gallery's folders. The phone's own files, and one it is still writing, are left.
+- On the 6220, the 6610i and the 7250i, *Delete…* also deletes games and applications, the pre-built ones too. An app
+  goes with everything it saved.
+- The 5140 and the 3220 keep a list of their apps that only the phone can change. Delete an app there in the phone's
+  own menu.
+
+Snapshots taken before still hold a deleted file, and it can still be recovered from the phone's memory.
 
 ## Contacts, messages, calendar and calls
 
-These are read over the phone's cable, as a PC reads them, so the phone has to run. It runs slower while it is read, and
-*Stop* ends the read. Nothing on the phone changes: a message you have not opened stays unread. Contacts are saved as a
-vCard and a table, a conversation as a page to read, and the calendar as an iCalendar file.
+These are read over the phone's cable, as a PC reads them, so the phone has to run. It runs slower while it is read,
+and *Stop* ends the read. Nothing on the phone changes: a message you have not opened stays unread.
 
-A phone that has just started takes some ten seconds to get to its SIM card, where it keeps most texts. A list waits for
-that. Without a card, or before its PIN is given, you get what the phone itself keeps, and the list says so.
+A phone that has just started takes up to some ten seconds to get to its SIM card, where it keeps most texts. A list
+waits for that. Without a card, or before its PIN is given, you get what the phone itself keeps, and the list says so.
 
-*Templates*, under the conversations, are the texts and pictures the phone keeps to begin a message with: those it came
-with, which are pre-built content, and your own. They are not counted as messages.
+Contacts are saved as a vCard and a table, a conversation as a page to read, and the calendar as an iCalendar file.
 
-Multimedia messages are read with the files, so a phone that does not run shows them too. Each part of one, a picture or a
-text, is a file you can look at and save.
+*Templates*, under the conversations, are the texts and pictures the phone keeps to begin a message with: those it
+came with, which are pre-built content, and your own. They are not counted as messages.
+
+Multimedia messages are read with the files, so a phone that does not run shows them too. Each part of one, a picture
+or a text, is a file you can look at and save.
 
 ## Export all content
 
-*Export all content…* is at the top of *Phone content* and in the phone's menu on Home. Untick what you do not want, then
-*Export*. *Include pre-built content* is on at first, whatever the lists show. A running phone's contacts, messages,
-calendar and calls are read first. A browser downloads one zip. The desktop app makes a new folder where you say, or a
-zip with *As one zip file*.
+To export:
+
+1. Choose *Export all content…*, at the top of *Phone content* or in the phone's menu on Home.
+2. Untick what you do not want. *Include pre-built content* is on at first, whatever the lists show.
+3. Choose *Export* (*Export…* in the desktop app). A running phone's contacts, messages, calendar and calls are read
+   first.
+
+A browser downloads one zip. The desktop app makes a new folder where you say, or a zip with *As one zip file*.
 
 | In the export | Is |
 |---|---|
@@ -99,18 +132,21 @@ zip with *As one zip file*.
 | `Calls/Calls.csv` | the calls |
 | `README.txt` | what is here, and what is not |
 
-An export holds other people's names and numbers: think before you pass it on. Settings and profiles, voice tags, the
-wallet, bookmarks and composed tunes are not in it.
+Notes:
 
-This is not *Export phone instance…*, which saves the whole phone for ngfxe to take back
-([running ngfxe](running-ngfxe.md)). Before you give that zip to someone else, tick *Leave out snapshots, replays,
-screenshots, captured sounds and sent multimedia messages*: snapshots and replays keep files deleted since. Files deleted
-on the phone can still be recovered from its memory, which is always in the zip.
+- An export holds other people's names and numbers. Think before you pass it on.
+- Settings and profiles, voice tags, the wallet, bookmarks and composed tunes are not in an export.
+
+*Export all content…* is not *Export phone instance…*, which saves the whole phone for ngfxe to take back
+([keeping your phones](running-ngfxe.md#keeping-your-phones)). Before you give that zip to someone else, tick
+*Leave out snapshots, replays, screenshots, captured sounds and sent multimedia messages*. Snapshots and replays keep
+files deleted since. Files deleted on the phone can still be recovered from its memory, which is always in the zip.
 
 ## Without the app
 
 `ngfxe files` does the same with no phone running, from a flash image, a phone instance's folder or an exported phone
 instance's zip. It has the files and the multimedia messages, not the contacts, text messages, calendar and calls.
+[The command line](running-ngfxe.md#the-command-line) says where to get `ngfxe`.
 
 ```sh
 ngfxe files list SOURCE                                  # --json for one object a line
@@ -118,5 +154,5 @@ ngfxe files save SOURCE Image001.jpg "Gallery/Tones" --out photos
 ngfxe files export SOURCE --out exports --zip            # --kinds photos,sounds for some
 ```
 
-`--no-prebuilt` leaves out what came with the phone; for a flash image, `--made-from IMAGE` names the one the phone was
+`--no-prebuilt` leaves out what came with the phone. For a flash image, `--made-from IMAGE` names the one the phone was
 made from.

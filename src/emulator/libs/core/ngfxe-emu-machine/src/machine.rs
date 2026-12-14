@@ -655,8 +655,13 @@ impl<N: StepNode> Machine<N> {
         self.plain_until = 0;
     }
 
-    /// Keeps only the pending inputs `keep` accepts ([`InputQueue::retain_pending`]).
+    /// Keeps only the pending inputs `keep` accepts ([`InputQueue::retain_pending`]). After a load the key position is
+    /// re-derived first, as the next run would ([`InputQueue::rewind`]): the pending inputs are then the loaded state's,
+    /// those after its step among them, so a session that drops its own after a load drops what would come again.
     pub fn retain_inputs(&mut self, keep: impl FnMut(&InputEvent) -> bool) {
+        if self.reloaded {
+            self.inputs.rewind(self.rs.keys_through);
+        }
         self.inputs.retain_pending(keep);
         self.plain_until = 0;
     }

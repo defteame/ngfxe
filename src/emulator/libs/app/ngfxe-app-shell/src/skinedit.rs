@@ -13,7 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ngfxe_app_model::store::layout::{SKIN_DRAFT_FILE, SKIN_DRAFTS, SKINS};
 use ngfxe_app_proto::face::{Skin as FaceSkin, SkinKind};
 use ngfxe_app_proto::protocol::{
-    SkinDraft, SkinDraftDoc, SkinEntry, SkinFileBytes, SkinFileCopy, SkinLibrary, SkinPackage,
+    PictureCredit, PictureSource, SkinDraft, SkinDraftDoc, SkinEntry, SkinFileBytes, SkinFileCopy, SkinLibrary,
+    SkinPackage,
 };
 use ngfxe_skin::v5::{Folder, Kind, MANIFEST, MAX_ID, Package, Rights, Side, file_name_ok, name_ok};
 use serde_json::{Value, json};
@@ -792,7 +793,37 @@ fn package_of(l: &Listed, built_in: bool) -> SkinPackage {
             .flat_map(|look| look.views())
             .find(|v| v.side == Side::Front)
             .map(|v| v.picture.file.clone()),
+        pictures: Some(pictures_of(p)).filter(|v| !v.is_empty()),
     }
+}
+
+/// A package's pictures' credits, each once, in its order: its picture looks' views', then its models'.
+fn pictures_of(p: &Package) -> Vec<PictureCredit> {
+    let views = p.looks.iter().flat_map(|look| look.views()).map(|v| &v.picture.rights);
+    let models = p.looks.iter().filter_map(|look| match &look.kind {
+        Kind::Model { model, .. } => Some(&model.rights),
+        Kind::Picture { .. } | Kind::Generic { .. } => None,
+    });
+    let mut out: Vec<PictureCredit> = Vec::new();
+    for r in views.chain(models) {
+        let credit = PictureCredit {
+            credit: r.credit.clone(),
+            licence: r.licence.clone(),
+            terms: r.terms.clone(),
+            sources: r
+                .sources
+                .iter()
+                .map(|s| PictureSource {
+                    url: s.url.clone(),
+                    archive: s.archive.clone(),
+                })
+                .collect(),
+        };
+        if !out.contains(&credit) {
+            out.push(credit);
+        }
+    }
+    out
 }
 
 /// The looks a running phone of the board `board_id` is offered with the imported packages `installed` (the face's

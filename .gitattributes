@@ -48,7 +48,7 @@
 *.ppm      binary
 *.ucp      binary
 
-# No file is stored with Git LFS. Pictures' originals are kept outside the repository, in ngfxe-originals
+# No file is stored with Git LFS. Pictures' originals are kept outside the repository
 # (`docs/decisions.md#catalog-originals-kept-out`).
 
 # generated
