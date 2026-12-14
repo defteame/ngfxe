@@ -7,7 +7,7 @@ ngfxe's issues are for people who like these phones. Keep it friendly and on top
 - Be civil. No harassment, insults or pile-ons, here or aimed at anyone from here.
 - Don't post anyone's personal data: names, numbers, contacts, messages or a phone's IMEI. That includes your own, by
   accident, in a screenshot.
-- Don't share, link to or ask for firmware or flash images, or say where to find them. It's Nokia's code.
+- Don't attach firmware or flash images: they are Nokia's code.
 - Stand behind what you post. If a tool helped you write it, check it yourself first. Made-up reports are closed.
 
 ngfxe is run by one person. The remedies are removal and blocking: posts that break these rules are removed, and people

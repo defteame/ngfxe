@@ -2,31 +2,55 @@
 
 # The repository's layout
 
-What each folder and crate is for; why, [the architecture overview](overview.md). Most of this page is generated:
-`cargo xtask gen crates` writes the tables between the `@generated` markers from the manifests, `repo-policy.toml` and
-`docs/architecture/repo-layout.toml`, and its `--check` fails when they fall behind. To change a folder's or a file's
-words, edit `repo-layout.toml` and regenerate; a crate's purpose is its manifest's `description`.
+This page is for contributors. It says what each folder and crate of the repository is for, and where new code goes.
+[The architecture overview](overview.md) says why.
+
+Most of this page is generated. `cargo xtask gen crates` writes the tables between the `@generated` markers from the
+manifests, `repo-policy.toml`, `docs/architecture/repo-layout.toml` and the working tree. Its `--check` fails when the
+tables fall behind. For the family index the command also reads the product catalog's facts,
+`src/emulator/data/hardware.yaml` and the web build's table of modules. To change a folder's or a file's words, edit
+`repo-layout.toml` and regenerate. A crate's purpose is its manifest's `description`.
+
+On this page:
+
+- [How the tree is organised](#how-the-tree-is-organised)
+- [Where new code goes](#where-new-code-goes), with [the shared helpers](#shared-helpers) and
+  [the public paths](#public-paths)
+- [The top-level tree](#the-top-level-tree), then `docs/`, `tests/`, `src/`, `modules/`, `tools/`, `tools/xtask/src/`,
+  `data/` and `deploy/`, and [what never goes in the tree](#what-never-goes-in-the-tree)
+- [The layers](#the-layers), with [the kinds](#kinds-the-prefix-its-group-and-its-layer) and
+  [the family index](#the-family-index)
+- [The crates by group](#the-crates-by-group)
+- [xtask's commands](#xtasks-commands)
 
 ## How the tree is organised
 
-- By product, then by topic: `src/<product>/apps/<crate>` (programs), `src/<product>/libs/<group>/<crate>`
-  (libraries) ([the products](overview.md#the-products)). Layers are the dependency truth; folders are for finding
-  things.
-- A crate of a kind carries the kind's prefix (`ngfxe-ip-upp`, `ngfxe-part-display`), which fixes its default group
-  and layer ([the kinds' table](#kinds-the-prefix-its-group-and-its-layer)); a crate placed apart from its kind's
-  defaults is listed there, with why. A crate of no kind (`ngfxe-desc`, `ngfxe-assembly`, `ngfxe-c55x-deltas`,
-  `ngfxe-hostlink`) is named by its role and has its own row in `repo-policy.toml`'s `[crates]`. A prefix split across
-  groups (`ngfxe-emu-*`, `ngfxe-fw-*`) names its crates rule by rule, its last rule a catch-all, so a new crate of that
-  prefix is placed on purpose (`check-layers` holds every crate to its kind).
-- One Cargo and one npm workspace at the root. The npm packages: the web app (`src/emulator/apps/ngfxe-app-ui`),
-  the core's TypeScript side (`src/emulator/libs/app/ngfxe-core`), what both desktop programs' pages share
-  (`src/shared/libs/host/ngfxe-host-web`), the studio's page (`src/firmware-tools/apps/ngfxe-fw-studio-ui`) and client
-  (`src/firmware-tools/libs/facade/ngfxe-fw-studio-client`), the UI kit (`src/shared/libs/ui/ngfxe-ui-kit`), the token
-  contract and its compiler (`src/shared/libs/ui/ngfxe-ui-tokens`), the theme (`src/shared/libs/ui/ngfxe-theme-default`),
-  the brand (`src/shared/libs/ui/ngfxe-brand`), the landing site (`src/site/apps/ngfxe-site`, no crate) and the
-  catalog browser (`src/product-catalog/apps/ngfxe-catalog-browser`, no crate).
-- One submodule, under `modules/`, its folder named after its repository: the assets (`modules/ngfxe-assets`:
-  the skins, the built-in sounds, the archived device content, the product catalog's pictures), which the builds read.
+- By product, then by topic. Programs are in `src/<product>/apps/<crate>`, libraries in
+  `src/<product>/libs/<group>/<crate>` ([the products](overview.md#the-products)). Layers are the dependency truth.
+  Folders are for finding things.
+- A crate of a kind carries the kind's prefix (`ngfxe-ip-upp`, `ngfxe-part-display`). The prefix fixes the crate's
+  default group and layer ([the kinds' table](#kinds-the-prefix-its-group-and-its-layer)). A crate placed apart from
+  its kind's defaults is listed there, with why.
+- A crate of no kind (`ngfxe-desc`, `ngfxe-assembly`, `ngfxe-c55x-deltas`, `ngfxe-hostlink`) is named by its role. It
+  has its own row in `repo-policy.toml`'s `[crates]`.
+- A prefix split across groups (`ngfxe-emu-*`, `ngfxe-fw-*`) names its crates rule by rule, and its last rule is a
+  catch-all. So a new crate of that prefix is placed on purpose. `check-layers` holds every crate to its kind.
+- One Cargo and one npm workspace at the root. The npm packages:
+  - the web app (`src/emulator/apps/ngfxe-app-ui`);
+  - the core's TypeScript side (`src/emulator/libs/app/ngfxe-core`);
+  - what both desktop programs' pages share (`src/shared/libs/host/ngfxe-host-web`);
+  - the studio's page (`src/firmware-tools/apps/ngfxe-fw-studio-ui`);
+  - the studio's client (`src/firmware-tools/libs/facade/ngfxe-fw-studio-client`);
+  - the UI kit (`src/shared/libs/ui/ngfxe-ui-kit`);
+  - the token contract and its compiler (`src/shared/libs/ui/ngfxe-ui-tokens`);
+  - the theme (`src/shared/libs/ui/ngfxe-theme-default`);
+  - the brand (`src/shared/libs/ui/ngfxe-brand`);
+  - what a phone's file is, in words and pictures (`src/shared/libs/ui/ngfxe-preview`);
+  - the landing site (`src/site/apps/ngfxe-site`, no crate);
+  - the catalog browser (`src/product-catalog/apps/ngfxe-catalog-browser`, no crate).
+- One submodule, under `modules/`, its folder named after its repository: the assets (`modules/ngfxe-assets`), which
+  the builds read. It holds the skins, the built-in sounds, the archived device content and the product catalog's
+  pictures.
 
 ## Where new code goes
 
@@ -58,17 +82,20 @@ words, edit `repo-layout.toml` and regenerate; a crate's purpose is its manifest
 
 ### Shared helpers
 
-A helper more than one crate needs has one home, and a new user takes it from there; a helper one crate alone uses
-stays in that crate until a second needs it. A test's oracle keeps its own copy on purpose, written from the
-specification and never from the code it checks: `ngfxe-testkit`'s `reference` (the naive checksums) and its
-fixtures' ZipCrypto step, and `ngfxe-c55x-ref`, the Lead3's independent reference.
+A helper more than one crate needs has one home, and a new user takes it from there. A helper one crate alone uses
+stays in that crate until a second needs it.
+
+A test's oracle keeps its own copy on purpose, written from the specification and never from the code it checks:
+
+- `ngfxe-testkit`'s `reference` (the naive checksums) and its fixtures' ZipCrypto step;
+- `ngfxe-c55x-ref`, the Lead3's independent reference.
 
 | Home | What it holds |
 |---|---|
 | `ngfxe-bytes` | the byte sources (`ReadAt`, `Source`), a source read whole, borrowed or copied (`read_whole`), and a byte stream read once, in order (`ByteStream`); big- and little-endian reads at an offset, in an order chosen at run time too (`endian::Order`, `Words`), and a cursor over a slice (`endian::Cursor`); hexadecimal read and written (`hex`: `digit`, `unhex`, `unhex_lower`, `unhex_vec`, `is_lower_hex`, `Hex`, `HexUpper`, `HexSpaced`, `HexSpacedUpper`); Base64 read and written (`base64`, `unbase64`); percent-encoding (`percent`: `encode`, `decode_strict`, `decode_lenient`, `decode_form`); the C runtime's number syntax (`cnum`, which `ngfxe-emu-spec` re-exports) |
 | `ngfxe-digest` | CRC-32 and one step of its table (`crc32`, `Crc32`, `crc::crc32_step`), CRC-16/X.25 (`crc::crc16_x25`) and the phone's file CRC, which is the FileManager's (`crc::fman16`); Adler-32 (`sum::adler32`) and the MCU checksum's halfword sum (`sum::be16_sum`); FNV-1a (`fnv`) and the emulator's named folds (`fold`); MD5, SHA-1, SHA-256 and their HMAC (`md5`, `sha1`, `sha256`, `sha256_hex`, `hmac_sha1`, `hmac_sha256`); SplitMix64 (`mix`); a program's identity (`CodeId`); `ngfxe-bytes`' hexadecimal and Base64, re-exported |
 | `ngfxe-jpeg` | what the baseline JPEG encoders share, from [ITU-T T.81](https://www.w3.org/Graphics/JPEG/itu-t81.pdf): the zig-zag order, Annex K's tables, Annex C's Huffman codes, a bit writer that stuffs `FF` bytes and a block's entropy coding (`put_block`); and the [IJG](https://ijg.org)'s quality scale |
-| `ngfxe-media` | a file's kind from its bytes (`sniff`, `Kind`), whether it is whole (`whole`), picture and MIDI headers (`header`), a JAR's manifest and a JAD (`manifest`), names safe on every computer (`names::host_file_name`, `folder_name`, `zip_path`, `Taken`) and the one classification behind them (`names::class`, `reserved`, `runs`), a decoder's limits (`Limits`) |
+| `ngfxe-media` | a file's kind from its bytes (`sniff`, `Kind`), whether it is whole (`whole`), picture and MIDI headers (`header`), a JAR's manifest and a JAD (`manifest`), names safe on every computer (`names::host_file_name`, `folder_name`, `zip_path`, `Taken`) and the one classification behind them (`names::class`, `reserved`, `only_data`), a decoder's limits (`Limits`) |
 | `ngfxe-zip` | ZIP archives: one bounded reader on a caller's limits and name rule, one writer that stores or deflates when smaller, stamped with a caller's MS-DOS time |
 | `ngfxe-net-vocab` | the network's words both the machine and its hosts keep: the `--net` options' choices and their names (`net_options`: `Internet`, `Content`, `FarSpeech`, `SpeechCodec`, `PdchCoding`, `SettingsFormat`), the relay's rules, limits and failures' words (`relay`: `refusal`, `Proto`, `LINKS_MAX`, `OCTETS_MAX`, `CHUNK_MAX`, `Failure`), a page's bound (`internet::PAGE_MAX`), the push-to-talk link's version, frame types and longest frame (`poc`), the hosted gateway's routes and wire versions (`gateway`); taken through `ngfxe-emu-core` or `ngfxe-emu-proto` ([public paths](#public-paths)) |
 | `ngfxe-host` | the civil calendar (`clock`: `civil`, `unix_of`, `days_from_civil`, `civil_from_days`, `unix_now`, `Utc`); the roots, one reader a variable (`roots`: `ENV`, `read_env`, `Root`, `resolve`, `repository`, `cache`, `jobs`, `flag`, `require_inputs`); the files (`files`: `write_atomic`, `sibling`, `under`, `inside_git_tree`); a URL's authority (`url::Authority`); the exit codes (`exit`); the WAV writer and reader, the PNG writer and the picture decoder (`wav`, `png`, `image`); the built-in sounds' folder (`sounds`, a sound read and decoded behind the `sounds` feature) |
@@ -224,8 +251,8 @@ items by these paths:
 
 ### `tools/xtask/src/`: xtask's code
 
-A folder per section of its usage, a module of one command at the top level; the command table (`commands.rs`) holds
-every command ([xtask's README](../../tools/xtask/README.md)).
+The code has a folder per section of xtask's usage, and a module of one command at the top level. The command table,
+`commands.rs`, holds every command ([xtask's README](../../tools/xtask/README.md)).
 
 <!-- @generated begin tools-xtask-src: `cargo xtask gen crates` -->
 | Entry | What it is |
@@ -289,14 +316,15 @@ every command ([xtask's README](../../tools/xtask/README.md)).
 
 ### What never goes in the tree
 
-No firmware, keys or per-unit identity, and no emulator output but the README's one screenshot
-([the rule](../../CONTRIBUTING.md#data-and-the-clean-room)). Each file has a size cap by zone and the repository a
-budget (`repo-policy.toml`'s `[size]`, `check-size`).
+No firmware, keys or per-unit identity, and no emulator output but the README's two screenshots of a Nokia 6220
+([the rule](../../CONTRIBUTING.md#data-and-the-clean-room)).
+
+Each file has a size cap by zone, and the repository has a budget (`repo-policy.toml`'s `[size]`, `check-size`).
 
 ## The layers
 
-Each layer, what it may depend on and its crates; then the peer edges, exceptions, forbidden reaches, grants and
-files compiled in across packages.
+The table gives each layer, what it may depend on and its crates. Then come the peer edges, exceptions, forbidden
+reaches, the crates whose direct users are named, grants and files compiled in across packages.
 
 <!-- @generated begin layers: `cargo xtask gen crates` -->
 | Layer | May depend on | Its crates |
@@ -442,8 +470,11 @@ The 10 files a source compiles in from outside its own package — data, by `inc
 
 ### The family index
 
-Every family of the product catalog: built (its products crate exists), designed (its crates named, not
-written) or listed (no crate).
+Every family of the product catalog is in the index. Its status is one of these:
+
+- built: its products crate exists;
+- designed: its crates are named, written or not, and its products crate does not exist;
+- listed: no crate.
 
 <!-- @generated begin families: `cargo xtask gen crates` -->
 | Family | Generation | Product types · in scope | Status | Products crate · products | Feature | Node crates | IP · PMIC · part crates | DSP crates | Factory | Web modules | Docs |
@@ -459,8 +490,17 @@ written) or listed (no crate).
 
 ## The crates by group
 
-Every crate: its layer and class (`ns`: `no_std`; `std-h`: std, no host access; `host`; `app`: a binary; `pm`: a
-proc-macro; `dev`: never shipped), its lines of Rust, its purpose and what it depends on.
+Every crate, with its layer and class, its lines of Rust, its purpose, what it depends on and, for a large crate, its
+main modules.
+
+The classes:
+
+- `ns`: `no_std`;
+- `std-h`: std, no host access;
+- `host`;
+- `app`: a binary;
+- `pm`: a proc-macro;
+- `dev`: never shipped.
 
 <!-- @generated begin crates: `cargo xtask gen crates` -->
 ### `src/emulator/apps/` — 6 crates, layer `apps`
@@ -827,4 +867,4 @@ Test support: `ngfxe-testkit` for both tracks, `ngfxe-emu-testkit` for the emula
 
 ## xtask's commands
 
-`cargo xtask` runs the gate and every developer command; `cargo xtask help` lists them, grouped by purpose.
+`cargo xtask` runs the gate and every developer command. `cargo xtask help` lists them, grouped by purpose.

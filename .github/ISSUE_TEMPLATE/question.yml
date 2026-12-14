@@ -9,7 +9,7 @@ body:
       value: |
         Please write in English. [The guides](https://github.com/defteame/ngfxe/blob/main/docs/README.md) may answer it already.
 
-        Don't attach or link firmware, a flash image, an exported phone instance, an export of a phone's files, contacts or messages, a snapshot or a replay log. Everything here is public.
+        Don't attach firmware, a flash image, an exported phone instance, an export of a phone's files, contacts or messages, a snapshot or a replay log. Everything here is public.
   - type: textarea
     id: question
     attributes:

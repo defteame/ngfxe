@@ -2,33 +2,63 @@
 
 # The `tiku` family
 
-The DCT-4 phones on Nokia's TIKU and TIKUEDGE dies: what ngfxe builds of the family, what each stage of the first
-phone's boot needs, and the phones it registers. The family's facts (its dies, the chip's own tables as the images list
-them) are [the product catalog's page](../../../src/product-catalog/data/dct4/family-tiku.md); what each of its phones
-costs to emulate is [hardware coverage](../hardware-coverage.md).
+The `tiku` family covers the DCT-4 phones on Nokia's TIKU and TIKUEDGE dies. This page is for whoever works on the
+family: what ngfxe builds of it, what each stage of the first phone's boot needs, and the phones it registers.
 
-The family is being brought up. Its products crate `ngfxe-products-tiku` (the 6230, `RH-12`, with three boards and the
-library's eleven builds, each `Bringup`), its node crate `ngfxe-node-tiku`, its block crates `ngfxe-ip-tiku` and
-`ngfxe-ip-wd2`, and the assembly's feature `tiku`, which no default bundle turns on. The node runs the 6230's own
-firmware to its idle screen, both DSPs on their own code, plays its tones, and camps, calls and sends and receives short
-messages on the virtual network; packet data, the cable and the memory card are not modelled
-([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-tiku/README.md)). A phone after the
-6230 is data where its die, its parts and its lay procedure are the 6230's.
+The family's facts (its dies, the chip's own tables as the images list them) are
+[the product catalog's page](../../../src/product-catalog/data/dct4/family-tiku.md). What each of its phones costs to
+emulate is [hardware coverage](../hardware-coverage.md).
 
-In the apps the family is offered apart, marked *Early*: the browser loads its own two modules (`ngfxe_web_machine_tiku`,
-`ngfxe_web_factory_tiku`) only on a page that offers it (the flag `models.early`) and holds or makes one of its phones;
-the desktop app has it when built with `--features tiku` ([the apps](../apps.md#the-web-app)). Both build a phone's
-image from a person's own package by its first boot, and keep the NAND beside the NOR, the image's and each phone's.
+## What ngfxe builds of the family
+
+The family is being brought up. Its code:
+
+- its products crate `ngfxe-products-tiku` (the 6230, `RH-12`, with three boards and the library's eleven builds, each
+  `Bringup`);
+- its node crate `ngfxe-node-tiku`;
+- its block crates `ngfxe-ip-tiku` and `ngfxe-ip-wd2`;
+- the assembly's feature `tiku`, which no default bundle turns on.
+
+The node runs the 6230's own firmware to its idle screen, both DSPs on their own code. It plays its tones, and camps,
+calls and sends and receives short messages on the virtual network. Packet data, infrared and the memory card are not
+modelled ([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-tiku/README.md)).
+
+A phone after the 6230 is data where its die, its parts and its lay procedure are the 6230's.
+
+### The apps
+
+In the apps the family is offered apart, marked *Early*. The browser loads the family's own two modules,
+`ngfxe_web_machine_tiku` and `ngfxe_web_factory_tiku`. It loads them only on a page that offers the family (the flag
+`models.early`) and holds or makes one of its phones. The desktop app has it when built with `--features tiku`
+([the apps](../apps.md#the-web-app)).
+
+Both build a phone's image from a person's own package by its first boot. Both keep the NAND beside the NOR, the
+image's and each phone's.
 
 ## The boot, stage by stage
 
-The 6230's boot passes these stages, each a state the emulator must reach: B2 the first device access, B3 the
-MMU on, B4 the scheduler up, B5 the power-up self-tests passing on their own, B6 the display initialised,
-B7 the idle screen, B8 both DSPs at their idle, B9 a camp and a call, B10 a tone, F the factory's
-first boot (the NAND formatted, the content pack unpacked), B11 an application installed, B12 the browser and
-the camera. The table lists them in the order a bring-up needs them, each with what must work first (until its row, a
-block is a store or a stub that refuses) and its evidence: *img* the image's own code and tables, *doc* Nokia's
-documents, *pub* a public manual, *sib* a model the UPP line already has.
+The 6230's boot passes these stages, each a state the emulator must reach:
+
+- B2: the first device access;
+- B3: the MMU on;
+- B4: the scheduler up;
+- B5: the power-up self-tests passing on their own;
+- B6: the display initialised;
+- B7: the idle screen;
+- B8: both DSPs at their idle;
+- B9: a camp and a call;
+- B10: a tone;
+- F: the factory's first boot (the NAND formatted, the content pack unpacked);
+- B11: an application installed;
+- B12: the browser and the camera.
+
+The table lists them in the order a bring-up needs them. Each row has what must work first, and its evidence. Until
+its row, a block is a store or a stub that refuses. The evidence:
+
+- *img*: the image's own code and tables;
+- *doc*: Nokia's documents;
+- *pub*: a public manual;
+- *sib*: a model the UPP line already has.
 
 | Stage | Needs working first | Evidence |
 |---|---|---|
@@ -47,7 +77,7 @@ documents, *pub* a public manual, *sib* a model the UPP line already has.
 
 ## The phones registered
 
-The products crate registers the 6230; the 6230b, its North American variant on a second bill of materials of the same
+The products crate registers the 6230. The 6230b, its North American variant on a second bill of materials of the same
 board, has a catalog folder and is not registered.
 
 | Product | Its catalog folder |

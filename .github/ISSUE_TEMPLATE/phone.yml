@@ -11,7 +11,7 @@ body:
 
         ngfxe runs Nokia's DCT-4 phones and later. For DCT-3 phones such as the 3310, have a look at [nokia-dct3-emulator](https://github.com/djr-747/nokia-dct3-emulator).
 
-        Don't attach or link firmware: posts that share it are removed.
+        Please don't attach firmware: it's Nokia's code, and everything here is public.
   - type: input
     id: phone
     attributes:

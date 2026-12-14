@@ -12,7 +12,7 @@ body:
 
         A firmware version that works but isn't on [the phones page](https://github.com/defteame/ngfxe/blob/main/docs/reference/phones.md) is worth reporting too.
 
-        Don't attach or link firmware, a flash image, an exported phone instance, an export of a phone's files, contacts or messages, a snapshot or a replay log. They hold Nokia's code or people's contacts and messages, and everything here is public. Before adding a screenshot, check it shows no names, numbers or messages.
+        Don't attach firmware, a flash image, an exported phone instance, an export of a phone's files, contacts or messages, a snapshot or a replay log. They hold Nokia's code or people's contacts and messages, and everything here is public. Before adding a screenshot, check it shows no names, numbers or messages.
   - type: dropdown
     id: phone
     attributes:

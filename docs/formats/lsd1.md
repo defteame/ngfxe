@@ -2,16 +2,28 @@
 
 # LSD1: the Lead3 DSP's instruction trace
 
-An LSD1 file records what the [Lead3 DSP core](../architecture/processors-and-dsp.md) did, one record per step: the
-bundle it ran, the vector it entered, each data and I/O access with its value, the registers it changed, and how the
-step ended. It is for replaying a run on another implementation of the core and comparing the two. `ngfxe-cpu-c55x`
-writes and reads it behind its feature `trace` (`src/emulator/libs/cpu/ngfxe-cpu-c55x/src/trace.rs`).
+An LSD1 file records what the [Lead3 DSP core](../architecture/processors-and-dsp.md) did, one record per step:
 
-A trace holds firmware bytes (the program windows and the reads), so it is never committed or logged, and it is written
-only outside a git work tree; goldens over traces are hashes.
+- the bundle it ran;
+- the vector it entered;
+- each data and I/O access with its value;
+- the registers it changed;
+- how the step ended.
 
-All integers are little-endian. A program address is a 24-bit byte address, a data address a 23-bit word address and
-a port a 16-bit address, each in a `u32`. The registers are named as in TI's
+LSD1 is for replaying a run on another implementation of the core and comparing the two. `ngfxe-cpu-c55x` writes and
+reads it behind its feature `trace` (`src/emulator/libs/cpu/ngfxe-cpu-c55x/src/trace.rs`).
+
+A trace holds firmware bytes (the program windows and the reads). So it is never committed or logged, and it is
+written only outside a git work tree. Goldens over traces are hashes.
+
+Values:
+
+- All integers are little-endian.
+- A program address is a 24-bit byte address, in a `u32`.
+- A data address is a 23-bit word address, in a `u32`.
+- A port is a 16-bit address, in a `u32`.
+
+The registers are named as in TI's
 [TMS320C55x DSP CPU Reference Guide (SPRU371F)](https://www.ti.com/lit/ug/spru371f/spru371f.pdf).
 
 ## The header
@@ -37,7 +49,7 @@ One record per step, in order:
 |---|---|
 | 1 | tag `0x01` |
 | 1 | flags: bit 0 an entry, bit 1 a bundle, bit 2 a stop, bit 3 a vector fetch; bits 7–4 the outcome: 0 a bundle ran, 1 the core idles, 2 the core stopped |
-| 9 | *if an entry*: the vector (`u8`; 0 the reset vector's fetch, else the interrupt taken), the pc it left (`u32`, the return address), the vector record's first four bytes (the stack configuration and the handler's address) |
+| 9 | *if an entry*: the vector (`u8`; 0 the reset vector's fetch, else the interrupt taken), the pc it left (`u32`; for an interrupt, its return address), the vector record's first four bytes (the stack configuration and the handler's address) |
 | 20 | *if a bundle*: its address (`u32`) and the 16 program bytes from it after the step (0 past mapped memory): the bundle and the head of the next instruction, which decides whether the two are a parallel pair |
 | 4 | *if a stop*: the stopping instruction's address (`u32`) |
 | 5 | *if a vector fetch*: the vector (`u8`) and the first four bytes of the vector record the bundle read: `INTR`'s or `TRAP`'s (the vector its `k5` names), or `RESET`'s (vector 0) |
@@ -46,27 +58,42 @@ One record per step, in order:
 | 1 | `r`, the number of registers changed |
 | 9 × `r` | each: the register's id (`u8`, below 80) and its new value (`u64`) |
 
-Each optional field is present exactly when its flag is set, in the table's order. Flags and outcome are independent:
-a reader must not require a stop field on an outcome-2 record. Program fetches and memory-mapped registers are not
+Each optional field is present exactly when its flag is set, in the table's order. Flags and outcome are independent.
+A reader must not require a stop field on an outcome-2 record. Program fetches and memory-mapped registers are not
 accesses. Register changes are against the state the previous record left (the header's, for the first).
 
-A step is one call of `Lead3::step`: a pending reset's vector fetch, the boundary (an interrupt taken there is an
-entry), then one bundle (an instruction, a parallel pair, or one iteration of a single repeat) unless the core idles.
-An entry's step also runs the handler's first bundle; an idle step has no entry, bundle or access. A request that rose
-at a step's boundary is a bit of `LINES` (id 78) that is set after the step and clear before it.
+A step is one call of `Lead3::step`:
+
+1. a pending reset's vector fetch;
+2. the boundary (an interrupt taken there is an entry);
+3. then one bundle (an instruction, a parallel pair, or one iteration of a single repeat), unless the core idles.
+
+An entry's step also runs the handler's first bundle. An idle step has no entry, bundle or access. In a machine's trace,
+outcome 1 also marks a step whose bundle the bus stalled and the core undid, to run it again in the next step. That
+record holds the bundle, any entry taken at its boundary and the accesses made before the stall. A request that rose at
+a step's boundary is a bit of `LINES` (id 78) that is set after the step and clear before it.
 
 ## The trailer
 
-A tag `0xFF` and the number of records (`u64`); a reader stops there. A reader refuses another magic, version or
-register-file size; a field cut short or a missing trailer; an unknown tag, an access kind above 3 or an outcome above
-2; a register id of 80 or more; and a record count that disagrees. It does not check the page model, the status layout
-or the label.
+The trailer is a tag `0xFF` and the number of records (`u64`). A reader stops there.
+
+A reader refuses:
+
+- another magic, version or register-file size;
+- a field cut short or a missing trailer;
+- an unknown tag, an access kind above 3 or an outcome above 2;
+- a register id of 80 or more;
+- a record count that disagrees.
+
+It does not check the page model, the status layout or the label.
 
 ## The register file
 
 Ids 0–63 are the debug port's registers in its order, 64–71 the other architectural registers, and 72–79 the hidden
-state a replay compares; every value is zero-extended to 64 bits. The numbering is the core's (`ngfxe_cpu_c55x`'s
-`regs`), which the debug port's indices follow up to CFCT (65), before its DBIER0:DBIER1 (66).
+state (a replay compares 72–76 and 79). Every value is zero-extended to 64 bits.
+
+The numbering is the core's (`ngfxe_cpu_c55x`'s `regs`). The debug port's indices follow it up to CFCT (65), before
+the port's DBIER0:DBIER1 (66).
 
 | Ids | Registers |
 |---|---|
@@ -99,6 +126,9 @@ state a replay compares; every value is zero-extended to 64 bits. The numbering 
 
 ## Replaying a trace
 
-`tests/tests/c55x_replay.rs` replays traces on `ngfxe-c55x-ref`, an independent reference core. For each record it
-injects the reads (the program bytes, data at words not yet written, the ports) and the interrupt lines that rose,
-steps (twice for an entry), and compares the outcome, the registers and the writes.
+`tests/tests/c55x_replay.rs` replays traces on `ngfxe-c55x-ref`, an independent reference core. For each record it:
+
+1. injects the reads (program bytes and data at words not yet written, a data read that differs from the core's last
+   write there, the ports) and the interrupt lines that rose;
+2. steps (twice for an entry);
+3. compares the outcome, the registers and the writes.

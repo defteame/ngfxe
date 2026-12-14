@@ -2,20 +2,23 @@
 
 # The gate's environment
 
-For contributors: every `NGFXE_*` variable that the gate and the developer commands (`cargo xtask`) read, and every one
-they set for a program they start, with who reads it, what holds while it is unset (or empty), and what it says.
-`cargo xtask help` prints the same table under "Environment".
+Every `NGFXE_*` variable that the gate and the developer commands (`cargo xtask`) read, and every one they set for a
+program they start. This page is for contributors.
+
+For each variable, the table shows who reads it, what holds while it is unset, and what it says. An empty value counts
+as unset, except for `NGFXE_JDK`, `NGFXE_PROGUARD`, `NGFXE_WASM_NOINLINE`, `NGFXE_FOR_OTHERS`, `NGFXE_DESKTOP_APP`,
+`NGFXE_TEST_TMP` and `NGFXE_WEB_DIST`. `cargo xtask help` prints the same table under "Environment".
 
 Two kinds of variable are not here:
 
-- The data roots and the products' own variables (`NGFXE_CORPUS`, `NGFXE_FIRMWARES`, `NGFXE_CACHE`, `NGFXE_JOBS`,
-  `NGFXE_REQUIRE_CORPUS`, …): every program reads them, xtask too, by the host's one table (`ngfxe-host`'s
-  `roots::ENV`, which `cargo xtask help` prints after this one). The data roots are in
-  [where things are kept](../guide/running-ngfxe.md#where-things-are-kept).
-- A test's or a tool's own knob that xtask neither reads nor sets: the module docs of the file that reads it
-  describe it (the [trials](../../tests/README.md), the [test kit](../../tools/testkits/ngfxe-testkit/README.md), the
-  [A/B](../../tools/measure/ngfxe-parity/README.md), the [fuzz targets](../../tools/fuzz/ngfxe-fuzz-targets/README.md),
-  the lab and the bench).
+- The data roots and the variables the programs share (`NGFXE_CORPUS`, `NGFXE_FIRMWARES`, `NGFXE_CACHE`, `NGFXE_JOBS`,
+  `NGFXE_REQUIRE_CORPUS`, …): the programs read them, xtask too, by the host's one table, `ngfxe-host`'s `roots::ENV`.
+  `cargo xtask help` prints it after this page's table. Three of the data roots, `NGFXE_CORPUS`, `NGFXE_FIRMWARES` and
+  `NGFXE_CACHE`, are in [where things are kept](../guide/running-ngfxe.md#where-things-are-kept).
+- A test's or a tool's own knob that xtask neither reads nor sets: the docs of its test or tool describe it, or its
+  program's usage does (the [trials](../../tests/README.md), the
+  [test kit](../../tools/testkits/ngfxe-testkit/README.md), the [fuzz smoke](../../tools/fuzz/ngfxe-fuzz/README.md),
+  the lab and the bench). A few such knobs are named in no docs or usage.
 
 <!-- @generated begin environment: `cargo xtask gen env` -->
 | Variable | Read by | Set by | Unset | What it says |

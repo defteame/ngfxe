@@ -2,38 +2,44 @@
 
 # Architecture overview
 
-The map of ngfxe: what it is made of, its layers and their rules, how one phone runs, and the words the code uses.
-The deep pages: [the machine](machine.md), [processors and the DSP](processors-and-dsp.md),
-[phones as data](phones-as-data.md), [the apps](apps.md), [the UI](ui.md) and [registries](registry.md). Every folder
-and crate: [the layout](repo-layout.md).
+This page is the map of ngfxe: what it is made of, its layers and their rules, how one phone runs, and the words the
+code uses. It is for contributors, and for anyone who wants to understand the design.
+
+The deep pages are [the machine](machine.md), [processors and the DSP](processors-and-dsp.md),
+[phones as data](phones-as-data.md), [the apps](apps.md), [the UI](ui.md) and [registries](registry.md).
+[The layout](repo-layout.md) has every folder and crate.
 
 ## What ngfxe is
 
-ngfxe runs the original, unmodified firmware of Nokia's DCT-4 (and beyond) phones on models of their hardware. Such a
-phone is built around Nokia's system chip, the UPP, which holds two processors:
+ngfxe runs the original, unmodified firmware of Nokia's DCT-4 (and beyond) phones on models of their hardware. Most
+DCT-4 phones are built around Nokia's system chip, the UPP, which holds two processors:
 
 - the MCU, an ARM7TDMI that runs the phone's software;
 - the DSP, a Texas Instruments C55x-family core called the Lead3, which runs the radio's signal processing, the
   speech codecs and the audio.
 
+The 6230 is built around Nokia's TIKU instead, which holds a TI925T and two Lead3 DSPs. Its family is still being
+brought up.
+
 Beside the UPP sit its companion chip, the UEM (power, the audio codec, the converters), and the board's parts:
 memory, display, keys, battery, SIM. ngfxe models each of them so that the firmware sees the hardware it expects.
-The hardware is the target: a model is right when it behaves as the real phone does, shown by evidence
+The hardware is the target. A model is right when it behaves as the real phone does, shown by evidence
 ([evidence tags](../../CONTRIBUTING.md#evidence-tags)).
 
-One Rust core runs natively (the command line, the desktop app) and in a browser (WebAssembly in a Web Worker). The
+One Rust core runs natively (the command line, the desktop app) and in a browser, as WebAssembly in a Web Worker. The
 firmware tools read Nokia's firmware packages (DCT-4, BB5 and DCT-3) and build the flash image a phone starts from.
-No firmware is included in the repository: each person provides their own.
+No firmware is included in the repository. Each person provides their own.
 
-The approach (a phone's own firmware on modelled hardware, no patches, a stand-in for the DSP at its mailbox with a
-synthetic GSM network behind it) follows [nokia-dct3-emulator](https://github.com/djr-747/nokia-dct3-emulator), which
-does the same for Nokia's DCT-3 phones. The code ngfxe ports from other projects keeps its notice; it is listed in
-[LICENSING.md](../../LICENSING.md#code-from-other-projects).
+The approach is a phone's own firmware on modelled hardware, with no patches, and a stand-in for the DSP at its
+mailbox with a synthetic GSM network behind it. It follows
+[nokia-dct3-emulator](https://github.com/djr-747/nokia-dct3-emulator), which does the same for Nokia's DCT-3 phones.
+In ngfxe the stand-in is an option, and the DSP's own code is the default. The code ngfxe ports from other projects
+keeps its notice. [LICENSING.md](../../LICENSING.md#code-from-other-projects) lists it.
 
 ## The products
 
-The code is grouped by product under `src/`. Each product has `apps/` (programs) and `libs/<group>/` (libraries by
-topic).
+The code is grouped by product under `src/`. Each product has `apps/` for its programs and, if it has libraries,
+`libs/<group>/` for them, by topic.
 
 | Folder | What it holds |
 |---|---|
@@ -54,25 +60,28 @@ side (`ngfxe-host-fetch`).
 
 ## The two tracks
 
-The emulator and the firmware tools are two tracks, and the dependency goes one way: a tools crate never depends
-on an emulator crate, not even in a test ([the tools-track rule](#tools-track-rule)). On the web side the studio's page and client take the
-packages both tracks share (`@ngfxe/host-web`, the UI kit), never the emulator's `@ngfxe/core`.
+The emulator and the firmware tools are two tracks, and the dependency goes one way. A tools crate never depends on
+an emulator crate, not even in a test ([the tools-track rule](#tools-track-rule)). On the web side, the studio's page
+and client take the packages both tracks share (`@ngfxe/host-web`, the UI kit), never the emulator's `@ngfxe/core`.
 
-The emulator uses the tools in two places:
+The emulator uses the tools in three places:
 
-- the image facts the session and the app shell read (`ngfxe-fw-mcu`, `ngfxe-fw-write`), stated in the tools'
-  vocabulary (`ngfxe-fw-core`);
+- the image facts the session and the app shell read (`ngfxe-fw-mcu`) and the image writer they and the command line
+  use (`ngfxe-fw-write`), both stated in the tools' vocabulary (`ngfxe-fw-core`);
+- a phone's files out of its flash image (`ngfxe-fw-media`), which the browser's files worker, the desktop's files
+  helper and the command line read through `ngfxe-app-files`;
 - the facade (`ngfxe-fw-facade`), through which the factory reads Nokia's installers.
 
-What both tracks name lives below both: a DSP program's identity, for one, is `ngfxe-digest`'s `CodeId`. Both tracks
-use the shared host services (`ngfxe-host`). An emulator-only service there that brings a dependency of its own sits
-behind a feature (`sounds`, the built-in sounds' Opus decoder; `capture`, the camera), so a tools program builds
-without it.
+What both tracks name lives below both. A DSP program's identity, for one, is `ngfxe-digest`'s `CodeId`.
+
+Both tracks use the shared host services (`ngfxe-host`). An emulator-only service there that brings a dependency of
+its own sits behind a feature (`sounds`, the built-in sounds' Opus decoder; `capture`, the camera), so a tools program
+builds without it.
 
 ## The layers
 
-Every crate is in one layer (`repo-policy.toml`'s `[crates]`), and each layer lists the layers its crates may depend
-on (`[layers]`). [The layout's layer table](repo-layout.md#the-layers) names each layer's crates. From the top:
+Every crate is in one layer (`repo-policy.toml`'s `[crates]`). Each layer lists the layers its crates may depend on
+(`[layers]`). [The layout's layer table](repo-layout.md#the-layers) names each layer's crates. From the top:
 
 ```text
 dev                                      tests, the A/B, the bench, fuzzing, xtask: may reach any layer, never shipped
@@ -89,16 +98,24 @@ catalog                                  the product catalog's library (ngfxe-ca
 soc-leaf, isa, host-services, base       shared by both tracks: register maps, decoders, host services, leaves
 ```
 
-Some of what the table says: an IP block never reaches a part, the radio, the network or a descriptor; a part never
-reaches an IP block; the `dsp` layer reaches the radio but no model; the DSP subsystem reaches the cores and the
-radio, never a descriptor or the world; the node crates compose all of them. A crate's kind prefix (`ngfxe-ip-*`,
-`ngfxe-node-*`) fixes its folder and its default layer (`[layers.kinds]`).
+Some of what the table says:
+
+- an IP block never reaches a part, the radio, the network or a descriptor;
+- a part never reaches an IP block;
+- the `dsp` layer reaches the radio but no model;
+- the DSP subsystem reaches the cores and the radio, never a descriptor or the world;
+- the node crates compose all of them.
+
+A crate's kind prefix, such as `ngfxe-ip-*` or `ngfxe-node-*`, fixes its folder and its default layer
+(`[layers.kinds]`).
 
 ## The layering rules
 
-Each rule has a stable name, which code comments cite. The gate checks every rule but the family-feature rule, and the chip-names rule but in
-`ngfxe-desc`. A dependency a rule refuses today is listed in `repo-policy.toml` with its reason, and such lists only
-shrink.
+Each rule has a stable name, which code comments cite. The gate checks every rule but the family-feature rule. In
+`ngfxe-desc`, it does not check the chip-names rule either. What a rule refuses today (a dependency, a re-export, a
+chip's name, the UPP's second composition) is listed in `repo-policy.toml`, each until the change that removes it, and
+such lists only shrink. A few chips' names stay for good, as names of record (a saved field's label, the phone folder's
+`media/upp.nor`): their rows say `kept`.
 
 | Rule | What it says | Held by |
 |---|---|---|
@@ -114,12 +131,12 @@ shrink.
 | <a id="family-feature-rule"></a>The family-feature rule | No `cfg(feature = "<family>")` in a model crate: a family's feature selects crates, never behaviour. | review; `check-features` builds the bundles |
 | <a id="chip-names-rule"></a>The chip-names rule | The framework names no chip: the shared types (`ngfxe-desc`, `ngfxe-emu-core`, `-bus`, `-state`) carry no family's field, and the framework, runtime and apps take the time base and every chip's name from the board. | `check-no-chip-names`; review (`ngfxe-desc`) |
 | <a id="headless-rule"></a>The headless rule | Nothing below the app libraries, and neither command line, reaches a window, web view or audio-device crate. | `check-headless` |
-| <a id="send-rule"></a>The Send rule | Machine crates hold no `Rc` or `RefCell` and no owned trait object without `Send`; a session is `Send`. | `check-send` |
+| <a id="send-rule"></a>The Send rule | Machine crates hold no `Rc` or `RefCell` and no owned trait object without `Send`; natively a session is `Send` (on wasm32 it never leaves its worker's thread). | `check-send` |
 | <a id="leaves-rule"></a>The leaves' rule | Apps are leaves: no crate depends on a program's crate. | `only_from = []` |
 
 <a id="repository-rules"></a>The repository's own rules:
 
-- no global mutable state (`check-no-globals`);
+- no global mutable state outside the files `repo-policy.toml` lists, each with its reason (`check-no-globals`);
 - no `unsafe` outside the modules `repo-policy.toml` lists, each with its reason (`check-unsafe`);
 - one machine composition per family (`check-compositions`);
 - a block's wiring and placement (its nets, its callback id, its base on a die its crate does not model) is its node's
@@ -129,16 +146,26 @@ shrink.
 
 <a id="copy-rule"></a>The copy rule. Sometimes two layers that may not depend on each other both need a value. If
 a lower leaf both may reach can hold it, it moves there and each side re-exports it (the network's words:
-`ngfxe-net-vocab`, re-exported by `ngfxe-emu-core` and `ngfxe-emu-proto`). Otherwise each side keeps a copy and a
-named test holds the two equal: the accessory line's identity word (`ngfxe-desc`'s `AccessoryIdentity::word`,
-`ngfxe-part-input`'s `aci::word`), the DSP implementations' names (`ngfxe-emu-core`'s `DspImpl`, the protocol's
-`DspChoice`), the relay's limits in each side's clock (the session's `relay.rs`). A copy with no test is a defect.
+`ngfxe-net-vocab`, re-exported by `ngfxe-emu-core` and `ngfxe-emu-proto`).
 
-<a id="errors"></a>Errors, layer by layer. A refusal's words (its `Display`) are part of the behaviour: the A/B and
-the tests compare them byte for byte, so new words are a [golden move](../../CONTRIBUTING.md#golden-moves). A caller
-that branches on why gets a typed error, a variant to match; a `String` carries words that are only shown; no code
-matches an error's text. A type with words of its own implements `core::error::Error`; a typed refusal that each caller
-words its own way (`ngfxe-host`'s `ReadError`) has no `Display`.
+Otherwise each side keeps a copy, and a named test holds the two equal:
+
+- the accessory line's identity word (`ngfxe-desc`'s `AccessoryIdentity::word`, `ngfxe-part-input`'s `aci::word`);
+- the DSP implementations' names (`ngfxe-emu-core`'s `DspImpl`, the protocol's `DspChoice`);
+- the relay's limits in each side's clock (the session's `relay.rs`).
+
+A copy with no test is a defect.
+
+### Errors and panics
+
+<a id="errors"></a>Errors, layer by layer. A refusal's words (its `Display`) are part of the behaviour. The A/B and
+the tests compare them byte for byte, so new words are a [golden move](../../CONTRIBUTING.md#golden-moves).
+
+A caller that branches on why gets a typed error, a variant to match. A `String` carries words that are only shown.
+No code matches an error's text.
+
+A type with words of its own implements `core::error::Error`. A typed refusal that each caller words its own way
+(`ngfxe-host`'s `ReadError`) has no `Display`.
 
 | Where | A refusal is |
 |---|---|
@@ -147,9 +174,10 @@ words its own way (`ngfxe-host`'s `ReadError`) has no `Display`.
 | tools track | one `ngfxe_fw_core::Error`, whose status class (`Error::status`) says how a call failed, beside each module's own refusals |
 | `ngfxe` and `ngfxe-fw` | an exit status from one table, `ngfxe_host::exit`: `ngfxe` maps an `ExitKind` onto it, `ngfxe-fw` a status class; other programs keep their own codes |
 
-Panics: nothing a firmware or a file does may panic the host. The libraries that parse what a person brings deny
-what panics by lint ([lint sets](../decisions.md#lint-sets)), and the fuzz harnesses hold the readers of both tracks
-to it. A panic anywhere is a broken invariant of the code, documented under `# Panics` where a caller can
+Panics: nothing a firmware or a file does may panic the host. In the tools track and the `base` layer, the libraries
+that parse what a person brings deny what panics by lint ([lint sets](../decisions.md#lint-sets)). The fuzz harnesses
+hold the readers they cover on both tracks to it. They cover every other reader `repo-policy.toml` lists
+(`[fuzz_or_lint]`). A panic anywhere is a broken invariant of the code, documented under `# Panics` where a caller can
 cause it.
 
 ## One phone run, end to end
@@ -172,20 +200,28 @@ The same path serves `ngfxe run`, the apps' *Start* and the factory:
 ```
 
 The session's opener reads the image's identity, asks the catalogue for its board and build, and lays the flash. There
-is one opener module per image platform, chosen by reading the image. `ngfxe-assembly` builds the nodes and the
-machine steps them ([the machine](machine.md)). A frontend drives the session and reaches nothing below it.
+is one opener module per image platform, chosen by reading the image. `ngfxe-assembly` builds the nodes and the machine
+steps them ([the machine](machine.md)). A frontend drives the session and reaches the assembly, the machine and the
+nodes only through it. Of the phone's data, it reads the catalogue and the descriptors, which every layer above the
+runtime may depend on (`[layers]`). The command line also reads the instruments, for `ngfxe trace diff`.
 
 ## Where the processors sit
 
-The MCU (`ngfxe-cpu-arm`) and the DSP are agents the machine schedules. The DSP's slot runs either LLE, the
-phone's own DSP program on the Lead3 core (`ngfxe-cpu-c55x`), every build's default, or HLE, a faster stand-in that
-answers at the mailbox (`ngfxe-dsp-hle-mdi`), offered only for the programs it is checked against. In LLE mode both
-cores' code is translated as it runs (`ngfxe-xlat`), exactly. See [processors and the DSP](processors-and-dsp.md).
+The MCU (`ngfxe-cpu-arm`) and the DSP are agents the machine schedules. The DSP's slot runs LLE, HLE or nothing
+(`null`, the core held in reset). A replay and the shadow comparison run there too, as instruments. LLE, the phone's
+own DSP program on the Lead3 core (`ngfxe-cpu-c55x`), is every build's default. HLE is a faster stand-in that answers
+at the mailbox (`ngfxe-dsp-hle-mdi`), offered only for the programs it is checked against.
+
+On the UPP node, in LLE mode both cores' code is translated as it runs (`ngfxe-xlat`), exactly. See
+[processors and the DSP](processors-and-dsp.md).
 
 ## Data, not code
 
-A phone of a modelled family is data: a product file, part literals, a skin, trial facts. A family is crates:
-a node crate, a products crate, models. No behaviour keys on a product: a quirk is a block's revision or a part's
+A phone whose parts and blocks its family already models is data: a product file, part literals, a skin, trial facts.
+A phone that needs a part model or a block revision adds it in that part's or block's crate, and the node crate wires
+it in, never in its product (the classes D, P and R of
+[hardware coverage](hardware-coverage.md#statuses-and-cost-classes)). A family is crates:
+a node crate, a products crate, models. No behaviour keys on a product. A quirk is a block's revision or a part's
 variant, chosen by data. See [phones as data](phones-as-data.md) and [adding a phone](../guide/adding-a-phone.md).
 
 ## The checks that hold it together
@@ -193,10 +229,12 @@ variant, chosen by data. See [phones as data](phones-as-data.md) and [adding a p
 Beside the rules' checks:
 
 - `check-layers` also refuses the reaches `[layers.forbidden]` lists, and a dependency on a crate whose direct users
-  `[layers.users]` names (the facade, the host services) from a crate it does not name;
+  `[layers.users]` names (the facade, `ngfxe-fw-media`, the host services, `ngfxe-net-vocab`) from a crate it does not
+  name;
 - `check-unused-deps` refuses a dependency its package never uses, so an edge, and the grant behind it, lasts only while
   something needs it;
-- `check-facts` refuses a hardware value without its evidence;
+- `check-facts` refuses a hardware value without its evidence in the descriptor crates (`ngfxe-desc`, `ngfxe-parts`,
+  the products crates);
 - `check-debt` holds every model below its target fidelity to a row of
   [the known limitations](../reference/known-limitations.md);
 - `gen crates --check` holds [the layout](repo-layout.md) to the crates, each crate's description to its header's first
@@ -208,9 +246,9 @@ Beside the rules' checks:
 | Word | Means |
 |---|---|
 | DCT-3, DCT-4, BB5 | Nokia's phone platforms (generations), oldest first |
-| UPP | the DCT-4 phones' system chip: the MCU, the DSP and their blocks (`ngfxe-ip-upp`) |
+| UPP | the system chip of most DCT-4 phones: the MCU, the DSP and their blocks (`ngfxe-ip-upp`) |
 | UEM | the UPP's companion chip: power, the audio codec, the converters, the clock (`ngfxe-pmic-uem`) |
-| MCU, DSP, Lead3 | the main processor (an ARM7TDMI); the signal processor, a TI C55x-family core called the Lead3 |
+| MCU, DSP, Lead3 | the main processor (an ARM7TDMI on the UPP); the signal processor, a TI C55x-family core called the Lead3 |
 | MDI | the mailbox between the MCU and the DSP: two rings in shared memory |
 | HWID | the hardware id Nokia's service documents name a board revision by |
 | FBUS, Phonet, IrDA | Nokia's serial framing on the phone's cable; its message transport; the infrared link to a PC |

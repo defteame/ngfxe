@@ -2,43 +2,74 @@
 
 # Hardware coverage
 
-What the emulator covers of the hardware the [product catalog](../../src/product-catalog/data/README.md) lists: each
-generation's classes of board, what each product type costs to emulate, what each model still to write unlocks, and
-where everything lands. `cargo xtask gen emulation` writes the tables from the catalog's facts and the emulator's data
-(`src/emulator/data/`), and its `--check` fails on a stale table; the prose is written by hand.
+This page shows what the emulator covers of the hardware the
+[product catalog](../../src/product-catalog/data/README.md) lists. It is for contributors.
+
+[Phones as data](phones-as-data.md#the-product-catalog) describes the product catalog and the emulator's own data. The
+pages of the [`upp`](families/upp.md) and [`tiku`](families/tiku.md) families say what ngfxe builds of them.
+
+`cargo xtask gen emulation` writes the four blocks marked `@generated` from the catalog's facts and the emulator's data
+(`src/emulator/data/`). Its `--check` fails on a stale block. The blocks hold every table below the table of statuses,
+with some headings and lines of text. The rest of the page is written by hand.
+
+On this page:
+
+- the [statuses and cost classes](#statuses-and-cost-classes);
+- each generation's [classes of board](#the-classes-of-board);
+- [what each product type costs](#what-each-product-type-costs) to emulate;
+- [what each model still to write unlocks](#what-to-write-by-what-it-unlocks);
+- [where everything lands](#where-each-kind-of-work-lands).
 
 ## Statuses and cost classes
 
 Every family, node and item of the catalog's hardware inventory has a status in the emulator's data
-(`src/emulator/data/hardware.yaml`), which says what a product type that carries it still costs:
+(`src/emulator/data/hardware.yaml`). The status says what a product type that carries it still costs:
 
 | Status | Means | Costs |
 |---|---|---|
-| `modelled` | a model runs today; the row names its crate and the code | nothing |
+| `modelled` | a model runs today; the row names its crate, and an item's row also the code | nothing |
 | `reusable` | an existing model serves it once data rows are added | nothing |
 | `no-model` | nothing the software sees: an amplifier with an enable pin, a regulator | nothing |
 | `part-model` | a part model to write | P |
 | `block-revision` | a revision of a modelled die's blocks | R |
 | `core-variant`, `node` | a variant of a modelled core, or a node crate | N |
 | `family` | written with its family: the node, its blocks, its products | F |
-| `unknown` | not identified well enough to say | nothing yet: the class is a floor |
+| `unknown` | not identified well enough to say | nothing yet: the class is a floor, unless it is of the kind `driver` |
 | `out-of-scope` | outside the implementation scope | nothing |
 
-A product type's cost class is the dearest of what it carries: D (data only), P (data and part models), R (a block
-revision), N (a node crate or a core variant) or F (a family). A `+` marks a floor: something of the product type
-is unknown, so more may be owed. A class covers all the product type's documented variants, and says nothing of the
-board data every phone needs (its keys, its wiring, its content limits).
+A product type's cost class is the dearest of what it carries that counts:
+
+- D: data only;
+- P: data and part models;
+- R: a block revision;
+- N: a node crate or a core variant;
+- F: a family.
+
+Each kind of item says in `needs` which of its items count:
+
+- every item, for most kinds;
+- only the cheapest, for the battery packs, the display drivers and the hardware block address tables;
+- none, for the other drivers the builds name (`driver`).
+
+A `+` marks a floor. It means that something of the product type is unknown, so more may be owed.
+
+A class covers all the product type's documented variants. It says nothing of the board data every phone needs (its
+keys, its wiring, its content limits).
+
+### Scope and order
 
 The implementation scope leaves out the CDMA and TDMA phones, the car phones and terminals (`scope:radio`) and the
-`juno` family (`scope:juno`). The generations follow in order: DCT-4 and DCT-4.5, then BB5, then DCT-3 (`scope:order`),
-and no BB5 phone is built while BB5's security model is out of scope (`scope:bb5-security`). For BB5 and DCT-3 the
-tables below are a count of needs, not a plan: what matters there is where each thing lands.
+`juno` family (`scope:juno`).
+
+The generations follow in order: DCT-4 and DCT-4.5, then BB5, then DCT-3 (`scope:order`). No BB5 phone is built while
+BB5's security model is out of scope (`scope:bb5-security`). For BB5 and DCT-3, the tables below are a count of needs,
+not a plan. What matters there is where each thing lands.
 
 ## The classes of board
 
-Each generation's distinct arrangements of nodes, boards, cores and DSPs, memory and media, and links between
-processors, with how many product types are of each and one of them. `[U]` in a cell: no item of that kind is read for
-those product types.
+The tables below give each generation's distinct arrangements of nodes, boards, cores and DSPs, memory and media, and
+links between processors. Each row says how many product types are of it and names one of them. `[U]` in a cell means
+that no item of that kind is read for those product types. In the Nodes column, it means that no node is read.
 
 <!-- @generated begin coverage-classes: `cargo xtask gen emulation` -->
 
@@ -382,7 +413,7 @@ The product types with more than one processor node, by the link between the nod
 
 ### What each product type costs
 
-The classes by family, then the product types in scope that need data alone or part models.
+The tables give the classes by family, then the product types in scope that need data alone or part models.
 
 <!-- @generated begin coverage-cost: `cargo xtask gen emulation` -->
 | Family | D: data only | P: data and part models | R: a block revision | N: a node crate or a core variant | F: a family | In scope | of which a floor (`+`) | Out of scope |
@@ -454,9 +485,11 @@ The classes by family, then the product types in scope that need data alone or p
 
 ### What to write, by what it unlocks
 
-Each generation has two tables. The first ranks everything still to write by the product types in scope that need it;
-*Completes alone* counts those for which it is the only thing missing. The second is an order: each step writes the one
-thing that completes the most product types, counting only those whose builds the census read. The order ranks by
+Each generation has two tables. The first ranks everything still to write by the product types in scope that need it.
+*Completes alone* counts those for which it is the only thing missing.
+
+The second is an order. Each step writes the one thing that completes the most product types, counting only those
+whose builds [the census](../../src/product-catalog/data/README.md#where-the-facts-come-from) read. The order ranks by
 product types completed and knows nothing of effort.
 
 <!-- @generated begin coverage-unlocks: `cargo xtask gen emulation` -->
@@ -791,22 +824,29 @@ An order that completes the most product types soonest. Over the 190 product typ
 
 ### Where each kind of work lands
 
-Every family, node and item says where a model of it lands: `model` for what runs today, `lands_in` for what is still to
-write, each naming its crate. A crate named is in the workspace or designed (`src/emulator/data/designed-crates.yaml`);
-`gen emulation --check` fails on any other. Every kind of item names the crate its items land in, and an item that lands
-elsewhere says so itself, so each item is in exactly one row below. The rules behind the table:
+Every family, node and item that is modelled, reusable or still to write says where a model of it lands: `model` for
+what runs today, `lands_in` for what is still to write. Each names its crate, except the `lands_in` of the `juno`
+family and node and of the `elan` node, which says why there is none. An item that is `no-model`, `out-of-scope` or
+`unknown` may say nothing. A crate named is in the workspace or designed (`src/emulator/data/designed-crates.yaml`).
+`gen emulation --check` fails on any other.
+
+Every kind of item but `driver` names the crate its items land in, and an item that lands elsewhere says so itself. An
+item of the kind `driver` names its crate itself (`crate`). So each item is in exactly one row below.
+
+The rules behind the table:
 
 - A node crate per SoC line, not per die: `ngfxe-node-rap` serves every RAP die line with a SoC table each. A die of
-  a line is a `SiliconRev` row; a block that differs is a revision in the line's IP crate.
+  a line is a `SiliconRev` row. A block that differs is a revision in the line's IP crate.
 - A PMIC crate per register-map lineage: a later chip the lineage's driver serves is a revision in it (VILMA in
   `ngfxe-pmic-retu`, BETTY in `ngfxe-pmic-tahvo`, Pearl in `ngfxe-pmic-gazoo`).
-- `ngfxe-part-rf` is the cellular radio's ICs only; every other radio (Bluetooth, WLAN, FM, GPS, NFC, DVB-H, an IrDA
-  transceiver the software drives) is `ngfxe-part-wireless`, a combined chip one module.
+- `ngfxe-part-rf` is the cellular radio's ICs only. Every other radio (Bluetooth, WLAN, FM, GPS, NFC, DVB-H, an IrDA
+  transceiver the software drives) is `ngfxe-part-wireless`, with a combined chip as one module.
 - A DSP is a slot of its node, `<node id>.<agent>`, served by its megacell's subsystem (`ngfxe-subsys-lead3` for the
   Lead3).
 - A processor beside the phone's own nodes (a camera DSP, a keyboard controller, a Bluetooth chip's core) is first a
-  part model at its interface (`design:aux-nodes`); its row's `processor` says how it is modelled first.
-- A link is a kind by mechanism in `ngfxe-links`, its measured name (XBUS, MADI, SSI, FBUS) a field.
+  part model at its interface (`design:aux-nodes`), except the BCM2727B, which is only listed until the rest of BB5
+  runs. Its row's `processor` says how it is modelled first.
+- A link is a kind by mechanism in `ngfxe-links`. Its measured name (XBUS, MADI, SSI, FBUS) is a field.
 
 <!-- @generated begin coverage-lands: `cargo xtask gen emulation` -->
 | Lands in | The crate | Kinds whose items land there (items) | Items that land there on their own | Items |

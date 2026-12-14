@@ -2,49 +2,68 @@
 
 # Skin packages: `ngfxe.skin/5`
 
-A skin package says how the apps show a phone: as pictures of it with its screens, keys, lights and moves placed on
-them, as the generic phone drawn in a set of colours, or as a 3D model. How the apps use skins:
-[phone skins](../architecture/apps.md#phone-skins); making one: [adding a skin](../guide/adding-a-skin.md).
+A skin package says how the apps show a phone:
+
+- as pictures of it, with its screens, keys, lights and moves placed on them;
+- as the generic phone drawn in a set of colours;
+- or as a 3D model.
+
+This page is the format of a skin package, for whoever makes one or reads one. How the apps use skins is in
+[phone skins](../architecture/apps.md#phone-skins), and how to make one in [adding a skin](../guide/adding-a-skin.md).
 
 `ngfxe-skin` reads, writes and checks the format, and is its definition. The JSON Schema
-`schemas/ngfxe.skin-5.schema.json` ([2020-12](https://json-schema.org/draft/2020-12); `$id`
-`https://ngfxe.com/schemas/ngfxe.skin-5.schema.json`) describes the manifest's form for any validator or editor; the
-reader and [the check](#the-check) hold rules it cannot state. Each table below is one of its objects:
-`cargo xtask skins schema` holds the tables' fields to it, and `cargo xtask gen ts` writes the TypeScript types from it
-(`src/emulator/libs/app/ngfxe-core/src/generated/skin-5.ts`, each type named `Skin5` and its object's name).
+`schemas/ngfxe.skin-5.schema.json` ([2020-12](https://json-schema.org/draft/2020-12)) describes the manifest's form
+for any validator or editor. Its `$id` is `https://ngfxe.com/schemas/ngfxe.skin-5.schema.json`. The reader and
+[the check](#the-check) hold rules it cannot state.
+
+Each table of fields below is one of the schema's objects, and `cargo xtask skins schema` holds the tables' fields
+to it. `cargo xtask gen ts` writes the TypeScript types from the schema into
+`src/emulator/libs/app/ngfxe-core/src/generated/skin-5.ts`, each type named `Skin5` and its object's name.
+
+On this page:
+
+- [The package](#the-package): the folder or zip, and its limits
+- [The manifest](#the-manifest), [looks](#looks) and [views](#views): their fields
+- [Layers](#layers): what a view paints
+- [Outlines](#outlines): their points, [drawing](#drawing), [numbers](#numbers) and [validity](#valid)
+- [An example](#an-example): a clamshell of two poses
+- [Reading and writing](#reading-and-writing): names, order and the canonical text
+- [The check](#the-check), and [the built-in packages](#the-built-in-packages)' own rules
+- [Versions](#versions)
+- [Outlines from SVG](#outlines-from-svg): import and export
+- [Commands](#commands)
 
 ## The package
 
-A folder holding the manifest `skin.json` and the files it names, or the same zipped as `<id>.ngfxe-skin`. A file the
-manifest does not name is left out with a note. `README.md` (a repository's note), `__MACOSX/`, `._*`, `.DS_Store`,
-`Thumbs.db` and `desktop.ini` are left out without one.
+A package is a folder holding the manifest `skin.json` and the files it names, or the same zipped as
+`<id>.ngfxe-skin`.
+
+A file the manifest does not name is left out with a note. These are left out without one:
+
+- `README.md`, a repository's note;
+- `__MACOSX/`, `._*`, `.DS_Store`, `Thumbs.db` and `desktop.ini`.
 
 The zip ([PKWARE's APPNOTE](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT)) holds its members stored or
-deflated, each CRC-32 checked, with no encryption and no ZIP64; a `\` in a name is read as `/`, and the manifest may
-stand at the root or in one top-level folder. ngfxe writes it deterministically: a member deflated when that is
-smaller, UTF-8 names, every date 1980-01-01 00:00.
+deflated, each CRC-32 checked, with no encryption and no ZIP64. A `\` in a name is read as `/`. The manifest may stand
+at the root or in one top-level folder.
 
-The manifest is JSON in UTF-8. A field not marked optional is required, and a field the format does not name is
-refused wherever it is, `$schema` included: to have an editor check `skin.json`, map the schema to the file in the
-editor's own settings.
+ngfxe writes the zip deterministically, with UTF-8 names and every date 1980-01-01 00:00. `ngfxe skin pack` deflates
+a member when that is smaller, and the app's export stores every member.
 
-Limits: the manifest at most 1 MiB; a package at most 256 MiB with its originals; the files a page loads (pictures and
-models, never an original) at most 32 MiB in all, each picture at most 8 MiB, an SVG picture at most 4 MiB, a model at
-most 16 MiB; a raster picture at most 16,384 pixels a side, and an SVG's `viewBox` likewise; any list at most 256
-entries, and any outline at most 256 points.
+Limits:
 
-## Versions
-
-`ngfxe.skin/5`, this page, is the only schema read. A manifest of an earlier schema (`ngfxe.skin/4` to `/2`, or
-`ngfxe.skin/1`'s `skin.toml`) is refused ("made for an older ngfxe (`ngfxe.skin/4`). This version reads `ngfxe.skin/5`
-only."), and so is one of a later schema ("made by a newer ngfxe").
-
-A new field or look kind comes with a newer app, and the schema string stays `ngfxe.skin/5`: an older app refuses such
-a package ("made by a newer ngfxe: the field `art` is unknown") until it is updated. A look of a kind the app knows but
-cannot draw is skipped and named; the package's other looks work. A breaking change is a new schema, and the previous
-one is then refused.
+- the manifest at most 1 MiB;
+- a package at most 256 MiB with its originals;
+- the files a page loads (pictures and models, never an original) at most 32 MiB in all, each picture at most 8 MiB, an
+  SVG picture at most 4 MiB, a model at most 16 MiB;
+- a raster picture at most 16,384 pixels a side, and an SVG's `viewBox` likewise;
+- any list at most 256 entries, and any outline at most 256 points.
 
 ## The manifest
+
+The manifest is JSON in UTF-8. A field not marked optional is required. A field the format does not name is refused
+wherever it is, `$schema` included. To have an editor check `skin.json`, map the schema to the file in the editor's
+own settings.
 
 <!-- schema: package -->
 
@@ -61,8 +80,11 @@ one is then refused.
 
 ## Looks
 
-One way to show the phone: `picture` (a picture of each side), `generic` (the phone drawn from its face in a set of
-colours) or `model` (a 3D model).
+A look is one way to show the phone. Its kind is one of these:
+
+- `picture`: a picture of each side;
+- `generic`: the phone drawn from its face in a set of colours;
+- `model`: a 3D model.
 
 <!-- schema: pictureLook genericLook modelLook -->
 
@@ -79,7 +101,7 @@ colours) or `model` (a 3D model).
 
 ### Colours
 
-A generic look's colours, each `#rrggbb` and each optional: one left out is the app's own.
+A generic look's colours, each `#rrggbb` and each optional. One left out is the app's own.
 
 <!-- schema: colours -->
 
@@ -101,13 +123,14 @@ A generic look's colours, each `#rrggbb` and each optional: one left out is the 
 
 ### Models
 
-An app skips a model look and names it, and the check reads nothing inside the GLB. Its `model` is a GLB file of at
-most 16 MiB with its rights, as a [picture](#pictures) has them (`file`, `credit`, `terms` or `licence`, `sources`).
-The GLB's nodes carry the face's names.
+A model look's `model` is a GLB file of at most 16 MiB with its rights, as a [picture](#pictures) has them (`file`,
+`credit`, `terms` or `licence`, `sources`). The GLB's nodes carry the face's names.
+
+An app skips a model look and names it, and the check reads nothing inside the GLB but its header's magic, `glTF`.
 
 ## Views
 
-One picture of one side of the phone, in the poses it names, and what it places of the phone's face.
+A view is one picture of one side of the phone, in the poses it names, and what it places of the phone's face.
 
 <!-- schema: view -->
 
@@ -126,7 +149,7 @@ One picture of one side of the phone, in the poses it names, and what it places 
 
 ### Pictures
 
-A view's picture is a raster picture (WebP, PNG or JPEG) or a drawing (SVG), and carries its own rights; a model has
+A view's picture is a raster picture (WebP, PNG or JPEG) or an SVG drawing. It carries its own rights, and a model has
 the same rights. A file in the package has its hash and pixel size computed from it, never written.
 
 <!-- schema: picture credited -->
@@ -150,8 +173,8 @@ A source:
 | `url` | where it was published, `http://` or `https://` |
 | `archive` | a saved copy of that `url`; optional |
 
-An original not in the package (the built-in packages keep theirs in the repository of originals) gives its `sha256`
-and `size`; one in the package has them computed, and any it gives must match. An original may also be a TIFF.
+An original not in the package gives its `sha256` and `size`. The built-in packages keep theirs in the repository of
+originals. An original in the package has them computed, and any it gives must match. An original may also be a TIFF.
 
 <!-- schema: original -->
 
@@ -172,10 +195,15 @@ The licence rule, the same for raster and SVG pictures and for models:
 
 ### Cutout
 
-How the picture was made from its original: reduced first where it is larger, its plain ground found and made
-transparent, its edge given its opacity, the view's screens and the holes cut through. The picture is then a WebP or
-a PNG, of the original's size or `reduce`'s. `"cutout": {}` takes every default. A picture changed by hand after its
-cutout drops `cutout` and keeps `original`.
+A picture's cutout says how the picture was made from its original:
+
+- reduced first where it is larger;
+- its plain ground found and made transparent;
+- its edge given its opacity;
+- the view's screens and the holes cut through.
+
+The picture is then a WebP or a PNG, of the original's size or `reduce`'s. `"cutout": {}` takes every default. A
+picture changed by hand after its cutout drops `cutout` and keeps `original`.
 
 <!-- schema: cutout -->
 
@@ -190,46 +218,65 @@ cutout drops `cutout` and keeps `original`.
 ### SVG pictures
 
 An SVG picture is a drawing under a static profile. Its size is its root's `viewBox`, and one user unit is one picture
-pixel, so the view's boxes and outlines are in user units and `scale` is user units per millimetre. It takes no
-`original` or `cutout`, and the fit does not run on it: its outlines are drawn or
-[imported](#outlines-from-svg). The page draws every picture as an image (an `<img>`, or an `<image>` in the editor's
-canvas) from the file's bytes, never into the page's document, so a drawing stays sharp at every scale.
+pixel. So the view's boxes and outlines are in user units, and `scale` is user units per millimetre.
+
+It takes no `original` or `cutout`, and the fit does not run on it. Its outlines are drawn or
+[imported](#outlines-from-svg).
+
+The page draws every picture as an image from the file's bytes, never into the page's document, so a drawing stays
+sharp at every scale. That image is an `<img>`, or an `<image>` in the editor's canvas.
 
 The check refuses an SVG picture unless all of these hold:
 
-- The file: UTF-8 XML, not compressed (`.svg`, never `.svgz`), at most 4 MiB with its embedded images; no document
-  type declaration, no entity declaration, and no processing instruction but the XML declaration; at most 50,000
-  elements, nested at most 64 deep; elements and attributes of the SVG namespace, with `xlink:href`, `xml:space` and
-  the namespace declarations themselves the only others (an editor's own namespaces, Inkscape's and Sodipodi's, are
-  refused: save as plain SVG).
-- The root: `<svg>` with `viewBox="0 0 W H"`, W and H whole numbers from 1 to 16,384, and `width` and `height`
-  equal to W and H (bare numbers or `px`).
-- Elements: `svg` (the root only), `g`, `defs`, `symbol`, `use`, `title`, `desc`; `path`, `rect`, `circle`,
-  `ellipse`, `line`, `polyline`, `polygon`; `linearGradient`, `radialGradient`, `stop`, `pattern`, `clipPath`, `mask`,
-  `marker`; `image`, holding an embedded PNG, JPEG or WebP only; `style`. Any other is refused, among them `script`,
-  `foreignObject`, `a`, every animation element, `text` and its kin (a drawing's lettering is saved as paths, since
-  fonts differ by machine), `filter` and every `fe*` element, `switch`, `view`, `iframe`, `video`, `audio`, `canvas`,
-  `font` and `font-face`.
-- Attributes: the core (`id`, `class`, `style`, `xml:space`, `version`), the root's (`viewBox`, `width`, `height`,
-  `preserveAspectRatio`), geometry (`x`, `y`, `width`, `height`, `rx`, `ry`, `cx`, `cy`, `r`, `x1`, `y1`, `x2`, `y2`,
-  `points`, `d`, `pathLength`, `transform`), paint and look (`fill`, `fill-opacity`, `fill-rule`, `stroke`,
-  `stroke-width`, `stroke-opacity`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`,
-  `stroke-dashoffset`, `opacity`, `color`, `display`, `visibility`, `clip-path`, `clip-rule`, `mask`, `paint-order`,
-  `vector-effect`, `shape-rendering`, `image-rendering`, `stop-color`, `stop-opacity`, `offset`, `marker-start`,
-  `marker-mid`, `marker-end`), gradients' and patterns' (`gradientUnits`, `gradientTransform`, `spreadMethod`, `fx`,
-  `fy`, `fr`, `patternUnits`, `patternContentUnits`, `patternTransform`), clips', masks' and markers'
-  (`clipPathUnits`, `maskUnits`, `maskContentUnits`, `markerWidth`, `markerHeight`, `markerUnits`, `refX`, `refY`,
-  `orient`), and `href` and `xlink:href` on `use`, gradients, patterns and `image` only. Any other is refused, every
-  `on…` event attribute among them.
-- References: `href` names `#id`, an element of the same file, but on `image`, where it is a base64 `data:` URL of
-  type `image/png`, `image/jpeg` or `image/webp` (its base64 read as a browser reads it: WHATWG's forgiving-base64,
-  white space anywhere, padding optional, a stray `=` refused), of a picture at most 16,384 px a side; `url(…)`, in an
-  attribute or in CSS, names `#id` of the same file and nothing else; every `#id` named exists; `use` references form
-  no cycle and nest at most 8 deep.
-- CSS (the `style` element and attribute): declarations of the paint and look properties above only, no at-rule
-  (`@import`, `@font-face`, `@namespace` and the rest), `url(…)` as above.
+- The file:
+  - UTF-8 XML, not compressed (`.svg`, never `.svgz`), at most 4 MiB with its embedded images;
+  - no document type declaration, no entity declaration, and no processing instruction but the XML declaration;
+  - at most 50,000 elements, nested at most 64 deep;
+  - elements and attributes of the SVG namespace, with `xlink:href`, `xml:space` and the namespace declarations
+    themselves the only others. An editor's own namespaces, Inkscape's and Sodipodi's, are refused. Save as plain
+    SVG.
+- The root: `<svg>` with `viewBox="0 0 W H"`, W and H whole numbers from 1 to 16,384, and `width` and `height` equal
+  to W and H (bare numbers or `px`).
+- Elements:
+  - `svg` (the root only), `g`, `defs`, `symbol`, `use`, `title`, `desc`;
+  - `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`;
+  - `linearGradient`, `radialGradient`, `stop`, `pattern`, `clipPath`, `mask`, `marker`;
+  - `image`, holding an embedded PNG, JPEG or WebP only;
+  - `style`.
 
-How the drawing looks is not checked: the profile makes it safe and static.
+  Any other is refused, among them `script`, `foreignObject`, `a`, every animation element, `text` and its kin,
+  `filter` and every `fe*` element, `switch`, `view`, `iframe`, `video`, `audio`, `canvas`, `font` and `font-face`.
+  A drawing's lettering is saved as paths, since fonts differ by machine.
+- Attributes:
+  - the core: `id`, `class`, `style`, `xml:space`, `version`;
+  - the root's: `viewBox`, `width`, `height`, `preserveAspectRatio`;
+  - geometry: `x`, `y`, `width`, `height`, `rx`, `ry`, `cx`, `cy`, `r`, `x1`, `y1`, `x2`, `y2`, `points`, `d`,
+    `pathLength`, `transform`;
+  - paint and look: `fill`, `fill-opacity`, `fill-rule`, `stroke`, `stroke-width`, `stroke-opacity`,
+    `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset`, `opacity`,
+    `color`, `display`, `visibility`, `clip-path`, `clip-rule`, `mask`, `paint-order`, `vector-effect`,
+    `shape-rendering`, `image-rendering`, `stop-color`, `stop-opacity`, `offset`, `marker-start`, `marker-mid`,
+    `marker-end`;
+  - gradients' and patterns': `gradientUnits`, `gradientTransform`, `spreadMethod`, `fx`, `fy`, `fr`, `patternUnits`,
+    `patternContentUnits`, `patternTransform`;
+  - clips', masks' and markers': `clipPathUnits`, `maskUnits`, `maskContentUnits`, `markerWidth`, `markerHeight`,
+    `markerUnits`, `refX`, `refY`, `orient`;
+  - `href` and `xlink:href`, on `use`, gradients, patterns and `image` only.
+
+  Any other is refused, every `on…` event attribute among them.
+- References:
+  - `href` names `#id`, an element of the same file, but on `image`. There it is a base64 `data:` URL of type
+    `image/png`, `image/jpeg` or `image/webp`, of a picture at most 16,384 px a side. Its base64 is read as a browser
+    reads it: WHATWG's forgiving-base64, white space anywhere, padding optional, a stray `=` refused.
+  - `url(…)`, in an attribute or in CSS, names `#id` of the same file and nothing else.
+  - Every `#id` named exists.
+  - `use` references form no cycle and nest at most 8 deep.
+- CSS (the `style` element and attribute):
+  - declarations of the paint and look properties above only;
+  - no at-rule (`@import`, `@font-face`, `@namespace` and the rest);
+  - `url(…)` as above.
+
+How the drawing looks is not checked. The profile makes it safe and static.
 
 ### Screens
 
@@ -257,8 +304,8 @@ Where a key is tapped, lit and shaded.
 
 ### Caps
 
-One piece carrying two or more keys (a rocker, a navigation key's directions): a held key of it is shaded along the
-cap's outline, never as a line across the cap.
+A cap is one piece carrying two or more keys (a rocker, a navigation key's directions). A held key of it is shaded
+along the cap's outline, never as a line across the cap.
 
 <!-- schema: cap -->
 
@@ -269,11 +316,15 @@ cap's outline, never as a line across the cap.
 | `outline` | its [outline](#outlines) |
 | `hole` | where another key sits inside it, an outline; optional |
 
-The skin editor sets `pinned` on a key or cap a person draws, reshapes or moves, and its *Set by hand* box turns it on
-or off. The fit (`cargo xtask skins fit`) never moves a pinned outline, does not tie its mirror partner to it, and cuts
-a pinned cap's keys from the cap as it is. `cargo xtask skins check` does not hold a pinned outline to the fit threshold
-([the built-in packages](#the-built-in-packages)). The mirror frame finder leaves pinned keys out but counts pinned
-caps, since a cap set by hand is still one symmetric shape.
+The [skin editor](../guide/skin-editor.md) sets `pinned` on a key or cap a person draws, reshapes or moves. Its
+*Set by hand* box turns it on or off.
+
+The fit (`cargo xtask skins fit`) never moves a pinned outline and does not tie its mirror partner to it. It cuts a
+pinned cap's keys from the cap as it is. `cargo xtask skins check` does not hold a pinned outline to the fit threshold
+([the built-in packages](#the-built-in-packages)).
+
+The mirror frame finder leaves pinned keys out but counts pinned caps, since a cap set by hand is still one symmetric
+shape.
 
 ### Lights
 
@@ -306,22 +357,28 @@ keys reached in it, and the poses one switch away.
 
 - On a phone of several poses, every view names its pose, or the poses it shows, and gives `scale`. On a phone of one
   pose, no view names a pose. A look has at most one view per side and pose.
-- Each view's `screens`, `keys`, `caps` and `lights` are that pose's: a closed clamshell's front holds its sub display
+- Each view's `screens`, `keys`, `caps` and `lights` are that pose's. A closed clamshell's front holds its sub display
   and side keys, and its open front the main display and keypad.
 - A view's `moves` change the pose when grabbed. Each leads to a pose the view does not show, and lies inside the
   frame and off the screens. No key and move share a pixel.
-- The page shows the views of the phone's current pose. A grabbed move asks the phone for its pose: a sensed pose is
+- The page shows the views of the phone's current pose. A grabbed move asks the phone for its pose. A sensed pose is
   the phone's own switch, and an unsensed one is the look's alone.
 - A screen's `rotate` serves a swivel display, or a phone photographed on its side.
 
+## Layers
+
+A view's `picture` is its only painted layer, raster or SVG. Its `screens`, `keys`, `caps`, `lights` and `moves` are
+tap areas, highlight clips, glow sources and pose handles, not paint. A drawn phone is one SVG picture, not a second
+drawing language inside the manifest.
+
 ## Outlines
 
-An outline is one closed shape in a view's picture pixels, x to the right and y down. Keys, caps, lights, moves
-and the cutout's holes each have one; a cap may also have a `hole`. Screens and the frame are boxes,
+An outline is one closed shape in a view's picture pixels, x to the right and y down. Keys, caps, lights, moves and
+the cutout's holes each have one, and a cap may also have a `hole`. Screens and the frame are boxes,
 `[x, y, width, height]`.
 
-An outline is a list of 3 to 256 points, in order round the shape, either way round, from any point. The last
-point joins the first.
+An outline is a list of 3 to 256 points, in order round the shape, either way round, from any point. The last point
+joins the first.
 
 | Written | The point is |
 |---|---|
@@ -345,32 +402,37 @@ point joins the first.
 - The outline must not cross or touch itself, and must enclose at least 1 px². Two points in a row must differ.
 - Numbers are pixels in hundredths: `436`, `436.5`, `-2.25`.
 
-Mirroring is not stored: an editor finds a shape's partner by its name and shape. Some outlines, written out:
+Mirroring is not stored. An editor finds a shape's partner by its name and shape.
+
+Some outlines, written out:
+
+A power key: five corners, a polygon.
 
 ```json
 [[376, 32], [446, 40], [452, 54], [444, 65], [372, 54]]
 ```
 
-A power key: five corners, a polygon.
+A round 20 px LED: a square whose `r` is half its side.
 
 ```json
 [[421, 552, 10], [441, 552, 10], [441, 572, 10], [421, 572, 10]]
 ```
 
-A round 20 px LED: a square whose `r` is half its side. A rounded rectangle is 4 corners with `r`, and a stadium a
-rectangle with `r` at half its height.
+A rounded rectangle is 4 corners with `r`, and a stadium a rectangle with `r` at half its height.
+
+A key with an arched top and two rounded bottom corners.
 
 ```json
 [{"at": [100, 40], "out": [26.67, -8]}, {"at": [180, 40], "in": [-26.67, -8]}, [180, 80, 6], [100, 80, 6]]
 ```
 
-A key with an arched top and two rounded bottom corners: the top's handles sit at the chord's thirds, raised by 4/3
-of the 6 px rise, which draws within 0.033 px of the true circular arc.
+The top's handles sit at the chord's thirds, raised by 4/3 of the 6 px rise, which draws within 0.033 px of the true
+circular arc.
 
 ### Drawing
 
-A point has a position P (`at`, or the first two numbers), and an in-handle H⁻ and an out-handle H⁺ (each a vector,
-[0, 0] where absent). A corner and a rounded corner have no handles.
+A point has a position P, which is `at` or the first two numbers. It has an in-handle H⁻ and an out-handle H⁺, each a
+vector, [0, 0] where absent. A corner and a rounded corner have no handles.
 
 1. A side from point A to the next point B, the last point's side going to the first:
    - when A has `out` or B has `in`, it is the cubic Bézier with control points A, A + H⁺(A), B + H⁻(B), B;
@@ -402,25 +464,28 @@ An outline is valid when all of these hold:
 
 1. It has 3 to 256 points.
 2. Two consecutive points differ, in hundredths.
-3. A rounded corner has both of its sides straight: the point before it has no `out`, and the point after it has no
+3. A rounded corner has both of its sides straight. The point before it has no `out`, and the point after it has no
    `in`.
-4. A rounded corner turns: its two sides are not parallel. This is tested in whole hundredths, so it is exact.
+4. A rounded corner turns. Its two sides are not parallel. This is tested in whole hundredths, so it is exact.
 5. On each straight side, the two ends' t (rule 2 of [drawing](#drawing)) add up to no more than the side's length
    plus 10⁻⁶ px.
-6. The outline's chord ring is simple and encloses at least 1 px². Each cubic is cut into n chords of equal
-   parameter steps, with n = ⌈√(6·max(|P₀ − 2P₁ + P₂|, |P₁ − 2P₂ + P₃|) / (8 · 1/16))⌉, from 1 to 256. A straight
-   side is one chord. Chords shorter than 10⁻⁶ px are dropped. Simple means no two chords cross or touch, other than
-   neighbours at their shared end.
+6. The outline's chord ring is simple and encloses at least 1 px². Simple means no two chords cross or touch, other
+   than neighbours at their shared end. In the chord ring:
+   - each cubic is cut into n chords of equal parameter steps, with
+     n = ⌈√(6·max(|P₀ − 2P₁ + P₂|, |P₁ − 2P₂ + P₃|) / (8 · 1/16))⌉, from 1 to 256;
+   - a straight side is one chord;
+   - chords shorter than 10⁻⁶ px are dropped.
 
 Only `ngfxe-skin`'s ring module decides validity. Native and WASM builds run the same code, written with + − × ÷ and
-√(x·x + y·y) only, so they decide alike. The face carries each outline's SVG path data (`M L C Z`) and its chord ring,
-so the page parses no outline; while a person drags, the skin editor draws with a port of the drawing rules that never
-decides validity.
+√(x·x + y·y) only, so they decide alike.
+
+The face carries each outline's SVG path data (`M L C Z`) and its chord ring, so the page parses no outline. While a
+person drags, the skin editor draws with a port of the drawing rules that never decides validity.
 
 ## An example
 
-A clamshell of two poses, `closed` and `open` (`XY-1` stands for a phone with those two poses; outlines short for the
-example):
+This example is a clamshell of two poses, `closed` and `open`. `XY-1` stands for a phone with those two poses, and
+the outlines are short for the example.
 
 ```json
 {
@@ -452,31 +517,42 @@ example):
 }
 ```
 
-Closed, the front shows the sub display and the side keys, and grabbing the top edge (the move) opens the phone.
-Open, the front shows the main display and the keypad, and grabbing the hinge closes it. The back looks the same in
-both poses, so one view names both. A communicator has the same shape: its folded and opened poses, each with its own
-displays, keys and moves.
+- Closed, the front shows the sub display and the side keys, and grabbing the top edge (the move) opens the phone.
+- Open, the front shows the main display and the keypad, and grabbing the hinge closes it.
+- The back looks the same in both poses, so one view names both.
+
+A communicator has the same shape, with its folded and opened poses, each with its own displays, keys and moves.
 
 ## Reading and writing
 
 - Names. `key`, `keys`, `light`, `display`, `pose`, `to` and `wears` use the face's names.
 - Order. Every list keeps the author's order.
-- The canonical text, as `ngfxe-skin` writes it: two spaces an indent; each object's fields a line each, in the
-  order of the tables above (an item's name, then its short fields, then its outline and hole); an outline's points
-  one a line; every other list of numbers or words on its field's line; defaults left out (`rotate` 0, `glow` 8,
-  `pinned` false, `smooth` false, a cutout's `#ffffff` ground, tolerance 8 and band 3, an empty list); one pose written
-  as a string; colours in lower case; a newline at the end. A built-in package's manifest is its canonical text.
+
+The canonical text is the manifest as `ngfxe-skin` writes it:
+
+- two spaces an indent;
+- each object's fields a line each, in the order of the tables above (an item's name, then its short fields, then its
+  outline and hole);
+- an outline's points one a line;
+- every other list of numbers or words on its field's line;
+- defaults left out: `rotate` 0, `glow` 8, `pinned` false, `smooth` false, a cutout's `#ffffff` ground, tolerance 8 and
+  band 3, an empty list;
+- one pose written as a string;
+- colours in lower case;
+- a newline at the end.
+
+A built-in package's manifest is its canonical text.
 
 ## The check
 
-`ngfxe skin check`, the skin editor's findings and `cargo xtask skins check` refuse a package unless all of these hold:
+A package is refused unless all of these hold. Not every program holds every rule. The lists after them say which
+holds what.
 
-1. Ids have the form of [the manifest](#the-manifest) and [looks](#looks). Look ids are unique in the package. The
-   package's id is its folder's name.
+1. Ids have the form of [the manifest](#the-manifest) and [looks](#looks). Look ids are unique in the package.
 2. `fits` holds 1 to 16 type designators of phones the build knows, all of one face (the same displays, keys,
-   lights and poses); or it is `["*"]`, and then every look is generic.
+   lights, poses and parts it can wear). Or it is `["*"]`, and then every look is generic.
 3. A picture look has a `front` view, and at most one view per side and pose. On a phone of several poses every view
-   names its pose and gives `scale`; on a phone of one pose no view names one.
+   names its pose and gives `scale`. On a phone of one pose no view names one.
 4. A file is listed once. An original not in the package gives its `sha256` and `size`. A raster picture is at most
    16,384 px a side. An SVG picture passes [the profile](#svg-pictures) and has no `original` or `cutout`.
 5. Each display is placed at most once per view, in its proportions within 2 % (turned by `rotate`), never on an
@@ -494,38 +570,73 @@ displays, keys and moves.
 13. Every outline is [valid](#valid).
 14. No field the format does not name.
 
-The app runs the same check when it imports, lists or opens a package, and refuses a failing one, naming its first
-problem ([versions](#versions)); the Skin editor lists it as unusable, with that reason.
+The package's id is its folder's name. `cargo xtask skins check`, the app's list and the web app's import of a folder
+hold this, as does any check of a zip whose manifest is in a folder.
+
+Some rules need more than the manifest:
+
+- the files: in rule 4, an original's `sha256` and `size` when it is not in the package, a raster picture's size and
+  the SVG profile; in rule 6, lights and cutout holes inside the picture; in rule 12, a cutout's size;
+- the phones' faces in the build: in rule 2, the phones known and of one face; in rules 3, 5, 10 and 11, a phone's
+  poses, its displays' proportions and the names of its face, which a look must meet to fit that phone.
+
+Which program holds what:
+
+- `ngfxe skin check` holds every rule but the licence rule, each look fitted to each phone the package names. It
+  reports a look that does not fit, and refuses the package for that only when no look fits any phone it names.
+- The skin editor's findings hold every rule but the licence rule and the rules on the files, each look fitted to
+  each phone the package names. Saving the skin holds the rules on its files.
+- `cargo xtask skins check` holds every rule for the built-in packages, but does not check that each phone in `fits`
+  is known and of one face. Every look must fit each phone its package names that the build knows. A package that
+  names no phone the build knows is refused, unless every phone it names is of a family the build leaves out (the
+  `tiku` packages, without the feature `tiku`). Such a package is noted, and its looks are not fitted.
+- The app holds a package it imports or lists to every rule but the licence rule and the rules on the phones. It
+  refuses a failing one and says why: the reader's words ([versions](#versions)), or the errors the check found. The
+  Skin editor lists it as unusable, with that reason. A look that does not fit the running phone is not offered.
+- The app's export holds every rule but the rules on the phones. Only it and `cargo xtask skins check` (which
+  `cargo xtask skins take` runs on what it writes) hold the licence rule.
 
 ### The built-in packages
 
 `cargo xtask skins check` holds the built-in packages to rules that are not the format's:
 
-- The manifest is its canonical text, byte for byte, and the folder holds no file the manifest does not name.
+- The manifest is its canonical text, byte for byte, and the folder holds no file the manifest does not name but its
+  `README.md`.
 - Lights lie on the phone's pixels, and each side key on the side the product catalog's facts give.
 - An outline whose fit score is below the threshold is refused, unless it is pinned, a side key, a key of a cap (its
-  cap is scored), or listed as `low` in the assets repository's `skins/fit-list.json`:
-  `{ "low": ["<package>/<look>/<side>/<key>", …] }`, with `@<pose>` after the side on a phone of several poses and a
-  cap named by its keys joined by `_`. The check refuses a stale entry; the reason for an entry is in the commit that
-  adds it.
+  cap is scored), or listed as `low` in the assets repository's `skins/fit-list.json`.
 - SVG views are not fitted or scored.
 
-The mirror frame (the fit's and the skin editor's) is found, never stored: from the face's named pairs and middle
-keys, a part's middle being the area centroid of its chord ring.
+`skins/fit-list.json` is `{ "low": ["<package>/<look>/<side>/<key>", …] }`. On a phone of several poses an entry has
+`@` and the view's poses after the side, joined by `+` (`front@open`, `back@closed+open`). An entry names a cap by its
+keys joined by `_`. The check refuses a stale entry. The reason for an entry is in the commit that adds it.
 
-## Layers
+The mirror frame (the fit's and the skin editor's) is found, never stored. It is found from the face's named pairs and
+middle keys, a part's middle being the area centroid of its chord ring.
 
-A view's `picture` is its only painted layer, raster or SVG; `screens`, `keys`, `caps`, `lights` and `moves` are tap
-areas, highlight clips, glow sources and pose handles, not paint. A drawn phone is one SVG picture, not a second
-drawing language inside the manifest.
+## Versions
+
+`ngfxe.skin/5`, this page, is the only schema read.
+
+- A manifest of an earlier schema (`ngfxe.skin/4` to `/2`, or `ngfxe.skin/1`'s `skin.toml`) is refused: "made for an
+  older ngfxe (`ngfxe.skin/4`). This version reads `ngfxe.skin/5` only."
+- So is one of a later schema: "made by a newer ngfxe".
+
+A new field or look kind comes with a newer app, and the schema string stays `ngfxe.skin/5`. An older app refuses such
+a package ("made by a newer ngfxe: the field `art` is unknown") until it is updated.
+
+A look of a kind the app knows but cannot draw is skipped and named. The package's other looks work.
+
+A breaking change is a new schema, and the previous one is then refused.
 
 ## Outlines from SVG
 
-Outlines can be drawn in another editor and imported (`ngfxe skin import-svg`, or the skin editor's *Import outlines
-from SVG…*), and exported the same way (`export-svg`). The import writes ordinary outlines and keeps no link to the
-SVG.
+Outlines can be drawn in another editor and imported, with `ngfxe skin import-svg` or the skin editor's
+*Import outlines from SVG…*. They are exported the same way (`export-svg`). The import writes ordinary outlines and
+keeps no link to the SVG.
 
-A shape's name is its `inkscape:label` if it has one, else its `id`: a kind and the face's name, joined by `-`.
+A shape's name is its `inkscape:label` if it has one, else its `id`. The name is a kind and the face's name, joined by
+`-`:
 
 | Name | Becomes |
 |---|---|
@@ -537,19 +648,29 @@ A shape's name is its `inkscape:label` if it has one, else its `id`: a kind and 
 | `move-<pose>` | the move that leads to that pose |
 | `hole-<n>` | the n-th cutout hole (raster pictures only) |
 
-An XML id cannot hold `*` or `#`, so those keys are named `key-star` and `key-hash`. A shape whose name starts with
-none of these kinds is left alone; a shape of a known kind whose name is not the face's is refused and named; two
-shapes of one name (lights apart) are both refused. The SVG's root has `viewBox="0 0 W H"` (or a `width` of W and a
-`height` of H in px), W × H the view's picture size, so one user unit is one picture pixel; every transform is applied.
-Each imported ring is checked as [valid](#valid), and a failing one is refused with its rule and place.
+An XML id cannot hold `*` or `#`, so those keys are named `key-star` and `key-hash`.
 
-A curve point is `smooth` where its drawn tangents meet within 3°, and a handle shorter than 0.05 px (other editors'
-noise) is left out. So that a view exported and imported again comes back as it was, an export writes what path data
-cannot say beside it: a rounded corner's tangent points to millionths of a pixel, so its place is found again in
-hundredths; and, in the format's namespace (`xmlns:ngfxe="https://ngfxe.com/schemas/ngfxe.skin-5.schema.json"`), each
-point whose `smooth` its drawing does not show, by its place on its path: `ngfxe:smooth="x y …"` for a point smooth
-though its tangents are apart, `ngfxe:not-smooth="x y …"` for one not smooth though they meet. A point moved in another
-editor is no longer at its listed place, and its drawing decides.
+- A shape whose name starts with none of these kinds is left alone.
+- A shape of a known kind whose name is not the face's is refused and named.
+- Two shapes of one name (lights apart) are both refused.
+- Each imported ring is checked as [valid](#valid), and a failing one is refused with its rule and place.
+
+The SVG's root has `viewBox="0 0 W H"` (or a `width` of W and a `height` of H in px), W × H the view's picture size,
+so one user unit is one picture pixel. Every transform is applied.
+
+A curve point is `smooth` where its drawn tangents meet within 3°. A handle shorter than 0.05 px (other editors'
+noise) is left out.
+
+So that a view exported and imported again comes back as it was, an export writes what path data cannot say beside
+it:
+
+- a rounded corner's tangent points to millionths of a pixel, so its place is found again in hundredths;
+- in the format's namespace (`xmlns:ngfxe="https://ngfxe.com/schemas/ngfxe.skin-5.schema.json"`), each point whose
+  `smooth` its drawing does not show, by its place on its path:
+  - `ngfxe:smooth="x y …"` for a point smooth though its tangents are apart;
+  - `ngfxe:not-smooth="x y …"` for one not smooth though they meet.
+
+A point moved in another editor is no longer at its listed place, and its drawing decides.
 
 ## Commands
 
@@ -561,7 +682,7 @@ editor is no longer at its listed place, and its drawing decides.
 | `ngfxe skin cutout <dir>` | each raster view's picture made from its original by its cutout |
 | `ngfxe skin import-svg <package> <look>/<side>[@<pose>] <file.svg> [--dry-run]` | outlines read from an SVG by their names, written into the package's `skin.json` in canonical text |
 | `ngfxe skin export-svg <package> <look>/<side>[@<pose>] [<out.svg>]` | a view's outlines written as an SVG sized to its picture, each a `<path>` named as above |
-| `cargo xtask skins check` | every built-in package checked, fitted to the phones it names, and held to [their rules](#the-built-in-packages) |
+| `cargo xtask skins check` | every built-in package checked, fitted to the phones it names that the build knows, and held to [their rules](#the-built-in-packages) |
 | `cargo xtask skins fit [--only PKG[/SKIN]] [--keys A,B] [--score] [--write] [--report FILE]` | the built-in packages' key and cap outlines scored against their pictures' edges and fitted onto them ([adding a skin](../guide/adding-a-skin.md)) |
 | `cargo xtask skins schema` | the schema's own form, the built-in packages and the reader's fixtures read by the reader, and this page's tables held to the schema's fields |
 | `cargo xtask skins take <file or dir>... [--as <id>] [--dry-run]` | an exported copy of a built-in package, corrected in the skin editor, written back over the built-in: its looks and description taken, its pictures held to the built-in's byte for byte ([correcting a built-in skin](../guide/adding-a-skin.md#correcting-a-built-in-skin)) |
