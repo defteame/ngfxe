@@ -6,7 +6,7 @@
 // skin's first view that places it still fixes the scale, so the phone keeps one size.
 
 import type { Face, Skin, SkinOutline, SkinView } from "../../core/types";
-import { L, onItsSide, photoGeometry, type PhotoGeometry } from "./layout";
+import { L, photoGeometry, photoScale, type PhotoGeometry } from "./layout";
 import { bySide, type PresentedView, type Presenter } from "./presenter";
 import { PHONE, row, sceneHit, type Place, type SceneItem, type ScreenPlace, type Shape } from "./scene";
 
@@ -154,11 +154,9 @@ export function photoPresenter(face: Face, skin: Skin): Presenter | null {
     perMm({ pose, views }) {
       const { fixing, screen, rotate } = fixed(pose, views);
       if (fixing.scale === null || !(fixing.scale > 0)) return null;
-      // device pixels a picture pixel at scale 1 (`photoGeometry`'s, both ways: a display on its side its height
-      // across), times the picture's pixels a millimetre
-      const [w, h] = onItsSide(rotate) ? [face.lcd_h, face.lcd_w] : [face.lcd_w, face.lcd_h];
-      const across = (w / Math.max(screen[2], 1) + h / Math.max(screen[3], 1)) / 2;
-      return across * fixing.scale;
+      // device pixels a picture pixel at scale 1 (`photoGeometry`'s, both ways), times the picture's pixels a
+      // millimetre
+      return photoScale(face, { screen, rotate }) * fixing.scale;
     },
     hit: (scene, x, y) => sceneHit(scene, x, y),
   };

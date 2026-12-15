@@ -6,16 +6,24 @@
 //! PNG in up to 256 of the screens' 4,096 colours, by median cut). Lower qualities or fewer colours, then smaller
 //! sizes, are tried until it fits the octet cap. All arithmetic is integer: the same octets in give the same octets
 //! out, natively and in wasm.
+//!
+//! For a one-bit screen ([`Policy::two_tone`]) every picture of more than black and white becomes a WBMP. The phone
+//! draws its colours as they are nearest to black or white, so a photograph would come out as a black box. The picture is
+//! scaled first and made black and white after that: a photograph is dithered, and a logo or a drawing is cut at one tone
+//! so that it keeps clean edges and whole lines (`two_tone`).
 
 pub mod gif;
 pub mod jpeg;
 pub mod png;
+mod two_tone;
 pub mod wbmp;
 
 use alloc::vec;
 use alloc::vec::Vec;
 
 pub use ngfxe_media_image::{Error, Image};
+
+use two_tone::Drawing;
 
 /// The most pixels the gateway decodes \[S\], about a 4-megapixel photograph; a larger picture is refused.
 pub const MAX_PX: u32 = 4 << 20;
@@ -274,6 +282,8 @@ pub struct Policy {
     pub max_h: u32,
     /// The largest picture it gets, in octets.
     pub max_bytes: usize,
+    /// Its screen has one bit a pixel.
+    pub two_tone: bool,
 }
 
 /// A picture for the phone: its format and octets.
@@ -326,25 +336,39 @@ fn encode_as(img: &Image, f: Format, step: u8) -> Vec<u8> {
 #[must_use]
 pub fn adapt(b: &[u8], pol: &Policy) -> Option<Out> {
     let (f, w, h) = sniff(b)?;
-    if pol.formats.has(f) && w <= pol.max_w && h <= pol.max_h && b.len() <= pol.max_bytes {
-        return Some(Out {
+    let fits = pol.formats.has(f) && w <= pol.max_w && h <= pol.max_h && b.len() <= pol.max_bytes;
+    let passed = || {
+        Some(Out {
             format: f,
             bytes: b.to_vec(),
             w,
             h,
             passed: true,
-        });
+        })
+    };
+    if fits && !pol.two_tone {
+        return passed();
     }
-    let img = decode(b).ok()?;
-    let order: &[Format] = if f == Format::Jpeg {
+    let img = match decode(b) {
+        Ok(img) if fits && img.px.iter().all(two_tone::is_two_tone) => return passed(),
+        Ok(img) => img,
+        Err(_) if fits => return passed(),
+        Err(_) => return None,
+    };
+    let order: &[Format] = if pol.two_tone {
+        &[Format::Wbmp, Format::Gif, Format::Png, Format::Jpeg]
+    } else if f == Format::Jpeg {
         &[Format::Jpeg, Format::Gif, Format::Png, Format::Wbmp]
     } else {
         &[Format::Gif, Format::Png, Format::Jpeg, Format::Wbmp]
     };
     let out = *order.iter().find(|&&o| pol.formats.has(o))?;
+    let drawing = if pol.two_tone { Drawing::of(&img) } else { None };
     let (mut tw, mut th) = fit(img.w, img.h, pol.max_w, pol.max_h);
     for _ in 0..4 {
-        let s = scale(&img, tw, th);
+        let s = drawing
+            .as_ref()
+            .map_or_else(|| scale(&img, tw, th), |d| d.scale(tw, th));
         for step in 0..4u8 {
             let e = encode_as(&s, out, step);
             if e.len() <= pol.max_bytes {
@@ -425,6 +449,7 @@ mod tests {
             max_w: 128,
             max_h: 512,
             max_bytes: 6000,
+            two_tone: false,
         };
         let o = adapt(&big, &pol).unwrap();
         assert_eq!((o.format, o.w, o.h, o.passed), (Format::Jpeg, 128, 96, false));

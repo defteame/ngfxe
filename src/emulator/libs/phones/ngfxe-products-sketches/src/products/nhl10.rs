@@ -21,8 +21,8 @@ use ngfxe_desc::companion::uem::{ChargerLevels, HeadsetLevels, UemSetup};
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::wd2::Wd2Point;
 use ngfxe_desc::{
-    Attach, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Ev, Fact, Fitment, HwidRange,
-    ImageRole, Node, Part, PartRef, Product,
+    Abilities, Attach, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Ev, Fact, Fitment,
+    HwidRange, ImageRole, Node, Part, PartRef, Product,
 };
 use ngfxe_parts::sketches::wd2;
 use ngfxe_parts::uem;
@@ -121,6 +121,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     backup: Fact::Unknown("prior:work gives a backup cell of 20 h; what UEMStatusR shows for it is not read"),
     lights: Fact::Unknown("which UEM light output drives which LEDs is not read"),
     thermometer: None,
+    buzzer: None,
 };
 
 /// The node: UPP_WD2 v3.2 with UEMK 4.4, the companion part the RM-37 board fits (4370825, "UEMK 4.4 W-DOG ENA
@@ -241,5 +242,6 @@ pub static PRODUCT: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("not read for this sketch"),
+    abilities: Abilities::unread("not read for this sketch"),
     legality: &[],
 };

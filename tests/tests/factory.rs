@@ -41,7 +41,7 @@ use definitions::{
 use forms::built_from_form;
 use loose::{Loose, built_from_set, persons_archive_built, persons_rar, set_cases, set_identified};
 use own_package::{built_from_package, identified, package, personal_rules};
-use unregistered::{UNREGISTERED, unregistered_built, unregistered_identified};
+use unregistered::{EARLY, UNREGISTERED, early_identified, unregistered_built, unregistered_identified};
 use variants::{acceptance_case, offers_of_packages, variants_of_packages};
 use whole_build::{delay_from, inputs, progress_of, roots_host, whole_build};
 use wire::wire_of_packages;
@@ -96,6 +96,13 @@ const LAID_DIES: &str =
 /// The product file a reference recipe names; every registered build's does.
 fn pm_of(r: &BuildRecipe) -> &str {
     r.pm.as_deref().unwrap_or_default()
+}
+
+/// Whether `r`'s procedure lays its die at once, with no extraction: the image lay (`dct4-image`) and an early package's
+/// (`dct4-ppm`).
+fn laid_at_once(r: &BuildRecipe) -> bool {
+    use ngfxe_emu_factory::procedure::{dct4_image, dct4_ppm};
+    [dct4_image::PROCEDURE, dct4_ppm::PROCEDURE].contains(&r.procedure)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -179,6 +186,10 @@ fn main() {
     let name = "factory: a build no product lists (RH-20 05.15) laid as an Unverified die";
     let t = trial::root_trial(name, Root::Firmwares, &[UNREGISTERED], |_, c| unregistered_built(c));
     trials.push(t.with_ignored_flag(true));
+    let name = "factory: early packages no product lists, each known by its main image's version";
+    trials.push(trial::root_trial(name, Root::Firmwares, &[EARLY], |_, c| {
+        early_identified(c)
+    }));
     // the forms a package comes in, each on one build
     for (build, form) in [
         ("rh20-0634", Form::ZipOfInstaller),

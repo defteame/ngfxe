@@ -208,9 +208,15 @@ struct Table {
     report: String,
 }
 
+/// The builds whose rungs aren't read yet: the 8310, whose DSP program is older than every family's here. It labels the
+/// paging block's frames otherwise, its bursts come at two instants a quarter bit apart, and its receiver's absolute gain
+/// isn't measured, so its scan reads the cell 5 dB weak \[C:run\]. Nor does the stand-in know the program, for `Shadow`.
+/// The scenarios run on them on both timings: the registration and a short message each way.
+const NO_RUNGS: &[&str] = &["nhm7-v0620"];
+
 fn main() {
     let mut trials = Vec::new();
-    for build in rig::builds() {
+    for build in rig::builds().into_iter().filter(|b| !NO_RUNGS.contains(b)) {
         for (kind, name) in [
             (
                 0u8,
@@ -259,6 +265,8 @@ fn main() {
         .lle()
         .first_dsp_generation()
         .ids()
+        .into_iter()
+        .filter(|b| !NO_RUNGS.contains(b))
     {
         let name = format!(
             "lle_ladder {build}: Shadow over the air, the no-wait timing -- the radio-independent classes paired, \

@@ -167,12 +167,6 @@ pub(super) fn lights(node: &Node, backend: Backend) -> Result<Option<Box<[LightR
                 ));
             }
             Some(PmicLight::Uem(o)) => Some(light(o)),
-            Some(_) => {
-                return Err(missing(
-                    "the lights",
-                    format!("light '{}' is on an output of another power chip's lineage", l.id),
-                ));
-            }
             None => None,
         };
         rows.push(LightRow {
@@ -339,6 +333,10 @@ pub(super) fn rf(node: &Node) -> Result<Option<RfFacts>, Missing> {
             tx_lead: r
                 .tx_lead
                 .map(|lead| need(&lead, "the RF die's transmit lead"))
+                .transpose()?,
+            rx_delay: r
+                .rx_delay
+                .map(|delay| need(&delay, "the RF die's receive delay"))
                 .transpose()?,
         })),
         Some(_) => Err(missing(RF, "the part on the RF bus is not an RF die")),

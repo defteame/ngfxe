@@ -12,6 +12,7 @@ import {
   draftPhone,
   firstLook,
   fitsList,
+  fitsOffered,
   fitsWords,
   idLooksRight,
   lookFront,
@@ -56,6 +57,15 @@ describe("the skin library's words", () => {
     expect(draftPhone({ fits: ["CD-34"] }, nameOf)).toBe("Other Phone (CD-34)");
     expect(draftPhone({ fits: ["*"] }, nameOf)).toBeNull();
     expect(draftPhone({ fits: [] }, nameOf)).toBeNull();
+  });
+
+  it("has a package for a phone offered where one it names is, or where it names none or every one", () => {
+    const offers = (p: string) => p === "AB-12";
+    expect(fitsOffered({ fits: ["AB-12"] }, offers)).toBe(true);
+    expect(fitsOffered({ fits: ["ZZ-99", "AB-12"] }, offers)).toBe(true);
+    expect(fitsOffered({ fits: ["ZZ-99"] }, offers)).toBe(false);
+    expect(fitsOffered({ fits: ["*"] }, offers)).toBe(true);
+    expect(fitsOffered({ fits: [] }, offers)).toBe(true);
   });
 
   it("orders packages by the phone they fit first, as Home orders its phones, every phone's and none's last", () => {
@@ -116,7 +126,7 @@ describe("the skin library's words", () => {
       ],
     };
     const mine = { ...builtIn, id: "q", built_in: false };
-    expect(modelLook([builtIn], "p/blue")).toEqual({ pkg: builtIn, file: "blue.webp", frame });
+    expect(modelLook([builtIn], "p/blue")).toEqual({ pkg: builtIn, file: "blue.webp", frame, glass: null });
     // the package alone, or a look it has not: its first
     expect(modelLook([builtIn], "p")?.file).toBe("grey.webp");
     expect(modelLook([builtIn], "p/gone")?.file).toBe("grey.webp");
@@ -126,7 +136,11 @@ describe("the skin library's words", () => {
     expect(modelLook([builtIn], "p/plain")).toBeNull();
     // a core that names no frame: the whole picture
     const old = { ...builtIn, skins: [{ id: "grey", title: "Grey", kind: "picture" as const, swatch: null }] };
-    expect(modelLook([old], "p")).toEqual({ pkg: old, file: "grey.webp", frame: null });
+    expect(modelLook([old], "p")).toEqual({ pkg: old, file: "grey.webp", frame: null, glass: null });
+    // a monochrome phone's empty glass comes with the look's own front
+    const glass = { screen: frame, ground: [155, 167, 156] as [number, number, number] };
+    const mono = { ...builtIn, skins: builtIn.skins.map((look) => ({ ...look, glass })) };
+    expect(modelLook([mono], "p/blue")?.glass).toEqual(glass);
   });
 
   it("offers a duplicate the original's id with -copy, then -copy-2", () => {

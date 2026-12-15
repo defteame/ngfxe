@@ -79,7 +79,6 @@ pub use saved::{
 
 /// Why a message was refused.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-#[non_exhaustive]
 pub enum ProtoError {
     /// The data-plane message is empty or starts with another tag.
     WrongTag,

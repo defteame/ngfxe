@@ -551,9 +551,9 @@ screen photo new timeout=1500M
 key rsk
 screen viewfinder-after new timeout=1500M
 key rsk
-screen camera-modes new
+screen camera-modes-after new
 key rsk
-screen camera-item new
+screen camera-item-after new
 key down
 screen gallery-item new
 key lsk
@@ -2355,9 +2355,11 @@ screen idle region={softkeys} new
 end
 """
 
-# On the DSP's own code (the stand-in never starts the fetch): the welcome, then the message's note.
+# On the DSP's own code (the stand-in never starts the fetch): the welcome, then the message's note. The message comes at
+# 3000M, before the screen saver (the clock) comes on, 2,950M after the phone is idle: a recording would take the clock
+# for the note.
 [scenario.mms-in]
-args-rm37 = ["--dsp", "lle", "--net", "gprs=1,internet=operator", "--mms-in", "4500M:+15551234:Hello from the network:{scene}"]
+args-rm37 = ["--dsp", "lle", "--net", "gprs=1,internet=operator", "--mms-in", "3000M:+15551234:Hello from the network:{scene}"]
 script-rm37 = """
 use welcome
 screen mms-received region=16,48,90,24 settle=30M timeout=4000M new

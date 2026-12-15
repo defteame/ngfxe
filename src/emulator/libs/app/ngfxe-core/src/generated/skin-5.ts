@@ -115,6 +115,8 @@ export interface Skin5Cutout {
   holes?: Skin5Outline[];
   /** The original reduced to this size, `[width, height]`, first. */
   reduce?: Skin5Pair;
+  /** The frame's shade on the screens' glass. */
+  shade?: Skin5Shade;
   /** How far a pixel of the ground may be from it, 0 to 255 (8). */
   tolerance?: Skin5U8;
 }
@@ -153,6 +155,12 @@ export interface Skin5Light {
   glow?: number;
   /** The face's id of the light or of its group (`keypad`). */
   light: string;
+  /**
+   * The phone with this light on, where the view's picture shows it off: a picture of the view's picture's size,
+   * transparent where the light changes nothing, faded in over it by the light's level. A light with one draws no
+   * glow.
+   */
+  lit?: Skin5Credited;
   outline: Skin5Outline;
 }
 
@@ -271,6 +279,30 @@ export interface Skin5Screen {
   rotate?: 0 | 90 | 180 | 270;
 }
 
+/**
+ * The frame's shade on a glass that lies below it: black over each screen's window (the screen's box and the hole
+ * round it), by the distance from the window's edges.
+ */
+export interface Skin5Shade {
+  /** From its bottom edge up. */
+  bottom?: Skin5ShadeSide;
+  /** From its left edge in. */
+  left?: Skin5ShadeSide;
+  /** From its right edge in. */
+  right?: Skin5ShadeSide;
+  /** From the window's top edge down. */
+  top?: Skin5ShadeSide;
+}
+
+/** A distance in whole pixels and the cover there in percent. */
+export type Skin5ShadePoint = [Skin5U16, number];
+
+/**
+ * One side's shade, from the window's edge in: the distances rise from 0, the cover is even between two pairs, the
+ * last is 0.
+ */
+export type Skin5ShadeSide = Skin5ShadePoint[];
+
 /** Where a file was published. */
 export interface Skin5Source {
   /** A saved copy of that address. */
@@ -324,7 +356,7 @@ export type Skin5Xy = [Skin5Px, Skin5Px];
  * The format's limits and names (`ngfxe_skin::v5`, `ngfxe_skin::ring`): the schema, the Generic look's id, the longest
  * package id, look id and look title, the most looks and views, an outline's fewest and most points, a picture's
  * largest side in pixels, the sides in a scene's order, a generic look's colours, and the licences a non-press picture
- * ships under.
+ * ships under, each with its page.
  */
 export const SKIN5 = {
   schema: "ngfxe.skin/5",
@@ -340,4 +372,5 @@ export const SKIN5 = {
   sides: ["front", "back", "left", "right", "top", "bottom", "angle"],
   colours: ["body_top", "body_edge", "bezel", "key", "key_down", "key_edge", "label", "label_lit", "sub", "send", "send_down", "end", "end_down"],
   shipLicences: ["CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "CC-BY-3.0", "CC-BY-SA-3.0"],
+  licencePages: { "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/", "CC-BY-SA-4.0": "https://creativecommons.org/licenses/by-sa/4.0/", "CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/", "CC-BY-3.0": "https://creativecommons.org/licenses/by/3.0/", "CC-BY-SA-3.0": "https://creativecommons.org/licenses/by-sa/3.0/" },
 } as const;

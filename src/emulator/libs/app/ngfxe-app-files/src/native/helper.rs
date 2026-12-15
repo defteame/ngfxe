@@ -15,7 +15,7 @@ use ngfxe_media_image::preview;
 use super::disk::{self, Meanwhile};
 use super::wire::{self, Answer, Ask, Flash, What};
 use crate::batch::{About, Batch};
-use crate::reader::{FLASH_MAX, GONE, Head, Reader};
+use crate::reader::{FLASH_MAX, GONE, Head, MadeFrom, Reader};
 
 /// The helper's state.
 struct Helper<W> {
@@ -148,9 +148,14 @@ impl<W: Write> Helper<W> {
                 Err(e) => r.failed(&format!("This phone's memory could not be read: {e}")),
             }),
             Ask::Prebuilt { tsv } => self.reading(|r| r.prebuilt(&tsv)),
-            Ask::Image { path } => {
+            Ask::Image { path, factory } => {
+                let from = if factory {
+                    MadeFrom::Factory
+                } else {
+                    MadeFrom::Elsewhere
+                };
                 let mut made = None;
-                self.reading(|r| made = read_flash(&path).and_then(|b| r.prebuilt_of(&b)).ok());
+                self.reading(|r| made = read_flash(&path).and_then(|b| r.prebuilt_of(&b, from)).ok());
                 // an image without a file store tells nothing apart, and the listing says so
                 if let Some(tsv) = made {
                     self.answer(&Answer::Prebuilt { tsv }, &[]);

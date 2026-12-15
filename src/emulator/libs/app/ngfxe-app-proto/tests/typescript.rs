@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! `gen ts` for the web core's protocol: what [`ngfxe_app_proto::typescript`] makes (`protocol.ts`, the tap rule's
-//! cases and the options check's, in `src/emulator/libs/app/ngfxe-core/src/generated/`) and the feature flags' register
-//! (`ngfxe_app_model::flags::REGISTER`). `the_web_protocol_is_current` runs with the crate's tests and writes nothing;
-//! `write_the_web_protocol`, ignored, writes the files. `cargo xtask gen ts [--check]` runs the pair with the others.
+//! cases, the options check's and the glass's, in `src/emulator/libs/app/ngfxe-core/src/generated/`) and the feature
+//! flags' register (`ngfxe_app_model::flags::REGISTER`). `the_web_protocol_is_current` runs with the crate's tests and
+//! writes nothing; `write_the_web_protocol`, ignored, writes the files. `cargo xtask gen ts [--check]` runs the pair
+//! with the others.
 //!
 //! The folder's `firmware.json` is the catalogue's table and `firmware-tiku.json` the rows of the family being brought
 //! up, written by the catalogue's pair: [`the_support_table_reads_as_the_protocols_type`] holds the two types equal
@@ -11,7 +12,8 @@
 
 use ngfxe_app_proto::support::Support;
 use ngfxe_app_proto::typescript::{
-    FLAGS_REGISTER, OPTIONS_CASES, PROTOCOL_TS, TAP_CASES, options_cases, protocol_ts, tap_cases,
+    FLAGS_REGISTER, GLASS_CASES, OPTIONS_CASES, PROTOCOL_TS, TAP_CASES, glass_cases, options_cases, protocol_ts,
+    tap_cases,
 };
 use ngfxe_testkit::generated::Generator;
 
@@ -28,6 +30,7 @@ fn run(mut g: Generator) {
         (PROTOCOL_TS, protocol_ts()),
         (TAP_CASES, tap_cases()),
         (OPTIONS_CASES, options_cases()),
+        (GLASS_CASES, glass_cases()),
         (FLAGS_REGISTER, ngfxe_app_model::flags::register_markdown()),
     ] {
         g.keep(rel, &text, "the Rust types make");
@@ -41,8 +44,8 @@ fn the_web_protocol_is_current() {
 }
 
 #[test]
-#[ignore = "writes src/emulator/libs/app/ngfxe-core/src/generated/: protocol.ts, tap-cases.json, options-cases.json; \
-            and the flags' register"]
+#[ignore = "writes src/emulator/libs/app/ngfxe-core/src/generated/: protocol.ts, tap-cases.json, options-cases.json, \
+            glass-cases.json; and the flags' register"]
 fn write_the_web_protocol() {
     run(Generator::write("ts"));
 }

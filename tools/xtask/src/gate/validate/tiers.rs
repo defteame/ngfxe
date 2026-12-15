@@ -1232,6 +1232,7 @@ long-lle-shadow long upp
 long-lle-batch long upp
 long-lle-interleave long upp
 long-lle-rf long upp
+long-lle-search long upp
 long-lle-speech long upp
 long-hle-speech long upp
 long-hle-audio long upp

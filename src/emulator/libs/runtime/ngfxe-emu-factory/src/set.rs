@@ -10,9 +10,10 @@
 //! - The packs are matched to it by what they state: a language pack's banner states its product and version. A
 //!   content package or image states nothing, so it is matched by the version its name carries (the package's templates
 //!   name it `<type><version>.ucp_<id>`, `….image_<id>`) or, its name carrying none, to the only main image. Stage A's
-//!   content check then holds it file by file.
+//!   content check then holds it file by file. A language pack its build keeps enciphered states nothing without that
+//!   build's main image; given alone it is matched by its name too ([`language_builds`]).
 //! - [`variants`]: each language pack with the content its letter names, named by its slug in a die id
-//!   ([`SetVariant::slug`]).
+//!   ([`SetVariant::slug`]). Of a build whose package holds no content (`lays_content`), each language pack alone.
 //! - [`recipe`]: the build's reference recipe with the set's members under their own names, and the `.ini` files of
 //!   the main image's folder for the wait before the extraction. [`Choice::Reference`] is held to the build's pinned
 //!   digest, as an installer's is; a set holding only another variant's packs is refused for it. [`Choice::Variant`]
@@ -66,7 +67,7 @@ pub struct SetVariant {
     pub group: Option<String>,
     /// The language pack, by index.
     pub language: usize,
-    /// The content whose id is the letter, by index, where the set holds it.
+    /// The content whose id is the letter, by index, where the set holds it; `None` for a build laid without one.
     pub content: Option<usize>,
     /// It is the product's reference variant, the tested one.
     pub reference: bool,
@@ -146,6 +147,19 @@ pub fn builds_of(designator: &str, version: &str) -> Vec<String> {
     out
 }
 
+/// The stem a content package's or image's name gives it, in lower case, where it gives one: the part before its last
+/// `.ucp_` or `.image_` (`rh2040_06.34.ucp_e` → `rh2040_06.34`), the build's own prefix and version.
+#[must_use]
+pub fn content_stem(name: &str) -> Option<String> {
+    let lower = name.to_ascii_lowercase();
+    [".ucp_", ".image_"]
+        .iter()
+        .filter_map(|t| lower.rfind(t))
+        .max()
+        .map(|i| lower[..i].to_owned())
+        .filter(|s| !s.is_empty())
+}
+
 /// The id a content package's or image's name gives it, where it gives one: the part after its last `.ucp_` or
 /// `.image_` (`rh2040_06.34.ucp_e` → `e`).
 #[must_use]
@@ -159,8 +173,10 @@ pub fn content_id(name: &str) -> Option<&str> {
         .filter(|id| !id.is_empty())
 }
 
-/// The builds, by id, whose procedure lays a content of `m`'s kind and whose version `m`'s name carries: the registered
-/// builds, then the builds no product lists (`crate::unlisted::content_builds`).
+/// The builds, by id, whose procedure lays a content of `m`'s kind and whose own content member has `m`'s stem
+/// ([`content_stem`]: its prefix and version, so RH-19's `rh19__03.10.ucp_xc1` is 03.10's of the 3100 and not of
+/// RM-37's 03.10, `rm-3703.10.ucp_c`): the registered builds, then the builds no product lists
+/// (`crate::unlisted::content_builds`).
 #[must_use]
 pub fn content_builds(m: &Member) -> Vec<String> {
     let role = match m.what {
@@ -168,10 +184,12 @@ pub fn content_builds(m: &Member) -> Vec<String> {
         What::ContentImage => ImageRole::ContentImage,
         _ => return Vec::new(),
     };
-    let lower = m.name.to_ascii_lowercase();
+    let Some(stem) = content_stem(&m.name) else {
+        return Vec::new();
+    };
     let mut out: Vec<String> = recipes(&NoLibrary)
         .into_iter()
-        .filter(|r| content_role(r.procedure) == Some(role) && names_version(&lower, &r.firmware))
+        .filter(|r| content_role(r.procedure) == Some(role) && content_stem(&r.ucp).as_ref() == Some(&stem))
         .map(|r| r.build)
         .collect();
     for id in crate::unlisted::content_builds(&m.name) {
@@ -183,14 +201,35 @@ pub fn content_builds(m: &Member) -> Vec<String> {
     out
 }
 
-/// Whether a member's name, in lower case, carries the version `firmware` (`06.34`): as the version is written, or
-/// without its major's leading zero between the name's separators (the NPL-4/5 packages' `…_50_3.17.ucp_a` for `03.17`
-/// \[C:fw\]).
-fn names_version(lower: &str, firmware: &str) -> bool {
-    lower.contains(firmware)
-        || firmware
-            .strip_prefix('0')
-            .is_some_and(|short| lower.contains(&format!("_{short}.")))
+/// The builds, by id, whose language pack a file named `name` is, and the pack's letter: a build's own language pack's
+/// name but for the letter (`nhm75506.20e`): the registered builds, then the builds no product lists
+/// (`unlisted::language_builds`). For a pack that states nothing itself
+/// ([`ngfxe_fw_facade::set::What::DataFile`]); none where the name is no build's.
+#[must_use]
+pub fn language_builds(name: &str) -> Option<(Vec<String>, String)> {
+    let letter = |rest: &str| {
+        let is = (1..=2).contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_alphabetic());
+        is.then(|| rest.to_ascii_uppercase())
+    };
+    let lower = name.to_ascii_lowercase();
+    let registered = recipes(&NoLibrary).into_iter().filter_map(|r| {
+        let (p, _) = CATALOGUE.build(&r.build)?;
+        let own = crate::recipe::reference_pack(p, None, ImageRole::Ppm)?;
+        let ppm = r.ppm.to_ascii_lowercase();
+        let stem = ppm.strip_suffix(&own.to_ascii_lowercase())?;
+        Some((r.build, letter(lower.strip_prefix(stem)?)?))
+    });
+    let unlisted = crate::unlisted::language_builds(name)
+        .into_iter()
+        .filter_map(|(id, rest)| Some((id, letter(&rest)?)));
+    let mut out: Option<(Vec<String>, String)> = None;
+    for (id, letter) in registered.chain(unlisted) {
+        let (builds, _) = out.get_or_insert_with(|| (Vec::new(), letter));
+        if !builds.contains(&id) {
+            builds.push(id);
+        }
+    }
+    out
 }
 
 /// The main images of `set`, each matched to the catalogue with its packs and settings.
@@ -296,9 +335,31 @@ fn reference_of(f: &Found) -> Option<(&'static str, &'static str)> {
     }
 }
 
+/// Whether the build the main image `f` is is laid with a content, by its package rule's procedure
+/// ([`crate::recipe::lays_content`]). An early package holds none: its variants are its language packs. `true` where no
+/// build is known.
+pub(crate) fn lays_content(f: &Found) -> bool {
+    match f.builds.first() {
+        Some((p, b)) => p.package_of(b).map(|(_, rule)| rule.procedure),
+        None => f.unlisted.map(|u| u.rule.procedure),
+    }
+    .is_none_or(crate::recipe::lays_content)
+}
+
+/// What the refusals call the packs a variant of `f` needs: `language pack C and its content`, or the language pack
+/// alone where the build is laid without a content.
+fn packs_text(f: &Found, letter: &str) -> String {
+    let letter = letter.to_ascii_uppercase();
+    if lays_content(f) {
+        format!("language pack {letter} and its content")
+    } else {
+        format!("language pack {letter}")
+    }
+}
+
 /// The lowest product code among `set`'s product-code files that lays the language pack of letter `letter` and the
-/// content of id `content` for the product `product`, with its group.
-fn code_of(set: &Set, product: Option<&str>, letter: &str, content: Option<&str>) -> Option<(String, Option<String>)> {
+/// content `content` for the product `product`, with its group.
+fn code_of(set: &Set, product: Option<&str>, letter: &str, content: ContentOf<'_>) -> Option<(String, Option<String>)> {
     let mut rows: Vec<(String, Option<String>)> = set
         .members
         .iter()
@@ -312,11 +373,14 @@ fn code_of(set: &Set, product: Option<&str>, letter: &str, content: Option<&str>
                 .zip(product)
                 .is_none_or(|(a, b)| same_type(a, b))
                 && ini.ppm_id.as_deref().is_some_and(|p| p.eq_ignore_ascii_case(letter))
-                && content.is_some_and(|c| {
-                    ini.content_package_id
-                        .as_deref()
-                        .is_some_and(|x| x.eq_ignore_ascii_case(c))
-                })
+                && match content {
+                    ContentOf::None => true,
+                    ContentOf::Id(c) => c.is_some_and(|c| {
+                        ini.content_package_id
+                            .as_deref()
+                            .is_some_and(|x| x.eq_ignore_ascii_case(c))
+                    }),
+                }
         })
         .filter_map(|(m, ini)| {
             let code = m.name.get(..ngfxe_catalogue::ids::PRODUCT_CODE_LEN)?;
@@ -329,10 +393,21 @@ fn code_of(set: &Set, product: Option<&str>, letter: &str, content: Option<&str>
     rows.into_iter().next()
 }
 
-/// The variants the packs of `f` make: each language pack with the content its letter names.
+/// The content a variant lays, as [`code_of`] asks for it.
+#[derive(Clone, Copy)]
+enum ContentOf<'a> {
+    /// The build is laid without one.
+    None,
+    /// The content of this id, where the set holds one that says it.
+    Id(Option<&'a str>),
+}
+
+/// The variants the packs of `f` make: each language pack with the content its letter names, or alone for a build laid
+/// without a content.
 #[must_use]
 pub fn variants(set: &Set, f: &Found) -> Vec<SetVariant> {
     let reference = reference_of(f);
+    let with_content = lays_content(f);
     f.languages
         .iter()
         .filter_map(|&i| match set.members.get(i).map(|m| &m.what) {
@@ -340,16 +415,34 @@ pub fn variants(set: &Set, f: &Found) -> Vec<SetVariant> {
             _ => None,
         })
         .map(|(i, id)| {
-            let content = f.contents.iter().copied().find(|&c| {
-                set.members
-                    .get(c)
-                    .and_then(|m| content_id(&m.name))
-                    .is_some_and(|x| x.eq_ignore_ascii_case(&id))
-            });
+            let of_id = |want: &str| {
+                f.contents.iter().copied().find(|&c| {
+                    set.members
+                        .get(c)
+                        .and_then(|m| content_id(&m.name))
+                        .is_some_and(|x| x.eq_ignore_ascii_case(want))
+                })
+            };
+            // the content its letter names, else the one the build's reference variant pairs with this pack (the 3100's
+            // pack C with content xc1, as its product codes name them)
+            let content = with_content
+                .then(|| {
+                    of_id(&id).or_else(|| {
+                        reference
+                            .filter(|(ppm, _)| ppm.eq_ignore_ascii_case(&id))
+                            .and_then(|(_, ucp)| of_id(ucp))
+                    })
+                })
+                .flatten();
             let content_name = content
                 .and_then(|c| set.members.get(c))
                 .and_then(|m| content_id(&m.name));
-            let coded = code_of(set, f.product.as_deref(), &id, content_name);
+            let wanted = if with_content {
+                ContentOf::Id(content_name)
+            } else {
+                ContentOf::None
+            };
+            let coded = code_of(set, f.product.as_deref(), &id, wanted);
             SetVariant {
                 reference: reference.is_some_and(|(ppm, ucp)| {
                     ppm.eq_ignore_ascii_case(&id) && content_name.is_none_or(|x| x.eq_ignore_ascii_case(ucp))
@@ -425,7 +518,8 @@ pub fn recipe(build: &str, set: &Set, f: &Found, choice: Choice) -> Result<(Buil
         .filter(|&i| set.members.get(i).and_then(|m| content_id(&m.name)).is_none())
         .collect();
     let content_member = named.or_else(|| unnamed.first().copied().filter(|_| unnamed.len() == 1));
-    let (Some(language), Some(content_member)) = (language, content_member) else {
+    let lacks_content = content_member.is_none() && lays_content(f);
+    let Some(language) = language.filter(|_| !lacks_content) else {
         let others: Vec<String> = variants(set, f)
             .into_iter()
             .filter(|v| !v.reference)
@@ -433,8 +527,9 @@ pub fn recipe(build: &str, set: &Set, f: &Found, choice: Choice) -> Result<(Buil
             .collect();
         return Err(if others.is_empty() {
             format!(
-                "V {firmware}'s language pack {} and its content are not among these files",
-                ppm_id.to_ascii_uppercase()
+                "V {firmware}'s {} {} not among these files",
+                packs_text(f, ppm_id),
+                if lays_content(f) { "are" } else { "is" }
             )
         } else {
             format!(
@@ -471,6 +566,20 @@ fn registered_base(build: &str, f: &Found) -> Result<(&'static Product, &'static
     Ok((product, b, base))
 }
 
+/// The content member the variant `v` of `f` is laid with; `None` for a build laid without one.
+///
+/// # Errors
+/// The set does not hold the content the build is laid with.
+fn content_of(v: &SetVariant, f: &Found, name: &str) -> Result<Option<usize>, String> {
+    if v.content.is_none() && lays_content(f) {
+        let firmware = f.firmware.as_deref().unwrap_or_default();
+        return Err(format!(
+            "V {firmware}'s variant {name}: its content is not among these files"
+        ));
+    }
+    Ok(v.content)
+}
+
 /// The recipe of the set's variant of slug `slug` ([`Choice::Variant`]): the build's reference recipe from the set with
 /// the variant's packs, named and trusted as [`crate::recipe::for_variant`] does. The reference variant's slug gives
 /// the reference recipe.
@@ -487,10 +596,7 @@ fn variant_recipe(build: &str, set: &Set, f: &Found, slug: &str) -> Result<(Buil
         return recipe(build, set, f, Choice::Reference);
     }
     let (_, _, base) = registered_base(build, f)?;
-    let content = v
-        .content
-        .ok_or_else(|| format!("V {firmware}'s variant {slug}: its content is not among these files"))?;
-    let (mcu, ucp, ppm, files) = lay(set, f, content, v.language)?;
+    let (mcu, ucp, ppm, files) = lay(set, f, content_of(v, f, slug)?, v.language)?;
     let chosen = v.to_variant(set, ppm.clone(), ucp.clone());
     let spelled = ngfxe_catalogue::ids::read_die_id(&base.build).source;
     let r = BuildRecipe {
@@ -520,11 +626,13 @@ fn unlisted_recipe(u: &Unlisted, set: &Set, f: &Found, choice: &Choice) -> Resul
     let all = variants(set, f);
     let v = match choice {
         Choice::Reference => all.iter().find(|v| v.reference).ok_or_else(|| {
-            let letter = u.reference_ids().map_or("?", |(l, _)| l).to_ascii_uppercase();
+            let letter = u.reference_ids().map_or("?", |(l, _)| l);
             format!(
-                "V {firmware}'s language pack {letter} and its content, the {}'s reference variant's, are not among \
-                 these files{}: choose the variant to build",
+                "V {firmware}'s {}, the {}'s reference variant's, {} not among these files{}: choose the variant to \
+                 build",
+                packs_text(f, letter),
                 u.model(),
+                if lays_content(f) { "are" } else { "is" },
                 offered_text(&all)
             )
         })?,
@@ -538,10 +646,7 @@ fn unlisted_recipe(u: &Unlisted, set: &Set, f: &Found, choice: &Choice) -> Resul
                 )
             })?,
     };
-    let content = v
-        .content
-        .ok_or_else(|| format!("V {firmware}'s variant {}: its content is not among these files", v.id))?;
-    let (mcu, ucp, ppm, files) = lay(set, f, content, v.language)?;
+    let (mcu, ucp, ppm, files) = lay(set, f, content_of(v, f, &v.id)?, v.language)?;
     let chosen = v.to_variant(set, ppm.clone(), ucp.clone());
     let m = Members {
         installer: mcu.clone(),
@@ -553,14 +658,14 @@ fn unlisted_recipe(u: &Unlisted, set: &Set, f: &Found, choice: &Choice) -> Resul
     Ok((u.recipe(m, chosen, v.reference)?, Package::Set(files)))
 }
 
-/// What [`lay`] reads of a set: the main image's, the content's and the language pack's names in the recipe, and the
-/// files under those names.
+/// What [`lay`] reads of a set: the main image's, the content's and the language pack's names in the recipe (the
+/// content's empty where there is none), and the files under those names.
 type Laid = (String, String, String, Vec<(String, Vec<u8>)>);
 
 /// The set's members a recipe of `f` lays, read under their own names (a second of one name told apart by its index):
-/// its main image, the content `content`, the language pack `language`, then its folder's settings files, each name
-/// once. Returns the first three's names and the files.
-fn lay(set: &Set, f: &Found, content: usize, language: usize) -> Result<Laid, String> {
+/// its main image, the content `content` where it is laid with one, the language pack `language`, then its folder's
+/// settings files, each name once. Returns the first three's names and the files.
+fn lay(set: &Set, f: &Found, content: Option<usize>, language: usize) -> Result<Laid, String> {
     let mut taken: Vec<String> = Vec::new();
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
     let mut take = |i: usize, taken: &mut Vec<String>| -> Result<String, String> {
@@ -572,7 +677,10 @@ fn lay(set: &Set, f: &Found, content: usize, language: usize) -> Result<Laid, St
         Ok(name)
     };
     let mcu = take(f.main, &mut taken)?;
-    let ucp = take(content, &mut taken)?;
+    let ucp = match content {
+        Some(i) => take(i, &mut taken)?,
+        None => String::new(),
+    };
     let ppm = take(language, &mut taken)?;
     for &i in &f.settings {
         // the folder's settings files, each name once (the delay rule reads them by name)
@@ -589,16 +697,21 @@ fn lay(set: &Set, f: &Found, content: usize, language: usize) -> Result<Laid, St
 
 #[cfg(test)]
 mod tests {
-    use super::names_version;
+    use super::content_stem;
 
-    /// A content's name carries its build's version as written or without the major's leading zero, bounded by the
-    /// name's separators: never another version's digits.
+    /// A content's stem is its name before its last `.ucp_` or `.image_`, in lower case: its build's prefix and
+    /// version, so two products' contents of one version have two stems. The names are the packages' shapes with
+    /// made-up prefixes.
     #[test]
-    fn a_name_carries_its_version_with_or_without_the_major_s_leading_zero() {
-        assert!(names_version("t_06.34.ucp_e", "06.34"));
-        assert!(names_version("t_u_50_3.17.ucp_a", "03.17"));
-        assert!(!names_version("t_13.17.ucp_a", "03.17"));
-        assert!(!names_version("t_3.170", "03.17"));
-        assert!(!names_version("t_6.34.ucp_e", "16.34"));
+    fn a_content_s_stem_is_its_prefix_and_version() {
+        assert_eq!(content_stem("ab1040_06.34.ucp_E").as_deref(), Some("ab1040_06.34"));
+        assert_eq!(
+            content_stem("cd1_cd2_50_3.17.ucp_a").as_deref(),
+            Some("cd1_cd2_50_3.17")
+        );
+        assert_eq!(content_stem("ef12__06.22.image_a").as_deref(), Some("ef12__06.22"));
+        assert_ne!(content_stem("gh34__03.10.ucp_xc1"), content_stem("jk-5603.10.ucp_c"));
+        assert_eq!(content_stem("ab1040pra06.340"), None);
+        assert_eq!(content_stem(".ucp_e"), None);
     }
 }

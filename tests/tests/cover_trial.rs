@@ -333,13 +333,14 @@ key select
 wait 100M
 key select
 wait 400M
-screen listed expect=5273A37C3CF6C22C timeout=600M
+screen listed region=0,0,128,128 expect=5273A37C3CF6C22C timeout=600M
 key select
-screen refused expect=17401D5FB70D051E timeout=1500M
+screen refused region=0,0,128,128 expect=17401D5FB70D051E timeout=1500M
 end
 ";
 /// The screen hash of Applications › Collection with the lcif probe listed first, the same as with the probe
-/// installed over the cable [C:run].
+/// installed over the cable [C:run]. The two are hashes of the firmware's frame (`region=0,0,128,128`), the glass's
+/// border round it left out.
 const PROBE_LISTED: u64 = 0x5273_A37C_3CF6_C22C;
 /// The probe's form, refused: "permission 0 / open failed / java.lang.SecurityException: Access denied" [C:run].
 const PROBE_REFUSED: u64 = 0x1740_1D5F_B70D_051E;

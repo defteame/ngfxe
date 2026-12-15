@@ -24,6 +24,8 @@ ngfxe-app-model = { workspace = true }
 ngfxe-emu-proto = { workspace = true }
 # a file's kind, the one list the apps and the firmware studio share
 ngfxe-media = { workspace = true, features = ["serde"] }
+# the sRGB curve of a monochrome display's colours, pure Rust and the same on every build
+libm = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 ts-rs = { workspace = true, optional = true }

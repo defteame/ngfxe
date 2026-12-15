@@ -2,11 +2,11 @@
 // A manifest's canonical text (`docs/formats/skin.md`, Reading and writing), as `ngfxe-skin` writes it:
 // two spaces an indent; an object's fields a line each, in the format's order (the crate's writer's: an item's name,
 // then its short fields, then its outline and hole), whatever order the editor wrote them in, a field the format does
-// not name after them as it stands; an outline's points one a line, each on one line; a list of numbers or words on
-// its field's line; a list of anything else an item a line; an empty object `{}`; a newline at the end. Defaults are
-// the document's to leave out (the editor writes none: `rotate` 0, `glow` 8, `pinned` false…), and a field with no
-// value is not written. What the editor offers as the document's text (the browser's scenes compare it byte for byte
-// with what Save would write).
+// not name after them as it stands; an outline's points and a shade's pairs one a line, each on one line; a list of
+// numbers or words on its field's line; a list of anything else an item a line; an empty object `{}`; a newline at the
+// end. Defaults are the document's to leave out (the editor writes none: `rotate` 0, `glow` 8, `pinned` false…), and a
+// field with no value is not written. What the editor offers as the document's text (the browser's scenes compare it
+// byte for byte with what Save would write).
 
 import { COLOUR_NAMES } from "../skin/looks";
 
@@ -20,6 +20,7 @@ type Kind =
   | "source"
   | "original"
   | "cutout"
+  | "shade"
   | "screen"
   | "key"
   | "cap"
@@ -37,11 +38,12 @@ const ORDER: Readonly<Record<Kind, readonly string[]>> = {
   credited: ["file", "credit", "terms", "licence", "sources"],
   source: ["url", "archive"],
   original: ["file", "sha256", "size"],
-  cutout: ["reduce", "ground", "tolerance", "band", "holes"],
+  cutout: ["reduce", "ground", "tolerance", "band", "holes", "shade"],
+  shade: ["top", "right", "bottom", "left"],
   screen: ["display", "rect", "rotate"],
   key: ["key", "pinned", "outline"],
   cap: ["keys", "pinned", "outline", "hole"],
-  light: ["light", "glow", "outline"],
+  light: ["light", "glow", "lit", "outline"],
   move: ["to", "outline"],
   colours: COLOUR_NAMES,
   point: ["at", "in", "out", "smooth"],
@@ -75,6 +77,10 @@ function inside(of: Kind | undefined, field: string): Kind | undefined {
             : undefined;
     case "credited":
       return field === "sources" ? "source" : undefined;
+    case "cutout":
+      return field === "shade" ? "shade" : undefined;
+    case "light":
+      return field === "lit" ? "credited" : undefined;
     default:
       return undefined;
   }

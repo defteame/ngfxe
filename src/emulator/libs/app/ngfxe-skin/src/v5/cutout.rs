@@ -4,7 +4,8 @@
 //! view's raster picture made from its original by the picture's recipe ([`make`], what `ngfxe skin cutout` writes),
 //! and each picture held to its recipe pixel for pixel where its original is at hand ([`verify`], what `ngfxe skin
 //! check` and `cargo xtask skins check` say). The view's screens are always cut through; the recipe's holes are rings,
-//! each cut through as its chord ring holds the picture's points. An SVG picture has no recipe.
+//! each cut through as its chord ring holds the picture's points; its shade lies on the screens' glass. An SVG picture
+//! has no recipe.
 
 use core::fmt::Display;
 
@@ -42,6 +43,7 @@ fn recipe(c: &Cutout) -> Recipe<'_> {
         tolerance: c.tolerance,
         band: c.band,
         holes,
+        shade: &c.shade,
     }
 }
 
@@ -256,5 +258,31 @@ mod tests {
             r.is_ok() && r.notes.iter().any(|n| n.contains("not made again")),
             "{r:?}"
         );
+    }
+
+    /// A recipe's shade lies on the screen's glass and in no other hole, and the picture is held to it.
+    #[test]
+    fn a_shade_is_part_of_the_recipe() {
+        let shaded = |picture: Option<Vec<u8>>| {
+            let mut f = folder(picture);
+            let crate::v5::Kind::Picture { views, .. } = &mut f.package.looks[0].kind else {
+                panic!("a picture look");
+            };
+            let cutout = views[0].picture.cutout.as_mut().expect("a cutout");
+            cutout.shade.top = vec![[0, 50], [8, 0]];
+            f
+        };
+        let f = shaded(None);
+        let made = make(&f, &f.package.looks[0].views()[0], decode).expect("made");
+        assert_eq!(
+            [10, 15, 18, 25, 42].map(|y| made.alpha_at(20, y)),
+            [120, 40, 0, 0, 0],
+            "the screen's first row, five below it, past the shade, its last row, the hole"
+        );
+        assert_eq!(made.alpha_at(20, 9), 255, "the body over the screen");
+        let r = verify(&shaded(Some(rgba(&made))), decode);
+        assert!(r.is_ok(), "{:?}", r.errors);
+        let r = verify(&folder(Some(rgba(&made))), decode);
+        assert!(r.errors.iter().any(|e| e.contains("(10, 10)")), "{:?}", r.errors);
     }
 }

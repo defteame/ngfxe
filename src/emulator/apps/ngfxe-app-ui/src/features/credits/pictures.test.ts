@@ -9,6 +9,7 @@ import type { PictureCredit } from "@ngfxe/core";
 import { pictureGroups, pictureLines } from "./pictures";
 
 const TERMS = "Press Use Only. Copyright © Nokia, 2003.";
+const BY = "https://creativecommons.org/licenses/by/4.0/";
 const press = (archive: string, terms = TERMS, year = 2003): PictureCredit => ({
   credit: `Nokia press image, ${String(year)}`,
   terms,
@@ -26,18 +27,34 @@ describe("the skins' pictures as Credits and notices says them", () => {
     expect(pictureLines([press("front"), press("back")])).toEqual([
       {
         words: "Nokia press image, 2003",
+        licence: null,
         sources: [
           { href: "https://web.archive.example/front", name: "1" },
           { href: "https://web.archive.example/back", name: "2" },
         ],
       },
     ]);
-    // one source: named so; a licensed picture says its licence; one with neither says its credit alone; an address
-    // without a saved copy is linked as it is
+    // one source: named so; a licensed picture's licence with its page; one with neither says its credit alone; an
+    // address without a saved copy is linked as it is
     expect(pictureLines([mine, { credit: "the demo core", sources: [] }])).toEqual([
-      { words: "Jane Doe, 2024 · CC-BY-4.0", sources: [{ href: "https://example.com/a", name: "source" }] },
-      { words: "the demo core", sources: [] },
+      {
+        words: "Jane Doe, 2024",
+        licence: { name: "CC-BY-4.0", href: BY },
+        sources: [{ href: "https://example.com/a", name: "source" }],
+      },
+      { words: "the demo core", licence: null, sources: [] },
     ]);
+  });
+
+  it("name a licence once: where the credit's own words do, its link says just licence", () => {
+    const named = (credit: string, licence: string) => pictureLines([{ credit, licence, sources: [] }])[0]?.licence;
+    expect(named("Jane Doe / A Museum, CC BY 4.0; straightened", "CC-BY-4.0")).toEqual({ name: "licence", href: BY });
+    expect(named("Jane Doe, 2024", "CC0-1.0")).toEqual({
+      name: "CC0-1.0",
+      href: "https://creativecommons.org/publicdomain/zero/1.0/",
+    });
+    // a licence the format knows no page of: by its name, no link
+    expect(named("Jane Doe, under MIT", "MIT")).toEqual({ name: "MIT", href: null });
   });
 
   it("group the press pictures under their terms, in Start new's order, the licensed first and unknown terms last", () => {
@@ -60,7 +77,7 @@ describe("the skins' pictures as Credits and notices says them", () => {
     }));
     expect(said).toEqual([
       // the person's own, under their licences: listed after the built-in packages, said first on the page
-      { terms: null, quoted: false, lines: ["Jane's phone: Jane Doe, 2024 · CC-BY-4.0 (1)"] },
+      { terms: null, quoted: false, lines: ["Jane's phone: Jane Doe, 2024 (1)"] },
       // the publisher's words, in their text's order; the packages built in first, by title as numbers read
       {
         terms: TERMS,

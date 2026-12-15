@@ -154,6 +154,12 @@ export const TOKENS = {
     default: "color-mix(in oklab, var(--foreground) 14%, transparent)",
   },
   thumb: colour("surface", "a segmented control's or a tab strip's chosen thumb"),
+  // navigation takes no hue: the section or page a menu shows is marked with the words' colour alone, laid over the
+  // menu's ground firmly enough that a dark rail shows it (`STEPS`)
+  "nav-current": {
+    ...colour("fill", "the section or page shown, in a side menu or a bar's links"),
+    default: "color-mix(in oklab, var(--foreground) 12%, transparent)",
+  },
   glass: {
     ...colour("surface", "a cluster floating over the stage: the card's, a little of the stage through it"),
     default: "color-mix(in oklab, var(--card) 90%, transparent)",
@@ -209,6 +215,12 @@ export const TOKENS = {
   "selected-card": {
     ...colour("accent", "a chosen card's fill: the selection's tint on the card's own"),
     default: "color-mix(in oklab, var(--primary) 7%, var(--card))",
+  },
+  // a floating surface's cards stand on its own fill: the tint's share there is its own, so that a chosen card's
+  // secondary words keep their ratio on it
+  "selected-popover": {
+    ...colour("accent", "a chosen card's fill in a dialog, a sheet or a popover: the tint on the popover's own"),
+    default: "color-mix(in oklab, var(--primary) 7%, var(--popover))",
   },
   // the primary action's fill under the pointer and held: its own words' colour laid over it, a little (the same step
   // in every hue and mode, 1.12 to 1.18:1 and 1.16 to 1.3:1, `STEPS`)
@@ -329,7 +341,7 @@ export const TOKENS = {
     kind: "shadow",
     role: "shadow",
     utility: "shadow",
-    doc: "a chosen thumb's lift",
+    doc: "the lift of a chosen thumb, a switch's knob and the immersive view's pill",
   },
   // — type: the roles that follow the density —
   "text-micro": textSize("a badge's, a key's, a tooltip's words"),
@@ -827,7 +839,7 @@ export type ContrastGround = ModeToken | `${ModeToken}@${string}`;
 export const CONTRAST: readonly { text: ModeToken; ground: readonly ContrastGround[]; min: number }[] = [
   {
     text: "foreground",
-    ground: ["background", "card", "popover", "muted", "hover", "pressed", "tint-pressed"],
+    ground: ["background", "card", "popover", "muted", "hover", "pressed", "tint-pressed", "nav-current"],
     min: 4.5,
   },
   { text: "card-foreground", ground: ["card"], min: 4.5 },
@@ -849,8 +861,12 @@ export const CONTRAST: readonly { text: ModeToken; ground: readonly ContrastGrou
   { text: "destructive", ground: ["background", "card", "popover", "destructive-tint"], min: 4.5 },
   { text: "success", ground: ["background", "card", "popover", "success-tint"], min: 4.5 },
   { text: "warning", ground: ["background", "card", "popover", "warning-tint"], min: 4.5 },
-  { text: "foreground", ground: ["selected-card", "selected", "primary-tint", "selection"], min: 4.5 },
-  { text: "muted-foreground", ground: ["selected-card", "destructive-tint"], min: 4.5 },
+  {
+    text: "foreground",
+    ground: ["selected-card", "selected-popover", "selected", "primary-tint", "selection"],
+    min: 4.5,
+  },
+  { text: "muted-foreground", ground: ["selected-card", "selected-popover", "destructive-tint"], min: 4.5 },
   // the well's secondary words on the quiet tint laid over the well (a segment's track, an empty row)
   { text: "menu-muted", ground: ["tint@menu-well", "tint@menu-control"], min: 4.5 },
   // a quiet badge's words (the tint) on a row lit while its menu is open, on a card and on the page
@@ -930,6 +946,9 @@ export const STEPS: readonly {
   // ground swallows a tint a light one shows), never a fill
   { step: "selected", ground: ["background", "card", "popover"], min: 1.1, max: 1.6 },
   { step: "selected-card", rest: "card", ground: ["card"], min: 1.1, max: 1.6 },
+  { step: "selected-popover", rest: "popover", ground: ["popover"], min: 1.1, max: 1.6 },
+  // the section or page shown in a menu: no line and no hue say it, so its fill is a firmer step than a hover's
+  { step: "nav-current", ground: ["background", "menu-bar"], min: 1.25, max: 1.6 },
   // the filled actions' steps: their own words' colour laid over their fill, the same tier as every other hover
   { step: "primary-hover", rest: "primary", ground: ["background", "card", "popover"], min: 1.12, max: 1.18 },
   {

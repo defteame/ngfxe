@@ -25,9 +25,9 @@ use ngfxe_bts::Network;
 use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, TraceCounts, TraceStart, names};
 use ngfxe_emu_core::surface::{
-    Applied, Camera, CameraScene, FrameSource, Headset, HostPort, Input, Light, LightEdge, MediaView, Microphone,
-    Panel, PhoneIo, PlugHow, PortKind, ReportAsk, ReportSection, ReportValue, RtcBackup, SimHolder, SoundStream,
-    Supply, SurfaceParts, Switch, Tone, Vibra, sensor,
+    Applied, BuzzerTone, Camera, CameraScene, FrameSource, Headset, HostPort, Input, Light, LightEdge, MediaView,
+    Microphone, Panel, PhoneIo, PlugHow, PortKind, ReportAsk, ReportSection, ReportValue, RtcBackup, SimHolder,
+    SoundStream, Supply, SurfaceParts, Switch, Tone, Vibra, sensor,
 };
 use ngfxe_mdi::mdit;
 use ngfxe_part_camera::{ImageScene, Scene};
@@ -519,6 +519,18 @@ impl PhoneIo for UppNode {
         self.outputs_tick();
     }
 
+    /// The board's buzzer, where it describes one.
+    fn buzzer_tone(&self) -> Option<BuzzerTone> {
+        self.facts.buzzer.map(|_| self.fab.d.outputs.buzzer_tone())
+    }
+
+    fn set_buzzer_tone(&mut self, tone: BuzzerTone) -> bool {
+        let Some(b) = self.facts.buzzer else { return false };
+        let d = &mut self.fab.d;
+        d.outputs.set_buzzer_tone(&b, tone, &mut d.audio);
+        true
+    }
+
     fn render_sound(&mut self, stream: usize, sink: &mut dyn FnMut(&[i16])) {
         if stream == 0 {
             self.audio_render(|b| sink(b));
@@ -736,7 +748,6 @@ impl PhoneIo for UppNode {
                 }
             }
             Switch::DueLate(late) => self.audit_control_ctsi_due_late(late),
-            _ => return false,
         }
         true
     }
@@ -808,7 +819,6 @@ impl PhoneIo for UppNode {
                     out.push(s);
                 }
             }
-            _ => {}
         }
     }
 }

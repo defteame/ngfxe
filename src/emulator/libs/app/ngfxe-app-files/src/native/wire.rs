@@ -87,10 +87,13 @@ pub enum Ask {
     Image {
         /// Its file.
         path: PathBuf,
+        /// It is the factory's die, whose files all came with the phone (`reader::MadeFrom`); else an image brought in.
+        #[serde(default)]
+        factory: bool,
     },
-    /// What was read is no longer the phone's.
+    /// What was read is no longer the phone's, or it has no file system ([`crate::reader::Reader::dropped`]).
     Dropped {
-        /// Why.
+        /// Where its listing stands then.
         state: FilesState,
     },
     /// The flash could not be had.

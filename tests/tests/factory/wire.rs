@@ -57,7 +57,7 @@ pub(super) fn wire_of_packages(c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
-/// `r`'s installer, its three loose flash files and its unpacked folder (laid under `dir`), identified and mapped.
+/// `r`'s installer, its loose flash files and its unpacked folder (laid under `dir`), identified and mapped.
 fn files_of(r: &BuildRecipe, dir: &Path, met: &mut Met, c: &mut Checks) -> Result<(), Failed> {
     let b = r.build.as_str();
     let (installer, _) = package(r)?;
@@ -69,7 +69,7 @@ fn files_of(r: &BuildRecipe, dir: &Path, met: &mut Met, c: &mut Checks) -> Resul
         size,
         personal::identify(&name, &installer),
     )];
-    for (n, bytes) in ngfxe_tests::loose::three(r, &installer).map_err(fail)? {
+    for (n, bytes) in ngfxe_tests::loose::flash_files(r, &installer).map_err(fail)? {
         let x = personal::identify(&n, &bytes);
         files.push(ngfxe_app_factory::firmware_file(n.clone(), n, bytes.len() as u64, x));
     }
@@ -110,12 +110,12 @@ fn files_of(r: &BuildRecipe, dir: &Path, met: &mut Met, c: &mut Checks) -> Resul
     )
 }
 
-/// The variants `r`'s installer and its three loose flash files offer, mapped.
+/// The variants `r`'s installer and its loose flash files offer, mapped.
 fn offers_of(r: &BuildRecipe, met: &mut Met, c: &mut Checks) -> Result<(), Failed> {
     let b = r.build.as_str();
     let (installer, _) = package(r)?;
     let name = r.installer.rsplit('/').next().unwrap_or(&r.installer).to_owned();
-    let loose = ngfxe_tests::loose::three(r, &installer).map_err(fail)?;
+    let loose = ngfxe_tests::loose::flash_files(r, &installer).map_err(fail)?;
     let mut offered: Vec<VariantOffer> = Vec::new();
     if let Ok(o) = personal::offers(b, &[(name, installer)]) {
         offered.extend(o.into_iter().map(ngfxe_app_factory::offer));

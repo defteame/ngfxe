@@ -437,7 +437,7 @@ fn geometry(c: &Corpus, ck: &mut Checks) -> Result<(), Failed> {
             )?;
         }
     }
-    ck.eq("images the reader resolves", resolved, 22)?;
+    ck.eq("images the reader resolves", resolved, 25)?;
     Ok(())
 }
 

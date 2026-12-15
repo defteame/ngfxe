@@ -124,6 +124,11 @@ pub struct BuildSupport {
     pub boards: Vec<String>,
     /// The files it is built from.
     pub files: Vec<PackageFile>,
+    /// Its package has no content pack (omitted otherwise): an early phone's, whose loose files are the phone's
+    /// software and a language pack.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub no_content: bool,
     /// The SHA-256 of the image the emulator's golden tests run (a build is held to it), hex.
     pub die: String,
     /// The images it makes, by what their permanent memory starts from: the reference image first (from a product
@@ -212,6 +217,10 @@ pub struct ModelSupport {
     pub product: String,
     /// The marketing name (`Nokia 6220`).
     pub model: String,
+    /// The other names its type was sold under (omitted when it has none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub also: Vec<String>,
     /// The built-in look it shows first, `<package>/<look>` (`rh-20/grey`; a package's id alone: its first look); empty
     /// where it has none.
     pub skin: String,

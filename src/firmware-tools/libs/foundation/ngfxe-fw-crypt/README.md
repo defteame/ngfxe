@@ -3,8 +3,9 @@
 # ngfxe-fw-crypt
 
 The flash ciphers, DCT4Crypt and the TIKU and WD2 cipher: a profile chosen per container, key recovery, verification
-and a guard against enciphering plaintext. A `fw-foundation` library (`no_std`, no I/O), used by the facade's
-`decrypt`.
+and a guard against enciphering plaintext. A data file its build keeps enciphered, such as an 8310 language pack, is
+read with the cipher and the key of the build's MCU image. A `fw-foundation` library (`no_std`, no I/O), used by the
+facade's `decrypt`.
 
 No key is in the repository: every key is recovered from the image's own bytes, and a ladder gives no output unless a
 key verifies. The image checks a ladder needs (end pointer, checksum, banner) are `ngfxe-fw-mcu`'s, passed in by the

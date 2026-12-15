@@ -2,8 +2,8 @@
 
 //! The project's own picture package, drawn, so every test of a picture look runs without any Nokia picture or the
 //! originals folder. `tests/fixtures/drawn-phone/` is `drawn-phone` (`ngfxe.skin/5`): one picture look, `main`, of one
-//! front view, fitting the RH-20: a fictitious phone drawn here on a white ground (a body with a soft edge, a screen of
-//! the RH-20's 128 × 128 display at one picture pixel per phone pixel, keys in three colours). Its picture
+//! front view, fitting the RH-20: a fictitious phone drawn here on a white ground (a body with a soft edge, a square
+//! screen of 128 × 128 picture pixels for the RH-20's 130 × 130 glass, keys in three colours). Its picture
 //! `main-front.webp` is the drawing cut out by the picture's recipe (a lossless WebP with an alpha channel, as a
 //! built-in package's is), and its original `main-front-original.png` is kept outside the package, as a built-in
 //! package's is in the originals folder: in `tests/fixtures/drawn-phone-originals/`, the manifest giving its SHA-256
@@ -45,7 +45,7 @@ const H: usize = 560;
 const BODY: [usize; 4] = [30, 20, 210, 540];
 const RADIUS: usize = 30;
 const SLATE: [u8; 3] = [72, 78, 88];
-/// The screen's bezel and the display (the RH-20's 128 × 128 at one picture pixel a phone pixel).
+/// The screen's bezel and the display (a square of 128 × 128 picture pixels for the RH-20's 130 × 130 glass).
 const BEZEL: [usize; 4] = [48, 56, 192, 204];
 const DISPLAY: [usize; 4] = [56, 66, 184, 194];
 /// The keys: each one's name, its rectangle `[x0, y0, x1, y1)` and its colour.

@@ -26,6 +26,7 @@ use ngfxe_app_model::keymap;
 use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_model::recent::{Recent, path_same};
 use ngfxe_app_model::store::layout::KEYMAP_FILE;
+use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::library::Model;
 use ngfxe_app_proto::protocol::envelope::{self, event_json};
 use ngfxe_app_proto::protocol::{
@@ -45,7 +46,7 @@ use super::files_helper::What;
 use super::host::Services;
 use super::keeper::Keeper;
 use super::{Options, Outlet};
-use crate::display::Screen;
+use crate::display::{Drawing, Screen};
 use crate::driver::{Next, Phone};
 use ngfxe_app_shell::cards::{FolderFacts, ImageFacts, RowKey};
 use ngfxe_app_shell::intake;
@@ -628,7 +629,12 @@ impl Core {
                 dsp,
             } => self.open(&key, options, from, dsp.unwrap_or_default()),
             Command::Phone(pc) => self.phone_command(&pc),
-            Command::Display { scale, dim } => self.display(scale, dim),
+            Command::Display {
+                scale,
+                dim,
+                margin,
+                plain,
+            } => self.display(Drawing::asked(scale, dim, margin, plain)),
             // the host plays the sound (`host_audio`): a worklet's port has nothing to carry
             Command::Audio => {}
             Command::WriteConfig { name, text } => self.write_config(&name, text),
@@ -1118,38 +1124,36 @@ impl Core {
 
     /// The display: each one is a canvas attached anew (drawn by the page's transport): the picture is sent again and
     /// its size reported.
-    fn display(&mut self, scale: u32, dim: bool) {
-        let scale = scale.clamp(1, crate::display::MAX_SCALE);
-        let mut screen = Screen::new(1, dim);
+    fn display(&mut self, how: Drawing) {
+        let mut screen = Screen::enlarged_after(how);
         let (powered, light) = self.services.display.light;
         screen.light(powered, light);
         if let Some(p) = &self.phone {
-            let f = p.face();
-            screen.blank(f.lcd_w, f.lcd_h);
+            screen.opening(p.face());
         }
         let d = &mut self.services.display;
         d.screen = screen;
-        d.scale = scale;
         d.attached = true;
         d.told = None;
         // the running phone's picture and light now, not at its next change
         let _ = self.with_phone(|p, host| p.refresh(host));
         self.services.redraw();
         if self.services.display.told.is_none() {
-            let (w, h) = self.services.display.screen.size();
-            self.services.display.told = Some((w * scale, h * scale, scale));
-            self.post(&Event::Display {
-                width: w * scale,
-                height: h * scale,
-                scale,
-            });
+            let d = &mut self.services.display;
+            let (width, height) = d.screen.size();
+            let scale = d.screen.scale();
+            d.told = Some((width, height, scale));
+            self.post(&Event::Display { width, height, scale });
         }
     }
 
-    /// The display shows a phone of this LCD opening, or none (black at its size; nothing).
-    fn display_blank(&mut self, lcd: Option<(u16, u16)>) {
-        let (w, h) = lcd.unwrap_or((0, 0));
-        self.services.display.screen.blank(w, h);
+    /// The display shows a phone of this face opening, its screen blank at its size, or none.
+    fn display_blank(&mut self, face: Option<&Face>) {
+        let screen = &mut self.services.display.screen;
+        match face {
+            Some(face) => screen.opening(face),
+            None => screen.blank(0, 0),
+        }
         self.services.redraw();
     }
 

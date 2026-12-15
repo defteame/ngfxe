@@ -367,6 +367,26 @@ describe("the themes", () => {
     );
   });
 
+  it("hold a chosen card in a dialog to the dialog's own fill, under every hue", async () => {
+    const t = await defaultTheme();
+    const dark = (share: number) => ({
+      ...t,
+      dark: { ...t.dark, "selected-popover": `color-mix(in oklab, var(--primary) ${String(share)}%, var(--popover))` },
+    });
+    expect(checkContrast(t)).toEqual([]);
+    expect(checkSteps(t)).toEqual([]);
+    // a card's share on the dialog's lighter fill: the secondary words too faint under three hues
+    expect(checkContrast(dark(15)).map((f) => f.text)).toEqual([
+      "default dark (emerald): --muted-foreground on --selected-popover is 4.46:1, under 4.5:1",
+      "default dark (amber): --muted-foreground on --selected-popover is 4.42:1, under 4.5:1",
+      "default dark (graphite): --muted-foreground on --selected-popover is 4.09:1, under 4.5:1",
+    ]);
+    // and too little of the hue: no step the eye sees over the plain card
+    expect(checkSteps(dark(6)).map((f) => f.text)).toContainEqual(
+      expect.stringMatching(/^default dark \(rose\): --selected-popover for --popover on --popover is 1\.0\d\d:1/),
+    );
+  });
+
   it("hold every state step between its floor and its ceiling, the hue's in every hue, a held one past its hover", async () => {
     const t = await defaultTheme();
     expect(checkSteps(t)).toEqual([]);

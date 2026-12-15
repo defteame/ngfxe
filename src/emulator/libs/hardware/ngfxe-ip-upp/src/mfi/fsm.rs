@@ -63,6 +63,28 @@
 //! receiver down and ends. Were it to wait for the next strobe, the frame work's poll would hold the DSP three frames
 //! and a quarter at every block.
 //!
+//! Once its window has closed, a run's later events raise their interrupts and the run goes on to its end
+//! ([`RX_DONE`]) \[D: RH-19 06.31's packet program holds three events before its end (`0x09`, `0x0C`, `0x15`), the
+//! strobe and the close sending the first two on; were the third to wait for the next frame's strobe, its frame work's
+//! spin on bit 10 (`0x806A07`–`0x806A24`, `0x8186A4`–`0x8186B0`) would end only at that strobe, too late for that
+//! frame's window (measured with it waiting: a frame in five lost, the packet uplink's acknowledgement and the
+//! downlink's assignment with it, the attach failing \[C:run\]); S: the rule's form; U: the real FSM's timing\]. A run
+//! is marked only where its program holds such an event before its end: every two-event program (RM-37 04.40's, RH-20
+//! 06.34's) keeps its states. And only where the event it waits at when its window closes has id 1 ([`EVENT_WINDOW`])
+//! \[D: the two phones' programs; each of the 23,324 runs marked on RH-19 06.31 and 03.10 in idle, a call and a page
+//! over GPRS waits at `0x0C`, id 1 \[C:run\]\].
+//!
+//! Waiting at an event with id 2, a run goes on at the close only to its next event \[D\]. NHM-7 06.20 measures carriers
+//! with a program of events 13, 2, 2 and 1 (`0x08`, `0x10`, `0x14`, `0x16`), a gain word after each and the power-down
+//! after the last, and starts it anew for the next window \[C:run\]. Run to its end at the first close, it left the
+//! die the power-down's gain word (`0x04E1`) in place of the working one (`0x8025`), which the HAGAR's model holds over
+//! the next window's start (`ngfxe_part_rf::hagar`): the level read too low, the gain went up, and within 20 s the
+//! phone had lost the network \[C:run\].
+//!
+//! What the real FSM waits for at an event is open \[U\]: in every program read (RH-20 06.34's, RM-37 04.40's, RH-19
+//! 06.31's, NHM-7 06.20's) the word `0x0180001F` stands between the last gain's event and the power-down, so it is the
+//! likelier wait for the window's end.
+//!
 //! The TX run \[S\]: `MFIFSMCR` bit 8 starts the TX FSM at entry `0x40` (`0x42D2E0`), bit 0 stops it (`0x42F547`, every
 //! frame) \[C: the writes\]. It runs as the RX FSM does, but an event waits for the next edge of the CTSI's TX line.
 //! The program powers the transmitter up (registers 7, 21 and 3, waits of 162 quarter bits), waits at `0x52` for the
@@ -119,6 +141,9 @@ pub const CODE_WAIT: u32 = 0x0B;
 pub const CODE_EVENT: u32 = 0x07;
 /// An event's bit 27: the program's end, where the run stops \[S\].
 pub const EVENT_END: u32 = 1 << 27;
+/// The id of the event a run waits at for its window's close, its last \[S: the programs; v7 answers it with a read of
+/// the companion\]: past it the run goes on to its end ([`RX_DONE`]).
+pub const EVENT_WINDOW: u8 = 1;
 
 /// What an entry does.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -180,6 +205,8 @@ pub const RUN: u8 = 1;
 pub const RX_STROBE: u8 = 2;
 /// The TX FSM waits for the TX line's next edge at an event.
 pub const TX_EDGE: u8 = 3;
+/// The RX FSM runs past its window's close, its later events raising and going on (see the module doc).
+pub const RX_DONE: u8 = 4;
 
 /// What one executed entry did, for the caller (the node applies the RF-bus writes through the die's port).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -251,7 +278,7 @@ pub struct Fsm {
     /// Halfwords written at the address since it was set (0: the low half next).
     #[state]
     pub half: u8,
-    /// The RX FSM's state: [`IDLE`], [`RUN`] or [`RX_STROBE`].
+    /// The RX FSM's state: [`IDLE`], [`RUN`], [`RX_STROBE`] or [`RX_DONE`].
     #[state]
     pub rx: u8,
     /// Its next entry.
@@ -475,15 +502,39 @@ impl Fsm {
 
     /// The MFI's receive window as it stands at machine tick `now` (the device phase, after the receive path followed
     /// the CTSI). Its close (`CTSIRTC` bit 0 cleared) sends an RX run waiting at an event on from its next entry, at
-    /// `now`.
+    /// `now`: past its window ([`RX_DONE`]) where it waits at the window's event ([`EVENT_WINDOW`]) and another comes
+    /// before the program's end, else as a run.
     pub fn rx_window(&mut self, open: bool, now: u64) {
         let closed = self.rx_open && !open;
         self.rx_open = open;
         if closed && self.rx == RX_STROBE {
-            self.rx = RUN;
+            let past = self.waits_at_window() && self.event_before_end(self.pc);
+            self.rx = if past { RX_DONE } else { RUN };
             self.at = now;
             self.n_closed = self.n_closed.wrapping_add(1);
         }
+    }
+
+    /// Whether the event the waiting RX run stands at, the entry before its next, is the window's ([`EVENT_WINDOW`]).
+    fn waits_at_window(&self) -> bool {
+        let at = usize::from(self.pc.wrapping_sub(1));
+        self.program
+            .get(at)
+            .is_some_and(|&w| matches!(Op::of(w), Op::Event { id: EVENT_WINDOW }))
+    }
+
+    /// Whether the RX program from entry `pc` holds an event before its end (its first event, if it carries no
+    /// [`EVENT_END`]).
+    fn event_before_end(&self, pc: u16) -> bool {
+        let mut k = pc;
+        while k < TX_BASE {
+            let w = self.program[usize::from(k)];
+            if let Op::Event { .. } = Op::of(w) {
+                return w & EVENT_END == 0;
+            }
+            k += 1;
+        }
+        false
     }
 
     /// The timing engine's RX strobes seen at machine tick `now` (the device phase, after the CTSI's tick): a new one
@@ -514,7 +565,7 @@ impl Fsm {
     /// When the next entry of either FSM executes, while one runs (the earlier).
     #[must_use]
     pub fn next(&self) -> Option<u64> {
-        let rx = (self.rx == RUN).then_some(self.at);
+        let rx = matches!(self.rx, RUN | RX_DONE).then_some(self.at);
         let tx = (self.tx == RUN).then_some(self.tx_at);
         match (rx, tx) {
             (Some(a), Some(b)) => Some(a.min(b)),
@@ -526,7 +577,7 @@ impl Fsm {
     /// goes to the die through `bus`. Returns what it did, or `None` when nothing was due.
     pub fn step(&mut self, now: u64, bus: &mut impl RfBusTarget) -> Option<Stepped> {
         loop {
-            let rx_due = self.rx == RUN && self.at <= now;
+            let rx_due = matches!(self.rx, RUN | RX_DONE) && self.at <= now;
             let tx_due = self.tx == RUN && self.tx_at <= now;
             if tx_due && (!rx_due || self.tx_at < self.at) {
                 match self.step_tx(bus) {
@@ -609,6 +660,8 @@ impl Fsm {
                 *r.n_ends = r.n_ends.wrapping_add(1);
                 *r.state = IDLE;
             }
+            // past its window's close, an RX run goes on
+            Op::Event { .. } if *r.state == RX_DONE => *r.n_events = r.n_events.wrapping_add(1),
             Op::Event { .. } => {
                 *r.n_events = r.n_events.wrapping_add(1);
                 *r.state = r.waits_in;
@@ -642,6 +695,7 @@ impl Fsm {
             match self.rx {
                 RUN => "runs",
                 RX_STROBE => "waits for the RX strobe",
+                RX_DONE => "runs past its window",
                 _ => "stopped",
             },
             self.pc,

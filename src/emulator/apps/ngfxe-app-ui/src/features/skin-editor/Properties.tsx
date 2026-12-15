@@ -471,6 +471,7 @@ function ShapeFields({ shape }: { shape: ShapeRef }) {
   const doc = edit.doc();
   const f = (name: string): FieldPath => [...base, name];
   const value = (name: string) => (isRecord(item) ? item[name] : undefined);
+  const lit = value("lit");
   const o = outlineOf(doc, shape);
   const hole = shape.kind === "cap" ? outlineOf(doc, shape, true) : undefined;
   const own: {
@@ -527,7 +528,9 @@ function ShapeFields({ shape }: { shape: ShapeRef }) {
           }}
         />
       ) : null}
-      {shape.kind === "light" ? (
+      {shape.kind !== "light" ? null : isRecord(lit) ? (
+        <p className="text-note text-muted-foreground">{`Shown by its own picture: ${shown(lit.file)}`}</p>
+      ) : (
         <NumberField
           label="Glow (px)"
           field="glow"
@@ -538,7 +541,7 @@ function ShapeFields({ shape }: { shape: ShapeRef }) {
             edit.end();
           }}
         />
-      ) : null}
+      )}
       {pinnable ? (
         <Pinned
           on={value("pinned") === true}

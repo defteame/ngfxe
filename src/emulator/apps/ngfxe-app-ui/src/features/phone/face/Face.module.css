@@ -512,11 +512,17 @@
   height: 100%;
 }
 
-.veil {
+/* black over the display (`.veil`), and black behind a cut-through one, beneath the picture (`.cutGround`,
+   `../../../model/skin/photoBox.ts`'s `behindCut`): that is seen only through the cut's resampled edge */
+.veil,
+.cutGround {
   position: absolute;
-  inset: 0;
   background: #000;
   pointer-events: none;
+}
+
+.veil {
+  inset: 0;
 }
 
 /* several views side by side (`../stage/SceneView.tsx`): a box the scene's size, each item at its own box in it (CSS

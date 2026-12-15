@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@ngfxe/ui-kit/components/alert-dialog";
+import { mediaTitle } from "../../../model/options/mediaLive";
 import { hostCan } from "../../../store/can";
 import { useApp, useAppStore } from "../../../store/context";
 import type { AskSide, LiveKind } from "../../../store/state";
@@ -26,11 +27,11 @@ function askedKind(asks: { camera: AskSide; mic: AskSide }, host: boolean): Live
   return waits(asks.camera) ? "camera" : waits(asks.mic) ? "mic" : null;
 }
 
-/** The question's words for `kind` and the phone `name`. */
-function accessWords(kind: LiveKind, name: string): { title: string; body: string } {
+/** The question's words for `kind` and the phone `name` (`camera`: whether it has one). */
+function accessWords(kind: LiveKind, name: string, camera: boolean): { title: string; body: string } {
   return {
     title: `Let ${name} use your ${kind === "camera" ? "camera" : "microphone"}?`,
-    body: "Change it later in Status › Camera and microphone.",
+    body: `Change it later in Status › ${mediaTitle(camera)}.`,
   };
 }
 
@@ -39,8 +40,9 @@ export function MediaAccessDialog() {
   const host = useApp((s) => hostCan(s, "host_capture"));
   const asks = useApp((s) => s.asks);
   const name = useApp((s) => cardOf(s, s.phone?.key ?? null)?.name ?? "this phone");
+  const camera = useApp((s) => s.phone?.face.abilities.camera !== false);
   const kind = askedKind(asks, host);
-  const words = kind === null ? null : accessWords(kind, name);
+  const words = kind === null ? null : accessWords(kind, name, camera);
   return (
     <AlertDialog
       open={kind !== null}

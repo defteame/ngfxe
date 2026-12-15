@@ -41,6 +41,7 @@ fn face_of(p: &Package) -> Device {
                 d.displays.push(DeviceDisplay {
                     id: s.display.clone(),
                     size: [1, 1],
+                    cell: DeviceDisplay::SQUARE,
                 });
             }
         }

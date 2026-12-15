@@ -81,15 +81,16 @@ pub use media::{MediaKind, MediaSlot, MediaSource, NodeMedium};
 pub use ngfxe_emu_core::surface::sensor::SensorSetting;
 pub use node::{Companion, CompanionSetup, Node, ResolvedNode};
 pub use part::{
-    AmplifierPart, Attach, BatteryPack, BluetoothPart, CameraHwaPart, CameraModulePart, CellSize, ChargerPart,
-    CodecPart, CompanionFacts, CompanionLineage, CompanionPart, CompassPart, CurrentGaugePart, EepromPart, Fitment,
-    FlashBase, FmPart, IrPart, JedecId, LcdView, MemPackage, ModelKey, NorDie, NorGeometry, NorRegion, NorTiming,
-    PanelPart, Part, PartRef, RamDie, RamKind, RfPart, Role, UsbTransceiverPart,
+    AmplifierPart, Attach, BatteryPack, BluetoothPart, BuzzerPart, BuzzerPoint, CameraHwaPart, CameraModulePart,
+    CellSize, ChargerPart, CodecPart, CompanionFacts, CompanionLineage, CompanionPart, CompassPart, CurrentGaugePart,
+    EepromPart, Fitment, FlashBase, FmPart, GlassColours, GlassDetail, GlassGrain, GlassLook, GlassShadow, IrPart,
+    JedecId, LcdView, MemPackage, ModelKey, NorDie, NorGeometry, NorRegion, NorTiming, PanelPart, Part, PartRef,
+    RamDie, RamKind, RfPart, Role, UsbTransceiverPart,
 };
 pub use part::{NandKind, NandPart};
 pub use product::{
-    Alias, Capabilities, Component, DigestPins, Family, FamilyStatus, FirmwarePairing, IdFragment, ImageIdentity,
-    ImageRole, Legality, Product, SwVersion,
+    Abilities, Alias, Capabilities, Component, DigestPins, Family, FamilyStatus, FirmwarePairing, IdFragment,
+    ImageIdentity, ImageRole, Legality, Product, SwVersion,
 };
 pub use radio::{Band, RadioSystem};
 pub use silicon::{

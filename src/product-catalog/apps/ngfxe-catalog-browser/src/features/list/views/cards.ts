@@ -8,7 +8,7 @@ import { type Details, cardLines } from "../../../model/details.ts";
 import { useTokenPx } from "../../../shared/lib/virtual.ts";
 
 /** The card's frame: the kit's clickable card, the selection's on the open or ticked card, the focus ring round it. */
-export const CARD = `${cardButton} group/card relative overflow-hidden has-[a:focus-visible]:outline-(length:--focus-width) has-[a:focus-visible]:outline-offset-(--focus-offset) has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-solid data-[selected=true]:border-selected-border data-[selected=true]:hover:border-selected-border data-[ticked=true]:border-selected-border data-[ticked=true]:hover:border-selected-border data-[ticked=true]:bg-selected`;
+export const CARD = `${cardButton} group/card relative overflow-hidden has-[a:focus-visible]:outline-(length:--focus-width) has-[a:focus-visible]:outline-offset-(--focus-offset) has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-solid data-[selected=true]:border-selected-border data-[selected=true]:hover:border-selected-border data-[ticked=true]:border-selected-border data-[ticked=true]:hover:border-selected-border data-[ticked=true]:bg-selected-card`;
 
 /** A gallery card's picture: a phone is taller than wide. */
 export const pictureHeight = (width: number): number => Math.round(width * 1.15);

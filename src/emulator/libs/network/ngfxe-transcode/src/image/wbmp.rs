@@ -19,20 +19,19 @@ fn put_mbi(o: &mut Vec<u8>, v: u32) {
     }
 }
 
+/// A pixel's luminance over white.
+pub(super) fn tone(p: [u8; 4]) -> u8 {
+    let a = u32::from(p[3]);
+    let y = (77 * u32::from(p[0]) + 150 * u32::from(p[1]) + 29 * u32::from(p[2])) >> 8;
+    ((y * a + 255 * (255 - a)) / 255) as u8
+}
+
 /// An image as WBMP: a pixel white where its (alpha-over-white) luminance is at least half, after Floyd–Steinberg
 /// error diffusion \[S\].
 #[must_use]
 pub fn encode(img: &Image) -> Vec<u8> {
     let (w, h) = (img.w as usize, img.h as usize);
-    let mut lum: Vec<i32> = img
-        .px
-        .iter()
-        .map(|p| {
-            let a = i32::from(p[3]);
-            let y = (77 * i32::from(p[0]) + 150 * i32::from(p[1]) + 29 * i32::from(p[2])) >> 8;
-            (y * a + 255 * (255 - a)) / 255
-        })
-        .collect();
+    let mut lum: Vec<i32> = img.px.iter().map(|&p| i32::from(tone(p))).collect();
     let mut o = alloc::vec![0u8, 0u8];
     put_mbi(&mut o, img.w);
     put_mbi(&mut o, img.h);

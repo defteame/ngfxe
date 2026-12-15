@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // The menu's rail at the stage's left on the desktop (`docs/architecture/ui.md`, the shells): at its top the panel's
 // toggle, in a block as tall as the panel's head (one hairline under both), with the count of notices the immersive
-// view held; then the sections' icons (`../registry/sections.ts`), the one shown marked by the kit's `SlideMark`, which
-// moves between them. Under the comfortable density each icon has its short word, so no section is named by a tooltip
-// alone. While the panel is hidden, a quiet mark at the rail's left edge stands by the section it would show. A click
-// on a section shows the panel there; on the one shown, hides it. Up and Down move between icons, Home and End to the
-// ends.
+// view held; then the sections' icons (`../registry/sections.ts`), the one shown in the text's colour on the kit's
+// `SlideMark`, a grey that moves between them, the others in the secondary colour (navigation takes no hue). Under the
+// comfortable density each icon has its short word, so no section is named by a tooltip alone. While the panel is
+// hidden, a quiet mark at the rail's left edge stands by the section it would show. A click on a section shows the
+// panel there; on the one shown, hides it. Up and Down move between icons, Home and End to the ends.
 
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { memo, type KeyboardEvent } from "react";
@@ -84,7 +84,15 @@ export const MenuRail = memo(function MenuRail({ shown }: { shown: boolean }) {
             else store.getState().setMenu(true, s);
           };
           return (
-            <span key={s} className={cn("relative flex w-full justify-center", worded && "px-1")}>
+            <span
+              key={s}
+              className={cn(
+                "relative flex w-full justify-center",
+                // its button's colour at rest (the kit's ghost button and the worded one take their place's)
+                current ? "text-foreground" : "text-muted-foreground",
+                worded && "px-1",
+              )}
+            >
               {/* the section the panel would show, while hidden: a quiet mark at the rail's left edge */}
               {current && !shown ? (
                 <span
@@ -105,7 +113,7 @@ export const MenuRail = memo(function MenuRail({ shown }: { shown: boolean }) {
                     onClick={pick}
                     className={cn(
                       interactive({ focus: "inside", fill: "quiet", hit: true }),
-                      "relative flex min-h-target w-full flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1.5 text-muted-foreground transition-colors duration-(--dur-fast) aria-[current=true]:text-foreground",
+                      "relative flex min-h-target w-full flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1.5 transition-colors duration-(--dur-fast) not-disabled:hover:text-hover-foreground",
                     )}
                   >
                     <Icon />

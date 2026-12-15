@@ -7,7 +7,6 @@ use super::*;
 use ngfxe_bts::Network;
 use ngfxe_ip_upp::mfi::fsm::Raised;
 use ngfxe_part_rf::hagar;
-use rf::RfDie;
 
 impl LleDevs {
     /// The device phase's codec path at machine tick `now`, after the CTSI's tick. For each frame the interface ended
@@ -64,30 +63,44 @@ impl LleDevs {
         net: Option<&mut dyn Network>,
         fx: &mut Effects,
     ) {
-        let rx = &mut self.mfi.rx;
-        let was_open = rx.open;
-        rx.follow(now, enabled, strobes);
+        let was_open = self.mfi.rx.open;
+        self.mfi.rx.follow(now, enabled, strobes);
         // The timed program selects the receive phase before the strobe. Keep its event and CTSI timing
         // on the strobe and delay the MFI's first sample when the program includes the tracking write.
         if !was_open
-            && rx.open
-            && matches!(&self.rf.die, Some(RfDie::Hagar(_)))
+            && self.mfi.rx.open
+            && self.rf.die.as_deref().is_some_and(|d| d.hagar().is_some())
             && hagar::RX_TRACKING_WORDS
                 .iter()
                 .any(|&word| self.mfi.fsm.rf_writes(0, mfi::fsm::TX_BASE, hagar::REG_BAND, word))
         {
+            let rx = &mut self.mfi.rx;
             rx.start = now.saturating_add(hagar::RX_TRACKING_DELAY * rx.period);
         }
         self.mfi.fsm.strobe(strobes, now);
-        // the window's close sends a waiting RX run on (`ngfxe_ip_upp::mfi::fsm`)
+        // the window's close sends a waiting RX run on (`ngfxe_ip_upp::mfi::fsm`), and drops the blocks still on their
+        // way to the FIFO (`crate::lle::air::RxDelay`)
         self.mfi.fsm.rx_window(self.mfi.rx.open, now);
+        if was_open
+            && !self.mfi.rx.open
+            && let Some(d) = self.rx_delay.as_deref_mut()
+        {
+            d.drop_all();
+        }
         if self.cell.is_none() {
             self.catch_up(now, None, fx);
             let r = &mut self.mfi.rx;
             for _ in 0..r.blocks_due(now) {
                 let b = self.air.block::<BLOCK_SAMPLES>();
-                r.push(&b);
+                match self.rx_delay.as_deref_mut() {
+                    Some(d) => {
+                        d.push(r.sample_at((r.blocks + 1) * BLOCK_SAMPLES as u64 - 1), &b);
+                        r.complete();
+                    }
+                    None => r.push(&b),
+                }
             }
+            self.deliver_due(now);
             return;
         }
         let mut net = net;
@@ -103,6 +116,17 @@ impl LleDevs {
         if self.mfi.rx.due() <= now {
             self.hear_to(now);
         }
+        self.deliver_due(now);
+    }
+
+    /// The blocks the receive chain's delay line holds that are due by machine tick `now`, into the MFI's FIFO
+    /// (`crate::lle::air::RxDelay`); nothing on a board with no delay.
+    fn deliver_due(&mut self, now: u64) {
+        if let Some(d) = self.rx_delay.as_deref_mut() {
+            while let Some(b) = d.pop_due(now) {
+                self.mfi.rx.deliver(&b);
+            }
+        }
     }
 
     /// The radio's due: the next block's end and the FSMs' next entry while they run, the transmit side's request, and
@@ -111,13 +135,20 @@ impl LleDevs {
     pub(crate) fn rx_due(&self) -> u64 {
         let net = self.cell.as_deref().and_then(|c| c.bts.next_due()).unwrap_or(u64::MAX);
         let fsm = self.mfi.fsm.next().unwrap_or(u64::MAX);
-        self.mfi.rx.due().min(net).min(fsm).min(self.mfi.tx.due())
+        let delay = self
+            .rx_delay
+            .as_deref()
+            .and_then(air::RxDelay::next_due)
+            .unwrap_or(u64::MAX);
+        self.mfi.rx.due().min(net).min(fsm).min(self.mfi.tx.due()).min(delay)
     }
 
     /// The device phase's transmit path at machine tick `now`, after the receive path: the MFI's TX side takes its
     /// window's samples and follows the window (`line` and `CTSIRTC` bit 2, `enabled`). With the network on, a closed
-    /// window's burst goes to the network's receiver (`ngfxe_bts::Bts::hear_uplink`) on the uplink paired with the
-    /// RF die's selected channel. The TX FSM saw the line first ([`LleDevs::tx_line`]).
+    /// window's burst goes to the network's receiver (`ngfxe_bts::Bts::hear_uplink`) on the uplink of the channel the
+    /// RF die transmits on (`ngfxe_part_rf::RfDie::tx_tuned`; a Helgo's is the channel it receives \[S: the measured
+    /// TX programs (RM-37 03.10, RH-20 04.08) write no divider\]). The TX FSM saw the line first
+    /// ([`LleDevs::tx_line`]).
     pub(crate) fn tx(&mut self, now: u64, line: bool, enabled: bool, net: Option<(&mut dyn Network, &mut Effects)>) {
         // taken when the FIFO's request is due, when the window closes, or before a DSP write to the MFI; never
         // earlier (as for the receive path)
@@ -133,11 +164,8 @@ impl LleDevs {
         let (Some((net, fx)), Some(c)) = (net, self.cell.as_deref_mut()) else {
             return;
         };
-        let tuned = match &self.rf.die {
-            Some(RfDie::Helgo(h)) => helgo_tune(h, &self.mfi.fsm),
-            Some(RfDie::Hagar(h)) => h.transmit_tuned(),
-            None => None,
-        };
+        let programs = FsmPrograms(&self.mfi.fsm);
+        let tuned = self.rf.die.as_deref().and_then(|d| d.tx_tuned(&programs));
         let layout = *c.bts.layout();
         let arfcn = match (tuned, cell_carrier(layout.arfcn)) {
             (Some(t), Some(cc)) if t == cc => layout.arfcn,
@@ -252,9 +280,8 @@ impl LleDevs {
                 .saturating_sub(r.lead)
                 .min(start_of(r.blocks) + per - 1);
             let n = usize::try_from(last + 1 - first).unwrap_or(0);
-            let (tuned, gain) = match &self.rf.die {
-                Some(RfDie::Helgo(h)) => (helgo_tune(h, &self.mfi.fsm), h.gain()),
-                Some(RfDie::Hagar(h)) => (h.tuned(), h.gain()),
+            let (tuned, gain) = match self.rf.die.as_deref() {
+                Some(d) => (d.rx_tuned(&FsmPrograms(&self.mfi.fsm)), d.gain_db()),
                 None => (None, None),
             };
             let layout = *c.bts.layout();
@@ -275,10 +302,38 @@ impl LleDevs {
             if usize::from(c.rx.n_staged) == BLOCK_SAMPLES {
                 let block: [(i16, i16); BLOCK_SAMPLES] =
                     core::array::from_fn(|k| (c.rx.staged[2 * k] as i16, c.rx.staged[2 * k + 1] as i16));
-                r.push(&block);
+                // into the FIFO at its last sample, or onto the receive chain's delay line
+                match self.rx_delay.as_deref_mut() {
+                    Some(d) => {
+                        d.push(r.sample_at(start_of(r.blocks) + per - 1), &block);
+                        r.complete();
+                    }
+                    None => r.push(&block),
+                }
                 c.rx.n_staged = 0;
                 c.rx.n_blocks = c.rx.n_blocks.wrapping_add(1);
             }
+        }
+    }
+
+    /// The SCU's scheduled frame at a `SCSBFTCR` match at machine tick `now` (`ngfxe_ip_upp::scu::Scu::scheduled`): to a
+    /// die whose model takes scheduled frames (`ngfxe_part_rf::RfDie::takes_scheduled`), the receive path heard up to it
+    /// first, as for a DSP write; nothing for another die or when nothing is queued.
+    pub(crate) fn scheduled_frame(&mut self, now: u64, fx: &mut Effects) {
+        if !self
+            .rf
+            .die
+            .as_deref()
+            .is_some_and(ngfxe_part_rf::RfDie::takes_scheduled)
+        {
+            return;
+        }
+        let Some((addr, bits, data)) = self.scu.scheduled() else {
+            return;
+        };
+        self.before_rf_write(now, fx);
+        if let Some(d) = self.rf.die.as_deref_mut() {
+            d.scheduled(addr, bits, data);
         }
     }
 
@@ -290,15 +345,27 @@ impl LleDevs {
     }
 }
 
-/// The carrier the RF die is tuned to, for both paths \[S\]: its tune (`Helgo::tuned`), unless register 2 holds a
-/// transmit word (one only the TX FSM's program writes), which names no band; then the divider's channel in the band of
-/// the RX program's last register-2 word (`Helgo::transmit_tuned`). The receive path needs this too \[C:run\]: the
-/// later generation starts its TX FSM before the receive window of the frame it transmits in (RH-37 06.22, entry
-/// `0x43`), and tuning by the word itself heard a quiet carrier in every frame that sent a PDCH block.
-fn helgo_tune(h: &ngfxe_part_rf::Helgo, fsm: &mfi::Fsm) -> Option<(ngfxe_part_rf::Band, u16)> {
-    let band = ngfxe_part_rf::helgo::REG_BAND;
-    let transmit_word = h.reg(band).is_some_and(|w| {
-        fsm.rf_writes(mfi::fsm::TX_BASE, mfi::fsm::TX_END, band, w) && !fsm.rf_writes(0, mfi::fsm::TX_BASE, band, w)
-    });
-    h.transmit_tuned(transmit_word, fsm.rf_last(0, mfi::fsm::TX_BASE, band))
+/// The MFI's FSM program memory as the RF die's tune reads it (`ngfxe_part_rf::Programs`): the RX program's entries
+/// below `TX_BASE`, the TX program's from it.
+struct FsmPrograms<'a>(&'a mfi::Fsm);
+
+impl ngfxe_part_rf::Programs for FsmPrograms<'_> {
+    fn rf_last(&self, tx: bool, reg: u8) -> Option<u16> {
+        let (from, to) = program(tx);
+        self.0.rf_last(from, to, reg)
+    }
+
+    fn rf_writes(&self, tx: bool, reg: u8, word: u32) -> bool {
+        let (from, to) = program(tx);
+        self.0.rf_writes(from, to, reg, word)
+    }
+}
+
+/// The entries `[from, to)` of the TX program (`tx`) or the RX program.
+const fn program(tx: bool) -> (u16, u16) {
+    if tx {
+        (mfi::fsm::TX_BASE, mfi::fsm::TX_END)
+    } else {
+        (0, mfi::fsm::TX_BASE)
+    }
 }

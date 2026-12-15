@@ -70,6 +70,7 @@ export const HOME: readonly PageRegistration[] = [
         id: `model-${m.product}`,
         words: `${m.model} (${m.product})`,
         keywords: [
+          ...m.also,
           "start new",
           "new phone",
           "phone instance",

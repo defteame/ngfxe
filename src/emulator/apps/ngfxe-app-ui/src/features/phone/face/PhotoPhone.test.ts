@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { photoGeometry } from "../../../model/skin/layout";
 import { transparentAt } from "./PhotoPhone";
-import { clipOut, pictureBox, screenIn } from "../../../model/skin/photoBox";
+import { behindCut, clipOut, pictureBox, screenIn } from "../../../model/skin/photoBox";
 
 const photo = {
   view: { size: [1000, 2000] as [number, number], frame: [100, 150, 700, 1700] as [number, number, number, number] },
@@ -39,6 +39,22 @@ describe("a cut-through picture", () => {
       'path(evenodd, "M0 0H100V200H0Z M10.25 20H40.25V60.5H10.25Z")',
     );
     expect(clipOut(1 / 3, 1, [0, 0, 1, 1])).toContain("H0.333V");
+  });
+
+  it("has black behind it, two picture pixels past the cut and more", () => {
+    for (const scale of [1, 3, 8]) {
+      for (const dpr of [1, 1.5, 2]) {
+        const g = photoGeometry({ lcd_w: 130, lcd_h: 130 }, photo, scale);
+        const p = pictureBox(photo.view, g, dpr);
+        const [px, py] = [p.w / 1000, p.h / 2000];
+        const b = behindCut([g.lcdX / dpr, g.lcdY / dpr, g.lcdW / dpr, g.lcdH / dpr], px);
+        // the display's corners as the picture is laid, two of its pixels out
+        expect(b.x).toBeLessThan(p.x + 299 * px);
+        expect(b.y).toBeLessThan(p.y + 400 * py);
+        expect(b.x + b.w).toBeGreaterThan(p.x + 558 * px);
+        expect(b.y + b.h).toBeGreaterThan(p.y + 661 * py);
+      }
+    }
   });
 
   it("takes a picture it cannot read back for opaque", () => {

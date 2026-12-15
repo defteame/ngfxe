@@ -2,10 +2,11 @@
 
 //! `die assemble|lay|unscramble`: the static die from a package's containers (with the die checks), and the laid die
 //! as `ngfxe run --firmware|--flash [--pmm] [--ppm] --steps 0 --nor-out` lays it, with the run's lines and refusals. A
-//! content image (`--content`) is laid at its own address, as the factory's procedure `dct4-image` lays it, and the
-//! layout then comes from the containers (`DieLayout::with_areas`). `unscramble` makes the flash image of a phone's NOR
-//! read off the chip (`ngfxe_fw_facade::nor`): the MCU decrypted as the factory decrypts an installer's records, every
-//! other byte as read.
+//! content image (`--content`) is laid at its own address, as the factory's procedure `dct4-image` lays it. With a
+//! content image or the language pack's container, the layout comes from the containers (`DieLayout::with_areas`), as
+//! the factory lays: the window is the pack container's erase area, so a store laid right above it stays (an 8 MiB
+//! die's). `unscramble` makes the flash image of a phone's NOR read off the chip (`ngfxe_fw_facade::nor`): the MCU
+//! decrypted as the factory decrypts an installer's records, every other byte as read.
 
 use std::path::PathBuf;
 
@@ -96,7 +97,7 @@ pub(crate) struct LayArgs {
     #[arg(long, value_name = "DIE")]
     flash: Option<String>,
     /// A window image (PPM or UCP), or its Phoenix container, laid at the image's window (header +0x8C on the die,
-    /// else 0x01800000) after the window is erased
+    /// else 0x01800000) after the window is erased: a container's erase area, else 2 MiB
     #[arg(long, value_name = "WIN")]
     ppm: Option<String>,
     /// A content image's Phoenix container (newer packages), laid at its own address after its area is erased
@@ -328,8 +329,10 @@ fn lay(cx: &mut Ctx<'_>, a: &LayArgs) -> u8 {
     if let (Some(p), Some((base, bytes, _))) = (&a.content, &content) {
         spec = spec.with_content(p, bytes, *base);
     }
-    // with a content image, the layout its containers give: the window's area, the content image's
-    if content.is_some() {
+    // with the language pack's container or a content image, the layout the containers give, as the factory lays by:
+    // the window's area (its container's erase area), the content image's
+    let pack_container = ppm.as_ref().is_some_and(|w| w.base.is_some());
+    if pack_container || content.is_some() {
         let areas = ContainerAreas {
             mcu: &[],
             window: ppm

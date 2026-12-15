@@ -3,9 +3,9 @@
 //! SCU, the serial control unit: the serial master of the RF bus to the RF die \[S: `SCUAR/LDR/HDR` address and data,
 //! `HW_RFBusAccessCompleteInt`\], as the DSP drives it in LLE mode. It is named latches ([`crate::lle::Latches`]) plus
 //! the transfers: a DSP write of `SCUAR` with its start bit sends a frame to the RF die behind the unit's port
-//! ([`RfBusTarget`]; the node puts its RF die there), and a read's answer lands in the data registers.
-//! The scheduled write registers supply a frame at the CTSI's serial compare on the HAGAR bus
-//! \[C:run on NHM-7, D: the encoding\].
+//! ([`RfBusTarget`]; the node puts the board's RF die there, `ngfxe_part_rf::RfDie`), and a read's answer lands in the
+//! data registers. The scheduled command, a frame the unit sends at a time ([`Scu::scheduled`]), is below; the NHM-7's
+//! HAGAR takes it at the CTSI's serial compare ([`Scu::scheduled_write`]) \[C:run on NHM-7, D: the encoding\].
 //!
 //! Where it is \[S\]: at `0x06010700` (DSP ports `0x8380`–`0x838A`), the window the node's block table calls `RxM`. By
 //! size SCU and RxM are one unordered pair over `{0x06010600, 0x06010700}` \[D\]; two facts order it:
@@ -37,6 +37,21 @@
 //!
 //! The DSP's use \[C: 04.08 reached\]: `SCUCR` 3 writes, `SCUAR` 15 reads and 11 writes, `SCULDR` 10 writes and a read,
 //! `SCUHDR` 3, `SCUDLR` 14, `SCURALR`, `SCUSCAR` and `SCUSCLDR` one write each.
+//!
+//! The scheduled command \[C:fw: RH-19 06.31's synthesiser routine `0x42C071`–`0x42C07B`, its queue's loader
+//! `0x4261F4`–`0x4262A1` and the SCSB interrupt's handler `0x019B21`; D where tagged\]: once the phone is camped, the code
+//! queues its synthesiser words with a time instead of sending them. The loader writes the first frame's data to
+//! `SCUSCLDR`, its address word to `SCUSCAR` and its time to the CTSI's `SCSBFTCR`; at the compare's match the unit sends
+//! the frame and the CTSI raises the DSP-only IIDR6 bit 1, whose handler loads the next frame the same way, or parks the
+//! compare past the frame when the queue is empty, `SCUSCAR` and `SCUSCLDR` then 0 \[D\]. The synthesiser routine forms
+//! the address word as `0x1E48` with the word's bits 17–16 in its lowest bits, where its direct path forms `SCUAR`'s
+//! `0x410` with them in bits 2–1 and writes `SCUDLR` 15: so `SCUSCAR` holds the register itself in bits 4–0, the length
+//! less one in bits 13–9 (15) and bit 6 set in every queued word \[D\]; `SCUSCHDR` is never written (16-bit frames). The
+//! frames of 06.31 on the cell: the receive dividers of its windows and the transmit divider of each burst \[C:run\].
+//! The Helgo builds queue theirs the same way (RH-20 06.34: 2,577 frames by 250 M steps, receive and transmit
+//! dividers) \[C:run\]. The node sends the frame at the CTSI's match ([`Scu::scheduled`]) to a die whose model takes
+//! scheduled frames (`ngfxe_part_rf::RfDie::takes_scheduled`): the Mjoelner's; the Helgo's tune rules stand in for them
+//! (the known limitation `ngfxe-node-upp::helgo-scheduled`).
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung};
 use ngfxe_emu_core::{Access, Ctx, Effects, MasterId, ResetKind, Width};
@@ -63,12 +78,19 @@ pub const LDR: u32 = 0x004;
 pub const HDR: u32 = 0x006;
 /// `SCUDLR`'s offset.
 pub const DLR: u32 = 0x008;
-/// The scheduled command's address and length.
+/// `SCUSCAR`'s offset: the scheduled frame's register and length.
 pub const SCAR: u32 = 0x00C;
-/// The high bits of a scheduled command's data.
+/// `SCUSCHDR`'s offset: the scheduled frame's data above its low 16 bits.
 pub const SCHDR: u32 = 0x00E;
-/// The low 16 bits of a scheduled command's data.
+/// `SCUSCLDR`'s offset: the scheduled frame's low 16 bits.
 pub const SCLDR: u32 = 0x010;
+/// `SCUSCAR`'s register: bits 4–0 \[D\].
+pub const SCAR_REG: u32 = 0x1F;
+/// `SCUSCAR` bit 6: set in every frame the code queues \[D\]; clear, nothing is sent \[S\].
+pub const SCAR_QUEUED: u32 = 1 << 6;
+/// `SCUSCAR`'s length less one: bits 13–9 \[D: 15 in every queued word, `SCUDLR`'s value for the same frames; S: the
+/// field's width, `SCUDLR`'s five bits\].
+pub const SCAR_LEN_SHIFT: u32 = 9;
 /// The unit's serial frame: `SCUAR` with its start bit, `SCUDLR`, `SCUHDR`:`SCULDR`.
 pub const PORT: SerialPort = SerialPort {
     ar: AR,
@@ -151,16 +173,26 @@ impl Scu {
             .send_frame(&PORT, a, value, |addr, bits, data| bus.transfer(addr, bits, data));
     }
 
-    /// Sends the scheduled write at a CTSI serial compare. The NHM-7 schedules 16-bit register 8 writes as
-    /// 0x1E48 and leaves the slot idle with zero \[C:run\]. This fits a register in bits 4–0, the write flag in
-    /// bit 6 and the data length less one in bits 13–9 \[D\].
+    /// The scheduled frame, which the unit sends at the CTSI's `SCSBFTCR` match: the frame's address field (the register
+    /// [`SCAR_REG`] names, written), its length ([`SCAR_LEN_SHIFT`]) and its data (`SCUSCHDR`:`SCUSCLDR`, to the length);
+    /// `None` when [`SCAR_QUEUED`] is clear. The latches stay as they are: the DSP's handler loads the next frame.
+    #[must_use]
+    pub fn scheduled(&self) -> Option<(u8, u8, u32)> {
+        let ar = self.latches.peek(SCAR);
+        if ar & SCAR_QUEUED == 0 {
+            return None;
+        }
+        let reg = (ar & SCAR_REG) as u8;
+        let bits = (((ar >> SCAR_LEN_SHIFT) & 0x1F) + 1) as u8;
+        let data = (self.latches.peek(SCHDR) << 16) | self.latches.peek(SCLDR);
+        Some((reg << 1, bits, data & width_mask(bits)))
+    }
+
+    /// Sends the scheduled frame ([`Scu::scheduled`]) to `bus` at once: the NHM-7's path at the CTSI's serial compare,
+    /// whose code schedules its 16-bit register 8 writes as `0x1E48` and leaves the slot idle with zero \[C:run\].
     pub fn scheduled_write(&self, bus: &mut impl RfBusTarget) {
-        let word = self.latches.peek(SCAR);
-        if word & 0x40 != 0 {
-            let addr = ((word & 0x1F) << 1) as u8;
-            let bits = ((word >> 9) & 0x1F) as u8 + 1;
-            let data = (self.latches.peek(SCHDR) << 16) | self.latches.peek(SCLDR);
-            let _ = bus.transfer(addr, bits, data & width_mask(bits));
+        if let Some((addr, bits, data)) = self.scheduled() {
+            let _ = bus.transfer(addr, bits, data);
         }
     }
 }
@@ -173,7 +205,8 @@ impl Visit for Scu {
 
 impl Device for Scu {
     // The transfers take no time: their time at the RF bus's 13 MHz (≈ 1.7 µs for 22 bits) and
-    // HW_RFBusAccessCompleteInt are L2's. Only writes are modelled for scheduled commands.
+    // HW_RFBusAccessCompleteInt are L2's. The scheduled frame goes at the compare's match, sent by the node; only its
+    // writes are modelled.
     const FIDELITY: Fidelity = Fidelity {
         device: "SCU",
         rung: Rung::L1,

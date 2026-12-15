@@ -8,6 +8,8 @@
 
 use std::path::{Path, PathBuf};
 
+use ngfxe_scenarios::defs::{self, Defs};
+
 /// The builds the plans run on: the `upp` builds whose row says the plans sample them (`ngfxe_trial_builds::upp`,
 /// `snapshot_plans`).
 pub fn builds() -> Vec<&'static str> {
@@ -18,8 +20,9 @@ pub fn builds() -> Vec<&'static str> {
         .ids()
 }
 
-/// A scripted user: the main menu, down, down, up, Exit — a menu scroll without goldens.
-pub const MENU_SCRIPT: &str = "screen idle region=0,112,128,16 settle=100M timeout=1500M
+/// A scripted user: the main menu, down, down, up, Exit — a menu scroll without goldens, the idle screen told by the
+/// phone's soft keys ([`script_on`]).
+pub const MENU_SCRIPT: &str = "screen idle region={softkeys} settle=100M timeout=1500M
 key lsk
 screen menu-1 new
 key down
@@ -29,7 +32,7 @@ screen menu-3 new
 key up
 screen menu-2 new
 key rsk
-screen idle-again region=0,112,128,16 new
+screen idle-again region={softkeys} new
 end
 ";
 
@@ -37,6 +40,18 @@ end
 pub const FAIL_SCRIPT: &str = "screen never expect=1 settle=10M timeout=120M
 end
 ";
+
+/// The `script` of a plan or a rewind case as `build` runs it: each rectangle it names is the scenarios' definitions'
+/// (`defs`, `[regions]`), the build's or its menu set's own where they have one.
+///
+/// # Errors
+///
+/// A rectangle the definitions do not have.
+pub fn script_on(build: &str, script: &str, defs: &Defs) -> Result<String, String> {
+    let menus = defs.build(build).map_or("", |b| b.menus.as_str());
+    let lines = defs::expand(script, &defs.regions, menus, build)?;
+    Ok(lines.into_iter().map(|l| l + "\n").collect())
+}
 
 /// A plan (`Plan`): its budget, its options, its points, the events that must fire, run A's ring, its script.
 pub struct Plan {
@@ -203,35 +218,54 @@ fn p(x: &Path) -> String {
 const PMM_BASE: u32 = 0x01A0_0000;
 /// The most of a PMM a plan zeroes.
 const ZERO_PMM: usize = 1 << 20;
+/// Where the trialled phones' NOR starts.
+const NOR_BASE: u32 = 0x0100_0000;
 
-/// Where a plan zeroes `die`'s PMM, and how much of it: over the PMM the factory laid, as the die's stamp
-/// (`stamp.json` beside it) records its base and size, at most [`ZERO_PMM`] bytes (the RH-20 layout's 6 MB PMM at
-/// [`PMM_BASE`], the 3220's 16 KB at the top of its flash); a die with no stamp at [`PMM_BASE`], [`ZERO_PMM`] bytes.
-/// The base is `None` where it is the default.
-fn zero_pmm_for(die: &Path) -> (Option<u32>, usize) {
-    let laid = std::fs::read_to_string(die.with_file_name("stamp.json"))
+/// Where a plan zeroes a die's PMM.
+#[derive(Debug, PartialEq, Eq)]
+enum ZeroPmm {
+    /// A zeroed PMM laid on the die (`--pmm`): its base (`None`: the default) and its size.
+    Laid(Option<u32>, usize),
+    /// A copy of the die with these bytes zeroed.
+    Copied(std::ops::Range<usize>),
+}
+
+/// Where a plan zeroes `die`'s PMM, and how much of it, at most [`ZERO_PMM`] bytes, as the die's stamp (`stamp.json`
+/// beside it) says: over the PMM the factory laid (the RH-20 layout's 6 MB PMM at [`PMM_BASE`], the 3220's 16 KB at the
+/// top of its flash); where it laid none and left the area to the phone, as on the 8310, in a copy of the die, since
+/// `--pmm` lays nothing on an image whose enciphered header names no end. A die with no stamp at [`PMM_BASE`].
+fn zero_pmm_for(die: &Path) -> ZeroPmm {
+    let hex = |t: &str| u32::from_str_radix(t.strip_prefix("0x")?, 16).ok();
+    let stamp = std::fs::read_to_string(die.with_file_name("stamp.json"))
         .ok()
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .and_then(|v| {
-            let l = &v["laid"];
-            let base = u32::from_str_radix(l["pmm_base"].as_str()?.strip_prefix("0x")?, 16).ok()?;
-            let size = usize::try_from(l["pmm"]["size"].as_u64()?).ok()?;
-            Some((base, size))
-        });
-    match laid {
-        Some((base, size)) => ((base != PMM_BASE).then_some(base), size.min(ZERO_PMM)),
-        None => (None, ZERO_PMM),
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+    let laid = stamp.as_ref().and_then(|v| {
+        let l = &v["laid"];
+        let size = usize::try_from(l["pmm"]["size"].as_u64()?).ok()?;
+        Some((hex(l["pmm_base"].as_str()?)?, size))
+    });
+    // `0x01670000 + 1572864 (containers)`
+    let left = stamp.as_ref().and_then(|v| {
+        let mut w = v["lay"]["pmm_area"].as_str()?.split(' ');
+        let at = usize::try_from(hex(w.next()?)?.checked_sub(NOR_BASE)?).ok()?;
+        let size: usize = w.nth(1)?.parse().ok()?;
+        Some(at..at + size.min(ZERO_PMM))
+    });
+    match (laid, left) {
+        (Some((base, size)), _) => ZeroPmm::Laid((base != PMM_BASE).then_some(base), size.min(ZERO_PMM)),
+        (None, Some(area)) => ZeroPmm::Copied(area),
+        (None, None) => ZeroPmm::Laid(None, ZERO_PMM),
     }
 }
 
 /// What every run of a plan or a rewind case starts with: `run --flash DIE`, its options `args` with its files written
 /// into `dir` and spelled there (`@ZERO_PMM@`: a zeroed PMM, `zero-pmm.bin`, laid as `zero_pmm_for` says, its
-/// `--pmm-base` after it where that is not the default; `@SCENARIO@`: its `scenario`, `scenario.scn`), then `recorded`
-/// (the DSP the build was recorded on).
+/// `--pmm-base` after it where that is not the default, or no `--pmm` and the zeroed copy of the die, `zeroed.nor`, in
+/// the die's place; `@SCENARIO@`: its `scenario`, `scenario.scn`), then `recorded` (the DSP the build was recorded on).
 ///
 /// # Errors
 ///
-/// A file that cannot be written (the error names it).
+/// A file that cannot be read or written (the error names it), a die that ends before its stamp's area.
 pub fn base_args(
     die: &Path,
     args: &[&str],
@@ -245,24 +279,37 @@ pub fn base_args(
     };
     let zero = dir.join("zero-pmm.bin");
     let scn = dir.join("scenario.scn");
-    let (pmm_base, pmm_len) = zero_pmm_for(die);
-    if args.contains(&"@ZERO_PMM@") {
-        write(&zero, &vec![0u8; pmm_len])?;
+    let zeroed = args.contains(&"@ZERO_PMM@").then(|| zero_pmm_for(die));
+    let mut flash = die.to_path_buf();
+    match &zeroed {
+        Some(ZeroPmm::Laid(_, len)) => write(&zero, &vec![0u8; *len])?,
+        Some(ZeroPmm::Copied(area)) => {
+            let named = |e: &dyn std::fmt::Display| format!("cannot zero the PMM of {}: {e}", die.display());
+            let mut image = std::fs::read(die).map_err(|e| std::io::Error::new(e.kind(), named(&e)))?;
+            image
+                .get_mut(area.clone())
+                .ok_or_else(|| std::io::Error::other(named(&"it ends before its area")))?
+                .fill(0);
+            flash = dir.join("zeroed.nor");
+            write(&flash, &image)?;
+        }
+        None => {}
     }
     if !scenario.is_empty() {
         write(&scn, scenario.as_bytes())?;
     }
-    let mut v = vec![s("run"), s("--flash"), p(die)];
+    let mut v = vec![s("run"), s("--flash"), p(&flash)];
     for a in args {
-        match *a {
-            "@ZERO_PMM@" => {
+        match (*a, &zeroed) {
+            ("--pmm" | "@ZERO_PMM@", Some(ZeroPmm::Copied(_))) => {}
+            ("@ZERO_PMM@", Some(ZeroPmm::Laid(base, _))) => {
                 v.push(p(&zero));
-                if let Some(b) = pmm_base {
+                if let Some(b) = base {
                     v.extend([s("--pmm-base"), format!("0x{b:08X}")]);
                 }
             }
-            "@SCENARIO@" => v.push(p(&scn)),
-            a => v.push(s(a)),
+            ("@SCENARIO@", _) => v.push(p(&scn)),
+            (a, _) => v.push(s(a)),
         }
     }
     v.extend(recorded.iter().cloned());
@@ -545,6 +592,27 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("scenario.scn")).unwrap(), FAIL_SCRIPT);
     }
 
+    /// The menu script looks at each phone's own soft keys: its menu set's rectangle where the set has one (the 8310's 48
+    /// rows end higher), else the 128-pixel screens'.
+    #[test]
+    fn the_menu_script_looks_at_the_phone_s_soft_keys() {
+        let d = defs::load_dir(&ngfxe_testkit::corpus::repo_root().join("tests").join("scenarios")).unwrap();
+        let mut rects = std::collections::BTreeSet::new();
+        for b in builds() {
+            let own = format!("softkeys-{}", d.build(b).unwrap().menus);
+            let keys = d.regions.get(&own).unwrap_or(&d.regions["softkeys"]);
+            rects.insert(keys);
+            assert_eq!(
+                script_on(b, MENU_SCRIPT, &d).unwrap(),
+                MENU_SCRIPT.replace("{softkeys}", keys),
+                "{b}"
+            );
+            assert_eq!(script_on(b, FAIL_SCRIPT, &d).unwrap(), FAIL_SCRIPT, "{b}");
+            assert!(script_on(b, "screen a region={nowhere}\n", &d).is_err(), "{b}");
+        }
+        assert_eq!(rects.len(), 2, "the builds' soft keys: {rects:?}");
+    }
+
     /// The zeroed PMM goes over the PMM a die's stamp says the factory laid, at most 1 MiB of it; the default base is
     /// left unsaid, and a die with no stamp takes the default.
     #[test]
@@ -604,5 +672,34 @@ mod tests {
             let file = std::fs::metadata(work.join("zero-pmm.bin")).unwrap().len();
             assert_eq!(file, zeroed, "{name}");
         }
+    }
+
+    /// Where the factory laid no PMM and left its area to the phone, the plan runs on a copy of the die with the area's
+    /// first 1 MiB zeroed and nothing else changed, and lays nothing.
+    #[test]
+    fn a_pmm_left_to_the_phone_is_zeroed_in_a_copy_of_the_die() {
+        let t = TempDir::new("plans-left").unwrap();
+        let dir = t.path();
+        let die = dir.join("final.nor");
+        std::fs::write(&die, vec![0xFF_u8; 8 << 20]).unwrap();
+        let stamp = |area: &str| {
+            let text = format!(r#"{{"laid": {{"ppm": {{"size": 916772}}}}, "lay": {{"pmm_area": "{area}"}}}}"#);
+            std::fs::write(dir.join("stamp.json"), text).unwrap();
+        };
+        stamp("0x01670000 + 1572864 (containers)");
+        let erase = plan("erase");
+        let argv = base_args(&die, erase.args, erase.scenario, &[], dir).unwrap();
+        assert_eq!(said(&argv, dir), "run --flash <dir>/zeroed.nor --shot-every 5M");
+        let copy = std::fs::read(dir.join("zeroed.nor")).unwrap();
+        let zeroed: Vec<usize> = (0..copy.len()).filter(|&i| copy[i] != 0xFF).collect();
+        assert_eq!((zeroed.first(), zeroed.last()), (Some(&0x67_0000), Some(&0x76_FFFF)));
+        assert_eq!((copy.len(), zeroed.len()), (8 << 20, 1 << 20));
+        // the other plans run on the die itself
+        let life = plan("life");
+        let argv = base_args(&die, life.args, life.scenario, &[], dir).unwrap();
+        assert!(said(&argv, dir).starts_with("run --flash <dir>/final.nor "));
+        // an area past the die's end is an error, not a panic
+        stamp("0x017F0000 + 1572864 (containers)");
+        assert!(base_args(&die, erase.args, erase.scenario, &[], dir).is_err());
     }
 }

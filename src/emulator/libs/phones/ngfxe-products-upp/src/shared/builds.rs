@@ -26,6 +26,9 @@ pub const OWN_CODE: DspDefaults = DspDefaults::All(DspImpl::Lle);
 /// `menus`).
 pub const SHARD_RH20: &str = "tests/golden/scenarios/upp/rh20.json";
 
+/// The golden shard of the menu set `rh19` (the 3100's own menus: no camera, no radio).
+pub const SHARD_RH19: &str = "tests/golden/scenarios/upp/rh19.json";
+
 /// The golden shard of the menu set `rm37`.
 pub const SHARD_RM37: &str = "tests/golden/scenarios/upp/rm37.json";
 

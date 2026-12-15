@@ -248,7 +248,7 @@ export interface UiSlice extends UiState {
  *  from it, and its files may be read or not), and the privacy notice's note (Privacy's dialog shows its words). */
 export interface UiNeeds {
   readonly info: CoreInfo | null;
-  readonly phone: { face: Pick<Face, "files"> } | null;
+  readonly phone: { face: Pick<Face, "files" | "abilities"> } | null;
   notePrivacy(at: SeenAt): void;
 }
 

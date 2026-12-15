@@ -16,7 +16,10 @@
 // a glow round it (`.photoGlow`). Where the picture is transparent at the display's centre the screen is drawn beneath
 // it, the picture clipped off the screen's rectangle (the box laid on the device-pixel grid as a whole), so the screen
 // stays pixel-exact however the picture is resampled; else the screen is over it. Only the screen's canvas changes per
-// frame.
+// frame. A monochrome display's glass goes on round its cells to the edge of its window: its canvas, which holds that
+// glass too, lies beneath a picture cut through there, the whole picture over it: the window's edge is clear of the
+// cells, and the shade the frame throws on the glass is the picture's (`docs/formats/skin.md#shade`). Over another
+// picture it shows as far as in the phone's window.
 //
 // Nothing of the picture is painted before it is whole and decoded: the picture, its silhouettes, its lights' blooms
 // and glows and the keypad light come in together once their own image has decoded it (the screen and hotspots from the
@@ -35,7 +38,8 @@
 // The view's lights glow over and beneath the picture (`../stage/ViewLights.tsx`): the machine's, and a fitted
 // accessory's the machine never drives (the Fun Shell's strip, lit by the wave illustration,
 // `../../../model/status/wave.ts`), each from its own hub. While the keypad light is on, the keys it lights glow a
-// little in its colour (`../stage/KeypadLight.tsx`).
+// little in its colour (`../stage/KeypadLight.tsx`). A light that brings a picture of the phone lit is drawn by it
+// instead, over the view's picture (`../stage/LitPictures.tsx`).
 
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -43,13 +47,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/component
 import type { Core, SkinCap, SkinOutline } from "../../../core/types";
 import { useApp, useAppStore, useCore } from "../../../store/context";
 import { keyTitle } from "../../../model/skin/keys";
-import { L } from "../../../model/skin/layout";
+import { L, onItsSide } from "../../../model/skin/layout";
 import { markOf, nearestSide } from "../../../model/skin/sideMarks";
 import { outlineExtent } from "../../../model/skin/outline";
-import { Lcd } from "./Lcd";
+import { Lcd, roundInPicture } from "./Lcd";
 import { ScreenCopy } from "./ScreenCopy";
 import { SubScreen } from "./SubScreen";
 import { KeypadLight } from "../stage/KeypadLight";
+import { litKeypad, LitPictures, useLitLights } from "../stage/LitPictures";
 import { ViewLights } from "../stage/ViewLights";
 import { drawnFace } from "../../../model/status/wave";
 import { packageTitle } from "../../../model/skin/looks";
@@ -62,7 +67,7 @@ import { dimFactor, keyDown } from "../../../model/status/status";
 import styles from "./Face.module.css";
 import { useVibraLook } from "./useVibraLook";
 import { SIDE_KEYS, sideTip } from "../../../model/skin/sideKeys";
-import { type Laying, clipOut, pictureBox } from "../../../model/skin/photoBox";
+import { type Laying, behindCut, clipOut, pictureBox } from "../../../model/skin/photoBox";
 import { diag, diagNow } from "../../../shared/lib/diag";
 
 /** An outline in picture pixels, the crate's path: what shades a key and what the pointer takes are the same shape. */
@@ -419,6 +424,8 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
     };
   }, [url]);
   const shown = url !== null && decoded === url ? url : null;
+  // the lights that bring a picture of the phone lit, and the view with the others, which glow
+  const { lit, rest } = useLitLights(core, skin, view);
 
   // the box on the device-pixel grid by a relative offset (a layout move, not a transform: a transformed box is
   // composited apart from what it paints, and the screen's canvas would land a device pixel off the cut), so the screen
@@ -452,19 +459,27 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
   const parts = useMemo(() => capParts(view, across / 100), [view, across]);
   // the vibra look while its motor runs, where the person wants it (`./useVibraLook.ts`)
   useVibraLook(stageBox, item !== undefined && view !== undefined && laying !== null);
-  if (!item || !view || !laying) return null;
+  if (!item || !view || !rest || !laying) return null;
   const [x0, y0, x1, y1] = laying.src;
   const w = laying.photoW / dpr;
   const h = laying.photoH / dpr;
   const pic = pictureBox(view, laying, dpr);
   const [imgW, imgH, imgX, imgY] = [pic.w, pic.h, pic.x, pic.y];
   const main = mainOf(view);
-  // the picture clipped off its display where cut through there: the screen's place in the picture's box, both as laid
-  // out
+  // a monochrome display's glass round its cells; beneath a picture cut through there, the whole of it under the picture
+  const round = roundInPicture(face, scene.scale, beneath);
+  const under = round !== null && beneath;
+  // the picture clipped off a colour display where cut through there: the screen's place in the picture's box, both as
+  // laid out
   const cut =
-    beneath && exact !== null
+    beneath && !under && exact !== null
       ? clipOut(imgW, imgH, [(exact.x ?? 0) / dpr - imgX, (exact.y ?? 0) / dpr - imgY, exact.w / dpr, exact.h / dpr])
       : undefined;
+  // black behind the cut's edge: resampled, it let the page through as a line round the screen, light in light mode
+  const behind =
+    beneath && exact !== null
+      ? behindCut([(exact.x ?? 0) / dpr, (exact.y ?? 0) / dpr, exact.w / dpr, exact.h / dpr], imgW / view.size[0])
+      : null;
   const copies = item.screens.filter((s) => s.exact === null && s.display === 0);
   // the phone's other displays this view places (a fold's sub display): each its own drawing
   const others = item.screens.filter((s) => s.display !== 0);
@@ -478,9 +493,20 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
         at={{ left: (exact.x ?? 0) / dpr, top: (exact.y ?? 0) / dpr }}
         snap={false}
         rotate={exactScreen?.rotate ?? 0}
+        round={round}
+        beneath={under}
       />
     );
   const silhouette = { left: `${L.cardPad}px`, top: `${L.cardPad}px`, width: `${w}px`, height: `${h}px` };
+  // the picture's place in its box, and its lights' own over it: over the screen when the display is cut through, else
+  // beneath it
+  const place = {
+    left: `${imgX}px`,
+    top: `${imgY}px`,
+    width: `${imgW}px`,
+    height: `${imgH}px`,
+    zIndex: beneath ? 1 : undefined,
+  };
   const mask = shown === null ? null : `url("${shown}")`;
   return (
     <div ref={stageBox} className={styles.photoStage} style={{ padding: `${L.cardPad}px` }}>
@@ -504,7 +530,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
         <>
           <ViewLights
             face={face}
-            view={view}
+            view={rest}
             hub={hub}
             layer="bloom"
             src={laying.src}
@@ -514,7 +540,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
           />
           <ViewLights
             face={drawn}
-            view={view}
+            view={rest}
             hub={wave}
             layer="bloom"
             src={laying.src}
@@ -532,6 +558,18 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
         style={{ width: `${w}px`, height: `${h}px` }}
         data-cut={beneath ? "" : undefined}
       >
+        {behind === null ? null : (
+          <div
+            className={styles.cutGround}
+            aria-hidden="true"
+            style={{
+              left: `${behind.x}px`,
+              top: `${behind.y}px`,
+              width: `${behind.w}px`,
+              height: `${behind.h}px`,
+            }}
+          />
+        )}
         {shown === null ? null : (
           <img
             ref={img}
@@ -547,15 +585,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
             draggable={false}
             // decoded with the frame that shows it at a new size, never a frame after
             decoding="sync"
-            style={{
-              width: `${imgW}px`,
-              height: `${imgH}px`,
-              left: `${imgX}px`,
-              top: `${imgY}px`,
-              // over the screen when the display is cut through (clipped off it); else beneath it
-              zIndex: beneath ? 1 : undefined,
-              clipPath: cut,
-            }}
+            style={{ ...place, clipPath: cut }}
             onLoad={(e) => {
               diag.photo.push({ at: diagNow(), view: view.id, event: "load" });
               if (!main) return;
@@ -587,6 +617,8 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
             dim={dimFactor(status.powered, status.display_light)}
             paused={status.paused}
             size={{ w: face.lcd_w, h: face.lcd_h }}
+            round={roundInPicture(face, ((onItsSide(c.rotate) ? c.box.h : c.box.w) * dpr) / face.lcd_w, beneath)}
+            beneath={under}
           />
         ))}
         {others.map((s) => {
@@ -605,9 +637,13 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
         })}
         {shown === null ? null : (
           <>
-            <KeypadLight face={face} view={view} hub={hub} src={laying.src} width={w} height={h} />
-            <ViewLights face={face} view={view} hub={hub} layer="glow" src={laying.src} width={w} height={h} />
-            <ViewLights face={drawn} view={view} hub={wave} layer="glow" src={laying.src} width={w} height={h} />
+            <LitPictures face={face} lit={lit} hub={hub} at={place} />
+            <LitPictures face={drawn} lit={lit} hub={wave} at={place} />
+            {litKeypad(face, lit) ? null : (
+              <KeypadLight face={face} view={view} hub={hub} src={laying.src} width={w} height={h} />
+            )}
+            <ViewLights face={face} view={rest} hub={hub} layer="glow" src={laying.src} width={w} height={h} />
+            <ViewLights face={drawn} view={rest} hub={wave} layer="glow" src={laying.src} width={w} height={h} />
           </>
         )}
         <svg

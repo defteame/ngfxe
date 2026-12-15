@@ -11,6 +11,8 @@ import { isEarly } from "./families";
 export interface ModelOffer {
   product: string;
   model: string;
+  /** The other names its type was sold under. */
+  also: readonly string[];
   /** Its built-in picture look's id (the model's picture), empty where it has none. */
   skin: string;
   /** Its hardware revisions (none while the table is not known). */
@@ -46,7 +48,18 @@ export function modelsOf(s: ModelSources): ModelOffer[] {
   const one = (product: string, model: string, skin = ""): ModelOffer => {
     let o = out.get(product);
     if (!o) {
-      o = { product, model, skin, revisions: [], ready: 0, builds: 0, images: 0, phones: 0, early: isEarly(product) };
+      o = {
+        product,
+        model,
+        also: [],
+        skin,
+        revisions: [],
+        ready: 0,
+        builds: 0,
+        images: 0,
+        phones: 0,
+        early: isEarly(product),
+      };
       out.set(product, o);
     }
     if (o.skin === "" && skin !== "") o.skin = skin;
@@ -54,6 +67,7 @@ export function modelsOf(s: ModelSources): ModelOffer[] {
   };
   for (const m of s.support?.models ?? []) {
     const o = one(m.product, m.model, m.skin);
+    o.also = m.also ?? [];
     o.revisions = m.revisions;
     o.builds = m.builds.length;
   }
@@ -70,6 +84,12 @@ export function modelsOf(s: ModelSources): ModelOffer[] {
   return [...out.values()]
     .filter((o) => s.support === null || known.has(o.product))
     .sort((a, b) => a.model.localeCompare(b.model));
+}
+
+/** Whether the page offers the model `product`, as Home does: the core's table lists it. While the table is not known
+ *  yet any may be, but for one still being brought up, whose family the page may not offer. */
+export function offers(support: Support | null, product: string): boolean {
+  return support === null ? !isEarly(product) : support.models.some((m) => m.product === product);
 }
 
 /** Every model name a source gives, by type designator: the table's first, then the offer's and what is kept here (a
@@ -138,6 +158,12 @@ export function modelChip(o: ModelOffer): ModelChip | null {
 /** A model card's sub line: `RH-20 · 5 phone instances`. */
 export function modelLine(o: ModelOffer): string {
   return o.phones > 0 && runs(o) ? `${o.product} · ${n(o.phones, "phone instance")}` : o.product;
+}
+
+/** A model's page under its name: its type designator, and the other names the type was sold under (`RH-19 · sold as
+ *  the Nokia 3120 too`). */
+export function typeLine(o: ModelOffer): string {
+  return o.also.length > 0 ? `${o.product} · sold as the ${o.also.join(" and the ")} too` : o.product;
 }
 
 /** A model's chips in a line, the card's description for screen readers and the test drivers. */

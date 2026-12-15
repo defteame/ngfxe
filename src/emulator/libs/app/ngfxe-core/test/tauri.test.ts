@@ -142,6 +142,29 @@ test("the core's events reach the client and its frames are pictures", async () 
   t.close();
 });
 
+test("a picture at the display's own size is enlarged in the canvas, and one drawn whole goes as it is", async () => {
+  const d = fakeDesktop();
+  const t = new DesktopTransport();
+  await tick();
+  const canvas = { width: 0, height: 0, getContext: () => null };
+  t.postMessage({
+    protocol: PROTOCOL,
+    command: { type: "display", scale: 3 },
+    canvas: canvas as unknown as OffscreenCanvas,
+  });
+  const picture = (whole: 0 | 1, w: number, h: number) => {
+    const frame = new Uint8Array(8 + w * h * 4);
+    frame.set([0x46, whole, w, 0, h, 0, 0, 0]);
+    d.send(frame.buffer);
+  };
+  picture(0, 3, 2);
+  expect([canvas.width, canvas.height]).toEqual([9, 6]);
+  picture(1, 12, 8);
+  expect([canvas.width, canvas.height]).toEqual([12, 8]);
+  expect(t.pictureSize()).toEqual([12, 8]);
+  t.close();
+});
+
 /** A blob message (the transport's head): the envelope's JSON, then the bytes. */
 function blobMessage(envelope: object, bytes: Uint8Array): ArrayBuffer {
   const json = new TextEncoder().encode(JSON.stringify(envelope));

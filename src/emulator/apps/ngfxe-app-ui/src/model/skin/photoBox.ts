@@ -10,6 +10,17 @@ export function clipOut(w: number, h: number, [x, y, rw, rh]: [number, number, n
   return `path(evenodd, "M0 0H${n(w)}V${n(h)}H0Z M${n(x)} ${n(y)}H${n(x + rw)}V${n(y + rh)}H${n(x)}Z")`;
 }
 
+/** The box of the black behind a cut-through display: the screen's rectangle `[x, y, w, h]` (CSS pixels in the picture's
+ *  box) and a CSS pixel and two of the picture's more on every side (`px` CSS pixels each). The cut's edge is resampled
+ *  with the picture, so a pixel or two round the screen are see-through; the picture is whole past them. */
+export function behindCut(
+  [x, y, w, h]: [number, number, number, number],
+  px: number,
+): { x: number; y: number; w: number; h: number } {
+  const past = 1 + 2 * px;
+  return { x: x - past, y: y - past, w: w + 2 * past, h: h + 2 * past };
+}
+
 /** A picture laid at `photoW × photoH` device pixels showing its part `src` (`[x0, y0, x1, y1]`, its pixels). */
 export interface Laying {
   photoW: number;

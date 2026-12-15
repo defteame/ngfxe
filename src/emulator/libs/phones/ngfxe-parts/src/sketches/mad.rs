@@ -290,6 +290,7 @@ pub static LCD_GD47: PanelPart = PanelPart {
         CellSize { w: 84, h: 48 },
         wd1!("parts.display: 'an 84 x 48 bit display RAM'"),
     ),
+    glass: None,
 };
 
 /// HAGAR 3 (position N500), in the first parts lists (EDMS 8.0): the direct-conversion RF die with its PLL, programmed
@@ -300,6 +301,7 @@ pub static HAGAR3_4370667: RfPart = RfPart {
     model: NO_RF_MODEL,
     version: Fact::Unknown("its version register's value is not read"),
     tx_lead: None,
+    rx_delay: None,
 };
 
 /// HAGAR 4.
@@ -309,6 +311,7 @@ pub static HAGAR4_4370731: RfPart = RfPart {
     model: NO_RF_MODEL,
     version: Fact::Unknown("its version register's value is not read"),
     tx_lead: None,
+    rx_delay: None,
 };
 
 /// HAGAR 5.
@@ -318,6 +321,7 @@ pub static HAGAR5_4370781: RfPart = RfPart {
     model: NO_RF_MODEL,
     version: Fact::Unknown("its version register's value is not read"),
     tx_lead: None,
+    rx_delay: None,
 };
 
 // --- MAD2: the two-board phones' ASIC ------------------------------------------------------------------------------
@@ -552,6 +556,7 @@ pub static LCD_GD40: PanelPart = PanelPart {
         CellSize { w: 84, h: 48 },
         mad2!("parts.display: 'an 84 x 48 display RAM'"),
     ),
+    glass: None,
 };
 
 /// PLUSSA (TX modulator, RX IF, two PLLs), the rom3 lists' PLL die. CRFU1a, the UHF front end beside it, has no
@@ -562,6 +567,7 @@ pub static PLUSSA_4370273: RfPart = RfPart {
     model: NO_RF_MODEL,
     version: Fact::Unknown("its version register's value is not read"),
     tx_lead: None,
+    rx_delay: None,
 };
 
 /// SUMMA v2 (RX, TX, PLL, power control), on UP8P layout 01, which has no PLUSSA row.
@@ -571,4 +577,5 @@ pub static SUMMA_V2_4370351: RfPart = RfPart {
     model: NO_RF_MODEL,
     version: Fact::Unknown("its version register's value is not read"),
     tx_lead: None,
+    rx_delay: None,
 };

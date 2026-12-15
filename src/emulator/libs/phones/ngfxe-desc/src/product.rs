@@ -313,8 +313,41 @@ pub struct Product {
     /// The radio systems it speaks, as a set: the catalogue runs it when the world serves one of them and names those
     /// served only in part.
     pub radio: Fact<&'static [RadioSystem]>,
+    /// What its own software can do that not every phone's can ([`Abilities`]).
+    pub abilities: Abilities,
     /// Product-level legality (rules that would otherwise repeat on every board).
     pub legality: &'static [Legality],
+}
+
+/// What a phone's own software can do that not every phone's can, the same in every version of it. An app leaves out
+/// the actions a phone can never use, and offers those a fact is unknown for. No machine reads them.
+///
+/// What else an app's offers go by is read where it is recorded: the board's parts (a camera), and the routes by which
+/// its builds take content ([`Product::takes_content`]).
+#[derive(Clone, Copy, Debug)]
+pub struct Abilities {
+    /// Multimedia messages: it receives, shows and sends them.
+    pub multimedia: Fact<bool>,
+    /// Java apps: it installs and runs MIDlet suites.
+    pub java: Fact<bool>,
+    /// HTML pages: its browser reads them, XHTML's among them. One that reads WML alone opens hardly a site of
+    /// today's web as served, so an app starts a new phone of it with pages converted.
+    pub html: Fact<bool>,
+    /// Files: it has a file system, which a computer lists and reads. One without keeps its contacts, texts and notes
+    /// as records of its permanent memory.
+    pub files: Fact<bool>,
+}
+
+impl Abilities {
+    /// Nothing read of them, for the reason `why` (a sketch's, a product's nobody has looked at).
+    pub const fn unread(why: &'static str) -> Self {
+        Abilities {
+            multimedia: Fact::Unknown(why),
+            java: Fact::Unknown(why),
+            html: Fact::Unknown(why),
+            files: Fact::Unknown(why),
+        }
+    }
 }
 
 /// How many parents [`Product::shared_builds`] follows; the catalogue's tests refuse a longer chain (a twin's parent is
@@ -361,6 +394,14 @@ impl Product {
             .iter()
             .copied()
             .chain(parents.flat_map(|p| p.builds.iter().copied()))
+    }
+
+    /// Whether a person can put content on it from a computer: a build of its ([`Product::shared_builds`]) takes some
+    /// kind by a route (`ContentCaps::routes`).
+    pub fn takes_content(&self) -> bool {
+        self.shared_builds()
+            .filter_map(|b| b.content)
+            .any(|c| !c.routes.is_empty())
     }
 }
 
@@ -473,7 +514,7 @@ impl Capabilities {
 
 #[cfg(test)]
 mod tests {
-    use super::Product;
+    use super::{Abilities, Product};
     use crate::fact::Fact;
 
     const fn product(names: &'static [&'static str]) -> Product {
@@ -490,6 +531,7 @@ mod tests {
             reference_variant: None,
             default_skin: None,
             radio: Fact::Unknown("a test product"),
+            abilities: Abilities::unread("a test product"),
             legality: &[],
         }
     }

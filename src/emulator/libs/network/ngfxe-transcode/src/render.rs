@@ -192,10 +192,10 @@ pub fn xhtml(title: &str, blocks: &[Block], nav: &Nav) -> Vec<u8> {
     o.into_bytes()
 }
 
-/// The octets an XHTML-MP page adds to its blocks: head, title and navigation (both links at their longest).
+/// The octets an XHTML-MP page adds to its blocks: head, title and navigation (two links, their URLs `urls` octets).
 #[must_use]
-pub(crate) fn xhtml_overhead(title: &str, url_len: usize) -> usize {
-    XHTML_HEAD.len() + title.len() * 6 / 5 + 32 + 2 * (url_len + 40) + 24
+pub(crate) fn xhtml_overhead(title: &str, urls: usize) -> usize {
+    XHTML_HEAD.len() + title.len() * 6 / 5 + 32 + urls + 80 + 24
 }
 
 fn wml_inlines(p: &mut El, v: &[Inline]) {
@@ -318,10 +318,11 @@ pub fn wml_text(deck: &El) -> Vec<u8> {
     o.into_bytes()
 }
 
-/// The octets a compiled deck adds to its blocks: header, card and title, navigation.
+/// The octets a compiled deck adds to its blocks: header, card and title, navigation (two links, their URLs `urls`
+/// octets).
 #[must_use]
-pub(crate) fn wmlc_overhead(title: &str, url_len: usize) -> usize {
-    4 + 2 + 6 + title.len() + 4 + 2 * (url_len + 16) + 16
+pub(crate) fn wmlc_overhead(title: &str, urls: usize) -> usize {
+    4 + 2 + 6 + title.len() + 4 + urls + 32 + 16
 }
 
 /// A page (`title`, `blocks`, the navigation) in `markup`, with its content type ([`Markup::content_type`]).

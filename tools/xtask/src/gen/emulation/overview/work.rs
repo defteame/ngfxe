@@ -57,17 +57,35 @@ pub(super) fn cost(products: &[Product], inv: &Inventory) -> String {
                 .iter()
                 .map(|u| md(&inv.unit_name(&p.generation, u)))
                 .collect();
+            let mut to_write = if needs.is_empty() {
+                "nothing".to_owned()
+            } else {
+                needs.join("; ")
+            };
+            // a model measured on other product types alone serves this one by assumption (`measured_on`): with
+            // nothing else to write the cell says only whose model; beside other needs it names the item too
+            if !p.derived.assumed.is_empty() {
+                let assumed: Vec<String> = p
+                    .derived
+                    .assumed
+                    .iter()
+                    .map(|(item, model)| {
+                        if needs.is_empty() {
+                            model.clone()
+                        } else {
+                            format!("{} as {model}", inv.unit_name(&p.generation, item))
+                        }
+                    })
+                    .collect();
+                let _ = write!(to_write, " ([S] assumed: {})", md(&assumed.join("; ")));
+            }
             let _ = writeln!(
                 out,
                 "| {} | {} | {} | {} | {} |",
                 link(p),
                 code(p.designator()),
                 p.build_list().len(),
-                if needs.is_empty() {
-                    "nothing".to_owned()
-                } else {
-                    needs.join("; ")
-                },
+                to_write,
                 if p.derived.blocked.is_empty() {
                     "—".to_owned()
                 } else {

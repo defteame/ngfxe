@@ -18,8 +18,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_emu_core::surface::{
-    Applied, Camera, CameraScene, HostPort, Input, Light, LightEdge, Microphone, Panel, ReportAsk, ReportSection,
-    RtcBackup, SoundStream, SurfaceParts, Switch,
+    Applied, BuzzerTone, Camera, CameraScene, HostPort, Input, Light, LightEdge, Microphone, Panel, ReportAsk,
+    ReportSection, RtcBackup, SoundStream, SurfaceParts, Switch,
 };
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, FrameSource, Inspect, Inspection, InspectorInfo, Jump, MediaView, Node, NodeClock,
@@ -235,6 +235,12 @@ impl PhoneIo for AnyNode {
     }
     fn camera_preview(&self, camera: usize, width: u32, height: u32, rgb: &mut [u8]) -> bool {
         each!(self, n => PhoneIo::camera_preview(&**n, camera, width, height, rgb))
+    }
+    fn buzzer_tone(&self) -> Option<BuzzerTone> {
+        each!(self, n => PhoneIo::buzzer_tone(&**n))
+    }
+    fn set_buzzer_tone(&mut self, tone: BuzzerTone) -> bool {
+        each!(self, n => PhoneIo::set_buzzer_tone(&mut **n, tone))
     }
     fn speed_switches(&self) -> &'static [&'static str] {
         each!(self, n => PhoneIo::speed_switches(&**n))

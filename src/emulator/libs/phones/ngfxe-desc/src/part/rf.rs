@@ -2,7 +2,7 @@
 
 //! The RF die (L6): the transceiver a baseband programs over its RF control bus (on the DCT-4 boards, the Helgo family
 //! on the UPP's RFBus). A machine needs its bus model, its version register's value (the baseband's code branches on
-//! it) and, where its radio chain is not the first one fitted, that chain's transmit lead.
+//! it) and, where its radio chain is not the first one fitted, that chain's transmit lead and receive delay.
 
 use crate::digest::digest_fields;
 use crate::fact::Fact;
@@ -26,6 +26,12 @@ pub struct RfPart {
     /// because there the boards' chains differ in a part a machine models; whether the die or the companion's
     /// converters hold a difference is \[U\]. An absent lead writes nothing to the machine digest (its growth rule).
     pub tx_lead: Option<Fact<u16>>,
+    /// The radio chain's receive delay in quarter bits, from a sample's instant on the air to its word in the
+    /// baseband's receive FIFO (the die's baseband filters, the companion's converters, the serial path): the baseband
+    /// times what it measures by when the samples reach it, as its search does when it sets its frame from the FCCH.
+    /// `None`: 0, the first chain's (the Helgo boards' timing as measured). An absent delay writes nothing to the
+    /// machine digest (its growth rule).
+    pub rx_delay: Option<Fact<u16>>,
 }
 
 // The machine digest's entries (`crate::digest`).
@@ -35,5 +41,6 @@ digest_fields!(RfPart {
     nokia_code => "nokia-code",
     model => "model",
     version => "version",
-    tx_lead => "tx-lead"
+    tx_lead => "tx-lead",
+    rx_delay => "rx-delay"
 });

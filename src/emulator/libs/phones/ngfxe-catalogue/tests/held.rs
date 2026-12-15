@@ -2,16 +2,18 @@
 
 //! The models the apps hold back until they are verified at real time (`ngfxe_catalogue::held::HELD_FROM_APPS`): each
 //! is built in and modelled, so the command line and the gate run it, and the support table (what Home lists, the
-//! quick guide names, the desktop's chooser offers and `gen ts` writes for the page) leaves it out.
+//! quick guide names, the desktop's chooser offers and `gen ts` writes for the page) leaves it out; an image of it is
+//! named by `held_back`. And the versions known not to start here (`NOT_STARTING`).
 
 use ngfxe_catalogue::CATALOGUE;
-use ngfxe_catalogue::held::{HELD_FROM_APPS, held_from_apps};
-use ngfxe_catalogue::support::table;
+use ngfxe_catalogue::held::{HELD_BACK, HELD_FROM_APPS, NOT_STARTING, held_back, held_from_apps, not_starting};
+use ngfxe_catalogue::ids::build_id;
+use ngfxe_catalogue::support::{table, unlisted_rule};
+use ngfxe_desc::SwVersion;
 
 #[test]
 fn a_model_the_apps_hold_back_runs_but_reaches_no_table() {
     let t = table();
-    assert!(!HELD_FROM_APPS.is_empty());
     for h in HELD_FROM_APPS {
         let p = CATALOGUE
             .products()
@@ -28,9 +30,35 @@ fn a_model_the_apps_hold_back_runs_but_reaches_no_table() {
             "{}: in the table",
             h.product
         );
+        assert_eq!(held_back(h.product), Some(*h));
         assert!(held_from_apps(h.product));
+        // never a model of a family in bring-up too
+        assert!(!HELD_BACK.iter().any(|b| b.product == h.product), "{}", h.product);
     }
-    // a model the table offers is not held back
-    assert!(t.models.iter().all(|m| !held_from_apps(&m.product)));
+    // a model the table offers is held back by neither list
+    assert!(t.models.iter().all(|m| held_back(&m.product).is_none()));
     assert!(!held_from_apps("RH-20"));
+}
+
+/// A version known not to start here is one of a phone this build models that no build registers: the rule by which the
+/// factory builds such a version reads no package of it, and the words name it.
+#[test]
+fn a_version_known_not_to_start_is_never_built() {
+    for n in NOT_STARTING {
+        assert!(CATALOGUE.build(n.build).is_none(), "{}: registered", n.build);
+        assert_eq!(not_starting(n.build), Some(n.words));
+        let v = n.words.split(' ').find_map(SwVersion::parse_major_minor);
+        let v = v.unwrap_or_else(|| panic!("{}: its words name no version", n.build));
+        let p = CATALOGUE.products().find(|p| build_id(p.designator, v) == n.build);
+        let p = p.unwrap_or_else(|| panic!("{}: of no product", n.build));
+        let rule = |v| p.pairings.iter().find_map(|f| unlisted_rule(&CATALOGUE, p, f, v));
+        assert!(rule(v).is_none(), "{}", n.build);
+        // another version of the same phone is built
+        assert!(
+            rule(SwVersion::MajorMinor { major: 99, minor: 98 }).is_some(),
+            "{}",
+            n.build
+        );
+    }
+    assert_eq!(not_starting("rh20-v0515"), None);
 }

@@ -482,6 +482,7 @@ function face(
     send_ways: DEMO_WAYS,
     // a board with keys of its own has files no reader knows
     files: extra.length === 0,
+    abilities: { multimedia: true, java: true, html: true, files: true, content: true, camera: true },
   };
 }
 
@@ -659,9 +660,13 @@ const DEMO_PICTURES: Readonly<Record<string, string>> = {
   right: phoneRight,
 };
 
-/** A demo picture for a view (`DEMO_PICTURES`), or an empty drawing for a view it has none of. */
-function mockPhotoSvg(view: Pick<SkinView, "id">): string {
-  return DEMO_PICTURES[view.id] ?? `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"/>`;
+/** The demo's drawing of a view by its picture's file (`DEMO_PICTURES`: `front.svg`), or an empty one for a file it has
+ *  none of. */
+function mockPhotoSvg(file: string): string {
+  return (
+    DEMO_PICTURES[file.replace(/\.svg$/, "")] ??
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"/>`
+  );
 }
 
 /** The rights of a demo picture: drawn by the demo core, public domain, its source a made-up address (the demo names no
@@ -725,7 +730,7 @@ function demoPictures(): Record<string, string> {
 
 /** The demo's drawings by file, as its skin holds them. */
 function demoDrawings(): Record<string, string> {
-  return Object.fromEntries(demoViewSpecs().map((s) => [`${s.side}.svg`, mockPhotoSvg({ id: s.side })]));
+  return Object.fromEntries(demoViewSpecs().map((s) => [`${s.side}.svg`, mockPhotoSvg(`${s.side}.svg`)]));
 }
 
 /** A skin's container as the demo writes it (`./mockZip.ts`): the manifest's text (`skin.json`) and its drawings,
@@ -765,6 +770,13 @@ export const DEMO_SENSORS: FaceSensor[] = [
 function withCompass(f: Face, compass: MockOptions["compass"]): Face {
   return compass === undefined ? f : { ...f, sensors: DEMO_SENSORS };
 }
+
+/** The face of a phone without a file system (`phonefiles=none`), which takes no files either. */
+const withoutFiles = (f: Face): Face => ({
+  ...f,
+  files: false,
+  abilities: { ...f.abilities, files: false, content: false },
+});
 
 /** How far the page turns a calibrating demo compass before it measures, tenths of a degree: a full circle. */
 export const DEMO_CALIBRATED_AFTER = 3600;
@@ -1367,8 +1379,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   const stepsPerTick = opts.stepsPerTick ?? 2_600_000;
   const ev = new Emitter<CoreEvents>();
   const rows: Row[] = [];
-  const add = (entry: DemoEntry, f: Face | null, why: string | null, extra: Partial<Row> = {}) => {
+  const add = (entry: DemoEntry, made: Face | null, why: string | null, extra: Partial<Row> = {}) => {
     const kept = entry.state.startsWith("kept");
+    const f = made !== null && opts.phoneFiles === "none" ? withoutFiles(made) : made;
     rows.push({ entry, panel: panelOf(entry, f, why, kept), options: defaults(), ...extra });
   };
   const entry = (
@@ -2807,6 +2820,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         case "keep_sounds":
           // how many whole sounds the phone keeps: its folder's, which the demo has none of
           break;
+        case "buzzer":
+          // how its buzzer sounds: the demo plays none
+          break;
         case "persist":
           counters.persists++;
           break;
@@ -2843,10 +2859,10 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           },
         }
       : {}),
-    skinUrl(skin, view) {
+    skinUrl(skin, picture) {
       // another kind's drawing, else the demo's own
-      const own = ownOf(skin.package)?.pictures[view.file];
-      return Promise.resolve(svgUrl(own ?? mockPhotoSvg(view)));
+      const own = ownOf(skin.package)?.pictures[picture.file];
+      return Promise.resolve(svgUrl(own ?? mockPhotoSvg(picture.file)));
     },
     // the demo's skins: the built-in ones (a card's picture is another kind's drawing alone; the demo phone's skin
     // shows none) and the duplicates made while the page lives
@@ -3298,6 +3314,15 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
               role: null,
               builds: [],
               kind: "flash_image",
+            };
+          // a version known not to start: named, its words in place of a build
+          if (lower.endsWith(".exe") && lower.includes("ab12_090"))
+            return {
+              ...f,
+              what: "a data package installer (AB-12 MCU 00.90). Version 00.90 doesn't start in ngfxe yet. Use 01.10.",
+              role: null,
+              builds: [],
+              kind: "unknown",
             };
           // a version no build registers: its row comes with it
           if (lower.endsWith(".exe") && lower.includes("ab12_120"))

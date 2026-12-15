@@ -64,6 +64,11 @@ fn upp_boards_have_the_one_slot(catalogue: &Catalogue) -> Vec<&'static str> {
     let mut seen = Vec::new();
     for b in catalogue.boards() {
         let s = dsp::slots(b);
+        if b.step_node.id == "tiku" {
+            // the TIKU node's two cores: the cellular DSP and the application DSP
+            assert_eq!(paths(&s), ["tiku.cdsp", "tiku.adsp"], "{}", b.id);
+            continue;
+        }
         assert_eq!(paths(&s), ["upp.dsp"], "{}", b.id);
         let d = s[0].dsp;
         assert_eq!(d.id, "dsp");
@@ -126,28 +131,35 @@ fn builds_keep_the_dsp_rule(catalogue: &Catalogue) -> Vec<&'static str> {
             continue;
         };
         let d = dsp::defaults(board, Some(build), pairing);
-        assert_eq!(d.len(), 1, "{}", build.id);
-        let recorded = dsp::recorded_of(&d[0].0, Some(build), pairing);
-        for (what, i) in [("defaults to", d[0].1), ("was recorded on", recorded)] {
-            if i == DspImpl::Hle {
-                let code = dsp::program_of(&d[0].0, Some(build));
-                assert!(
-                    code.as_ref().is_some_and(admitted),
-                    "{}: {what} the stand-in, and its program {code:?} is none it is measured on",
-                    build.id
-                );
+        assert_eq!(
+            d.len(),
+            dsp::slots(board).len(),
+            "{}: a default for each slot",
+            build.id
+        );
+        for (slot, default) in d.iter().map(|(s, i)| (s, *i)) {
+            let recorded = dsp::recorded_of(slot, Some(build), pairing);
+            for (what, i) in [("defaults to", default), ("was recorded on", recorded)] {
+                if i == DspImpl::Hle {
+                    let code = dsp::program_of(slot, Some(build));
+                    assert!(
+                        code.as_ref().is_some_and(admitted),
+                        "{}: {what} the stand-in, and its program {code:?} is none it is measured on",
+                        build.id
+                    );
+                }
             }
+            if build.recorded_dsp().is_none() {
+                assert_eq!(recorded, default, "{}: not verified, no record: its default", build.id);
+            }
+            if build.dsp.is_none() {
+                assert_eq!(default, DspImpl::Lle, "{}: no override, the pairing's rule", build.id);
+            }
+            // a build no product lists (a person's own package of the same product) runs under the pairing's rule
+            assert_eq!(dsp::default_of(slot, None, pairing), DspImpl::Lle, "{}", build.id);
+            // and an image nothing pairs (no identity, --board), unverified too
+            assert_eq!(dsp::default_of(slot, None, None), DspImpl::Lle, "{}", build.id);
         }
-        if build.recorded_dsp().is_none() {
-            assert_eq!(recorded, d[0].1, "{}: not verified, no record: its default", build.id);
-        }
-        if build.dsp.is_none() {
-            assert_eq!(d[0].1, DspImpl::Lle, "{}: no override, the pairing's rule", build.id);
-        }
-        // a build no product lists (a person's own package of the same product) runs under the pairing's rule
-        assert_eq!(dsp::default_of(&d[0].0, None, pairing), DspImpl::Lle, "{}", build.id);
-        // and an image nothing pairs (no identity, --board), unverified too
-        assert_eq!(dsp::default_of(&d[0].0, None, None), DspImpl::Lle, "{}", build.id);
         assert!(dsp::declared_null(board, Some(build), pairing).is_empty());
         judged.push(build.id);
     }
@@ -172,7 +184,11 @@ fn every_build_defaults_to_the_dsp_s_own_code_and_the_six_were_recorded_on_the_s
             build.id
         );
         let d = dsp::defaults(board, Some(build), pairing);
-        assert_eq!(d[0].1, DspImpl::Lle, "{}: its own DSP code by default", build.id);
+        assert!(
+            d.iter().all(|(_, i)| *i == DspImpl::Lle),
+            "{}: its own DSP code by default",
+            build.id
+        );
         if matches!(build.status, BuildStatus::Verified { .. }) && !of_record.contains(&build.id) {
             assert_eq!(
                 build.recorded_dsp(),
@@ -260,7 +276,9 @@ fn builds_carry_their_programs(catalogue: &Catalogue) {
                 board.id
             );
             let place = p.place.value().expect("a place");
-            assert_eq!(place.flash, 0x104, "{}: the byte after the boot ROM's branch", build.id);
+            if p.slot.0.starts_with("upp.") {
+                assert_eq!(place.flash, 0x104, "{}: the byte after the boot ROM's branch", build.id);
+            }
             assert!(place.bytes.is_some(), "{}: a length", build.id);
             assert!(p.code.value().is_some(), "{}: an identity", build.id);
         }
@@ -296,10 +314,16 @@ fn the_offer_holds(catalogue: &Catalogue) {
             continue;
         };
         let s = dsp::slots(board);
-        // a stand-in that knows the build's program: both, the DSP's own code first
+        // a stand-in that knows the build's program: both, the DSP's own code first; none is offered for the TIKU
+        // node's cores, as no stand-in is written for them
+        let both: &[DspImpl] = if board.step_node.id == "tiku" {
+            &[DspImpl::Lle]
+        } else {
+            &[DspImpl::Lle, DspImpl::Hle]
+        };
         assert_eq!(
             dsp::offered(caps(), &s[0], Some(build), pairing, &knows_all, &[]),
-            [DspImpl::Lle, DspImpl::Hle],
+            both,
             "{}",
             build.id
         );
@@ -635,7 +659,10 @@ fn a_9500_build_with_the_ape_s_dsp_null() -> &'static Build {
         dsp: Some(DspDefaults::PerSlot(&[(SlotPath("ape.dsp"), DspImpl::Null)])),
         dsp_programs: &[],
         accessory_ids: None,
-        status: BuildStatus::Bringup { die: None },
+        status: BuildStatus::Bringup {
+            die: None,
+            bare_die: None,
+        },
         ev: Ev::c("ngfxe:synthetic"),
     })
 }

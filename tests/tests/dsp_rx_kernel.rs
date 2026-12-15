@@ -17,7 +17,8 @@
 //! - the FCCH at 4 samples a symbol, fed as the MFI's 2: coherence ≤ 0.1.
 //!
 //! Every address the trial writes or reads is found in the die's code at run time (v2's handler and its kernel, by
-//! their instructions' shapes) and never kept; the samples are synthetic; it prints counts and ratios.
+//! their instructions' shapes, a load from an absolute data address in either of its forms, `*abs16(#k16)` or
+//! `*(#k23)` as the 3100's builds write it) and never kept; the samples are synthetic; it prints counts and ratios.
 
 use ngfxe_tests::lead3;
 
@@ -128,17 +129,23 @@ fn kernel(image: &[u8]) -> Result<Kernel, Failed> {
     let v2 = d.vectors.get(usize::from(V2)).ok_or_else(|| fail("no v2"))?.target;
     let h = walk(v2, 30);
     let find = |v: &[String], p: &dyn Fn(&str) -> bool| v.iter().position(|t| p(t));
-    let count = find(&h, &|t| t.starts_with("MOV *abs16(#") && t.ends_with("), AR2"))
+    // a load from an absolute data address into `reg`, in either form: `*abs16(#k16)` (DPH 0 in v2) or `*(#k23)`
+    let absolute = |t: &str, reg: &str| {
+        (t.starts_with("MOV *abs16(#") || t.starts_with("MOV *(#")) && t.ends_with(&format!("), {reg}"))
+    };
+    let count = find(&h, &|t| absolute(t, "AR2"))
         .and_then(|i| between(&h[i], "#", ")"))
         .ok_or_else(|| fail("v2: no discard count"))?;
-    let m = find(&h, &|t| t.starts_with("MOV *abs16(#") && t.ends_with("), AR3")).ok_or_else(|| fail("v2: no mode"))?;
+    let m = find(&h, &|t| absolute(t, "AR3")).ok_or_else(|| fail("v2: no mode"))?;
     let mode = between(&h[m], "#", ")").ok_or_else(|| fail("v2: the mode word"))?;
     let call = h[m..]
         .iter()
         .find(|t| t.starts_with("CALL "))
         .ok_or_else(|| fail("v2: no search kernel"))?;
     let k1 = ti_num(call.trim_start_matches("CALL ")).ok_or_else(|| fail("v2: the kernel's entry"))?;
-    let k = walk(k1, 120);
+    // the kernel to its return: RH-20's returns after 107 instructions; the 3100's, which keeps a derotation path per
+    // search mode, runs longer before its energy store and AGC test
+    let k = walk(k1, 240);
     let ptr = find(&k, &|t| t.starts_with("MOV *(#") && t.ends_with("), AR4"))
         .and_then(|i| between(&k[i], "#", ")"))
         .ok_or_else(|| fail("kernel: no ring pointer"))?;
@@ -147,7 +154,7 @@ fn kernel(image: &[u8]) -> Result<Kernel, Failed> {
         .ok_or_else(|| fail("kernel: no ring base"))?;
     let ar2: Vec<u32> = k
         .iter()
-        .filter(|t| t.starts_with("MOV *abs16(#") && t.ends_with("), AR2"))
+        .filter(|t| absolute(t, "AR2"))
         .filter_map(|t| between(t, "#", ")"))
         .collect();
     let (&flag, &energy) = (

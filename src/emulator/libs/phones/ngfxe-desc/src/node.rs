@@ -13,7 +13,7 @@ use crate::fact::Ev;
 use crate::keys::KeyWire;
 use crate::light::{Light, LightRoute, PmicLight};
 use crate::link::Link;
-use crate::part::{CompanionPart, Part, Role};
+use crate::part::{BuzzerPart, CompanionPart, Part, Role};
 use crate::silicon::SiliconRev;
 
 /// How a board sets up one companion part: the family's setup record (the chip-names rule).
@@ -32,6 +32,14 @@ impl CompanionSetup {
         match self {
             CompanionSetup::Uem(s) => s.thermometer.is_some(),
             CompanionSetup::Unrecorded(_) => false,
+        }
+    }
+
+    /// The buzzer on the companion's buzzer output, where the setup names one.
+    pub const fn buzzer(&self) -> Option<&'static BuzzerPart> {
+        match self {
+            CompanionSetup::Uem(s) => s.buzzer,
+            CompanionSetup::Unrecorded(_) => None,
         }
     }
 

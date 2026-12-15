@@ -145,8 +145,8 @@ The MCU and the DSP talk through a mailbox, the MDI. It is a window of RAM both 
 two rings (MCU to DSP, DSP to MCU), their cursors and a frame counter. Its interrupts tell the MCU the DSP posted or
 took a record.
 
-The layouts are measured facts of the DSP programs [C]: two rings of 250 elements on the 6220, 6610i and 7250i
-builds; a DSP-to-MCU ring of 500 on the 3220 and 5140 builds, the later DSP generation
+The layouts are measured facts of the DSP programs [C]: two rings of 250 elements on the 6220, 6610i, 7250i, 3100 and
+8310 builds; a DSP-to-MCU ring of 500 on the 3220 and 5140 builds, the later DSP generation
 (`ngfxe-products-upp`'s `src/shared/dsp.rs`).
 
 `ngfxe-dsp` holds the boundary: `MailboxModel`, the contract of a timed model behind the mailbox (the stand-in, a
@@ -197,7 +197,7 @@ carries speech and needs no knowledge of the program.
 The stand-in is offered only for the programs it knows: the six builds of the 6220 (MCU 04.08, 06.34) and the 6610i
 (03.10, 04.10, 04.20, 04.40). Their reference dies and goldens were recorded on it (`recorded_dsp` in
 `ngfxe-products-upp`'s `src/shared/builds.rs`), so the factory and the scenario tiers run those six builds on it. The
-3220, 5140 and 7250i builds run their own DSP code only.
+3220, 5140, 7250i, 3100 and 8310 builds run their own DSP code only.
 
 How a session decides (`ngfxe-emu-session`'s and `ngfxe-catalogue`'s `src/dsp.rs`):
 

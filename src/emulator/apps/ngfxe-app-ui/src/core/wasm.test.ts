@@ -148,9 +148,13 @@ describe("the adapter over @ngfxe/core's mock", () => {
     core.attachDisplay(c);
     core.attachDisplay(c);
     expect(attach).toHaveBeenCalledTimes(1);
-    expect(attach).toHaveBeenCalledWith(c, { scale: 3, dim: true });
+    expect(attach).toHaveBeenCalledWith(c, { scale: 3, dim: true, margin: 0, plain: false });
+    core.displayScale(4, 34);
+    expect(set).toHaveBeenLastCalledWith({ scale: 4, dim: true, margin: 34, plain: false });
+    core.displayScale(4, 34, true);
+    expect(set).toHaveBeenLastCalledWith({ scale: 4, dim: true, margin: 34, plain: true });
     core.displayScale(4);
-    expect(set).toHaveBeenLastCalledWith({ scale: 4, dim: true });
+    expect(set).toHaveBeenLastCalledWith({ scale: 4, dim: true, margin: 0, plain: false });
   });
 
   it("draws undimmed the screen of a phone whose board names no display light, and dims one that does", async () => {
@@ -162,10 +166,10 @@ describe("the adapter over @ngfxe/core's mock", () => {
     const defaults = (await n.library()).defaults;
     core.attachDisplay(document.createElement("canvas"));
     await core.open("phone:a", defaults);
-    expect(set).toHaveBeenLastCalledWith({ scale: 1, dim: false });
+    expect(set).toHaveBeenLastCalledWith({ scale: 1, dim: false, margin: 0, plain: false });
     open.mockResolvedValue(faceWith([{ kind: "display" }]));
     await core.open("phone:b", defaults);
-    expect(set).toHaveBeenLastCalledWith({ scale: 1, dim: true });
+    expect(set).toHaveBeenLastCalledWith({ scale: 1, dim: true, margin: 0, plain: false });
   });
 
   it("saves an exported phone once, from the core's download", async () => {

@@ -98,10 +98,10 @@ describe("the kit's motion", () => {
     if (mark === null) throw new Error("no mark");
     expect(mark.getAttribute("aria-hidden")).toBe("true");
     expect(mark.hidden).toBe(false);
-    // drawn as a chosen value is: the hue's tint and its line, not a neutral fill a dark rail all but hides
+    // navigation takes no hue: the neutral fill (a step a dark rail shows: the tokens' `STEPS` hold it), and no line
     const classes = mark.className.split(/\s+/);
-    expect(classes).toEqual(expect.arrayContaining(["bg-selected", "shadow-[inset_0_0_0_1px_var(--selected-border)]"]));
-    expect(classes).not.toContain("bg-secondary");
+    expect(classes).toContain("bg-nav-current");
+    expect(classes.filter((c) => /selected|primary|shadow|border/.test(c))).toEqual([]);
     expect(mark.style.transform).toMatch(/^translate\(/);
     // placed without motion; its motion on from the frames after
     expect(mark.hasAttribute("data-placed")).toBe(false);

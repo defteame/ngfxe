@@ -19,6 +19,7 @@ import { lookOf, lookValue } from "../../model/skin/looks";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import type { SoundTake } from "../../store/state";
 import { renderIn, running, started, type Harness } from "../../test/harness";
+import { barFace, monoFace } from "../../test/skins";
 import { useApp } from "../../store/context";
 import { ConfigForm } from "./ConfigForm";
 import { MARK_WORDS, markShown, type ConfigMode } from "./kinds";
@@ -42,11 +43,15 @@ const PART_OF: Record<string, string> = {
 /** The rows only a running phone has (its connectors: switched as it runs). */
 const RUNNING_ONLY = new Set(["sim_holder", "charger"]);
 
-/** The rows only a phone with the part has (the 3220's functional cover, the 5140's sensors): the demo's has none. */
-const A_PART_S = new Set(["cover", "sensors"]);
+/** The rows only a phone with the part has (the 3220's functional cover, the 5140's sensors, the 8310's buzzer): the
+ *  demo's has none. */
+const A_PART_S = new Set(["cover", "sensors", "buzzer"]);
 
 /** The rows only a skin of more than one view has (the demo's has one). */
 const MANY_VIEWS = new Set(["views"]);
+
+/** The rows only a phone with a monochrome display has (the demo's is a colour one). */
+const MONOCHROME = new Set(["realistic_lcd"]);
 
 /** The rows only the desktop app has, where your device's camera or microphone is asked for on demand: its own
  *  answers (a page's is the browser's, which asks itself). */
@@ -150,9 +155,7 @@ describe("the configuration form", () => {
   it("has a row or a fact for every option of the core's table, captioned only where its kind informs", async () => {
     const doc = await form("running");
     for (const item of CONFIG_ITEMS) {
-      if (A_PART_S.has(item.id) || HOST_ONLY.has(item.id) || MANY_VIEWS.has(item.id) || QUEUE_OWN.has(item.id)) {
-        continue;
-      }
+      if ([A_PART_S, HOST_ONLY, MANY_VIEWS, MONOCHROME, QUEUE_OWN].some((apart) => apart.has(item.id))) continue;
       const id = PART_OF[item.id] ?? item.id;
       const row = doc.querySelector(`[data-config-row="${id}"], [data-config-fact="${id}"]`);
       expect(row, `the row of ${item.id}`).not.toBeNull();
@@ -556,6 +559,65 @@ describe("the configuration form", () => {
     expect(h.store.getState().phone?.status.headset).toBe(false);
   });
 
+  it("offers the headset of a phone with a headset socket, and no row for what the phone can never use", async () => {
+    const h = await started();
+    await h.store.getState().powerOn("dies/ab12-0100/r3/final.nor");
+    await running(h);
+    const p = h.store.getState().phone;
+    if (!p) throw new Error("no phone");
+    // the demo's face with a headset socket where its Pop-Port is, no camera and no Java apps
+    const socket: Face = {
+      ...p.face,
+      abilities: { ...p.face.abilities, java: false, camera: false },
+      connectors: p.face.connectors.map((c) =>
+        c.kind === "pop-port"
+          ? { ...c, id: "headset-jack", kind: "headset-jack", options: c.options.filter((a) => a.id === "headset") }
+          : c,
+      ),
+    };
+    const changes: unknown[] = [];
+    const shown = (mode: ConfigMode, face: Face, patch: Partial<PhoneOptions>) => (
+      <TooltipProvider>
+        <ConfigForm
+          mode={mode}
+          value={{ ...defaultOptions(), ...patch }}
+          onChange={(c) => changes.push(c)}
+          dsp="hle"
+          onDsp={() => undefined}
+          face={face}
+          status={p.status}
+          fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
+        />
+      </TooltipProvider>
+    );
+    const rows = () =>
+      [...document.querySelectorAll("[data-config-row]")].map((r) => r.getAttribute("data-config-row"));
+    const direct = { name: "Allow direct connections" };
+    // the demo's own: the direct connections and the camera
+    renderIn(h, shown("stopped", p.face, {}));
+    const all = rows();
+    expect(all).toContain("camera");
+    expect(screen.getByRole("checkbox", direct)).toBeInTheDocument();
+    cleanup();
+    // the other phone's: the headset in the Pop-Port's place, a check that is kept; nothing else differs
+    renderIn(h, shown("stopped", socket, { headset: true }));
+    expect(rows()).toEqual(all.filter((r) => r !== "camera").map((r) => (r === "pop_port" ? "headset" : r)));
+    expect(screen.queryByRole("checkbox", direct)).toBeNull();
+    const check = screen.getByRole("checkbox", { name: "Headset plugged in" });
+    expect(check).toBeChecked();
+    fireEvent.click(check);
+    expect(changes.at(-1)).toEqual({ headset: false });
+    cleanup();
+    // while it runs: a switch, by the plug command
+    const cmd = vi.spyOn(h.core, "command");
+    renderIn(h, shown("running", socket, {}));
+    const plug = screen.getByRole("switch", { name: "Headset plugged in" });
+    expect(plug).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(plug);
+    expect(cmd).toHaveBeenLastCalledWith({ cmd: "plug", connector: "headset-jack", accessory: "headset" });
+    expect(rows()).not.toContain("camera");
+  });
+
   it("offers the running phone's sizes as its size control does, and reads the size it shows", async () => {
     await form("running");
     const select = screen.getByRole("combobox", { name: "Screen size" });
@@ -677,6 +739,73 @@ describe("the configuration form", () => {
       expect(ids.has(row), row).toBe(true);
     }
     for (const id of RUNNING_ONLY) expect(CONFIG_ITEMS.find((i) => i.id === id)?.kind).toBe("live");
+  });
+});
+
+/** The running phone's form for a phone of `face`: its changes caught. */
+async function formOf(face: Face, options: Partial<PhoneOptions> = {}) {
+  const changes = vi.fn<(p: Partial<PhoneOptions>) => void>();
+  renderIn(
+    await started(),
+    <TooltipProvider>
+      <ConfigForm
+        mode="running"
+        value={{ ...defaultOptions(), ...options }}
+        onChange={changes}
+        dsp="lle"
+        onDsp={() => undefined}
+        face={face}
+      />
+    </TooltipProvider>,
+  );
+  await screen.findByText("Screen size");
+  return changes;
+}
+
+describe("Realistic LCD", () => {
+  it("is on for a monochrome display, says what it shows, and turns off and on", async () => {
+    const changes = await formOf(monoFace());
+    const box = screen.getByRole("checkbox", { name: "Realistic LCD" });
+    expect(box).toBeChecked();
+    expect(box).toHaveAccessibleDescription(
+      /grid between the pixels.*shadow.*texture of the glass.*Off: flat pixels\./,
+    );
+    fireEvent.click(box);
+    expect(changes.mock.calls).toEqual([[{ realistic_lcd: false }]]);
+    cleanup();
+    const again = await formOf(monoFace(), { realistic_lcd: false });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Realistic LCD", checked: false }));
+    expect(again.mock.calls).toEqual([[{ realistic_lcd: true }]]);
+  });
+
+  it("is not there for a colour display", async () => {
+    await formOf(barFace());
+    expect(document.querySelector('[data-config-row="realistic_lcd"]')).toBeNull();
+  });
+});
+
+describe("Buzzer sound", () => {
+  const group = () => screen.getByRole("radiogroup", { name: "Buzzer sound" });
+  const choice = (name: string) => within(group()).getByRole("radio", { name });
+
+  it("is softer on a phone with a buzzer, says what the buzzer plays, and changes to brighter and back", async () => {
+    const changes = await formOf({ ...monoFace(), buzzer: true });
+    expect(choice("Softer")).toBeChecked();
+    expect(choice("Brighter")).not.toBeChecked();
+    expect(group()).toHaveAccessibleDescription("Ringing tones, message tones and game sounds.");
+    fireEvent.click(choice("Brighter"));
+    expect(changes.mock.calls).toEqual([[{ buzzer: "brighter" }]]);
+    cleanup();
+    const again = await formOf({ ...monoFace(), buzzer: true }, { buzzer: "brighter" });
+    expect(choice("Brighter")).toBeChecked();
+    fireEvent.click(choice("Softer"));
+    expect(again.mock.calls).toEqual([[{ buzzer: "softer" }]]);
+  });
+
+  it("is not there for a phone without a buzzer", async () => {
+    await formOf(barFace());
+    expect(document.querySelector('[data-config-row="buzzer"]')).toBeNull();
+    expect(screen.queryByText("Buzzer sound")).toBeNull();
   });
 });
 

@@ -48,6 +48,18 @@ function asNew() {
   return { sound: d.sound, scale: d.scale, sim: d.sim, look: d.look, keep_state: d.keep_state };
 }
 
+/** The listed image's phone with a browser that reads HTML, or WML alone (its face's `abilities.html`). */
+function readsHtml(h: Harness, html: boolean) {
+  const lib = h.store.getState().library;
+  if (!lib) throw new Error("no library");
+  const panels = lib.panels.map(([k, p]): (typeof lib.panels)[number] =>
+    k === IMAGE && p.face ? [k, { ...p, face: { ...p.face, abilities: { ...p.face.abilities, html } } }] : [k, p],
+  );
+  act(() => {
+    h.store.setState({ library: { ...lib, panels } });
+  });
+}
+
 /** The row's Start: the new phone's dialog. */
 async function configure(user: User, row: HTMLElement) {
   await user.click(within(row).getByRole("button", { name: `Start a new phone instance from ${LABEL}` }));
@@ -97,6 +109,35 @@ describe("a flash image's one action", () => {
 });
 
 describe("Start's dialog", () => {
+  it("has pages converted at first for a phone whose browser reads WML alone, and as served for any other", async () => {
+    const { h, user, row } = await modelPage();
+    const content = () => h.store.getState().draft.internet_content;
+    let dialog = await configure(user, row);
+    expect(content()).toBe("served");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    readsHtml(h, false);
+    dialog = await configure(user, row);
+    expect(content()).toBe("adapted");
+    // its default: no section is marked and nothing is to reset, and the closed section says it
+    expect(dialog.querySelectorAll("[data-config-section][data-changed]")).toHaveLength(0);
+    expect(within(dialog).getByText(RESET_WHY)).toBeInTheDocument();
+    const network = dialog.querySelector('[data-config-section="network"]');
+    expect(network?.querySelector("[data-summary]")).toHaveTextContent(/pages converted/);
+    // turned off by the person it counts as changed, and Reset to defaults turns it on again
+    act(() => {
+      h.store.getState().setDraft({ internet_content: "served" });
+    });
+    expect(network).toHaveAttribute("data-changed");
+    await user.click(within(dialog).getByRole("button", { name: "Reset to defaults" }));
+    expect(content()).toBe("adapted");
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    expect(h.store.getState().phone?.options.internet_content).toBe("adapted");
+  });
+
   it("gives the keyboard back to the row's Start when it closes with no phone made, by Cancel or by Escape", async () => {
     const { h, user, row } = await modelPage();
     const start = within(row).getByRole("button", { name: `Start a new phone instance from ${LABEL}` });

@@ -33,7 +33,12 @@ use text::list_lines;
 
 /// The `upp` family and the sketches side by side.
 static WITH_SKETCHES: Catalogue = Catalogue {
-    families: &[&ngfxe_products_upp::FAMILY, &sketches::FAMILY],
+    families: &[
+        &ngfxe_products_upp::FAMILY,
+        #[cfg(feature = "tiku")]
+        &ngfxe_products_tiku::FAMILY,
+        &sketches::FAMILY,
+    ],
 };
 
 /// Every board of a catalogue modelled by its families' capabilities; the boards seen.
@@ -402,17 +407,29 @@ fn the_dct3_sketches_lay_their_flash_at_its_base() {
     }
 }
 
-/// Every board of a catalogue has the readers' output: a face, four lines of `--board list`, a support row. Returns the
-/// boards seen.
+/// Every board of a catalogue has the readers' output: a face, four lines of `--board list`, a support row, but for a
+/// family being brought up, which is offered nowhere. Returns the boards seen.
 fn the_readers_words(catalogue: &Catalogue) -> Vec<&'static str> {
     let list = catalogue.board_list();
     let mut seen = Vec::new();
-    for b in catalogue.boards() {
-        let face = board_face(catalogue, b);
-        assert!(face.is_ok(), "{}: a registered board has a face", b.id);
-        assert_eq!(list_lines(&list, b.id).map(|l| l.lines().count()), Some(4), "{}", b.id);
-        assert_eq!(support_today(catalogue, b), Ok(()), "{}", b.id);
-        seen.push(b.id);
+    for f in catalogue.families {
+        for b in f.products.iter().flat_map(|p| p.boards.iter().copied()) {
+            let face = board_face(catalogue, b);
+            assert!(face.is_ok(), "{}: a registered board has a face", b.id);
+            assert_eq!(list_lines(&list, b.id).map(|l| l.lines().count()), Some(4), "{}", b.id);
+            let row = support_today(catalogue, b).map_err(|_| ());
+            assert_eq!(
+                row,
+                if f.status == FamilyStatus::Bringup {
+                    Err(())
+                } else {
+                    Ok(())
+                },
+                "{}",
+                b.id
+            );
+            seen.push(b.id);
+        }
     }
     seen
 }

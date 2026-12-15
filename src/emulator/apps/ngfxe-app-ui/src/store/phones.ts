@@ -29,7 +29,7 @@ import { DEFAULT_DSP } from "../model/options/dsp";
 import { inDesktop } from "../core/env";
 import { internetViaServer } from "../core/flags";
 import { readListen, samePort, writeListen } from "../model/options/links";
-import { checkOptions, defaultOptions } from "../model/options/options";
+import { checkOptions, defaultOptions, defaultsFor } from "../model/options/options";
 import { overSaved, save, startedOrStopped } from "../model/options/saved";
 import { isMediaField, mediaSplit } from "../model/options/mediaLive";
 import { keptSounds, soundsKeptOf } from "../model/options/soundsKept";
@@ -237,14 +237,16 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
   };
   core.on("offered", offer);
   /** A new phone's flow from the firmware image `image`: its model and revision, its name (the model and the firmware),
-   *  the options a new phone takes (`forNewPhone`) and the DSP a new phone takes, LLE (the phone's own DSP code) where
-   *  the image's build offers it, else the offer's first: never the page's running module, nor the last phone's. */
+   *  the options a new phone of its face takes (`defaultsFor`, `forNewPhone`) and the DSP a new phone takes, LLE (the
+   *  phone's own DSP code) where the image's build offers it, else the offer's first: never the page's running module,
+   *  nor the last phone's. */
   const newFlow = (image: string): Flow => {
     const img = imageOf(get(), image);
     const product = img?.product ?? get().flow.product;
     const board = img && img.board !== "" ? img.board : get().flow.board;
     // a new phone's defaults, never the options a phone last used: a person's own choices stay on their phone
-    const options = forNewPhone(get(), defaultOptions(), board);
+    const face = get().library?.panels.find(([k]) => k === image)?.[1].face ?? null;
+    const options = forNewPhone(get(), defaultsFor(face), board);
     return {
       ...flow0(),
       product,
@@ -789,6 +791,25 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         const phone = get().phone;
         if (phone) {
           const options = { ...phone.options, scale: nowPatch.scale };
+          core.remember(phone.key, options);
+          set({ phone: { ...phone, options } });
+        }
+      }
+      // how a monochrome display's glass is drawn: at once (the page asks the core for it), kept with the phone
+      if (nowPatch.realistic_lcd !== undefined) {
+        const phone = get().phone;
+        if (phone) {
+          const options = { ...phone.options, realistic_lcd: nowPatch.realistic_lcd };
+          core.remember(phone.key, options);
+          set({ phone: { ...phone, options } });
+        }
+      }
+      // how its buzzer sounds: the machine's at once, kept with the phone
+      if (nowPatch.buzzer !== undefined) {
+        const phone = get().phone;
+        if (phone) {
+          const options = { ...phone.options, buzzer: nowPatch.buzzer };
+          get().phoneCommand({ cmd: "buzzer", tone: nowPatch.buzzer });
           core.remember(phone.key, options);
           set({ phone: { ...phone, options } });
         }

@@ -37,6 +37,13 @@
 //! define nothing when broken ("make sure…", "must not…", "not supported"), so a broken one stops the core
 //! ([`circ_check`]) \[C:doc\].
 //!
+//! The Lead3 holds the index to no range (the delta register's `L3-CIRC-INDEX` \[D\]): an operand that leaves its
+//! pointer where it is addresses BSAxx plus the pointer, whatever the pointer and the buffer's size, as two firmwares'
+//! speech filters need (their `*AR7` is the MMR AC3H, its BK47 another routine's or never written); one that moves it
+//! makes the one comparison and the one correction of US 6,363,470's Table 2 \[R\] from wherever the index is. A move
+//! still needs a buffer of a word and a step the rules allow: from any index of N bits, one correction then leaves an
+//! index of N bits.
+//!
 //! BOFxx or BSAxx: the Lead3's era names the start registers BOFxx (US 6,363,470, TI's 1998 filing), where the physical
 //! address is the offset added to the pointer, whose high bits are kept \[R\]. That is revision 2's BSAxx rule
 //! \[C:doc, SPRU371F §6.11.2, Example 6-3\], and the firmware's MDI rings need exactly it: BSA23 = `0x6000` and
@@ -242,16 +249,17 @@ fn circ_step_at(v: u16, step: i32, bk: u16, late: bool) -> u16 {
     (v & !mask) | ((moved as u16) & mask)
 }
 
-/// Whether pointer `v` of a circular buffer of `bk` words may be used and moved by `step` (programmed: an offset, a
-/// constant, T0, AR0, T1; else the ±1 or ±2 of an increment or a decrement), by SPRU371F §6.11.2's rules \[C:doc\]: the
-/// buffer holds a word ("initialize the … buffer size register"), the index ([`circ_step`]) is inside it ("load the
-/// selected pointer … with a value from 0 to (buffer size − 1)"), a programmed step is at most `bk` − 1 in absolute
-/// value ("make sure that the absolute value of that amount is less than or equal to (buffer size − 1)"), a fixed one
-/// at most `bk` (one subtraction or addition moves the index back inside).
+/// Whether pointer `v` of a circular buffer of `bk` words may be moved by `step` (programmed: an offset, a constant,
+/// T0, AR0, T1; else the ±1 or ±2 of an increment or a decrement), by SPRU371F §6.11.2's rules \[C:doc\]: the buffer
+/// holds a word ("initialize the … buffer size register"), the index ([`circ_step`]) is inside it ("load the selected
+/// pointer … with a value from 0 to (buffer size − 1)"; revision 2 only: the Lead3 holds it to no range,
+/// `L3-CIRC-INDEX`), a programmed step is at most `bk` − 1 in absolute value ("make sure that the absolute value of
+/// that amount is less than or equal to (buffer size − 1)"), a fixed one at most `bk` (one subtraction or addition
+/// moves an index inside the buffer back inside).
 ///
 /// # Errors
 /// [`Stop::Invalid`] naming the broken rule: the ISS stops where no source decides.
-pub fn circ_check(v: u16, step: i32, bk: u16, programmed: bool) -> Result<(), Stop> {
+pub fn circ_check(page: PageModel, v: u16, step: i32, bk: u16, programmed: bool) -> Result<(), Stop> {
     if bk == 0 {
         return Err(Stop::Invalid(
             "circular addressing with a zero buffer size (SPRU371F §6.11.2: undefined)",
@@ -259,7 +267,7 @@ pub fn circ_check(v: u16, step: i32, bk: u16, programmed: bool) -> Result<(), St
     }
     let n = 16 - bk.leading_zeros();
     let mask = if n >= 16 { u16::MAX } else { (1u16 << n) - 1 };
-    if v & mask >= bk {
+    if page == PageModel::Rev2 && v & mask >= bk {
         return Err(Stop::Invalid(
             "a circular pointer whose index is outside its buffer (SPRU371F §6.11.2: undefined)",
         ));

@@ -1,25 +1,70 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The models of a supported family the apps hold back ([`HELD_FROM_APPS`]): a phone being brought up that has not yet
-//! been verified at real time in a browser, at idle, in its menus and in a call, with its internet working. Every build
-//! has it: the command line and the gate run it, but the support table leaves it out (`crate::support::table_of`), so
-//! Home and the quick guide never offer it.
+//! The models a build may leave out: those of the families being brought up (their products crates behind a feature,
+//! `tiku`), named for a build without them, so that an image of one says what it is and that it is not in this
+//! version, never that it is no flash image. A build with the family knows its models from [`crate::CATALOGUE`] and
+//! runs them. Held to the families' own products by the crate's tests (`tests/tiku.rs`).
+//!
+//! Beside them, the models of a supported family the apps hold back ([`HELD_FROM_APPS`]): a phone being brought up that
+//! has not yet been verified at real time in a browser, at idle, in its menus and in a call, with its internet working.
+//! Every build has it: the command line and the gate run it, but the support table leaves it out
+//! (`crate::support::table_of`), so Home and the quick guide never offer it, and an image of it is named with the same
+//! words.
+//!
+//! Last, the versions of a modelled phone, registered by no build, that are known not to start here ([`NOT_STARTING`]):
+//! the factory makes no image of one and says why.
 
-/// A model the apps hold back: its type designator and its marketing name.
+/// A model a build may leave out: its type designator and its marketing name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HeldBack {
-    /// Its type designator (`NHM-7`).
+    /// Its type designator (`RH-12`).
     pub product: &'static str,
-    /// Its marketing name (`Nokia 8310`).
+    /// Its marketing name (`Nokia 6230`).
     pub model: &'static str,
 }
 
+/// The models of every family in bring-up, in the catalogue's order.
+pub static HELD_BACK: &[HeldBack] = &[HeldBack {
+    product: "RH-12",
+    model: "Nokia 6230",
+}];
+
 /// The models of a supported family the apps hold back until they are verified at real time, in the catalogue's
 /// order. The commit that records a model's verified real-time figures takes it off.
-pub static HELD_FROM_APPS: &[HeldBack] = &[HeldBack {
-    product: "NHM-7",
-    model: "Nokia 8310",
+pub static HELD_FROM_APPS: &[HeldBack] = &[];
+
+/// The model of type designator `product` where it is one a build may leave out ([`HELD_BACK`]) or one the apps hold
+/// back ([`HELD_FROM_APPS`]).
+#[must_use]
+pub fn held_back(product: &str) -> Option<HeldBack> {
+    HELD_BACK
+        .iter()
+        .chain(HELD_FROM_APPS)
+        .find(|h| h.product == product)
+        .copied()
+}
+
+/// A version no build registers that is known not to start here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotStarting {
+    /// The id its build would have ([`crate::ids::build_id`]).
+    pub build: &'static str,
+    /// What a person reads in place of its build: that it does not start, and what to use instead.
+    pub words: &'static str,
+}
+
+/// The versions known not to start here. A row goes once its phone starts.
+pub static NOT_STARTING: &[NotStarting] = &[NotStarting {
+    build: "nhm7-v0404",
+    // its start-up asks the radio chip for its identity, which the chip's model does not give
+    words: "Version 04.04 doesn't start in ngfxe yet. Use 06.20 or 06.04.",
 }];
+
+/// What a person reads in place of the build `build` where its version is known not to start here ([`NOT_STARTING`]).
+#[must_use]
+pub fn not_starting(build: &str) -> Option<&'static str> {
+    NOT_STARTING.iter().find(|n| n.build == build).map(|n| n.words)
+}
 
 /// Whether the apps hold back the model of type designator `product` ([`HELD_FROM_APPS`]).
 #[must_use]

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Status's camera and microphone, changed while the phone runs:
-// - Camera input: this device's camera on demand, the test card, a picture file or none, applied at once
+// - Camera input, on a phone with a camera: this device's camera on demand, the test card, a picture file or none,
+//   applied at once
 //   (`camera_source`; none waits for a restart), with the core's small preview beside it (twice a second while shown);
 // - Microphone input: this device's microphone on demand, the test sound, a sound file or silence; this device's
 //   applies at once, the phone's own sound on restart; while the phone listens, the level it hears.
@@ -259,59 +260,61 @@ export function MediaInputs({ phone }: { phone: PhoneSession }) {
     s.live_mic !== null ? `Live: ${s.live_mic}` : o.mic_file === "ask" ? demandWords("mic", asks.mic) : null;
   return (
     <div className="flex flex-col gap-4">
-      <Input id="camera-input" label="Camera input" kindOf="camera" waiting={pending.camera !== undefined}>
-        <div className="flex items-start gap-3">
-          <Preview />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <NativeSelect
-              name="camera-input"
-              aria-labelledby="camera-input-l"
-              width="full"
-              value={o.camera}
-              onChange={(e) => {
-                const v = e.target.value as typeof o.camera;
-                // a picture not yet picked: the picker first (its file then becomes the camera's, `imported`)
-                if (v === "file" && o.camera_file === "") act().pick("camera");
-                else act().changeRunning({ camera: v });
-              }}
-            >
-              {CAMERA_CHOICES.map((c) => (
-                <NativeSelectOption key={c.value} value={c.value}>
-                  {c.words}
-                </NativeSelectOption>
-              ))}
-              {o.camera === "live" ? (
-                <NativeSelectOption value="live">Use {whose} camera, always</NativeSelectOption>
-              ) : null}
-            </NativeSelect>
-            {o.camera === "file" ? (
-              <FileLine
-                name={o.camera_file === "" ? "No picture" : baseName(o.camera_file)}
-                kind="camera"
-                onPick={() => {
-                  act().pick("camera");
+      {phone.face.abilities.camera ? (
+        <Input id="camera-input" label="Camera input" kindOf="camera" waiting={pending.camera !== undefined}>
+          <div className="flex items-start gap-3">
+            <Preview />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <NativeSelect
+                name="camera-input"
+                aria-labelledby="camera-input-l"
+                width="full"
+                value={o.camera}
+                onChange={(e) => {
+                  const v = e.target.value as typeof o.camera;
+                  // a picture not yet picked: the picker first (its file then becomes the camera's, `imported`)
+                  if (v === "file" && o.camera_file === "") act().pick("camera");
+                  else act().changeRunning({ camera: v });
                 }}
-              />
-            ) : null}
-            {cameraLine === null ? null : (
-              <p
-                className="flex flex-wrap items-center gap-x-2 gap-y-1 text-note text-muted-foreground"
-                data-camera-line=""
               >
-                <CameraIcon className="size-icon-xs" aria-hidden="true" />
-                {cameraLine}
-                {s.live_camera !== null ? <Badge variant="live">LIVE</Badge> : null}
-              </p>
-            )}
+                {CAMERA_CHOICES.map((c) => (
+                  <NativeSelectOption key={c.value} value={c.value}>
+                    {c.words}
+                  </NativeSelectOption>
+                ))}
+                {o.camera === "live" ? (
+                  <NativeSelectOption value="live">Use {whose} camera, always</NativeSelectOption>
+                ) : null}
+              </NativeSelect>
+              {o.camera === "file" ? (
+                <FileLine
+                  name={o.camera_file === "" ? "No picture" : baseName(o.camera_file)}
+                  kind="camera"
+                  onPick={() => {
+                    act().pick("camera");
+                  }}
+                />
+              ) : null}
+              {cameraLine === null ? null : (
+                <p
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1 text-note text-muted-foreground"
+                  data-camera-line=""
+                >
+                  <CameraIcon className="size-icon-xs" aria-hidden="true" />
+                  {cameraLine}
+                  {s.live_camera !== null ? <Badge variant="live">LIVE</Badge> : null}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-        {host && (o.camera === "ask" || o.camera === "live") ? (
-          <>
-            {o.camera === "ask" ? <Access kind="camera" value={o.camera_access} /> : null}
-            <HostSource kind="camera" now={s.live_camera} own="Not live" />
-          </>
-        ) : null}
-      </Input>
+          {host && (o.camera === "ask" || o.camera === "live") ? (
+            <>
+              {o.camera === "ask" ? <Access kind="camera" value={o.camera_access} /> : null}
+              <HostSource kind="camera" now={s.live_camera} own="Not live" />
+            </>
+          ) : null}
+        </Input>
+      ) : null}
       <Input id="mic-input" label="Microphone input" kindOf="mic_file" waiting={micWaits}>
         <NativeSelect
           name="mic-input"

@@ -46,10 +46,12 @@ fn xy1() -> Device {
             DeviceDisplay {
                 id: "main".into(),
                 size: [128, 160],
+                cell: DeviceDisplay::SQUARE,
             },
             DeviceDisplay {
                 id: "sub".into(),
                 size: [96, 64],
+                cell: DeviceDisplay::SQUARE,
             },
         ],
         lights: ["display", "keypad", "torch"]

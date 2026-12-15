@@ -39,5 +39,8 @@ measures the machine's speed natively three ways over the same steps:
 cargo run --profile desktop -p ngfxe-app-driver --features native --example native_speed -- DIE [--from N] [--to N]
 ```
 
+`examples/glass_sheet.rs` paints a monochrome display's glass at its sizes and lights on one sheet, to set a display
+part's values by.
+
 Design: [one UI, two hosts](../../../../../docs/architecture/apps.md#one-ui-two-hosts) and
 [the desktop app](../../../../../docs/architecture/apps.md#the-desktop-app).

@@ -14,9 +14,9 @@ use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind, model
 use ngfxe_desc::companion::uem::UemSetup;
 use ngfxe_desc::soc::mad::MadRevFacts;
 use ngfxe_desc::{
-    Board, Capabilities, ClockGraph, Companion, CompanionLineage, CompanionSetup, CoreFacts, CoreIds, CoreKind,
-    DspDefaults, DspImpl, Endian, Ev, Fact, Family, FamilyStatus, FirmwarePairing, ImageIdentity, ImageRole, Keypad,
-    ModelKey, Node, Product, SiliconRev, SocFacts, SocKind,
+    Abilities, Board, Capabilities, ClockGraph, Companion, CompanionLineage, CompanionSetup, CoreFacts, CoreIds,
+    CoreKind, DspDefaults, DspImpl, Endian, Ev, Fact, Family, FamilyStatus, FirmwarePairing, ImageIdentity, ImageRole,
+    Keypad, ModelKey, Node, Product, SiliconRev, SocFacts, SocKind,
 };
 use ngfxe_parts::uem::UEMK_EDGE;
 use ngfxe_products_upp::shared::uem::{BACKUP_CHARGED, CHARGER_LEVELS, HEADSET_LEVELS};
@@ -51,6 +51,7 @@ static SETUP: UemSetup = UemSetup {
     backup: BACKUP_CHARGED,
     lights: Fact::Unknown("a toy"),
     thermometer: None,
+    buzzer: None,
 };
 
 static NODE: Node = Node {
@@ -112,6 +113,7 @@ static PRODUCT: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("a toy"),
+    abilities: Abilities::unread("a toy"),
     legality: &[],
 };
 

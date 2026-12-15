@@ -39,14 +39,15 @@ use ngfxe_desc::soc::tiku::{TikuPoint, TikuRevFacts};
 use ngfxe_desc::soc::upp::{UppPoint, UppRevFacts};
 use ngfxe_desc::soc::wd2::{Wd2Point, Wd2RevFacts};
 use ngfxe_desc::{
-    Accessory, Alias, Attach, BatteryPack, Board, Build, BuildPins, CameraHwaPart, CameraModulePart, ChargerPart,
-    Clock, ClockGraph, ClockSource, CodecPart, Companion, CompanionFacts, CompanionPart, CompanionSetup, CompassPart,
-    Component, Connector, ConnectorPoint, CoreFacts, CoreIds, DspBody, DspFacts, DspProgram, EepromPart, Endpoint, Ev,
-    Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, ImageIdentity, ImageRole, IrPart, Key, Keypad,
-    Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage, NandPart, Node, NorDie, NorGeometry, NorTiming,
-    PackageRule, PanelPart, Part, PartRef, Product, RamDie, RfPart, SiliconRev, SocFacts, Tag, Variant,
+    Abilities, Accessory, Alias, Attach, BatteryPack, Board, Build, BuildPins, CameraHwaPart, CameraModulePart,
+    ChargerPart, Clock, ClockGraph, ClockSource, CodecPart, Companion, CompanionFacts, CompanionPart, CompanionSetup,
+    CompassPart, Component, Connector, ConnectorPoint, CoreFacts, CoreIds, DspBody, DspFacts, DspProgram, EepromPart,
+    Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
+    ImageRole, IrPart, Key, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage, NandPart, Node, NorDie,
+    NorGeometry, NorTiming, PackageRule, PanelPart, Part, PartRef, Product, RamDie, RfPart, SiliconRev, SocFacts, Tag,
+    Variant,
 };
-use ngfxe_desc::{AmplifierPart, BluetoothPart, CurrentGaugePart, UsbTransceiverPart};
+use ngfxe_desc::{AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, UsbTransceiverPart};
 
 #[derive(Default)]
 struct Walker {
@@ -138,6 +139,7 @@ impl Walker {
             reference_variant,
             default_skin: _,
             radio,
+            abilities,
             legality,
         } = p;
         self.fact(&format!("{designator}.label"), label);
@@ -198,6 +200,16 @@ impl Walker {
             self.variant(designator, v);
         }
         self.fact(&format!("{designator}.radio"), radio);
+        let Abilities {
+            multimedia,
+            java,
+            html,
+            files,
+        } = abilities;
+        self.fact(&format!("{designator}.abilities.multimedia"), multimedia);
+        self.fact(&format!("{designator}.abilities.java"), java);
+        self.fact(&format!("{designator}.abilities.html"), html);
+        self.fact(&format!("{designator}.abilities.files"), files);
         for l in *legality {
             self.legality(designator, l);
         }
@@ -682,6 +694,7 @@ impl Walker {
             backup,
             lights,
             thermometer,
+            buzzer,
         } = s;
         for a in *adc {
             let AdcReading {
@@ -738,6 +751,25 @@ impl Walker {
             self.fact(&format!("{what}.thermometer.r_top_ohm"), r_top_ohm);
             self.fact(&format!("{what}.thermometer.r25_ohm"), r25_ohm);
             self.fact(&format!("{what}.thermometer.beta_k"), beta_k);
+        }
+        if let Some(b) = buzzer {
+            let BuzzerPart {
+                name: _,
+                nokia_code,
+                soft,
+                bright,
+                level,
+            } = b;
+            self.fact(&format!("{what}.buzzer.nokia_code"), nokia_code);
+            self.fact(&format!("{what}.buzzer.level"), level);
+            for (n, f) in [("soft", soft), ("bright", bright)] {
+                self.fact(&format!("{what}.buzzer.{n}"), f);
+                let points = f.value().expect("a buzzer's response");
+                assert!(
+                    points.windows(2).all(|p| p[0].hz < p[1].hz) && points.iter().any(|p| p.down_db == 0),
+                    "{what}.buzzer.{n}: its points rise in Hz, and one is the loudest"
+                );
+            }
         }
     }
 
@@ -927,10 +959,36 @@ impl Walker {
                     title,
                     model,
                     ram,
+                    glass,
                 } = x;
                 self.prose.push(*title);
                 self.fact(&format!("{what}.panel.model"), model);
                 self.fact(&format!("{what}.panel.ram"), ram);
+                if let Some(GlassLook {
+                    pitch_um,
+                    round_um,
+                    unlit,
+                    lit,
+                    detail,
+                }) = glass
+                {
+                    self.fact(&format!("{what}.panel.glass.pitch"), pitch_um);
+                    self.fact(&format!("{what}.panel.glass.round"), round_um);
+                    self.fact(&format!("{what}.panel.glass.unlit"), unlit);
+                    self.fact(&format!("{what}.panel.glass.lit"), lit);
+                    let GlassDetail {
+                        line_um,
+                        shadow,
+                        grain,
+                        own_light_pct,
+                        clear_permille,
+                    } = detail;
+                    self.fact(&format!("{what}.panel.glass.line"), line_um);
+                    self.fact(&format!("{what}.panel.glass.shadow"), shadow);
+                    self.fact(&format!("{what}.panel.glass.grain"), grain);
+                    self.fact(&format!("{what}.panel.glass.own_light"), own_light_pct);
+                    self.fact(&format!("{what}.panel.glass.clear"), clear_permille);
+                }
             }
             PartRef::CameraHwa(x) => {
                 let CameraHwaPart {
@@ -1008,12 +1066,16 @@ impl Walker {
                     model,
                     version,
                     tx_lead,
+                    rx_delay,
                 } = x;
                 self.fact(&format!("{what}.rf.nokia_code"), nokia_code);
                 self.fact(&format!("{what}.rf.model"), model);
                 self.fact(&format!("{what}.rf.version"), version);
                 if let Some(lead) = tx_lead {
                     self.fact(&format!("{what}.rf.tx_lead"), lead);
+                }
+                if let Some(delay) = rx_delay {
+                    self.fact(&format!("{what}.rf.rx_delay"), delay);
                 }
             }
             PartRef::Eeprom(x) => {

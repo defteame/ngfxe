@@ -33,11 +33,11 @@ use ngfxe_desc::companion::uem::{
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::tiku::{PinUse, TikuPin, TikuPoint};
 use ngfxe_desc::{
-    Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Clock, ClockGraph, ClockRole,
-    ClockSource, CodeId, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, DspPlace, DspProgram, Endpoint, Ev,
-    Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView, Link,
-    LinkKind, NetRole, Node, PackageForm, PackageRule, Part, PartRef, ProcedureId, Product, RadioSystem, SlotPath,
-    Variant, VariantBy,
+    Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Clock, ClockGraph,
+    ClockRole, ClockSource, CodeId, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, DspPlace, DspProgram,
+    Endpoint, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView,
+    Link, LinkKind, NetRole, Node, PackageForm, PackageRule, Part, PartRef, ProcedureId, Product, RadioSystem,
+    SlotPath, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, camera, fm, ir, nand, nor, panels, power, ram, rf, tiku, uem, usb, wireless};
 
@@ -378,6 +378,7 @@ static UEM_SETUP: UemSetup = UemSetup {
          written, so the keypad lights while DLIGHT does; its level taken as the display's is [S]) [C:run]",
     ),
     thermometer: None,
+    buzzer: None,
 };
 
 /// Evidence for [`SELFTEST_NETS`], the nets the power-up loop tests close between the die and its UEME. Their pins
@@ -735,7 +736,10 @@ macro_rules! bringup {
             dsp: None,
             dsp_programs: &$programs,
             accessory_ids: None,
-            status: BuildStatus::Bringup { die: None },
+            status: BuildStatus::Bringup {
+                die: None,
+                bare_die: None,
+            },
             ev: Ev::c($ev),
         }
     };
@@ -763,6 +767,7 @@ pub static V0550: Build = Build {
     accessory_ids: None,
     status: BuildStatus::Bringup {
         die: Some("7ec19da0ae1b6933bdfa552b1630bc83ad5131546bc10a13968fa2d9bd0d2c84"),
+        bare_die: None,
     },
     ev: Ev::c(folder!(
         "builds.yaml: the build \
@@ -991,5 +996,14 @@ pub static PRODUCT: Product = Product {
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         folder!("identity.radio: EGSM900/1800/1900; E-GPRS 'MSC 5 (2+2)' (doc:rh12/SM p.9)"),
     ),
+    abilities: Abilities {
+        multimedia: Fact::c(
+            true,
+            folder!("spec.media: multimedia messages up to 100 kB with SMIL [W]"),
+        ),
+        java: Fact::c(true, folder!("firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]")),
+        html: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
+        files: Fact::c(true, folder!("memory.user_drive: NAND (file system) + the MMC [C:fw]")),
+    },
     legality: &[],
 };

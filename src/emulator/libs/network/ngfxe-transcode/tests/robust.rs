@@ -75,6 +75,8 @@ fn run(ct: &str, body: &[u8], profiles: &[Profile]) {
             };
             let a = for_phone(&up, page, p);
             assert!(a.status >= 200);
+            // what the gateway makes fits the browser's session
+            assert!(a.body.len() <= p.room, "{ct}: {} octets, {}", a.body.len(), a.what);
             let gz = Upstream { encoding: "gzip", ..up };
             let _ = for_phone(&gz, page, p);
             // as served: only a deck for the WSP browser is read, to compile it
@@ -86,13 +88,14 @@ fn run(ct: &str, body: &[u8], profiles: &[Profile]) {
     let _ = image::sniff(body);
 }
 
-fn profiles() -> [Profile; 3] {
+fn profiles() -> [Profile; 4] {
     [
         Profile::of(
             false,
             "application/vnd.wap.xhtml+xml, image/gif, image/jpeg, text/vnd.wap.wml",
         ),
         Profile::of(true, "application/vnd.wap.wmlc, image/gif, image/vnd.wap.wbmp"),
+        Profile::of(true, "application/vnd.wap.wmlc, image/gif, image/vnd.wap.wbmp").within(1_396),
         Profile::of(false, "text/vnd.wap.wml"),
     ]
 }

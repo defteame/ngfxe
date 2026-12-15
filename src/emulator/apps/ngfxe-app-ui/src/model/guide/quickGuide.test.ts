@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The quick guide's words: its parts in order; the phones and the stand-in's from the factory's table (the web's
-// generated one: the five phones, the stand-in on the 6220 and the 6610i), so a new row joins them; the keys as the
+// generated one: the seven phones, the stand-in on the 6220 and the 6610i), so a new row joins them; the keys as the
 // host gives them; where the phones are kept by host; the controls by their own words; links to the repository's guide
 // and phones' page; plain words throughout.
 
@@ -65,11 +65,19 @@ describe("the quick guide", () => {
 
   it("names the phones and the stand-in's from the factory's table", () => {
     const f = facts();
-    expect(f.phones).toEqual(["Nokia 3220", "Nokia 5140", "Nokia 6220", "Nokia 6610i", "Nokia 7250i"]);
+    expect(f.phones).toEqual([
+      "Nokia 3100",
+      "Nokia 3220",
+      "Nokia 5140",
+      "Nokia 6220",
+      "Nokia 6610i",
+      "Nokia 7250i",
+      "Nokia 8310",
+    ]);
     expect(f.standIn).toEqual(["Nokia 6220", "Nokia 6610i"]);
     const parts = quickGuide(f);
     expect(text(parts, "needs")).toContain(
-      "The phones it runs: Nokia 3220, Nokia 5140, Nokia 6220, Nokia 6610i and Nokia 7250i.",
+      "The phones it runs: Nokia 3100, Nokia 3220, Nokia 5140, Nokia 6220, Nokia 6610i, Nokia 7250i and Nokia 8310.",
     );
     expect(text(parts, "dsp")).toContain("On the Nokia 6220 and Nokia 6610i a faster stand-in (HLE) can replace it");
     // the demo's table: its own phones, the one not emulated left out

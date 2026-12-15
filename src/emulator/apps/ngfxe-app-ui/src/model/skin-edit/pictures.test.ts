@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { Skin5Package, Skin5PictureLook, Skin5View } from "@ngfxe/core";
+import type { Skin5Package, Skin5PictureLook, Skin5Point, Skin5View } from "@ngfxe/core";
 import cases from "@ngfxe/core/skin-cases.json" with { type: "json" };
 
 import { docOf, viewAt } from "./document";
@@ -37,6 +37,12 @@ function pkg(...looks: Skin5PictureLook[]): Skin5Package {
 }
 
 const FREE = { licence: "CC-BY-4.0", sources: [{ url: "https://example.org/a.jpg" }] };
+
+const SQUARE: Skin5Point[] = [
+  [10, 10],
+  [20, 10],
+  [20, 20],
+];
 
 describe("a /5 package's pictures", () => {
   it("names a view by its side, its pose first on a phone of several, and keys it as the format's lists do", () => {
@@ -100,6 +106,50 @@ describe("a /5 package's pictures", () => {
       "view `front@open` of `a`: no licence: give it one that allows redistribution, one of CC-BY-4.0, CC-BY-SA-4.0, CC0-1.0, CC-BY-3.0, CC-BY-SA-3.0",
     );
     expect(lines).toHaveLength(6);
+  });
+
+  it("asks of a light's own picture what it asks of a view's, naming the light", () => {
+    const lit = (rights: object) => ({
+      ...view("front", "front.webp", FREE),
+      lights: [{ light: "keypad", lit: { file: "lit.webp", credit: "A. Person, 2026", ...rights }, outline: SQUARE }],
+    });
+    const found = (rights: object, builtin: string[] = []) =>
+      exportFindings(
+        docOf(pkg({ kind: "picture", id: "a", title: "A", views: [lit(rights)] }), new Map(), new Set(builtin)),
+      );
+    expect(found(FREE)).toEqual([]);
+    expect(found({ terms: "Press use only." }, ["lit.webp"])).toEqual([]);
+    expect(found({}).map((f) => [f.file, f.field, f.words.slice(0, 63)])).toEqual([
+      ["lit.webp", "licence", "view `front`: the light `keypad`'s picture: no licence: give it"],
+    ]);
+  });
+
+  it("replaces a picture: a light's own, made for the old one, goes with it", () => {
+    const before: Skin5View = {
+      ...view("front", "front.webp", FREE),
+      lights: [
+        { light: "keypad", lit: { file: "lit.webp", ...FREE, credit: "A. Person, 2026" }, outline: SQUARE },
+        { light: "torch", glow: 4, outline: SQUARE },
+      ],
+    };
+    const doc = docOf(
+      pkg({ kind: "picture", id: "a", title: "A", views: [before] }),
+      new Map(),
+      new Set(["front.webp", "lit.webp"]),
+    );
+    const bytes = new Uint8Array([1]);
+    const next = replacePicture(
+      doc,
+      { look: 0, view: 0 },
+      "mine.png",
+      { bytes, format: "png", size: [1, 1] },
+      { credit: "Me" },
+    );
+    expect(viewAt(next, { look: 0, view: 0 })?.lights).toEqual([
+      { light: "keypad", outline: SQUARE },
+      { light: "torch", glow: 4, outline: SQUARE },
+    ]);
+    expect([...next.builtin]).toEqual([]);
   });
 
   it("faults the fields the core's export rule faults (the cases' `export`)", () => {

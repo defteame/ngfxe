@@ -156,11 +156,15 @@ stand-in nothing measures. A rule there names its source.
 | Nokia 3220, RH-37 | `rh37-6253` | MCU 06.22 (Verified); 04.94, 03.30 (Unverified) | `dct4-image` | `rh-37/blue` |
 | Nokia 5140, NPL-5 | `npl5-r1` | MCU 03.17 (Verified) | `dct4-areas` | `npl-5/blue` |
 | Nokia 7250i, NHL-4JX | `nhl4jx-1040`, `nhl4jx-1455`, `nhl4jx-1465` | MCU 05.41 (Verified) | `dct4` | `nhl-4jx/green` |
-| Nokia 8310, NHM-7 | `nhm7-0801` | none | none (no package rule) | none |
+| Nokia 3100, RH-19 | `rh19-2701` | MCU 06.31, 03.10 (Verified) | `dct4-areas` | `rh-19/blue` |
+| Nokia 8310, NHM-7 | `nhm7-0801` | MCU 06.20 (Verified) | `dct4-ppm` | `nhm-7/blue` |
 | Nokia 6230, RH-12 (`tiku`) | `rh12-0660`, `rh12-0700`, `rh12-0720` | eleven, MCU 03.14 to 05.50 (Bringup) | `dct4-tiku` | `rh-12/graphite` |
 
-The apps hold the 8310 back until it is verified at real time (`ngfxe_catalogue::held`). The command line runs it. The
-gate tests its board but runs none of its firmware, since no build of it is registered.
+A phone can be held back from the apps until it is verified at real time: its product is listed in
+`ngfxe_catalogue::held`. The command line and the gate run it all the same.
+
+A firmware version that is known not to start, such as the 8310's 04.04, is listed there too (`NOT_STARTING`). ngfxe
+makes no image of it, and says which version to use instead.
 
 `cargo xtask gen products` writes the generated block of each products crate's `src/lib.rs` (the module list,
 `PRODUCTS`, `MACHINE_DIGESTS`). `cargo xtask new-product <designator>` writes a product's folder from its catalog
@@ -217,7 +221,8 @@ A build of a modelled product that no product file lists still resolves and runs
 A die is a build and a variant laid on a board: the factory-fresh flash image a phone starts from, `final.nor`. Its id
 is the build's id, with the variant's slug for a variant other than the reference one, and `-bare` for a die laid
 without a product file (`ngfxe_catalogue::ids`). Where a build's reference die is itself laid without one (the 3220's
-06.22, the 5140's 03.17, the 6230's 05.50), that die keeps the build's id, with no `-bare`.
+06.22, the 5140's 03.17, the 3100's 03.10, the 8310's 06.20, the 6230's 05.50), that die keeps the build's id, with no
+`-bare`.
 
 ### The factory
 
@@ -231,6 +236,7 @@ which boots and factory commands the phone is run through, each stage an emulato
 | `dct4` | boots the phone once to unpack its content, lays the language pack, sets the factory state and switches off |
 | `dct4-image` | packages whose image puts its content at an address of its own: lays everything where the image's layout says, then sets the factory state the same way |
 | `dct4-areas` | `dct4` for packages whose containers place the flash areas elsewhere |
+| `dct4-ppm` | packages of early phones, which hold a main image and language packs and no content (the 8310's): lays the image and one language pack where their containers say, the pack deciphered with the image's key. The phone formats its permanent memory in its first start, and the factory state is set the same way |
 | `dct4-tiku` | a TIKU build (the 6230's): the package's own first boot, both DSPs on their own code. The phone formats its erased NAND, unpacks the content pack from the flash window over the FBUS cable's request, gets the language pack over the window and a full factory set; `ngfxe factory build <build>` makes it with the feature `tiku` |
 
 The die goes into `NGFXE_CACHE/dies/<die id>/r<N>/` as `final.nor`, beside `stamp.json`. The stamp holds the recipe,

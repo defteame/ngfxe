@@ -34,8 +34,10 @@
 //! [`PmmGeometry`] (what `ngfxe-fw-write`'s `pmm` and `die` read) is read out of the MCU image: the type directory
 //! ([`locate`]), the page-address table read backwards from the id list (words that are 8 KiB-aligned flash addresses),
 //! the flash-device records before it, the per-page classes after the descriptors and the class sizes after them (`2 ×
-//! pages` bytes on, 4-aligned, each `2^(13+k) − 14`). An image the reference reads, with three categories, is read as
-//! the reference reads it, so every recorded flat PMM comes out byte for byte. `ngfxe-fmt-pm`'s `Geometry` is a
+//! pages` bytes on, 4-aligned, each `2^(13+k) − 14`: five, 8 to 128 KiB sectors, or the first four where the image's
+//! flash has no 128 KiB sector and no page is of class 4, the 3100's 03.10, whose 64 Mbit part's sectors are 8 and
+//! 64 KiB \[C\]). An image the reference reads, with three categories, is read as the reference reads it, so every
+//! recorded flat PMM comes out byte for byte. `ngfxe-fmt-pm`'s `Geometry` is a
 //! separate reading, anchored on the page table, which `tests/tests/pm_readings.rs` holds equal to this one.
 //! [`find_sw_type`] reads the SW type the image's own validity test expects, which the writer provisions as record
 //! `4/15`.
@@ -289,7 +291,8 @@ pub enum GeometryError {
         /// The table's image offset.
         table_off: usize,
     },
-    /// A class size that is not `sector − 14`, or a class table the image does not hold.
+    /// A class size that is not `sector − 14` (the fifth's only where a page is of class 4), or a class table the image
+    /// does not hold.
     #[error("class size {class} is {size}, not a sector less 14")]
     SizeClass {
         /// The class.
@@ -297,7 +300,7 @@ pub enum GeometryError {
         /// Its size.
         size: u32,
     },
-    /// A page whose class is not one of the five, or a page outside the tables.
+    /// A page whose class is not one of the table's, or a page outside the tables.
     #[error("the class table does not describe page {page}")]
     PageClass {
         /// The page.
@@ -337,8 +340,8 @@ pub struct PmmGeometry {
     pub devices: Vec<DeviceRecord>,
     /// Each page's class.
     pub page_class: Vec<u8>,
-    /// The class sizes.
-    pub class_size: [u32; 5],
+    /// The class sizes, by class: five, or four where the image's flash has no 128 KiB sector.
+    pub class_size: Vec<u32>,
     /// The class table's image offset.
     pub class_off: usize,
     /// The class sizes' image offset.
@@ -444,14 +447,21 @@ impl PmmGeometry {
             .unwrap_or_default()
             .to_vec();
         let class_size_off = class_off.saturating_add(n_pages.saturating_mul(2)).saturating_add(3) & !3;
-        let mut class_size = [0u32; 5];
-        for (k, slot) in class_size.iter_mut().enumerate() {
+        let mut class_size = Vec::with_capacity(5);
+        for k in 0..5usize {
             let at = class_size_off.saturating_add(k.saturating_mul(4));
-            let size = be_u32(img, at).ok_or(GeometryError::SizeClass { class: k, size: 0 })?;
-            if u64::from(size).saturating_add(14) != 1u64 << (13usize.saturating_add(k)) {
-                return Err(GeometryError::SizeClass { class: k, size });
+            let size = be_u32(img, at);
+            match size {
+                Some(s) if u64::from(s).saturating_add(14) == 1u64 << (13usize.saturating_add(k)) => class_size.push(s),
+                // no 128 KiB class: the first four alone, where no page needs a fifth
+                _ if k == 4 && !page_class.contains(&4) => break,
+                _ => {
+                    return Err(GeometryError::SizeClass {
+                        class: k,
+                        size: size.unwrap_or(0),
+                    });
+                }
             }
-            *slot = size;
         }
         Ok(PmmGeometry {
             directory,

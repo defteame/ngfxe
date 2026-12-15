@@ -75,7 +75,8 @@ pub struct SetMember {
     /// Its name.
     pub name: String,
     /// The builds it serves: a main image's by its key, a language pack's and a product-type file's by the product
-    /// and version they state, a content's by the version its name carries (or by the single main image beside it).
+    /// and version they state, a content's by the version its name carries (or by the single main image beside it), as
+    /// a language pack's that states nothing without its main image.
     pub builds: Vec<String>,
     /// A pack's id: a language pack's letter (`E`), the id a content's name gives it (`e`).
     pub pack: Option<String>,
@@ -89,9 +90,9 @@ pub(super) fn base(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
-/// The recipes whose three flash files (the MCU image, the language pack, the content) the package `bytes` holds by
-/// their names: an installer, or an archive (`.zip`, `.7z`, `.rar`) of one or of its unpacked files. An archive
-/// holding a build's main image without its reference packs is a set of files (`identify_loose`).
+/// The recipes whose flash files (the MCU image, the language pack, the content where it is laid with one) the package
+/// `bytes` holds by their names: an installer, or an archive (`.zip`, `.7z`, `.rar`) of one or of its unpacked files.
+/// An archive holding a build's main image without its reference packs is a set of files (`identify_loose`).
 #[cfg(not(feature = "tiku"))]
 pub(super) fn installer_builds(name: &str, bytes: &[u8]) -> Vec<String> {
     let Ok((s, root)) = open_package(name, bytes) else {
@@ -109,30 +110,47 @@ pub(super) fn installer_builds(name: &str, bytes: &[u8]) -> Vec<String> {
                 },
                 None => root,
             };
-            // all three of its members, by name
+            // all of its members, by name
             [&r.mcu, &r.ppm, &r.ucp]
                 .iter()
-                .all(|m| ngfxe_fw_facade::package::find(&s, from, m, &ctx).is_ok())
+                .all(|m| m.is_empty() || ngfxe_fw_facade::package::find(&s, from, m, &ctx).is_ok())
         })
         .map(|r| r.build)
         .collect()
 }
 
-/// The builds no product lists that the package `bytes` holds ([`crate::unlisted::in_installer`]), by their ids for
-/// the product's reference variant, each with its description.
-fn unregistered_builds(name: &str, bytes: &[u8]) -> Vec<(String, String)> {
-    crate::unlisted::in_installer(name, bytes)
-        .into_iter()
+/// What the package `bytes` holds of versions no build registers ([`crate::unlisted::read_installer`]): its builds by
+/// their ids for the product's reference variant, described; or no build and no role, a version known not to start here
+/// named with the words a person reads in place of its build.
+fn unregistered(name: &str, bytes: &[u8]) -> Option<Identified> {
+    let (builds, stopped) = crate::unlisted::read_installer(name, bytes);
+    let words: Vec<String> = builds
+        .iter()
         .map(|u| {
-            let words = format!(
+            format!(
                 "{} MCU {}, {}",
                 u.product.designator,
                 u.firmware(),
                 crate::variant::NOT_TESTED
-            );
-            (u.id(), words)
+            )
         })
-        .collect()
+        .collect();
+    let (role, what) = if !builds.is_empty() {
+        (
+            Some(FileRole::Installer),
+            format!("a data package installer ({})", words.join(", ")),
+        )
+    } else {
+        let (version, why) = stopped.first()?;
+        (None, format!("a data package installer ({version}). {why}"))
+    };
+    Some(Identified {
+        role,
+        what,
+        builds: builds.iter().map(Unlisted::id).collect(),
+        members: Vec::new(),
+        kind: FileKind::Unknown,
+    })
 }
 
 /// A list of builds, as their firmware versions.
@@ -248,7 +266,8 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
         return if named.is_empty() {
             Identified {
                 role: Some(FileRole::ProductFile),
-                builds: all.into_iter().map(|r| r.build).collect(),
+                // every build laid from one: a build made from its package alone has no use for it
+                builds: all.into_iter().filter(|r| r.pm.is_some()).map(|r| r.build).collect(),
                 what: "a Phoenix product file under another name (the build checks it)".to_owned(),
                 members: Vec::new(),
                 kind: FileKind::Unknown,
@@ -270,15 +289,8 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
     }
     let builds = installer_builds(name, bytes);
     if builds.is_empty() {
-        let (ids, words): (Vec<String>, Vec<String>) = unregistered_builds(name, bytes).into_iter().unzip();
-        if !ids.is_empty() {
-            return Identified {
-                role: Some(FileRole::Installer),
-                what: format!("a data package installer ({})", words.join(", ")),
-                builds: ids,
-                members: Vec::new(),
-                kind: FileKind::Unknown,
-            };
+        if let Some(unregistered) = unregistered(name, bytes) {
+            return unregistered;
         }
         // one of a package's files given loose, or an archive of them
         if let Some(loose) = identify_loose(vec![(name.to_owned(), bytes.to_vec())]) {
@@ -375,7 +387,8 @@ pub fn looks_like_package(head: &[u8]) -> bool {
     })
 }
 
-/// The members of the set `files` make, matched to their builds; `None` where none is one of a package's files.
+/// The members of the set `files` make, matched to their builds; `None` where none is one of a package's files. A flash
+/// file that says nothing of itself, under a name no build's has, has no role and says what it needs.
 fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
     let set = ngfxe_fw_facade::set::Set::open(files).ok()?;
     let found = crate::set::found(&set);
@@ -386,7 +399,19 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
         }
     }
     if members.is_empty() {
-        return None;
+        let unnamed = set
+            .members
+            .iter()
+            .any(|m| m.what == ngfxe_fw_facade::set::What::DataFile);
+        return unnamed.then(|| Identified {
+            role: None,
+            builds: Vec::new(),
+            what: "a flash file that does not say which phone it is for: give it under its own name, with the phone's \
+                   software (the main flash file)"
+                .to_owned(),
+            members: Vec::new(),
+            kind: FileKind::Unknown,
+        });
     }
     let mut builds: Vec<String> = Vec::new();
     for b in members.iter().flat_map(|m| m.builds.iter()) {
@@ -394,24 +419,39 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
             builds.push(b.clone());
         }
     }
+    // a main image of a version known not to start here: what a person reads in place of its build
+    let what = loose_words(&set, &members);
+    let stopped = set.members.iter().find_map(|m| match &m.what {
+        ngfxe_fw_facade::set::What::MainImage(i) => not_starting(i),
+        _ => None,
+    });
     Some(Identified {
-        role: Some(FileRole::FlashFile),
-        what: loose_words(&set, &members),
+        role: (stopped.is_none() || !builds.is_empty()).then_some(FileRole::FlashFile),
+        what: match stopped {
+            Some((_, why)) => format!("{what}. {why}"),
+            None => what,
+        },
         builds,
         members,
         kind: FileKind::Unknown,
     })
 }
 
+/// The phone and version of the main image `i` with what a person reads of them, where they are known not to start here
+/// ([`crate::unlisted::known_not_to_start`]).
+fn not_starting(i: &ngfxe_fw_facade::set::MainImage) -> Option<(String, &'static str)> {
+    crate::unlisted::known_not_to_start(i.product.as_deref()?, i.version.as_deref()?)
+}
+
 /// The reference variant's pack id of the build `build` for a member of `kind`: its language pack's letter, its
-/// content's id.
+/// content's id. `None` for a content where the build is laid without one.
 fn reference_pack(build: &str, kind: MemberKind) -> Option<&'static str> {
     let Some((p, b)) = CATALOGUE.build(build) else {
         // a build no product lists: its product's reference variant's
         let (ppm, content) = Unlisted::by_id(build)?.reference_ids()?;
         return match kind {
             MemberKind::LanguagePack => Some(ppm),
-            MemberKind::ContentPack | MemberKind::ContentImage => Some(content),
+            MemberKind::ContentPack | MemberKind::ContentImage => Some(content).filter(|id| !id.is_empty()),
             _ => None,
         };
     };
@@ -474,6 +514,11 @@ fn set_member(found: &[crate::set::Found], i: usize, m: &ngfxe_fw_facade::set::M
             (MemberKind::ProductType, builds, None)
         }
         What::ProductCode(_) => (MemberKind::ProductCode, Vec::new(), None),
+        // an early phone's language pack, enciphered, its main image not here: its name says which it is
+        What::DataFile => {
+            let (builds, letter) = crate::set::language_builds(&m.name)?;
+            (MemberKind::LanguagePack, builds, Some(letter))
+        }
         What::ProductFile | What::Settings | What::Other(_) => return None,
     };
     let reference = match (&pack, builds.first()) {
@@ -534,6 +579,10 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                         What::MainImage(i) if x.name == m.name => Some(i),
                         _ => None,
                     });
+                    // one known not to start here: named, its words after the whole description
+                    if let Some((phone, _)) = img.and_then(not_starting) {
+                        return format!("the phone's software of the {phone} (its main image, a flash file)");
+                    }
                     // why a main image does not decrypt; or for one that does, the phone it states and why no firmware
                     // of it is built
                     let why = img
@@ -550,14 +599,10 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                 }
             },
             MemberKind::LanguagePack => {
-                let langs = set
-                    .members
-                    .iter()
-                    .find_map(|x| match &x.what {
-                        What::LanguagePack(l) if x.name == m.name => Some(l.languages.len()),
-                        _ => None,
-                    })
-                    .unwrap_or_default();
+                let langs = set.members.iter().find_map(|x| match &x.what {
+                    What::LanguagePack(l) if x.name == m.name => Some(l.languages.len()),
+                    _ => None,
+                });
                 // a pack of a phone no board models: what it states, and why
                 let stated = set.members.iter().find_map(|x| match &x.what {
                     What::LanguagePack(l) if x.name == m.name => {
@@ -574,10 +619,12 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                     (None, Some((d, v))) => format!(" of {}", crate::unlisted::why_not(d, v)),
                     (None, None) => String::new(),
                 };
-                format!(
-                    "a language pack (pack {}, {langs} languages){of}",
-                    m.pack.as_deref().unwrap_or("?")
-                )
+                let pack = m.pack.as_deref().unwrap_or("?");
+                match langs {
+                    Some(n) => format!("a language pack (pack {pack}, {n} languages){of}"),
+                    // known by its name: its languages are read with the phone's software beside it
+                    None => format!("a language pack (pack {pack}){of}, by its name"),
+                }
             }
             MemberKind::ContentPack | MemberKind::ContentImage => {
                 let what = if m.kind == MemberKind::ContentPack {
@@ -684,11 +731,13 @@ mod tests {
     }
 
     #[test]
-    fn a_product_file_by_another_name_serves_every_build_checked() {
+    fn a_product_file_by_another_name_serves_every_build_that_takes_one() {
         // a synthetic .pm: one record, well formed
         let x = identify("mine.pm", b"[1]\n0=0001\n");
         assert_eq!(x.role, Some(FileRole::ProductFile));
-        assert_eq!(x.builds.len(), recipes(&NoLibrary).len());
+        let (take, without): (Vec<_>, Vec<_>) = recipes(&NoLibrary).into_iter().partition(|r| r.pm.is_some());
+        assert_eq!(x.builds.len(), take.len());
+        assert!(!without.is_empty() && without.iter().all(|r| !x.builds.contains(&r.build)));
         assert!(x.what.contains("the build checks it"), "{}", x.what);
         // one that does not parse, and one with no record
         let bad = identify("mine.pm", b"hello");

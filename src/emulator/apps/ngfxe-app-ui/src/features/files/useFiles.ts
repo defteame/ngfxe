@@ -53,7 +53,7 @@ import {
   type Talk,
   type Text,
 } from "../../model/files/personal";
-import { hostCan } from "../../store/can";
+import { hostCan, keepsFiles, takesContent } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import type { FilesBusy, ListRead, PersonalSlice } from "../../store/state";
 import { iconsOf, ROW_ICON } from "./icons";
@@ -77,6 +77,8 @@ export interface Files {
   /** The phone's key, `""` the running phone's. */
   phone: string;
   running: boolean;
+  /** It keeps files; one without a file system has its lists alone. */
+  keeps: boolean;
   view: FilesView | null;
   /** The files shown: without what came with the phone where that is left out. */
   files: readonly PhoneFile[];
@@ -225,6 +227,7 @@ export function useFiles(phone: string): Files {
   useEffect(() => store.getState().watchFiles(phone), [store, phone]);
   const state = useApp((s) => s.phoneFiles[phone]);
   const asks = useApp((s) => hostCan(s, "host_dialogs"));
+  const keeps = useApp((s) => phone !== "" || keepsFiles(s));
   const view = state?.view ?? null;
   const listed = view?.files ?? NO_FILES;
   const gone = state?.gone ?? NOTHING;
@@ -260,7 +263,7 @@ export function useFiles(phone: string): Files {
 
   const [asked, askDelete] = useState<readonly Listed[] | null>(null);
   const { pictures, readPersonal, deleteFiles } = useCore();
-  const installs = useApp((s) => s.content.available);
+  const installs = useApp(takesContent);
   const thumbs = useMemo(
     () => new Thumbs({ bytes: (f) => store.getState().fileBytes(phone, f.id), decoder: pictures?.decode ?? null }),
     [store, phone, pictures],
@@ -284,6 +287,7 @@ export function useFiles(phone: string): Files {
   return {
     phone,
     running: phone === "",
+    keeps,
     view,
     files,
     groups,

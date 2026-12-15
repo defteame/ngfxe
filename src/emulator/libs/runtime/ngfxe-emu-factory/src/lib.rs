@@ -43,10 +43,10 @@ pub(crate) fn procedure_revision(p: ngfxe_desc::ProcedureId) -> Option<u32> {
 }
 
 /// The revision that names a die of the lay procedure `p` as this ngfxe's: its key's `factory` and its published
-/// image's `r<N>` ([`pair_of`], [`procedure::Procedure::of_record`]). [`FACTORY_REV`] for the three DCT-4 S40
-/// procedures (`ngfxe_emu_proto::OF_FACTORY_REV`), the procedure's own revision for the others; `None` for a procedure
-/// this factory does not lay. The cache keeps every die under `r<FACTORY_REV>` ([`rev_dir`]): a new procedure revision
-/// moves its dies' keys, and they are made again in place.
+/// image's `r<N>` ([`pair_of`], [`procedure::Procedure::of_record`]). [`FACTORY_REV`] for the four procedures whose
+/// last stage is the S40 lay's (`ngfxe_emu_proto::OF_FACTORY_REV`), the procedure's own revision for the others; `None`
+/// for a procedure this factory does not lay. The cache keeps every die under `r<FACTORY_REV>` ([`rev_dir`]): a new
+/// procedure revision moves its dies' keys, and they are made again in place.
 #[must_use]
 pub fn revision_of_record(p: ngfxe_desc::ProcedureId) -> Option<u32> {
     procedure::procedure(p).map(|x| x.of_record)

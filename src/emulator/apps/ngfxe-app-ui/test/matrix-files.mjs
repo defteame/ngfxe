@@ -231,13 +231,14 @@ export function filesScreens({ start, section }) {
       });
     },
 
-    // the section's other states: being read, read again, refused, empty, and the words a desktop host has
+    // the section's other states: being read, read again, refused, empty, no file system, and the words a desktop host has
     async "phone-files-states"(d) {
       for (const [query, state, open] of [
         [{ phonefiles: "reading" }, "files-reading", null],
         [{ phonefiles: "snapshot" }, "files-after-snapshot", null],
         [{ phonefiles: "failed" }, "files-failed", null],
         [{ phonefiles: "empty" }, "files-empty", "photos"],
+        [{ phonefiles: "none" }, "files-none", null],
         [{ phonefiles: "unknown" }, "files-unknown", "pictures"],
         [{ phonefiles: "writing" }, "files-writing", "photos"],
         [{ host: "desktop" }, "files-desktop", "apps"],
@@ -247,6 +248,15 @@ export function filesScreens({ start, section }) {
           if (open !== null) await kind(d, open);
           await d.shot(state);
         });
+      // a phone without a file system exports its lists alone
+      await d.state("export-none", async () => {
+        await beside(d, { phonefiles: "none" });
+        await d.wait("[data-files-head] [data-export-files]", 10000);
+        await d.press("[data-files-head] [data-export-files]");
+        await d.wait('[data-export-dialog][aria-busy="false"]', 10000);
+        await d.shot("export-none");
+        await d.escape();
+      });
       // a kind with nothing but what came with the phone, left out
       await d.state("files-only-prebuilt", async () => {
         await beside(d, { phonefiles: "own" });

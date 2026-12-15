@@ -5,8 +5,8 @@
 //!
 //! - A picture put into a folder a person chose (the camera's, which is no picture's own) is in the flash there, byte for
 //!   byte.
-//! - It is deleted by what the flash says of it, and so are a file that came with the phone and, with its keys, a photo
-//!   taken just before: each is gone from the flash, and every other file is as it was.
+//! - It is deleted by what the flash says of it, and so are a file that came with the phone and, where it has a camera,
+//!   a photo taken with its keys just before: each is gone from the flash, and every other file is as it was.
 //! - A file that is gone, and one at whose place another is now, are left alone and said.
 //! - A file that was made and never written, as an interrupted write leaves one, is listed as cut short, and deleted the
 //!   same way; one that has something in it by then is left alone.
@@ -232,8 +232,21 @@ fn photo(build: &str) -> &'static str {
 
 /// The keys from the idle screen to the phone's list of games, on the builds whose apps are deleted.
 fn games(build: &str) -> String {
-    let down = if build.starts_with("rh20") { 7 } else { 9 };
+    let down = match build.split('-').next().unwrap_or_default() {
+        "rh20" => 7,
+        "rh19" => 8,
+        _ => 9,
+    };
     format!("lsk {}lsk lsk", "down ".repeat(down))
+}
+
+/// The kinds of app a build came with: the 3100's are games alone.
+fn came_with(build: &str) -> &'static [AppKind] {
+    if build.starts_with("rh19") {
+        &[AppKind::Game]
+    } else {
+        &[AppKind::Game, AppKind::App]
+    }
 }
 
 /// The app that saves something each time it is started.
@@ -324,7 +337,7 @@ fn java_apps(p: &mut Phone, build: &str) -> String {
     put(p);
     let (_, v) = p.files();
     let all: Vec<&PhoneApp> = v.apps.iter().filter(|a| listed(a)).collect();
-    for kind in [AppKind::Game, AppKind::App] {
+    for &kind in came_with(build) {
         let came = |a: &&&PhoneApp| a.kind == Some(kind) && a.name != SAVES;
         assert!(all.iter().any(|a| came(&a)), "{test}: no {kind:?} came with the phone");
     }
@@ -437,13 +450,16 @@ fn trial(build: &str) {
         "{test}"
     );
 
-    // a photo of the phone's own
-    let (shoot, capture) = photo(build).rsplit_once(' ').expect("keys");
-    p.press(shoot);
-    p.rest(4);
-    p.press(capture);
-    p.rest(25);
-    p.press("end end");
+    // a photo of the phone's own, where it has a camera
+    let camera_on = ngfxe_tests::builds().camera().ids().contains(&build);
+    if camera_on {
+        let (shoot, capture) = photo(build).rsplit_once(' ').expect("keys");
+        p.press(shoot);
+        p.rest(4);
+        p.press(capture);
+        p.rest(25);
+        p.press("end end");
+    }
     let (r, v) = p.files();
     let put = named(&v, "Put here.gif").unwrap_or_else(|| panic!("{test}: not in the flash"));
     assert_eq!(put.folder, camera.folder, "{test}");
@@ -459,8 +475,10 @@ fn trial(build: &str) {
         .filter(|f| f.held.is_some() && f.view.name.as_deref() != Some("Put here.gif"))
         .filter(|f| !before.contains_key(&(f.folder.clone(), f.view.name.clone().unwrap_or_default())))
         .collect();
-    let [shot] = new.as_slice() else {
-        panic!("{test}: the photo alone is new, not {new:?}")
+    let shot: Option<&PhoneFile> = match (camera_on, new.as_slice()) {
+        (true, [shot]) => Some(*shot),
+        (false, []) => None,
+        _ => panic!("{test}: the photo alone is new, not {new:?}"),
     };
     let came = first
         .files
@@ -470,24 +488,25 @@ fn trial(build: &str) {
 
     // deleted: the picture, the photo, and a file that came with the phone
     let held = |f: &PhoneFile| f.held.clone().expect("a Gallery's file");
-    let chosen = vec![held(put), held(shot), held(came)];
+    let gone: Vec<&PhoneFile> = [Some(put), shot, Some(came)].into_iter().flatten().collect();
+    let chosen: Vec<FileHeld> = gone.iter().map(|f| held(f)).collect();
     let done = p.delete(chosen.clone());
     assert_eq!(
         done,
         FilesDeleted {
-            files: 3,
+            files: chosen.len() as u32,
             ..FilesDeleted::default()
         },
         "{test}"
     );
     let (_, after) = p.files();
-    let names: Vec<String> = [put, shot, came].iter().filter_map(|f| f.view.name.clone()).collect();
+    let names: Vec<String> = gone.iter().filter_map(|f| f.view.name.clone()).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     assert_eq!(others(&after, &[]), others(&v, &names), "{test}: those and no others");
 
     // again: they are gone; and a file in the first one's place is left alone
     let done = p.delete(chosen.clone());
-    assert_eq!((done.files, done.left_out.len()), (0, 3), "{test}: {done:?}");
+    assert_eq!((done.files, done.left_out.len()), (0, chosen.len()), "{test}: {done:?}");
     assert!(done.left_out.iter().all(|l| l.why == words::GONE), "{test}: {done:?}");
     let mut other = gif.clone();
     // another colour
@@ -534,8 +553,9 @@ fn trial(build: &str) {
     let games = v.files.iter().filter(|f| f.view.name.as_deref() == Some("NgHalf.jar"));
     assert_eq!(games.count(), 1, "{test}");
     say(&format!(
-        "{test}: PASS (put into {}, deleted with a photo and a file of {}; {apps}; a half-made app taken back)",
+        "{test}: PASS (put into {}, deleted with {}a file of {}; {apps}; a half-made app taken back)",
         camera.held.words,
+        if camera_on { "a photo and " } else { "" },
         came.folder.join("/"),
     ));
 }
@@ -556,6 +576,7 @@ macro_rules! trials {
 trials! {
     phone_changes_on_nhl4jx_v0541 => "nhl4jx-v0541";
     phone_changes_on_npl5_v0317 => "npl5-v0317";
+    phone_changes_on_rh19_v0631 => "rh19-v0631";
     phone_changes_on_rh20_0634 => "rh20-0634";
     phone_changes_on_rh37_v0622 => "rh37-v0622";
     phone_changes_on_rm37_0440 => "rm37-0440";

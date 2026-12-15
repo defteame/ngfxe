@@ -426,13 +426,13 @@ fn check(w: &Want) {
     assert_eq!(
         f.lcd_view,
         LcdView {
-            org_row: 2,
-            org_col: 2,
-            rows: 128,
-            cols: 128
+            org_row: 1,
+            org_col: 1,
+            rows: 130,
+            cols: 130
         }
     );
-    assert_eq!(f.lcd_view, LcdView::CENTRED);
+    assert_eq!(f.lcd_view, LcdView::GLASS);
     // the camera and the IrDA port (the sensor)
     assert_eq!(
         f.camera,

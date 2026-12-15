@@ -143,6 +143,7 @@ pub static PDA_LCD_4850839: PanelPart = PanelPart {
     title: "PDA LCD MODULE 4850839 (640 x 200)",
     model: Fact::Unknown("no model of the OMAP LCD controller's panels exists yet"),
     ram: Fact::Unknown("a panel on a parallel LCD controller keeps no frame of its own: the frame is system memory"),
+    glass: None,
 };
 
 /// The cover display module: a 128 × 128 panel with a "DCT4 compatible" controller (132 × 132 cells of 16-bit RAM, a
@@ -158,6 +159,7 @@ pub static CMT_LCD_4850827: PanelPart = PanelPart {
          OMAP1510 (4371703): parts.display, 'a DCT4 compatible controller with 132x132x16-bit RAM and a 9-bit serial \
          interface' (the baseband chapter pp. 14-16, 38-43)",
     ),
+    glass: None,
 };
 
 // --- HELEN3: the OMAP1710 of the first two-node BB5 boards ------------------------------------------------------------
@@ -351,4 +353,5 @@ pub static LCD_AM_176X208: PanelPart = PanelPart {
              mode' (the system chapter p. 26)"
         ),
     ),
+    glass: None,
 };

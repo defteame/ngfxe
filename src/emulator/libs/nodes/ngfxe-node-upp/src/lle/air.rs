@@ -9,22 +9,36 @@
 //!
 //! The burst front end (`ngfxe_bts::Bts`, section `net.air`) is pushed a frame at a time at the network's due time and
 //! heard at each window sample instant (`Bts::hear`), at the carrier and gain the RF die is set to
-//! (`ngfxe_part_rf::Helgo::tuned`, `Helgo::gain`). The node hears the running block's samples before anything changes
+//! (`ngfxe_part_rf::RfDie::rx_tuned`, `RfDie::gain_db`). The node hears the running block's samples before anything changes
 //! them (a frame pushed, an RX FSM entry, a DSP write reaching the die or the FSM), so each sample sees the die and the
 //! air as at its instant. A completed block goes into the MFI's FIFO.
 //!
 //! The level \[S, calibrated\]: a signal of P dBm at the antenna through the receive chain's gain G dB
-//! ([`ngfxe_part_rf::helgo::gain_db`]; 0 dB before the FSM has sent a gain word) has an amplitude of
+//! (the die's model's, [`ngfxe_part_rf::RfDie::gain_db`]; 0 dB before a gain word) has an amplitude of
 //! `REF_AMP · 10^((P + G − CAL_DBM) / 20)` LSB ([`cell_format`]); the noise floor goes through the same gain.
 //!
 //! The transmit side ([`CellTx`]) collects the window's samples and hands them to the network's receiver in
 //! [`TX_FORMAT`] when the window closes.
+//!
+//! # The receive chain's delay
+//!
+//! A completed block reaches the MFI's FIFO at its last sample, unless the board's RF die names a receive delay
+//! (`ngfxe_desc::RfPart::rx_delay`): then it travels the delay line ([`RxDelay`], section [`DELAY_SECTION`]) and
+//! reaches the FIFO, raising the request, that many machine ticks later. The window still opens at its strobe and its
+//! samples are still heard at their instants, so the delay moves only when the DSP has them; a block still on its way
+//! when the window closes is dropped, the model taking the FIFO's input to be the window's \[D\]. No document gives
+//! where the die gates the samples against the chain's latency \[U\]: a real phone may still deliver those last blocks
+//! after the close, so the drop is the model's simplification (the line counts what it drops: [`RxDelay`]'s
+//! `n_dropped`). The baseband's search sets its frame from
+//! when the FCCH's samples reach it (the FCCH loop's loads of `CTSIFTC`), so a chain that delivers later puts the frame
+//! later \[D\]. With the network on or off alike; the Helgo boards name no delay and have no line.
 
 use ngfxe_bts::{AirConfig, Bts, Hearing, Layout};
+use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 use ngfxe_gsm::band;
-use ngfxe_ip_upp::mfi::BLOCK_SAMPLES;
-use ngfxe_part_rf::helgo::Band;
+use ngfxe_ip_upp::mfi::{BLOCK_SAMPLES, BLOCK_WORDS};
+use ngfxe_part_rf::Band;
 use ngfxe_subsys_lead3::rx::FORMAT;
 use ngfxe_um::iq::IqFormat;
 
@@ -239,5 +253,132 @@ impl CellAir {
             )?;
         }
         Ok(())
+    }
+}
+
+// --- the receive chain's delay ---------------------------------------------------------------------------------
+
+/// The delay line's section leaf (LLE mode, a board whose RF die names a receive delay): `mfi.delay`.
+pub const DELAY_SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("mfi.delay", DELAY_STATE_VERSION);
+/// Its version.
+pub const DELAY_STATE_VERSION: u32 = 1;
+/// The blocks the line holds at once: a delay a block's duration short of this many blocks fits ([`RxDelay::fits`]).
+pub const DELAY_BLOCKS: usize = 16;
+
+/// The receive delay's known-limitations row: the Mjoelner's is fitted, not measured.
+#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
+const DEBT: &[Fidelity] = &[
+    // the Mjoelner's receive delay is fitted to centre its build's SCH decoder, not measured on a phone
+    Fidelity {
+        device: "rx-delay",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
+];
+
+/// The receive chain's delay line: the blocks the window completed and the DSP does not have yet, each with the
+/// machine tick it reaches the FIFO (see the module doc). Its section is [`DELAY_SECTION`].
+#[derive(Visit, Clone, Debug, PartialEq, Eq)]
+pub struct RxDelay {
+    /// The delay, machine ticks (the part's quarter bits on the build's clocks).
+    #[skip(wiring)]
+    pub ticks: u64,
+    /// The blocks on their way, from slot [`RxDelay::head`]: [`BLOCK_WORDS`] words each, I then Q.
+    #[whole]
+    pub words: [u16; DELAY_BLOCKS * BLOCK_WORDS],
+    /// Each slot's delivery, machine tick.
+    #[whole]
+    pub due: [u64; DELAY_BLOCKS],
+    /// The oldest block's slot.
+    #[state]
+    pub head: u8,
+    /// Blocks on their way.
+    #[state]
+    pub n: u8,
+    /// Blocks delivered.
+    #[state]
+    pub n_delivered: u64,
+    /// Blocks dropped at a window's close.
+    #[state]
+    pub n_dropped: u64,
+}
+
+impl RxDelay {
+    /// An empty line of `ticks` machine ticks.
+    #[must_use]
+    pub fn new(ticks: u64) -> RxDelay {
+        RxDelay {
+            ticks,
+            words: [0; DELAY_BLOCKS * BLOCK_WORDS],
+            due: [0; DELAY_BLOCKS],
+            head: 0,
+            n: 0,
+            n_delivered: 0,
+            n_dropped: 0,
+        }
+    }
+
+    /// Whether a delay of `ticks` fits the line with blocks of `block_ticks` ticks: no more than
+    /// [`DELAY_BLOCKS`] are on their way at once.
+    #[must_use]
+    pub const fn fits(ticks: u64, block_ticks: u64) -> bool {
+        block_ticks != 0 && ticks / block_ticks + 2 <= DELAY_BLOCKS as u64
+    }
+
+    /// A block completed at its last sample `last`, on its way.
+    pub fn push(&mut self, last: u64, iq: &[(i16, i16); BLOCK_SAMPLES]) {
+        if usize::from(self.n) == DELAY_BLOCKS {
+            // full (a delay [`RxDelay::fits`] refuses): the oldest goes
+            self.head = ((usize::from(self.head) + 1) % DELAY_BLOCKS) as u8;
+            self.n -= 1;
+            self.n_dropped = self.n_dropped.wrapping_add(1);
+        }
+        let slot = (usize::from(self.head) + usize::from(self.n)) % DELAY_BLOCKS;
+        for (k, &(i, q)) in iq.iter().enumerate() {
+            self.words[slot * BLOCK_WORDS + 2 * k] = i as u16;
+            self.words[slot * BLOCK_WORDS + 2 * k + 1] = q as u16;
+        }
+        self.due[slot] = last.saturating_add(self.ticks);
+        self.n += 1;
+    }
+
+    /// The next delivery, machine tick; `None` when nothing is on its way.
+    #[must_use]
+    pub fn next_due(&self) -> Option<u64> {
+        (self.n != 0).then(|| self.due[usize::from(self.head)])
+    }
+
+    /// The oldest block when it is due by machine tick `now`, off the line.
+    pub fn pop_due(&mut self, now: u64) -> Option<[(i16, i16); BLOCK_SAMPLES]> {
+        if self.next_due()? > now {
+            return None;
+        }
+        let slot = usize::from(self.head);
+        let w = &self.words[slot * BLOCK_WORDS..(slot + 1) * BLOCK_WORDS];
+        let block = core::array::from_fn(|k| (w[2 * k] as i16, w[2 * k + 1] as i16));
+        self.head = ((slot + 1) % DELAY_BLOCKS) as u8;
+        self.n -= 1;
+        self.n_delivered = self.n_delivered.wrapping_add(1);
+        Some(block)
+    }
+
+    /// The window closed: what is on its way is dropped.
+    pub fn drop_all(&mut self) {
+        self.n_dropped = self.n_dropped.wrapping_add(u64::from(self.n));
+        self.n = 0;
+    }
+
+    /// The report line.
+    ///
+    /// # Errors
+    ///
+    /// The writer's.
+    pub fn report(&self, f: &mut impl core::fmt::Write) -> core::fmt::Result {
+        writeln!(
+            f,
+            "mfi.delay the receive chain's delay: {} machine tick(s); {} block(s) delivered, {} dropped at a window's \
+             close, {} on their way",
+            self.ticks, self.n_delivered, self.n_dropped, self.n
+        )
     }
 }

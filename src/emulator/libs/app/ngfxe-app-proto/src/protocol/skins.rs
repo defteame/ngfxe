@@ -112,6 +112,21 @@ pub struct SkinEntry {
     /// picture wider than the phone), with the picture.
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub frame: Option<SkinRect>,
+    /// The phone's monochrome display in that picture, which a card draws unlit beneath it. Omitted for a phone with a
+    /// colour display.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub glass: Option<SkinGlass>,
+}
+
+/// A monochrome display with its light off, as a card draws it beneath a picture cut through at its window.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SkinGlass {
+    /// Where its cells are, in the picture's pixels (the view's screen).
+    pub screen: SkinRect,
+    /// Its glass's colour: red, green, blue.
+    pub ground: [u8; 3],
 }
 
 /// A skin draft as the library lists it: kept by the editor beside the packages (`skin-drafts/<id>/`).

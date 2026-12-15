@@ -13,7 +13,9 @@
 //!   key, and the identity it states is read ([`MainImage`]).
 //! - A language pack (a PPM container whose window carries a banner) states its product, version, letter and languages
 //!   ([`LanguagePack`]). A content package (a UCP container) and a content image state nothing of what they are for: a
-//!   caller matches them by the name the package's templates give them.
+//!   caller matches them by the name the package's templates give them. A pack its build keeps enciphered is read with
+//!   the main image of its build, where the set holds it ([`crate::decrypt::DataCipher`]); without that image it states
+//!   nothing either ([`What::DataFile`]).
 //! - The package's manifests (product-type, product-code and other settings files) and a product file are told by their
 //!   own grammars (`dp.product-type-ini`, `dp.product-code-ini`, `pm.pm-file`; an INI's sections).
 //! - A file given lies in the folder its given name names, a container's member in its parent ([`Member::folder`]); one
@@ -35,7 +37,9 @@ use ngfxe_fmt_ppm::model::Ppm;
 use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_core::{Error, FormatId, Limits, NodeId};
 
+use crate::decrypt::DataCipher;
 use crate::package::{last_segment, transport};
+use crate::phoenix::FlashFile;
 use crate::{Config, HostServices, Session};
 
 /// How deep the walk descends (format descents and directories).
@@ -84,6 +88,9 @@ pub enum What {
     ContentPack,
     /// A content image: likewise.
     ContentImage,
+    /// A data file with nothing in plaintext that says what it is: an early phone's language pack, which its build keeps
+    /// enciphered, with no main image of that build in the set; or a content not recognised here.
+    DataFile,
     /// The package's product-type file.
     ProductType(ProductTypeIni),
     /// A product-code file: one row of the package's table of variants.
@@ -102,7 +109,7 @@ impl What {
     pub fn is_flash(&self) -> bool {
         matches!(
             self,
-            What::MainImage(_) | What::LanguagePack(_) | What::ContentPack | What::ContentImage
+            What::MainImage(_) | What::LanguagePack(_) | What::ContentPack | What::ContentImage | What::DataFile
         )
     }
 
@@ -157,25 +164,57 @@ fn version_of(field: &str) -> Option<String> {
     (!v.is_empty()).then(|| v.to_owned())
 }
 
+/// A Phoenix container read on its own.
+struct Flash {
+    what: What,
+    /// What its build's data files are read with, where it is a main image that decrypted.
+    cipher: Option<DataCipher>,
+    /// Whether it is a data file that says nothing in plaintext: an enciphered pack, where a main image reads it.
+    data: bool,
+}
+
 /// What a Phoenix container is.
-fn phoenix(bytes: Vec<u8>, format: FormatId, limits: &Limits) -> What {
+fn phoenix(bytes: Vec<u8>, format: FormatId, limits: &Limits) -> Flash {
+    let plain = |what: What| Flash {
+        what,
+        cipher: None,
+        data: false,
+    };
     let other = What::Other(Some(format.as_str().to_owned()));
-    let Ok(c) = crate::phoenix::FlashFile::parse(bytes, limits) else {
-        return other;
+    let Ok(c) = FlashFile::parse(bytes, limits) else {
+        return plain(other);
     };
     match c.model.role {
-        FlashContent::McuDct4 | FlashContent::McuTiku | FlashContent::McuWd2 => What::MainImage(main_image(&c)),
-        FlashContent::Ppm | FlashContent::PpmLe | FlashContent::UcpLe => match crate::window::window(c.bytes, limits) {
-            Ok(w) => window(&w.bytes).unwrap_or(other),
-            Err(_) => other,
+        FlashContent::McuDct4 | FlashContent::McuTiku | FlashContent::McuWd2 => {
+            let (image, cipher) = main_image(&c);
+            Flash {
+                cipher,
+                ..plain(What::MainImage(image))
+            }
+        }
+        FlashContent::Ppm | FlashContent::PpmLe | FlashContent::UcpLe => {
+            plain(match crate::window::window(c.bytes, limits) {
+                Ok(w) => window(&w.bytes).unwrap_or(other),
+                Err(_) => other,
+            })
+        }
+        FlashContent::ContentImage => plain(What::ContentImage),
+        FlashContent::DataFile => Flash {
+            data: true,
+            ..plain(What::DataFile)
         },
-        FlashContent::ContentImage => What::ContentImage,
-        _ => other,
+        _ => plain(other),
     }
 }
 
-/// A main image's facts: decrypted in memory, its checksum closing.
-fn main_image(c: &crate::phoenix::FlashFile) -> MainImage {
+/// A main image's facts, decrypted in memory, its checksum closing; and what its build's data files are read with.
+fn main_image(c: &FlashFile) -> (MainImage, Option<DataCipher>) {
+    let none = |why: String| MainImage {
+        key: None,
+        version: None,
+        product: None,
+        why: Some(why),
+    };
     match crate::decrypt::decrypt_file(c, &crate::decrypt::DecryptOpts::default()) {
         Ok(dec) if crate::decrypt::checksum_closes(&dec.report) => {
             let facts = ngfxe_fw_mcu::image_facts(&dec.plain);
@@ -183,25 +222,16 @@ fn main_image(c: &crate::phoenix::FlashFile) -> MainImage {
                 Ok(id) => (version_of(&id.version), Some(id.product)),
                 Err(_) => (None, None),
             };
-            MainImage {
+            let image = MainImage {
                 key: Some(ngfxe_digest::Hex(&ngfxe_digest::sha256(&dec.plain)).to_string()),
                 version,
                 product,
                 why: None,
-            }
+            };
+            (image, dec.data_cipher())
         }
-        Ok(_) => MainImage {
-            key: None,
-            version: None,
-            product: None,
-            why: Some("decrypted, but its checksum does not close".to_owned()),
-        },
-        Err(e) => MainImage {
-            key: None,
-            version: None,
-            product: None,
-            why: Some(format!("it does not decrypt: {e}")),
-        },
+        Ok(_) => (none("decrypted, but its checksum does not close".to_owned()), None),
+        Err(e) => (none(format!("it does not decrypt: {e}")), None),
     }
 }
 
@@ -248,7 +278,10 @@ impl Set {
             names.push(name);
             roots.push(root);
         }
-        let mut members = Vec::new();
+        let mut members: Vec<Member> = Vec::new();
+        // the main images' readers of data files, each with its folder; the data files that say nothing in plaintext
+        let mut ciphers: Vec<(String, DataCipher)> = Vec::new();
+        let mut data: Vec<usize> = Vec::new();
         for (i, root) in roots.iter().enumerate() {
             let (folder, name) = split_name(names.get(i).map_or("", String::as_str));
             let mut q = VecDeque::from([(*root, 0usize)]);
@@ -281,9 +314,17 @@ impl Set {
                         .then(|| crate::package::bytes(&session, n).ok())
                         .flatten()
                 };
+                let mut cipher = None;
                 let what = match format {
                     Some(f) if f.family() == ngfxe_fmt_phoenix::ids::FAMILY => match read(MAX_READ) {
-                        Some(b) => phoenix(b, f, ctx.limits),
+                        Some(b) => {
+                            let read = phoenix(b, f, ctx.limits);
+                            cipher = read.cipher;
+                            if read.data {
+                                data.push(members.len());
+                            }
+                            read.what
+                        }
                         None => What::Other(Some(f.as_str().to_owned())),
                     },
                     Some(f @ (PPM_WINDOW | PPM_WINDOW_LE)) => read(MAX_READ)
@@ -302,6 +343,7 @@ impl Set {
                         last_segment(&path).to_owned(),
                     )
                 };
+                ciphers.extend(cipher.map(|c| (member_folder.clone(), c)));
                 members.push(Member {
                     file: i,
                     name: member_name,
@@ -310,6 +352,22 @@ impl Set {
                     what,
                     node: n,
                 });
+            }
+        }
+        if ciphers.is_empty() {
+            data.clear(); // no main image to read them with
+        }
+        for m in data {
+            let Some(m) = members.get_mut(m) else { continue };
+            let file = crate::package::bytes(&session, m.node).and_then(|b| FlashFile::parse(b, ctx.limits));
+            let Ok(file) = file else { continue };
+            // its own folder's main images first: one folder's files are one package's
+            ciphers.sort_by_key(|(folder, _)| *folder != m.folder);
+            let read = ciphers
+                .iter()
+                .find_map(|(_, c)| crate::window::deciphered(&file, c).ok().flatten());
+            if let Some(what) = read.and_then(|w| window(&w.bytes)) {
+                m.what = what;
             }
         }
         Ok(Set {

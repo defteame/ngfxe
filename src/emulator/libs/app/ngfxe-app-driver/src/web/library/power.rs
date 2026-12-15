@@ -496,6 +496,7 @@ pub(in crate::web) async fn power_on(
         sensors: l.sensors.clone(),
         takes,
         sounds_kept: o.sounds_kept_at(KEEP_SOUNDS_WEB),
+        buzzer: o.buzzer,
         ota: kept_suites(&store, &dir).await,
         ports,
     };
@@ -506,7 +507,7 @@ pub(in crate::web) async fn power_on(
             folder: format!("this browser's {}", dir.path),
         },
     );
-    display_blank(w, Some((face.lcd_w, face.lcd_h)));
+    display_blank(w, Some(&face));
     let opened = {
         let mut wb = w.borrow_mut();
         // a new phone, a new relay socket

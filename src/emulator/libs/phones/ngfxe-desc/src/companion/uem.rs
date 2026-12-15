@@ -5,8 +5,9 @@
 //! LEDs its light outputs drive). [`Companion`](crate::node::Companion) joins the two on the node. Generic structs
 //! reach these only through enum variants (the chip-names rule).
 
-use crate::digest::{digest_fields, digest_keys};
+use crate::digest::{DigestRecord, DigestWriter, digest_fields, digest_keys, digest_record};
 use crate::fact::{Ev, Fact, FactValue};
+use crate::part::BuzzerPart;
 
 /// One condition of a UEM-internal loop: the loop conducts when `(write-port register reg) & mask == eq`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -126,7 +127,6 @@ impl FactValue for LightOutput {}
 /// A UEM-lineage power chip's pin that a connector line lands on, named as in the service manuals' system module
 /// chapters.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[non_exhaustive]
 pub enum UemPin {
     /// `VCHAR`: the charger input (the DC jack's pin 1, the Pop-Port's charging pads).
     Vchar,
@@ -187,6 +187,9 @@ pub struct UemSetup {
     pub lights: Fact<LightRouting>,
     /// A thermometer on the A/D, where the board has one.
     pub thermometer: Option<&'static UemThermometer>,
+    /// The buzzer on the buzzer output. `None`: the board has none, or its part isn't described; the pulses are then
+    /// played as they are. Not in the machine digest ([`BuzzerPart`]).
+    pub buzzer: Option<&'static BuzzerPart>,
 }
 
 /// A thermometer on the power chip's A/D (the 5140's NTC): an NTC at the foot of a divider from a supply, both ends of
@@ -264,11 +267,26 @@ digest_fields!(UemThermometer {
     beta_k => "beta-k",
 });
 
-digest_fields!(UemSetup {
-    adc => "adc",
-    charger => "charger",
-    headset => "headset",
-    backup => "backup",
-    lights => "lights",
-    thermometer => "thermometer",
-});
+/// A setup without its buzzer.
+impl DigestRecord for UemSetup {
+    fn entries(&self, w: &mut DigestWriter<'_>) {
+        let UemSetup {
+            adc,
+            charger,
+            headset,
+            backup,
+            lights,
+            thermometer,
+            // how the phone's pulses sound: the machine never hears them, so snapshots and dies do not depend on it
+            buzzer: _,
+        } = self;
+        w.field("adc", adc);
+        w.field("charger", charger);
+        w.field("headset", headset);
+        w.field("backup", backup);
+        w.field("lights", lights);
+        w.field("thermometer", thermometer);
+    }
+}
+
+digest_record!(UemSetup);

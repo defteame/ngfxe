@@ -927,14 +927,20 @@ parts:
     - value: "side tact switch S302"
       evidence: "[C:fw]"
       source: "doc:rh19/L3L4 Iss3 2004-05/02(a)-rh19-rh50-partslist p. 25"
+    - value: "Left, Right and 5 each ground a line of their own, so that several keys can be pressed at once in games: Left the keyboard's ROW5, Right its COL0, and 5 its COL5, the keyboard's sixth column line; the other 17 keys sit on the matrix of ROW0-ROW4 and COL1-COL4; the power key grounds the UEMK's PWRONX"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 30-31; 08-rh19-rh50-schem p. 5"
   camera:
     value: "none on board (camera headset accessory only)"
     evidence: "[C:fw]"
     source: "doc:rh19/L3L4 Iss3 2004-05/01-rh19-rh50-general p. 9"
   audio:
-    value: "internal hands-free; AF amplifier 0.4 W N150 4341221"
-    evidence: "[C:fw]"
-    source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 5-6; 02(a)-rh19-rh50-partslist p. 20"
+    - value: "internal hands-free; AF amplifier 0.4 W N150 4341221"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 5-6; 02(a)-rh19-rh50-partslist p. 20"
+    - value: "the hands-free amplifier is an LM4890 with a bridge-tied load, driven from the UEMK's HF/HFCM or XEAR outputs; the UPP's GENIO14 drives its shutdown"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 18-19"
   fm:
     value: "none on board (radio headset accessories only)"
     evidence: "[C:fw]"
@@ -950,9 +956,12 @@ parts:
     value: "none on board"
     evidence: "[D]"
   connector:
-    value: "Pop-Port system connector X101 5460061, ACI, FBUS"
-    evidence: "[C:fw]"
-    source: "doc:rh19/L3L4 Iss3 2004-05/02(a)-rh19-rh50-partslist p. 26; 06-rh19-rh50-bb-troublesht p. 5"
+    - value: "Pop-Port system connector X101 5460061, ACI, FBUS"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/02(a)-rh19-rh50-partslist p. 26; 06-rh19-rh50-bb-troublesht p. 5"
+    - value: "a 3.5 mm DC plug for the charger; the Pop-Port's charging pins join the same charger lines"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 17, 46"
   vibra:
     value: "internal vibra motor"
     evidence: "[C:fw]"
@@ -965,9 +974,9 @@ parts:
     value: "none stated"
     evidence: "[D]"
   battery:
-    value: null
-    evidence: "[U]"
-    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+    value: "BL-5C Li-ion, 850 mAh, or BR-5C, 820 mAh: case-less packs with three contacts; BTEMP is not used, an NTC on the PWB gives the battery's temperature"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 13"
   unusual:
     value: "active-cover connection"
     evidence: "[C:fw]"

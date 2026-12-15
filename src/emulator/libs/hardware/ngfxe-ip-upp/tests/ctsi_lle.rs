@@ -362,6 +362,46 @@ fn per_destination_interrupts() {
     assert_eq!(h.ever_unmasked[4], 0x0001);
 }
 
+/// The DSP's start clears a group whole; the F-UART's transmit interrupt, waiting there for the MCU, which alone has
+/// unmasked it, stays and is the MCU's to clear. A source the MCU hasn't unmasked goes, and so does one both have; the
+/// MCU's own write clears every bit it names, the DSP's sources too.
+#[test]
+fn the_dsp_s_clearing_leaves_what_is_the_mcu_s_alone() {
+    /// The F-UART's transmit interrupt (FIQ `0x16`, IIDR2 bit 1).
+    const FUART_TX: u32 = 0x016;
+    /// What the DSP's start writes to IIDR2 \[C:run\].
+    const CLEAR: u16 = 0x0FFF;
+    let iidr2 = ctsi::iidr_off(1);
+    let mut f = Fab::new(true);
+
+    f.chip.ctsi.raise_source(FUART_TX).unwrap();
+    f.dsp_wr(iidr2, CLEAR);
+    assert_eq!(f.mcu_rd(iidr2), 0, "nobody has unmasked it");
+
+    f.mcu_wr(ctsi::imcr(1), 0x0002);
+    f.chip.ctsi.raise_source(FUART_TX).unwrap();
+    f.dsp_wr(iidr2, CLEAR);
+    assert_eq!(f.mcu_rd(iidr2), 0x0002, "the MCU's alone");
+    assert!(f.chip.ctsi.fiq_active());
+    f.mcu_wr(iidr2, 0x0002);
+    assert_eq!((f.mcu_rd(iidr2), f.chip.ctsi.fiq_active()), (0, false));
+
+    f.dsp_wr(dsp::dsp_imcr(1), 0x0002);
+    f.dsp_wr(dsp::dsp_imsr(1), 0x0002);
+    f.chip.ctsi.raise_source(FUART_TX).unwrap();
+    f.dsp_wr(iidr2, 0x0002);
+    assert_eq!(
+        f.mcu_rd(iidr2),
+        0,
+        "both have unmasked it, the DSP's masked while its handler runs"
+    );
+
+    f.dsp_wr(dsp::dsp_imcr(4), 0x0001);
+    f.chip.ctsi.raise_source(M2DSM).unwrap();
+    f.mcu_wr(ctsi::iidr_off(4), 0xFFFF);
+    assert_eq!(f.chip.ctsi.dsp_requests()[4], 0, "the MCU's write clears the DSP's too");
+}
+
 /// SCC arriving at RET raises `0x407` for the MCU in both modes, and in LLE mode also `HW_DSPRegEventTimeInt`
 /// (`0x41F`, IIDR5 bit 9) for the DSP.
 #[test]

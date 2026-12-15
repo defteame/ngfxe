@@ -779,11 +779,11 @@ pub struct Facts {
     /// trial's family models (the 7250's and the 5100's older generation of DSP software). A trial that branches on
     /// family A or B selects builds of A or B, never the rest.
     pub program: Option<ProgramFamily>,
-    /// The die id `DSP_UPPIdR` answers on its default board's die (v3.01B2 `0x1131`, v3.5 `0x1130`, v2.2 `0x1120`)
-    /// \[C\]: what the bare LLE rigs give the DSP (`lle_boot`, `lle_timing`).
+    /// The die id `DSP_UPPIdR` answers on its default board's die (v3.01B2 `0x1131`, v3.5 `0x1130`, v2.2 `0x1120`,
+    /// v1.1 `0x0120`) \[C\]: what the bare LLE rigs give the DSP (`lle_boot`, `lle_timing`).
     pub upp_id: u16,
-    /// `DSP_DMIfCtrlR2`'s start value on its UPP generation (v3 `0x50FC`, v2.2 `0x18FC`) \[C\]:
-    /// what the MCU's start writes before the DSP's release (`lle_boot`, `lle_timing`).
+    /// `DSP_DMIfCtrlR2`'s start value (v3 `0x50FC`; v2.2 `0x18FC`, or `0x187C` where the build keeps bank 7, as v1.1's
+    /// does) \[C\]: what the MCU's start writes before the DSP's release (`lle_boot`, `lle_timing`).
     pub dmif_ctrl_r2: u16,
     /// The DSP-only batch's stretches (`lle_batch`).
     pub batch: Option<Batch>,
@@ -826,9 +826,9 @@ pub struct Facts {
     /// synthesiser at work (RM-37 04.40's from 73.8 M to 193.5 M steps) — and the phone's registration through its own
     /// DSP code (the location update accepted at ~0.19–0.20 G steps) to the idle screen.
     pub web_lle_boot: Option<u64>,
-    /// The snapshot plans sample it (`snapshot_plans`, and the A/B's `--long` leg: five plans on each of six builds —
-    /// both RH-20 builds and RM-37's first on the DSP stand-in they were recorded on, and the 5140, the 7250i and the
-    /// 3220 on the DSP's own code).
+    /// The snapshot plans sample it (`snapshot_plans`, and the A/B's `--long` leg: five plans on each of nine builds
+    /// — both RH-20 builds and RM-37's first on the DSP stand-in they were recorded on, and the 5140, the 7250i, the
+    /// 3220, the 8310 and both of the 3100's on the DSP's own code).
     pub snapshot_plans: bool,
     /// Where its DSP program keeps the kernels the bare-harness trials call; `None` until they are read (a build added
     /// has its row before its kernels are read, and the trials that call them run on the rows that have them).
@@ -908,6 +908,24 @@ pub static NHL4JX_0541: Facts = Facts {
     ..Facts::unmeasured("nhl4jx-v0541", 0x1120, 0x18FC)
 };
 
+/// NHM-7 (the 8310), MCU 06.20 (verified): its die's UPP generation's id (UPP8M v1.1) and the start value its MCU
+/// writes to `DSP_DMIfCtrlR2` before the DSP's release, 0x187C, as the 3100's builds do \[C:run: the die nhm7-v0620\];
+/// the internet row's ends, on a phone without Java. Nothing else read. `lights` holds it as a plain phone.
+pub static NHM7_0620: Facts = Facts {
+    lights: Some(LightsCase::Plain),
+    internet: Some(Internet {
+        hle: None,
+        lle: InternetEnds {
+            deck: 2_494_562_304,
+            served: 2_504_523_776,
+            java: None,
+            jnet: None,
+        },
+    }),
+    snapshot_plans: true,
+    ..Facts::unmeasured("nhm7-v0620", 0x0120, 0x187C)
+};
+
 /// NPL-5 (the 5140), MCU 3.17 (brought up): its die's UPP generation's two values (UPP8M v3.5 in its 173-ball package,
 /// the 3220's part, the 6220's v3 die), and where its bursts reach the cell: 32 τ (2 quarter bits) after their nominal
 /// instant with the HELGO85's lead, which was fitted on the 3220's 06.22 \[C: `lle_ladder`\]. Its frame runs 2
@@ -934,6 +952,42 @@ pub static NPL5_0317: Facts = Facts {
     }),
     snapshot_plans: true,
     ..Facts::unmeasured("npl5-v0317", 0x1130, 0x50FC)
+};
+
+/// RH-19 (the 3100), MCU 06.31 (brought up): its die's UPP generation's id (UPP8M v2.2) and the start value its MCU
+/// writes to `DSP_DMIfCtrlR2` before the DSP's release, 0x187C: bank 7 kept by the MCU, where the 6610i's and the
+/// 7250i's 0x18FC give it to the DSP \[C:run: the die rh19-v0631, DSPMIF's writes logged\]; the internet row's ends.
+/// Nothing else read. `lights` holds it as a plain phone.
+pub static RH19_0631: Facts = Facts {
+    lights: Some(LightsCase::Plain),
+    internet: Some(Internet {
+        hle: None,
+        lle: InternetEnds {
+            deck: 2_772_434_944,
+            served: 2_798_911_488,
+            java: Some([2_514_747_392, 3_055_026_176, 3_055_026_176]),
+            jnet: Some(3_365_666_816),
+        },
+    }),
+    snapshot_plans: true,
+    ..Facts::unmeasured("rh19-v0631", 0x1120, 0x187C)
+};
+
+/// RH-19 (the 3100), MCU 03.10 (brought up): as 06.31, the same start value \[C:run: the die rh19-v0310, DSPMIF's
+/// writes logged\], and the internet row's ends (Net test's the longest: it sets the app's connection first).
+/// Nothing else read.
+pub static RH19_0310: Facts = Facts {
+    internet: Some(Internet {
+        hle: None,
+        lle: InternetEnds {
+            deck: 2_776_104_960,
+            served: 2_802_581_504,
+            java: Some([2_438_725_632, 3_052_142_592, 3_052_142_592]),
+            jnet: Some(4_368_629_760),
+        },
+    }),
+    snapshot_plans: true,
+    ..Facts::unmeasured("rh19-v0310", 0x1120, 0x187C)
 };
 
 /// RH-20 (the 6220), MCU 04.08.
@@ -1234,11 +1288,11 @@ pub static RH37_0622: Facts = Facts {
     }),
     side_keys: Some(SideKeys {
         idle_at: 395_000_000,
-        idle_fnv: 0x034E_C20B_07EE_CA36,
+        idle_fnv: 0x01DB_188B_A3FF_7EC8,
         right: [400_000_000, 420_000_000, 440_000_000],
         right_looks: [
-            (435_000_000, 0x88E8_2A73_2E73_39DC),
-            (455_000_000, 0x9B8B_3169_F1A8_3FA6),
+            (435_000_000, 0x8A12_5E63_5857_8F32),
+            (455_000_000, 0x5F19_8645_3442_4CA4),
         ],
         left_end_left: [(400_000_000, "left"), (430_000_000, "end"), (450_000_000, "left")],
         editor_at: [415_000_000, 465_000_000],
@@ -1602,7 +1656,10 @@ pub fn facts(id: &str) -> &'static Facts {
 /// The family's rows, in the catalogue's order.
 pub static FACTS: &[&Facts] = &[
     &NHL4JX_0541,
+    &NHM7_0620,
     &NPL5_0317,
+    &RH19_0631,
+    &RH19_0310,
     &RH20_0408,
     &RH20_0634,
     &RH37_0622,

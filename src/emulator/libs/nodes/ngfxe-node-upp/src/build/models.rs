@@ -5,6 +5,15 @@
 
 use super::*;
 
+/// The MCU's arena's least span: the MCU translator's (`ngfxe_xlat_arm::guest::ARENA`, 32 MiB) where it is built, so
+/// that a board with a small NOR is translated as the others are: a 64 Mbit NOR with the RAMs lays out to 16 MiB,
+/// which the translator refuses. Elsewhere the layout's own.
+#[cfg(mcu_xlat)]
+const MCU_ARENA: usize = ngfxe_xlat_arm::guest::ARENA;
+/// See above.
+#[cfg(not(mcu_xlat))]
+const MCU_ARENA: usize = 1;
+
 /// The stores, the models and the fabric, with the fold points and the UEM's power-on reset.
 pub(super) fn fabric(
     bf: &BoardFacts,
@@ -32,9 +41,10 @@ pub(super) fn fabric(
     let rom_store = stores.add("bootrom", Box::from(&rom.image()[..]));
     // one arena for the MCU's memories, owned by the NOR: the translator's soft TLB reaches each as an offset from one
     // base, and each store still saves on its own. PDRAM and the optional SRAM are zeroed, so nothing is copied (the
-    // NOR's image comes at its attach)
+    // NOR's image comes at its attach). It spans the translator's span at least, which a small NOR's layout would not
+    // (`MCU_ARENA`)
     stores
-        .make_arena_zeroed(nor_store, &[pdram, sram])
+        .make_arena_zeroed_spanning(nor_store, &[pdram, sram], MCU_ARENA)
         .map_err(|e| err(format!("the MCU's arena: {e:?}")))?;
     let ids = StoreIds {
         pdram,
@@ -142,6 +152,7 @@ fn models(
         // the DMA's local port as the die's DSP maps it (`chip_a` refuses LLE mode without the DSP's facts)
         let dma_map = lle_fact(bf.dsp.as_deref())?.local_map;
         let tx_lead = lle_tx_lead(bf)?;
+        let rx_delay = lle_rx_delay(bf, clocks)?;
         let ram = stores.bytes(ids.mdi);
         let layout = d.mdi.layout;
         // a build without LLE mode compiles these blocks out, the megacell's among them
@@ -154,6 +165,7 @@ fn models(
                 o.irq_deliver,
                 clocks,
                 tx_lead,
+                rx_delay,
                 rf,
                 cell,
                 dma_map,
@@ -165,28 +177,43 @@ fn models(
     Ok(d)
 }
 
-/// LLE mode's RF front end ([`crate::lle::rf`]): the board's RF die if fitted, its reset input at the line's present
-/// level, and the UEM's DBUS target.
+/// LLE mode's RF front end ([`crate::lle::rf`]): the board's RF die if fitted, as the model its part names
+/// (`ngfxe_part_rf::RfDie::of`), its reset input at the line's present level, and the UEM's DBUS target.
 fn lle_rf(bf: &BoardFacts, pup: &Pup) -> Result<crate::lle::rf::LleRf, NodeRefusal> {
-    use crate::lle::rf::{LleRf, RfDie};
-    use ngfxe_part_rf::{Helgo, HelgoConfig, hagar, helgo};
     let rf = lle_fact(bf.rf.as_ref())?;
-    let Some(r) = rf else {
-        return Ok(LleRf::new(None, None));
-    };
-    let die = match r.model {
-        helgo::MODEL_KEY => RfDie::Helgo(Box::new(Helgo::new(&HelgoConfig { version: r.version }))),
-        hagar::MODEL_KEY => RfDie::Hagar(Box::default()),
-        _ => {
-            return Err(err(format!(
-                "--dsp lle: no model `{}` in this build for the RF die {}",
-                r.model, r.part
-            )));
+    Ok(match rf {
+        Some(r) => {
+            let Some(mut d) = ngfxe_part_rf::RfDie::of(r.model, r.version) else {
+                return Err(err(format!(
+                    "--dsp lle: no model `{}` in this build for the RF die {}",
+                    r.model, r.part
+                )));
+            };
+            let line = u32::from(r.reset_genio);
+            d.set_reset(pup.out(line) == r.reset_active_high);
+            crate::lle::rf::LleRf::new(Some(d), Some((line, r.reset_active_high)))
         }
+        None => crate::lle::rf::LleRf::new(None, None),
+    })
+}
+
+/// The receive chain's delay in LLE mode, machine ticks on the CTSI's clocks `(machine_hz, sys_hz)`: the RF die's
+/// quarter bits (`ngfxe_desc::RfPart::rx_delay`, a quarter bit 12 system clocks), else none. A delay longer than the
+/// delay line holds is refused (`crate::lle::air::RxDelay::fits`).
+fn lle_rx_delay(bf: &BoardFacts, clocks: (u64, u64)) -> Result<Option<u64>, NodeRefusal> {
+    let rf = lle_fact(bf.rf.as_ref())?;
+    let Some(qb) = rf.and_then(|r| r.rx_delay) else {
+        return Ok(None);
     };
-    let mut front_end = LleRf::new(Some(die), Some((u32::from(r.reset_genio), r.reset_active_high)));
-    front_end.resample(pup);
-    Ok(front_end)
+    let ticks = ngfxe_ip_upp::mfi::sample_period(clocks.0, clocks.1, 12) * u64::from(qb);
+    let block = ngfxe_ip_upp::mfi::sample_period(clocks.0, clocks.1, ngfxe_ip_upp::mfi::SAMPLE_SYS_CLOCKS)
+        * ngfxe_ip_upp::mfi::BLOCK_SAMPLES as u64;
+    if !crate::lle::air::RxDelay::fits(ticks, block) {
+        return Err(err(format!(
+            "--dsp lle: the RF die's receive delay of {qb} quarter bits is longer than the receive delay line holds"
+        )));
+    }
+    Ok(Some(ticks))
 }
 
 /// The MFI's transmit lead in LLE mode: the RF die's, else `ngfxe_ip_upp::mfi::tx::FIRST_SAMPLE`.
@@ -395,6 +422,9 @@ fn parts(
     );
     if let Some(rows) = &bf.lights {
         outputs.set_lights_list(rows.to_vec());
+    }
+    if let Some(b) = &bf.buzzer {
+        outputs.set_buzzer_part(b, &mut audio);
     }
     let tones = audio.source("dsp");
     let midi = audio.source("dsp-midi");

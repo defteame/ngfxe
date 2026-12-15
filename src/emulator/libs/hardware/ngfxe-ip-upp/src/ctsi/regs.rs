@@ -154,13 +154,12 @@ impl Ctsi {
         u32::from(self.pending_of(G))
     }
 
-    /// `CTSIIIDR<G+1>`'s write: its ones acknowledged, and the acknowledgement owed to the ports.
-    pub(super) fn iidr_wr<const G: usize>(&mut self, _: &Access, _: &mut Effects, v: u32) {
-        self.pending[G] &= !(v as u16);
-        self.call = Some(Call::Ack {
-            group: G as u32,
-            bits: v as u16,
-        });
+    /// `CTSIIIDR<G+1>`'s write: its ones acknowledged, and the acknowledgement owed to the ports. The DSP's leaves the
+    /// sources that are the MCU's alone ([`Ctsi::mcu_alone`]).
+    pub(super) fn iidr_wr<const G: usize>(&mut self, a: &Access, _: &mut Effects, v: u32) {
+        let bits = v as u16 & !self.mcu_alone(a, G);
+        self.pending[G] &= !bits;
+        self.call = Some(Call::Ack { group: G as u32, bits });
     }
 
     pub(super) fn immr_wr(&mut self, a: &Access, _: &mut Effects, v: u32) {

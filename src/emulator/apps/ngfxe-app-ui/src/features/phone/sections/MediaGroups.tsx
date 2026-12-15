@@ -6,6 +6,7 @@ import { useId } from "react";
 
 import { RowHead } from "@ngfxe/ui-kit/components/form-row";
 import { NativeSelect, NativeSelectOption } from "@ngfxe/ui-kit/components/native-select";
+import { mediaTitle } from "../../../model/options/mediaLive";
 import { QUEUE_COST, QUEUES, audioQueueOf } from "../../../store/audioQueue";
 import { useApp, useAppStore } from "../../../store/context";
 import { MEDIA_GROUP, type PhoneSession } from "../../../store/store";
@@ -54,7 +55,7 @@ export function MediaGroups({ phone }: { phone: PhoneSession }) {
   const id = useId();
   return (
     <>
-      <Group title="Camera and microphone" name={MEDIA_GROUP}>
+      <Group title={mediaTitle(phone.face.abilities.camera)} name={MEDIA_GROUP}>
         <MediaInputs phone={phone} />
       </Group>
       <Group title="Sound" name="sound">

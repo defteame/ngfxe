@@ -69,8 +69,22 @@ whose each file is, and a rights holder can have a file removed (SECURITY.md, "T
 screenshots show ngfxe running a Nokia 6220, in the desktop app (docs/images/desktop-6220.png) and in a phone's browser
 (docs/images/phone-6220.png): the phone's picture is Nokia's press photograph, as its skin shows it, and its screen the
 phone's own firmware's; the camera picture in the second is a photograph taken for it. Its third screenshot, the desktop
-app's Home (docs/images/desktop-home.png), shows the five phones' pictures alone, Nokia's press photographs as their
-skins show them, and no phone's screen.
+app's Home (docs/images/desktop-home.png), shows the phones' pictures alone, as their skins show them, and no phone's
+screen: Nokia's press photographs, the 8310's changed as said below.
+
+The Nokia 8310's skin has two looks. The first is Nokia's press photograph of the phone, which shows its keypad lit
+(https://web.archive.org/web/20030708074744id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/8310/8310-01-f-500x1039.jpg).
+What was changed: it was enlarged to twice its size, the phone was cut out, its screen's window was cut out for the live
+screen and shaded at its edges, and the keypad's light was taken out for the phone with its light off. With its light
+on, the keypad is as the photograph shows it.
+
+The second look, "Blue, museum photo", is cut out of a photograph from the National Museum in Norway, licensed under
+Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/): Nokia Design Team, Eero
+Miettinen, Nokia Oy: Nokia 8310, 2001. Photo: Frode Larsen / The National Museum (Nasjonalmuseet),
+https://www.nasjonalmuseet.no/samlingen/objekt/NMK.2008.0028.003. What was changed: one of the photograph's
+fourteen phones was cut out, its colours were converted to sRGB, it was straightened, its height was stretched by
+2.8 %, and its screen's window was cut out for the live screen and shaded at its edges, as the photograph's is. The
+light of its keypad is ngfxe's own, added after Nokia's press photograph of a lit 8310.
 
 Every build carries the third-party notices of what it is built with (THIRD-PARTY-NOTICES.txt): each npm package and
 crate with its licence's texts, the apps' fonts among them; the code of other projects in ngfxe's crates and in its npm

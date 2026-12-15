@@ -1122,7 +1122,7 @@ fn mar_step(c: &Ctx<'_>, dst: Reg, d: u16, step: i32) -> R<u16> {
     {
         let c54 = c.flag(Flag::C54cm);
         let bk = if n < 4 || c54 { c.st.bk[0] } else { c.st.bk[1] };
-        return crate::model::addr::circ(d, step, bk, true).map_err(|w| c.undef(w));
+        return crate::model::addr::circ(c.cfg.model, d, step, bk, true).map_err(|w| c.undef(w));
     }
     Ok(d.wrapping_add(step as u16))
 }

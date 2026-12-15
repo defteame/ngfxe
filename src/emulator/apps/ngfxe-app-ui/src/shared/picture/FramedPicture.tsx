@@ -12,9 +12,9 @@ import { useState, type CSSProperties } from "react";
 import { cn } from "@ngfxe/ui-kit/utils";
 
 /** The picture: `url` its address, `frame` where the phone stands in it (none: the whole picture), `size` its size in
- *  pixels where known before it loads, `inset` the room kept round the phone, CSS pixels; `screen` the display's box in
- *  the picture, drawn dark beneath it (a cutout's screen cut through: the phone off); `lazy` loaded only near the
- *  window; `onError` when it cannot be had. */
+ *  pixels where known before it loads, `inset` the room kept round the phone, CSS pixels; `screen` a box in the picture
+ *  drawn beneath it where its display is (a cutout's screen cut through: the phone off), in `ground` (CSS; a colour
+ *  display's near black by default); `lazy` loaded only near the window; `onError` when it cannot be had. */
 export function FramedPicture({
   url,
   frame,
@@ -23,6 +23,7 @@ export function FramedPicture({
   size,
   inset = 3,
   screen,
+  ground,
   lazy = false,
   onError,
 }: {
@@ -32,7 +33,8 @@ export function FramedPicture({
   height: number;
   size?: readonly [number, number];
   inset?: number;
-  screen?: readonly [number, number, number, number];
+  screen?: readonly [number, number, number, number] | undefined;
+  ground?: string | undefined;
   lazy?: boolean;
   onError?: () => void;
 }) {
@@ -51,7 +53,7 @@ export function FramedPicture({
     place = { width: known.w * k, height: known.h * k, left, top };
     if (screen !== undefined) {
       const [dx, dy, dw, dh] = screen;
-      dark = { left: left + dx * k, top: top + dy * k, width: dw * k, height: dh * k };
+      dark = { left: left + dx * k, top: top + dy * k, width: dw * k, height: dh * k, backgroundColor: ground };
     }
   }
   const picture = (

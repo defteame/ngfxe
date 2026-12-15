@@ -14,7 +14,8 @@ fn latch_pages(dsp: MasterId) -> [Page; 3] {
 impl LleDevs {
     /// The blocks at their reset for DSP master `dsp`: the state machines over the API RAM `ram` in the program's
     /// `layout`; TESTIF when `testif`; the interrupt logic raising when `raise`; the MFI on the CTSI's clocks
-    /// `(machine_hz, sys_hz)` with transmit lead `tx_lead`; the cell's air `cell` when the network is on; and the
+    /// `(machine_hz, sys_hz)` with transmit lead `tx_lead`; the receive delay line when the RF die names a delay
+    /// (`rx_delay`, machine ticks); the cell's air `cell` when the network is on; and the
     /// megacell DMA's local port as the die's DSP maps it (`dma_map`: RH-20's UPP8M v3 around the API RAM, RM-37's v2.2
     /// from `0x8000`).
     #[must_use]
@@ -30,6 +31,7 @@ impl LleDevs {
         raise: bool,
         clocks: (u64, u64),
         tx_lead: u64,
+        rx_delay: Option<u64>,
         rf: LleRf,
         cell: Option<Box<CellAir>>,
         dma_map: ngfxe_desc::DmaLocalMap,
@@ -55,6 +57,7 @@ impl LleDevs {
             }),
             air: RxAir::default(),
             cell,
+            rx_delay: rx_delay.map(|t| Box::new(air::RxDelay::new(t))),
             rf,
             codec: UifCodec::new(clocks.0),
             codec_unfitted: false,
@@ -82,7 +85,7 @@ impl LleDevs {
 
     /// The CTSI's compare clocks the SCU's scheduled frame onto the HAGAR bus \[C:run\].
     pub(crate) fn scheduled_rf_write(&mut self, now: u64, fx: &mut Effects) {
-        if matches!(&self.rf.die, Some(rf::RfDie::Hagar(_))) {
+        if self.rf.die.as_deref().is_some_and(|d| d.hagar().is_some()) {
             self.before_rf_write(now, fx);
             self.scu.scheduled_write(&mut self.rf.rf_port());
         }
@@ -193,6 +196,9 @@ impl LleDevs {
         match self.cell.as_deref() {
             Some(c) => c.report(&mut f)?,
             None => self.air.report(&mut f)?,
+        }
+        if let Some(d) = self.rx_delay.as_deref() {
+            d.report(&mut f)?;
         }
         self.rf.report(&mut f)?;
         self.codec.report(f)?;

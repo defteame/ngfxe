@@ -74,7 +74,7 @@ fn rev_move(t: &mut Tx, v: Val, t0: Val, sub: bool) -> Val {
 }
 
 /// Circular buffer `k`'s size (known, guarded at the entry; refused when 0), its index mask, and pointer `v`'s index,
-/// guarded inside it (`ea::circ_check`'s first rules).
+/// guarded inside it: an index outside, and a buffer of no words, are the interpreter's (`L3-CIRC-INDEX`).
 fn circ_buffer(t: &mut Tx, k: usize, v: Val) -> Translated<(i64, i64, Val)> {
     let bk = known(t, Field::BK[k], i64::from(t.snap.bk[k]))?;
     if bk == 0 {

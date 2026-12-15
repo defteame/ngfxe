@@ -99,6 +99,18 @@ pub enum ContentChoice {
     Served,
 }
 
+/// How a phone's buzzer sounds (*Buzzer sound*); a phone without one plays the same either way.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum BuzzerChoice {
+    /// As behind the phone's case, the notes themselves clearly there (the default).
+    #[default]
+    Softer,
+    /// As makers' data sheets draw such a buzzer on its own: thinner, loudest round its resonance.
+    Brighter,
+}
+
 /// How the window shows the phone (`docs/architecture/apps.md#phone-skins`).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -199,8 +211,8 @@ pub struct PhoneOptions {
     /// keeps what it holds), and changed as the person plugs it in or out while the phone runs (Live, like the
     /// Pop-Port's accessories). A file without the key reads as out.
     pub charger: bool,
-    /// A basic headset in the Pop-Port, kept like the charger ([`PhoneOptions::charger`]). A file without the key reads
-    /// as out.
+    /// A basic headset in the Pop-Port or a headset socket, kept like the charger ([`PhoneOptions::charger`]). A file
+    /// without the key reads as out.
     pub headset: bool,
     /// The SIM card in its holder, kept like the charger ([`PhoneOptions::charger`]): taken out, the phone starts with
     /// it out. A file without the key reads as in.
@@ -239,6 +251,14 @@ pub struct PhoneOptions {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub keep_sounds: Option<bool>,
+    /// *Realistic LCD*: a monochrome display drawn with what shows in its glass from near, the fine lines between its
+    /// pixels, their shadow and the glass's grain; off, its pixels flat. A colour display is drawn the same either way.
+    /// A file without the key reads as on.
+    pub realistic_lcd: bool,
+    /// *Buzzer sound*: how the buzzer of a phone that has one sounds, changed at once while the phone runs (Live). It
+    /// is the host's own setting: never the session's options, and no snapshot holds it, so a host gives it to the
+    /// session after every open. A file without the key reads as softer.
+    pub buzzer: BuzzerChoice,
 }
 
 /// Whether a phone in a browser keeps its captured sounds where it does not say ([`PhoneOptions::keep_sounds`]).
@@ -289,6 +309,8 @@ impl Default for PhoneOptions {
             sounds_kept: SOUNDS_KEPT,
             send_by: String::new(),
             keep_sounds: None,
+            realistic_lcd: true,
+            buzzer: BuzzerChoice::Softer,
         }
     }
 }
@@ -614,17 +636,17 @@ impl PhoneOptions {
     }
 
     /// What a start from the phone's memory or image does at a connector of kind `kind` (`dc-jack`, `pop-port`,
-    /// `sim-holder`) for `accessory` (`identified`: one that names itself on the Pop-Port's line, else one a plug key
-    /// carries): `Some(true)` plugs it in, `Some(false)` pulls it out (the SIM card taken out), `None` leaves it as a
-    /// phone starts (charger and headset out, SIM card in, nothing on the line). This is how a cold start restores the
-    /// kept plugs ([`PhoneOptions::charger`], [`PhoneOptions::headset`], [`PhoneOptions::sim_holder`],
+    /// `headset-jack`, `sim-holder`) for `accessory` (`identified`: one that names itself on the Pop-Port's line, else
+    /// one a plug key carries): `Some(true)` plugs it in, `Some(false)` pulls it out (the SIM card taken out), `None`
+    /// leaves it as a phone starts (charger and headset out, SIM card in, nothing on the line). This is how a cold start
+    /// restores the kept plugs ([`PhoneOptions::charger`], [`PhoneOptions::headset`], [`PhoneOptions::sim_holder`],
     /// [`PhoneOptions::pop_port`]).
     #[must_use]
     pub fn kept_plug(&self, kind: &str, accessory: &str, identified: bool) -> Option<bool> {
         match (kind, identified) {
             ("pop-port", true) => (self.pop_port_accessory() == Some(accessory)).then_some(true),
             ("dc-jack", false) => self.charger.then_some(true),
-            ("pop-port", false) => self.headset.then_some(true),
+            ("pop-port" | "headset-jack", false) => self.headset.then_some(true),
             ("sim-holder", false) => (!self.sim_holder && self.sim != SimChoice::None).then_some(false),
             _ => None,
         }
@@ -697,8 +719,9 @@ impl PhoneOptions {
     /// `far_end`, the far end is `idle` and the built-in sample becomes silence; without `camera` or `mic_file`, `ask`
     /// becomes the test card or the built-in sample; without one of the internet's keys, that option is off (pages
     /// converted); without `charger`, `headset` or `sim_holder`, charger and headset out and SIM in; without
-    /// `pop_port`, or with `empty`, nothing plugged in. `internet = false` (no longer written), or no `internet` and no
-    /// `internet_host` key, means no internet beyond the operator and no push-to-talk.
+    /// `pop_port`, or with `empty`, nothing plugged in; without `realistic_lcd`, it is on; without `buzzer`, it is
+    /// softer. `internet = false` (no longer written), or no `internet` and no `internet_host` key, means no internet
+    /// beyond the operator and no push-to-talk.
     ///
     /// # Errors
     /// The TOML parser's message.
@@ -717,6 +740,10 @@ impl PhoneOptions {
         let plugs_had = ["charger", "headset", "sim_holder"].map(|k| table.contains_key(k));
         // no `keep_sounds`: captured sounds kept as the host keeps them, whatever the base says
         let sounds_said = table.contains_key("keep_sounds");
+        // no `realistic_lcd`: on, whatever the base says
+        let lcd_said = table.contains_key("realistic_lcd");
+        // no `buzzer`: softer, whatever the base says
+        let buzzer_said = table.contains_key("buzzer");
         // no key for one of the internet's options: it stays off and pages converted; nothing is turned on under an
         // existing phone
         let had = |k: &str| table.contains_key(k);
@@ -757,6 +784,10 @@ impl PhoneOptions {
         o.sim_holder |= !sim_holder;
         if !sounds_said {
             o.keep_sounds = None;
+        }
+        o.realistic_lcd |= !lcd_said;
+        if !buzzer_said {
+            o.buzzer = BuzzerChoice::Softer;
         }
         if before_sounds {
             FarSpeech::Idle.name().clone_into(&mut o.far_end);
@@ -1081,10 +1112,13 @@ mod tests {
             look: Look::Drawn,
             skin: "my-drawn".into(),
             views: vec!["front".into(), "back".into()],
+            realistic_lcd: false,
+            buzzer: BuzzerChoice::Brighter,
             ..PhoneOptions::default()
         };
         let back = PhoneOptions::from_toml(&o.to_toml(), &PhoneOptions::default()).unwrap();
         assert_eq!(back, o);
+        assert!(o.to_toml().contains("buzzer = \"brighter\""));
         assert!(o.to_toml().contains("look = \"drawn\""));
         assert!(o.to_toml().contains("skin = \"my-drawn\""));
         assert!(o.to_toml().contains("views = [\"front\", \"back\"]"));
@@ -1098,6 +1132,15 @@ mod tests {
         assert_eq!(
             (partial.scale, partial.sim, partial.battery_percent),
             (3, SimChoice::Pin, 12)
+        );
+        assert!(
+            partial.realistic_lcd,
+            "on where the file doesn't say, whatever the base does"
+        );
+        assert_eq!(
+            partial.buzzer,
+            BuzzerChoice::Softer,
+            "softer where the file doesn't say, whatever the base does"
         );
         assert!(PhoneOptions::from_toml("scale = \"big\"", &o).is_err());
     }
@@ -1461,6 +1504,7 @@ mod tests {
         for (kind, acc) in [
             ("dc-jack", "charger"),
             ("pop-port", "headset"),
+            ("headset-jack", "headset"),
             ("sim-holder", "sim-card"),
         ] {
             assert_eq!(d.kept_plug(kind, acc, false), None, "{kind}: as a phone starts");
@@ -1473,6 +1517,7 @@ mod tests {
         };
         assert_eq!(left.kept_plug("dc-jack", "charger", false), Some(true));
         assert_eq!(left.kept_plug("pop-port", "headset", false), Some(true));
+        assert_eq!(left.kept_plug("headset-jack", "headset", false), Some(true));
         assert_eq!(left.kept_plug("sim-holder", "sim-card", false), Some(false));
         let no_card = PhoneOptions {
             sim: SimChoice::None,

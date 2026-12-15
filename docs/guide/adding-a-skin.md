@@ -62,8 +62,11 @@ run on it. For a drawn skin, skip [step 4](#4-cut-the-phone-out) and [the fit in
 
 Each picture records its rights by [the licence rule](../formats/skin.md#pictures).
 
-A press photograph, as the built-in packages use, ships only in a built-in package, unaltered apart from the cutout
-([`skin-photographs`](../decisions.md#skin-photographs)). It records:
+A press photograph, as the built-in packages use, ships only in a built-in package
+([`skin-photographs`](../decisions.md#skin-photographs)). The picture is the phone cut out of it. It is changed further
+only where the phone's own look needs it, for example to show the keypad with its light off, or its frame's shade on
+the screen ([`shade`](../formats/skin.md#shade)). Its `credit` and the package's README then say what was changed and
+from which picture. The manifest records:
 
 - its `credit`, with its year (`Nokia press image, 2003`);
 - its `terms`, word for word, or `Not known: …` and why;
@@ -154,8 +157,8 @@ About the file:
 - `scale`: picture pixels per millimetre of the phone. It is the phone's length on the picture over its published
   length: 934 pixels for 107 mm is `8.73`. It gives the phone its real size on screen.
 - `screens`: where a display of the face is drawn (`main`, or `sub` on a phone with a second). That is the display's
-  glass with its edges rounded outward, in the display's proportions within 2 %. `rotate` (0, 90, 180, 270) turns a
-  display shown turned in that view.
+  glass with its edges rounded outward, in the display's proportions within 2 %. The 8310's dots are taller than wide,
+  so its 84 × 48 fill 4:3. `rotate` (0, 90, 180, 270) turns a display shown turned in that view.
 
 ## 4. Cut the phone out
 
@@ -258,6 +261,11 @@ Where the picture shows the phone's lights (the 3220's grips, the 5140's torch),
 - how far it glows (`glow`, up to 64 picture pixels).
 
 The keypad's light needs no entry. It glows on the outlined keys ([the fields](../formats/skin.md#lights)).
+
+Where a light changes more than a glow can show, as the 8310's does, which shines through the cover round its keys, its
+entry brings a picture of its own (`lit`): the phone with that light on, of the size of the view's picture, transparent
+wherever the light changes nothing. The view's picture then shows the light off. The app fades the light's picture in
+over it by the light's level, and draws no glow. The `lit` picture records its rights as the view's does.
 
 ## Phones that open
 
@@ -384,6 +392,6 @@ The package `rh-20`'s look `grey` is one front view made as above:
 - The frame: the phone's outline (99..504, 38..972) and 16 pixels round it, `[83, 22, 437, 966]`.
 - The scale: 934 pixels for its published 107 mm, `8.73`.
 - The screen: the glass's edges at 183.25, 427.39, 216.45 and 462.19, rounded outward to `[183, 216, 245, 247]`, in
-  the 128 × 128 display's proportions.
+  the 130 × 130 glass's proportions.
 - The keys: 23 outlines (the soft keys, Send and End, the four directions, the twelve keypad keys, and the volume and
   power keys placed by name). The four-way key is a cap cut along its diagonals.

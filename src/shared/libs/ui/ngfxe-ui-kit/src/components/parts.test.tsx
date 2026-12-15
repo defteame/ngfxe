@@ -194,19 +194,22 @@ describe("a toggle", () => {
     expect(css).not.toMatch(/:hover[^{]*\{[^}]*background-color/);
   });
 
-  it("as a link to the page shown, draws the same tint and line", async () => {
-    render(
-      <Button variant="ghost" asChild>
-        <a href="/products" aria-current="page">
-          Products
-        </a>
-      </Button>,
-    );
-    const css = await cssOf(classesOf(screen.getByRole("link", { name: "Products" })));
-    const rules = (css.match(/\[aria-current="page"\][^{]*\{[^}]*\}/g) ?? []).join("\n");
-    expect(rules).toMatch(/background-color:\s*var\(--selected\)/);
-    expect(rules).toMatch(/--selected-border/);
-  });
+  it.each(["ghost", "secondary"] as const)(
+    "as a link to the page shown, draws a neutral fill: no hue, no line (%s)",
+    async (variant) => {
+      render(
+        <Button variant={variant} asChild>
+          <a href="/products" aria-current="page">
+            Products
+          </a>
+        </Button>,
+      );
+      const css = await cssOf(classesOf(screen.getByRole("link", { name: "Products" })));
+      const rules = (css.match(/\[aria-current="page"\][^{]*\{[^}]*\}/g) ?? []).join("\n");
+      expect(rules).toMatch(/background-color:\s*var\(--nav-current\)/);
+      expect(rules).not.toMatch(/--selected|--primary|box-shadow/);
+    },
+  );
 
   it("keeps a trigger's fill while its menu is open", () => {
     render(

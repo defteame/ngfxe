@@ -75,11 +75,23 @@ pub(crate) fn segments(n: &mut Network) -> Vec<(u32, u32, u8, Vec<u8>)> {
     v
 }
 
-/// Every datagram's payload for the handset.
+/// Every datagram's payload for the handset, its fragments joined; no packet is over the network's MTU.
 pub(crate) fn datagrams(n: &mut Network) -> Vec<Vec<u8>> {
     let mut v = Vec::new();
+    let mut whole: Vec<u8> = Vec::new();
     while let Some(p) = n.pop() {
-        let ip = wire::parse_ipv4(&p).unwrap();
+        assert!(p.len() <= wire::MTU, "a packet of {} octets", p.len());
+        let field = u16::from_be_bytes([p[6], p[7]]);
+        assert_eq!(usize::from(field & 0x1FFF) * 8, whole.len(), "the fragments in order");
+        whole.extend_from_slice(&p[wire::IPV4_HDR..]);
+        if field & 0x2000 != 0 {
+            continue;
+        }
+        let payload = std::mem::take(&mut whole);
+        let mut joined = vec![0u8; wire::IPV4_HDR + payload.len()];
+        wire::write_ipv4(&mut joined, GATEWAY, PHONE, p[9], 1, payload.len());
+        joined[wire::IPV4_HDR..].copy_from_slice(&payload);
+        let ip = wire::parse_ipv4(&joined).unwrap();
         v.push(wire::parse_udp(&ip).unwrap().data.to_vec());
     }
     v

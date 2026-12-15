@@ -2,7 +2,8 @@
 
 //! The lay procedures: how the factory makes a die of a build, by the procedure its package rule names
 //! (`PackageRule::procedure`). [`PROCEDURES`] has a row for each, and each has a module: the S40 lay ([`dct4`]), the
-//! image lay ([`dct4_image`]), the areas' lay ([`dct4_areas`]) and the TIKU first boot ([`dct4_tiku`]).
+//! image lay ([`dct4_image`]), the areas' lay ([`dct4_areas`]), the lay without a content ([`dct4_ppm`]) and the TIKU
+//! first boot ([`dct4_tiku`]).
 //!
 //! Each procedure's revision is its row of `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`, which hosts that do not
 //! link the factory read. The key of a procedure with no row in [`PROCEDURES`] is refused (`crate::make::key`).
@@ -20,6 +21,7 @@ use crate::stamp::{Key, Stamp};
 pub mod dct4;
 pub mod dct4_areas;
 pub mod dct4_image;
+pub mod dct4_ppm;
 pub mod dct4_tiku;
 
 /// How a procedure makes a recipe's die from its files under its key, writing the die, work files and stamp to the
@@ -38,7 +40,7 @@ pub struct Procedure {
     /// `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`).
     pub revision: u32,
     /// The revision its dies are keyed and named by: the key's `factory`, the published image's `r<N>`
-    /// ([`crate::revision_of_record`]). [`FACTORY_REV`] for the three DCT-4 S40 procedures
+    /// ([`crate::revision_of_record`]). [`FACTORY_REV`] for the four procedures whose last stage is the S40 lay's
     /// (`ngfxe_emu_proto::OF_FACTORY_REV`), its own revision for every other.
     pub of_record: u32,
     /// Whether its die is made by booting the phone (its stages run sessions).
@@ -46,6 +48,9 @@ pub struct Procedure {
     /// The image role of its content member: the content pack ([`ImageRole::Ucp`]), which the first boot extracts, or
     /// the content image ([`ImageRole::ContentImage`]), laid at its own address; `None` for a lay that lays no content.
     pub content: Option<ImageRole>,
+    /// Whether it lays a product file's records. Where it doesn't, an image has no other form: it is named by its
+    /// build's id alone, not `-bare`.
+    pub product_file: bool,
     /// How it makes a die ([`crate::ensure`]'s).
     pub(crate) make: Make,
     /// Its recipe by name, for a procedure whose dies are made by name only (`ngfxe factory build <build>`) and are
@@ -55,13 +60,14 @@ pub struct Procedure {
 }
 
 /// The procedures this factory lays, one row each.
-pub static PROCEDURES: [Procedure; 4] = [
+pub static PROCEDURES: [Procedure; 5] = [
     Procedure {
         id: dct4::PROCEDURE,
         revision: dct4::REVISION,
         of_record: FACTORY_REV,
         boots: true,
         content: Some(ImageRole::Ucp),
+        product_file: true,
         make: dct4::build,
         by_name: None,
     },
@@ -71,6 +77,7 @@ pub static PROCEDURES: [Procedure; 4] = [
         of_record: FACTORY_REV,
         boots: true,
         content: Some(ImageRole::ContentImage),
+        product_file: true,
         make: dct4_image::build,
         by_name: None,
     },
@@ -80,7 +87,18 @@ pub static PROCEDURES: [Procedure; 4] = [
         of_record: FACTORY_REV,
         boots: true,
         content: Some(ImageRole::Ucp),
+        product_file: true,
         make: dct4_areas::build,
+        by_name: None,
+    },
+    Procedure {
+        id: dct4_ppm::PROCEDURE,
+        revision: dct4_ppm::REVISION,
+        of_record: FACTORY_REV,
+        boots: true,
+        content: None,
+        product_file: false,
+        make: dct4_ppm::build,
         by_name: None,
     },
     Procedure {
@@ -89,6 +107,7 @@ pub static PROCEDURES: [Procedure; 4] = [
         of_record: dct4_tiku::REVISION,
         boots: true,
         content: Some(ImageRole::Ucp),
+        product_file: true,
         make: dct4_tiku::build,
         by_name: Some(dct4_tiku::recipe),
     },
@@ -124,15 +143,16 @@ mod tests {
         assert_eq!(rows, ngfxe_emu_proto::factory::PROCEDURE_REVISIONS);
         let answers: Vec<_> = PROCEDURES
             .iter()
-            .map(|p| (p.id.0, p.boots, p.content, p.by_name.is_some()))
+            .map(|p| (p.id.0, p.boots, p.content, p.product_file, p.by_name.is_some()))
             .collect();
         assert_eq!(
             answers,
             [
-                ("dct4", true, Some(ImageRole::Ucp), false),
-                ("dct4-image", true, Some(ImageRole::ContentImage), false),
-                ("dct4-areas", true, Some(ImageRole::Ucp), false),
-                ("dct4-tiku", true, Some(ImageRole::Ucp), true),
+                ("dct4", true, Some(ImageRole::Ucp), true, false),
+                ("dct4-image", true, Some(ImageRole::ContentImage), true, false),
+                ("dct4-areas", true, Some(ImageRole::Ucp), true, false),
+                ("dct4-ppm", true, None, false, false),
+                ("dct4-tiku", true, Some(ImageRole::Ucp), true, true),
             ]
         );
         for p in &PROCEDURES {

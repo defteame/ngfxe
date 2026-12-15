@@ -1,6 +1,6 @@
 {
   "name": "@ngfxe/catalog-browser",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "private": true,
   "description": "The product catalog's browser: a local web app over the catalog's facts and pictures, with filters, sorting, grouping and compare",
   "license": "MPL-2.0",
@@ -23,11 +23,11 @@
     "check": "npm run typecheck && npm run static && npm run test && npm run size"
   },
   "dependencies": {
-    "@ngfxe/brand": "0.4.4",
-    "@ngfxe/host-web": "0.4.4",
-    "@ngfxe/theme-default": "0.4.4",
-    "@ngfxe/ui-kit": "0.4.4",
-    "@ngfxe/ui-tokens": "0.4.4",
+    "@ngfxe/brand": "0.4.5",
+    "@ngfxe/host-web": "0.4.5",
+    "@ngfxe/theme-default": "0.4.5",
+    "@ngfxe/ui-kit": "0.4.5",
+    "@ngfxe/ui-tokens": "0.4.5",
     "lucide-react": "1.48.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

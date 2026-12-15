@@ -218,6 +218,16 @@ fn gallery_folder(f: &Folder) -> Option<PhoneFolder> {
     Some(PhoneFolder { folder, held })
 }
 
+/// What a phone was made from, which says what of the image came with it ([`Reader::prebuilt_of`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MadeFrom {
+    /// The factory's die: every file on it came with the phone, the ones in a person's own folders too (the 3100's
+    /// pictures are in Gallery › Images).
+    Factory,
+    /// An image brought in from elsewhere, such as a used phone's: its files in a person's own folders are that person's.
+    Elsewhere,
+}
+
 /// A phone's files, followed.
 #[derive(Default)]
 pub struct Reader {
@@ -266,14 +276,19 @@ impl Reader {
         }
     }
 
-    /// The files that came with the phone, read from the flash image it was made from, without what is a person's by its
-    /// folder ([`places::own`]: an image read from a used phone has its owner's photos); the text to keep for it.
+    /// The files that came with the phone, read from the flash image it was made from; the text to keep for it. From the
+    /// factory's die, all of them, at their paths with their contents ([`MadeFrom::Factory`]); from an image brought in,
+    /// all but what is a person's by its folder ([`places::own`]: a used phone's image has its user's photos). A file the
+    /// phone holds at such a path with other content is not one: the person changed or replaced it.
     ///
     /// # Errors
     /// Why the image's files could not be read.
-    pub fn prebuilt_of(&mut self, image: &[u8]) -> Result<String, String> {
+    pub fn prebuilt_of(&mut self, image: &[u8], from: MadeFrom) -> Result<String, String> {
         let media = Media::open(image).map_err(|e| e.to_string())?;
-        let set = PrebuiltSet::of_those(&media, |e| !places::own(&e.folder));
+        let set = match from {
+            MadeFrom::Factory => PrebuiltSet::of(&media),
+            MadeFrom::Elsewhere => PrebuiltSet::of_those(&media, |e| !places::own(&e.folder)),
+        };
         let tsv = set.to_tsv();
         self.prebuilt_set(set);
         Ok(tsv)
@@ -293,8 +308,12 @@ impl Reader {
         self.prebuilt.is_some()
     }
 
-    /// What was read is no longer the phone's (it went back to a snapshot, or restarted): its flash whole follows.
+    /// What was read is no longer the phone's, which went back to a snapshot, or restarted: its flash whole follows. Or
+    /// the phone has no file system (`Ready`): no flash follows, its listing is empty, and no file came with it.
     pub fn dropped(&mut self, state: FilesState) {
+        if state == FilesState::Ready {
+            self.prebuilt.get_or_insert_with(PrebuiltSet::default);
+        }
         self.die = Vec::new();
         self.rows.clear();
         self.messages.clear();

@@ -22,7 +22,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.4.4"                                # lockstep (`docs/decisions.md#versioning`)
+version = "0.4.5"                                # lockstep (`docs/decisions.md#versioning`)
 edition = "2024"
 rust-version = "1.96"                            # Cranelift 0.136's minimum (the DSP translator's native executor)
 license = "MPL-2.0"                              # `docs/decisions.md#licence`
@@ -167,7 +167,7 @@ miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-a
 brotli = { version = "9.0.0", default-features = false, features = ["std"] }                                # xtask web: brotli-11 sizes (the budgets are brotli)
 lzma-rust2 = { version = "0.21.0", default-features = false }                                               # decoder only; always the exact size
 crc32fast = { version = "1.5.2", default-features = false }
-libm = "0.2.16"                                                                                             # pure-Rust trigonometry: the skin converter's arcs, the same on every build
+libm = "0.2.16"                                                                                             # pure-Rust trigonometry, powers and erf: the skin converter's arcs, the sRGB curves, a glass's blur; the same on every build
 md-5 = { version = "0.11.0", default-features = false }
 sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11.0", default-features = false }

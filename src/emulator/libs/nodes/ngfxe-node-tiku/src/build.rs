@@ -727,7 +727,7 @@ fn models(
     // requests stay at reset, unread, since the two DSPs' masks are TIKU's own (known-limitations row
     // `ngfxe-node-tiku::ctsi-dsp-half`)
     if ngfxe_emu_core::lle::DSP_LLE {
-        d.ctsi.ctsi.attach_dsp_half(kd);
+        d.ctsi.ctsi.attach_timing_half(kd);
     }
     let dv = &mut *d;
     if let Some(ir) = dv.ir {

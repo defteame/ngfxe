@@ -168,8 +168,8 @@ fn circular_contract_violations_stop() {
 }
 
 /// SPRU371F §6.11.2 bounds offsets and "a programmed amount (supplied by a constant or by T0, AR0, or T1)" by BK - 1;
-/// the fixed +/-1 of `*ARn+` is none, so a buffer of one word wraps it back to index 0, while T0 = BK = 1 stops; and a
-/// pointer outside its buffer stops even where the operand does not move it.
+/// the fixed +/-1 of `*ARn+` is none, so a buffer of one word wraps it back to index 0, while T0 = BK = 1 stops; and
+/// under revision 2 a pointer outside its buffer stops even where the operand does not move it.
 #[test]
 fn circular_fixed_steps_and_the_index_on_every_use() {
     let run = |bk: u16, t0: u16, ar1: u16, mode: u32| {
@@ -189,6 +189,48 @@ fn circular_fixed_steps_and_the_index_on_every_use() {
         run(4, 0, 0x0A05, ar(1)).0,
         Outcome::Stop(Stop::Unspecified { .. })
     ));
+}
+
+/// The delta register's `L3-CIRC-INDEX` (adopted [D]): under the Lead3 a circular pointer's index may be anywhere.
+/// `*AR1` is BSA01 + AR1 for index 41 of 32 words, index 9 of 8 and a buffer of none; a move corrects once (US
+/// 6,363,470's Table 2 [R]): 41 + 1 - 32 = 10, 41 - 1 = 40 left alone, a step of 0 compared too (41 - 32 = 9). What
+/// still stops: a move with BK = 0, and a step past BK - 1.
+#[test]
+fn the_lead3_holds_a_circular_pointer_to_no_range() {
+    let run = |bk: u16, t0: u16, ar1: u16, mode: u32| {
+        let mut st = state(L3);
+        (st.bk[0], st.bsa[0], st.t[0], st.ar[1]) = (bk, 0x0A00, t0, ar1);
+        ar_page(L3, &mut st, 1, 1);
+        setf(L3, &mut st, Flag::Arlc(1), true);
+        let mut m = machine(L3, st, tagged(0x01_0A00, 0x1400), &enc(L3, 229, &[tr(1), mode]));
+        let o = m.step(&Lines::default());
+        (o, m.st.t[1], m.st.ar[1])
+    };
+    for bk in [32, 8, 0] {
+        assert_eq!(
+            run(bk, 0, 0x29, ar(1)),
+            (Outcome::Retired, tag(0x0A29), 0x29),
+            "BK {bk}"
+        );
+    }
+    for (bk, t0, from, mode, after) in [
+        (32u16, 0u16, 0x29u16, ar_inc(1), 10u16),
+        (32, 0xFFFF, 0x29, ar_t0(1), 40),
+        (32, 0, 0x29, ar_t0(1), 9),
+        (33, 32, 0x123F, ar_t0(1), 0x123E),
+    ] {
+        assert_eq!(
+            run(bk, t0, from, mode),
+            (Outcome::Retired, tag(0x0A00 + u32::from(from)), after),
+            "BK {bk}, T0 {t0:04X}, AR1 {from:04X}"
+        );
+    }
+    for (bk, t0, mode) in [(0, 0, ar_inc(1)), (32, 32, ar_t0(1))] {
+        assert!(
+            matches!(run(bk, t0, 0x29, mode).0, Outcome::Stop(Stop::Unspecified { .. })),
+            "BK {bk}, T0 {t0}"
+        );
+    }
 }
 
 /// SPRU371F §6.5.3.9: `*(AR4 + T0B)` with T0 = 8 visits a 16-point FFT's bit-reversed order; §6.5.3.10 steps back.

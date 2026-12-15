@@ -40,8 +40,11 @@ export class PhoneFiles {
   constructor(key: string, name: string, model: string, firmware: string);
   /** The files that came with the phone, as its folder keeps them. */
   prebuilt(tsv: string): void;
-  /** The same read from the flash image the phone was made from: the text to keep. Throws when it has no files. */
-  prebuilt_of(image: Uint8Array): string;
+  /**
+   * The same read from the flash image the phone was made from: the text to keep. `factory`: a die the factory made, all
+   * of whose files came with the phone; else an image brought in. Throws when it has no files.
+   */
+  prebuilt_of(image: Uint8Array, factory: boolean): string;
   /** What was read is no longer the phone's: `after_snapshot`, `after_restart`. */
   dropped(state: string): void;
   /** The flash could not be had, and why. */

@@ -2,7 +2,7 @@
 
 //! The content caps of a build as a frontend finds them: by the image identity's designator and version spelling, over
 //! the enabled families: the builds whose caps were measured (the six tested builds, the 7250i's 5.41, the 3220's
-//! 06.22), and nothing else.
+//! 06.22, the 3100's 06.31 and 03.10), and nothing else.
 
 #[test]
 fn a_build_is_found_by_its_identity_s_spelling() {
@@ -15,6 +15,8 @@ fn a_build_is_found_by_its_identity_s_spelling() {
         ("RM-37", "4.40", "rm37-0440"),
         ("NHL-4JX", "5.41", "nhl4jx-v0541"),
         ("RH-37", "06.22", "rh37-v0622"),
+        ("RH-19", "6.31", "rh19-v0631"),
+        ("RH-19", "03.10", "rh19-v0310"),
     ] {
         let c = ngfxe_catalogue::content_caps(designator, version)
             .unwrap_or_else(|| panic!("{designator} {version}: no content caps"));
@@ -33,7 +35,7 @@ fn a_build_is_found_by_its_identity_s_spelling() {
 }
 
 /// The caps serialise (`ngfxe-desc`'s `serde` feature), so a family's caps can be shipped as data: each build's id,
-/// designator, version, routes and limits, each fact with its tag and citation.
+/// designator, version, routes and limits, each fact with its tag and citation (a survey's, or the build's own record).
 #[test]
 fn the_caps_serialise() {
     for c in ngfxe_catalogue::caps::all() {
@@ -49,7 +51,7 @@ fn the_caps_serialise() {
         assert!(
             v["sw"]["Known"][1]["cite"]
                 .as_str()
-                .is_some_and(|s| s.contains("survey:")),
+                .is_some_and(|s| s.contains("survey:") || s.starts_with("builds.yaml: the build ")),
             "{}",
             c.id
         );

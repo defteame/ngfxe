@@ -13,7 +13,8 @@ import type {
 } from "../generated/protocol.ts";
 
 /** What the core's worker sends: the phone's flash, whole or the blocks that changed, its bytes transferred; what tells
- *  its pre-built files; that what was read is no longer the phone's; that its flash could not be had. */
+ *  its pre-built files; that what was read is no longer the phone's, or that it has no file system (`dropped`, its state
+ *  `ready`); that its flash could not be had. */
 export type Feed =
   | {
       type: "flash";
@@ -30,8 +31,11 @@ export type Feed =
       bytes: ArrayBuffer;
     }
   | { type: "prebuilt"; tsv: string }
-  /** The flash image the phone was made from: the worker answers on the port with `{ prebuilt }`, to be kept. */
-  | { type: "image"; bytes: ArrayBuffer }
+  /**
+   * The flash image the phone was made from: the worker answers on the port with `{ prebuilt }`, to be kept. `factory`:
+   * a die the factory made, all of whose files came with the phone; else an image brought in.
+   */
+  | { type: "image"; bytes: ArrayBuffer; factory?: boolean }
   | { type: "dropped"; state: FilesState }
   | { type: "failed"; why: string };
 

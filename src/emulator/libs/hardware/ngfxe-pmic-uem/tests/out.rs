@@ -39,6 +39,38 @@ fn the_early_uem_routes_fm_through_mic3() {
     }
 }
 
+/// The radio's ten volumes on the Nokia 8310, as 06.20 writes them from the quietest to the loudest: each is heard
+/// louder than the one before, and the loudest plays the station as it comes.
+#[test]
+fn the_early_uem_s_radio_volumes_differ() {
+    let mut u = Uem::new(Backend::Uem44, 1_000_000).unwrap();
+    let heard = [
+        0x720Fu16, 0x723F, 0x726F, 0x729F, 0x72AE, 0x72AC, 0x72AA, 0x72A8, 0x72A6, 0x72A4,
+    ]
+    .map(|word| {
+        u.reg[ngfxe_pmic_uem::reg::AUDIO_CTRL] = word;
+        assert!(u.fm_route(), "AudioCtrlR={word:#06x}");
+        f64::from(u.fm_gain())
+    });
+    assert_eq!(heard[9], 65_536.0);
+    for pair in heard.windows(2) {
+        // 3.5 dB is 1.496 times as loud, 4.5 dB 1.679 times
+        let step = pair[1] / pair[0];
+        assert!((1.49..1.69).contains(&step), "{step:.3} times between {pair:?}");
+    }
+    // nothing is louder than the station itself
+    u.reg[ngfxe_pmic_uem::reg::AUDIO_CTRL] = 0x72F0;
+    assert_eq!(u.fm_gain(), 65_536);
+
+    // the later companion plays it as it comes, whatever the two fields hold
+    let mut later = zeroed();
+    for word in [0x00DC, 0x00D9, 0x000F] {
+        later.reg[ngfxe_pmic_uem::reg::AUDIO_CTRL] = word;
+        assert!(later.fm_route());
+        assert_eq!(later.fm_gain(), 65_536);
+    }
+}
+
 #[test]
 fn the_outputs_decode_the_register_file() {
     let mut u = zeroed();

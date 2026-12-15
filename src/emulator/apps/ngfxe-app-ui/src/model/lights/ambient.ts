@@ -448,6 +448,6 @@ export function canvasReader(source: HTMLCanvasElement): () => ArrayLike<number>
 }
 
 /** A glow's colour for the stage's CSS: the colour with its share as alpha; nothing lit is clear. */
-export function colourOf(g: Glow): string {
+export function colourOf(g: Pick<Glow, "rgb" | "a">): string {
   return g.a > 0 ? `rgb(${g.rgb[0]} ${g.rgb[1]} ${g.rgb[2]} / ${g.a})` : "rgb(0 0 0 / 0)";
 }

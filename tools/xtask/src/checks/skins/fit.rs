@@ -185,6 +185,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
                     "frame": out.frame.map(|f| json!({
                         "words": f.words(), "plane": f.plane, "at": f.axis.at, "dir": f.axis.dir,
                         "keystone": f.axis.keystone,
+                        "skew": f.axis.skew,
                     })),
                     "keys": keys, "caps": caps,
                     "symmetry": out.symmetry,
@@ -669,18 +670,32 @@ fn fit_view(v: &View, pic: &ngfxe_skin::Picture, scale: f64, run: Run<'_>) -> Vi
     let (mut us, caps) = units(v, pic, scale);
     let before = hold_and_fit(&mut us, run);
     // the frame from the keys fitted alone (scored only: as they are)
-    let frame = frame_of(&us, &caps, v);
-    let axis = frame.map(|f| f.axis);
+    let mut frame = frame_of(&us, &caps, v);
     if !run.score_only {
-        if let Some(axis) = &axis {
-            tie_all(&mut us, &caps, v, axis);
+        // tied in that frame, then again in the frame the tied outlines give, until it stands still: the symmetry
+        // test finds the frame from the outlines as stored and holds them to it, and where the plane rests on few
+        // pairs (two) the two frames differ
+        for round in 1..=FRAME_ROUNDS {
+            let axis = frame.map(|f| f.axis);
+            if let Some(axis) = &axis {
+                tie_all(&mut us, &caps, v, axis);
+            }
+            fit_holes(&mut us, &caps, axis);
+            cut_caps(&mut us, &caps, axis.as_ref());
+            if let Some(axis) = &axis {
+                mirror_cap_keys(&mut us, axis);
+            }
+            clear_clashes(&mut us, &caps, axis);
+            let again = frame_of(&us, &caps, v);
+            let moved = match (&axis, &again) {
+                (Some(a), Some(b)) => frame_moved(&us, a, &b.axis),
+                _ => 0.0,
+            };
+            if round == FRAME_ROUNDS || moved <= FRAME_STILL {
+                break;
+            }
+            frame = again;
         }
-        fit_holes(&mut us, &caps, axis);
-        cut_caps(&mut us, &caps, axis.as_ref());
-        if let Some(axis) = &axis {
-            mirror_cap_keys(&mut us, axis);
-        }
-        clear_clashes(&mut us, &caps, axis);
     }
     let tied = tied_pairs(&us, &caps, v, frame.as_ref().map(|f| &f.axis));
     let mut out = rows(&us, &caps, &before, &tied, run.rings);
@@ -689,6 +704,24 @@ fn fit_view(v: &View, pic: &ngfxe_skin::Picture, scale: f64, run: Run<'_>) -> Vi
     }
     out.frame = frame;
     out
+}
+
+/// The most rounds of ties a view's frame is found again for ([`fit_view`]).
+const FRAME_ROUNDS: usize = 3;
+
+/// A frame that moves the mirror image of no outline's point by more than this (pixels) stands still.
+const FRAME_STILL: f64 = 0.05;
+
+/// How far the mirror image of the view's outlines moves from frame `a` to frame `b`, at most (pixels): over their
+/// points a few pixels apart.
+fn frame_moved(us: &[Unit], a: &Axis, b: &Axis) -> f64 {
+    us.iter()
+        .flat_map(|u| u.after.samples(4.0))
+        .map(|s| {
+            let (x, y) = (a.mirror(s.p), b.mirror(s.p));
+            (x[0] - y[0]).hypot(x[1] - y[1])
+        })
+        .fold(0.0, f64::max)
 }
 
 /// Each pair's and middle key's mirror gap in the frame ([`symmetry::gap`]), before the fit and after: `[mean, worst]`.

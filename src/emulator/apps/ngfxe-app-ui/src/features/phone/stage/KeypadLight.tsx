@@ -60,7 +60,7 @@ export function seamOf(view: SkinView): number {
 }
 
 /** The face's keypad light's name (`ngfxe_desc::light::KEYPAD`). */
-const KEYPAD = "keypad";
+export const KEYPAD = "keypad";
 
 interface KeypadLightProps {
   face: Face;

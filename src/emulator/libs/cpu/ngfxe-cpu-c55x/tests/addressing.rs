@@ -266,12 +266,12 @@ fn the_buffer_sizes_at_their_edges() {
         circle(ar(2, 0b0000), None, 8, 7, 1, |c| c.regs_mut().bsa[1] = 0xFFF8),
         [(0xFFFF, 7)]
     );
-    // breaking a rule SPRU371F §6.11.2 states, and leaves undefined when broken, stops the core: BK = 0, an index
-    // outside the buffer, a programmed step larger than BK - 1, BSAxx plus the pointer past FFFFh
+    // breaking a rule SPRU371F §6.11.2 states, and leaves undefined when broken, stops the core: a move with BK = 0, a
+    // programmed step larger than BK - 1, BSAxx plus the pointer past FFFFh (an index outside the buffer: next test)
     for (bk, ar2, t0, bsa, mode) in [
         (0u16, 7u16, 0u16, 0x2000u16, ar(2, 0b0001)),
-        (5, 5, 0, 0x2000, ar(2, 0b0001)),
         (5, 1, 7, 0x2000, ar(2, 0b0011)),
+        (5, 6, 7, 0x2000, ar(2, 0b0011)),
         (8, 7, 0, 0xFFFC, ar(2, 0b0000)),
     ] {
         let (mut c, mut bus) = core(Config::lead3(), &read_word(mode, None, &[]));
@@ -290,6 +290,86 @@ fn the_buffer_sizes_at_their_edges() {
         assert_eq!(circ_step(i, -1, 7), (i + 6) % 7);
         assert_eq!(circ_step(0x0A00 | i, 3, 7), 0x0A00 | ((i + 3) % 7));
     }
+}
+
+#[test]
+fn the_lead3_holds_a_circular_pointers_index_to_no_range() {
+    // the delta register's L3-CIRC-INDEX: AR2 = 29h at BSA23 = 2000h is index 41 of a buffer of BK03 = 32 words, or of
+    // one of no words, or index 9 of one of 8
+    let t0 = |v: u16| move |c: &mut a_unit::Core| c.regs_mut().t[0] = v;
+    for bk in [32, 8, 0] {
+        assert_eq!(
+            circle(ar(2, 0b0000), None, bk, 0x29, 2, |_| {}),
+            [(0x2029, 0x29); 2],
+            "*AR2 reads BSA23 + AR2 and leaves AR2, BK03 = {bk}"
+        );
+    }
+    // moved: one sum, one comparison, one correction (US 6,363,470's Table 2). Up from 41: 42 - 32 = 10, then inside
+    assert_eq!(
+        circle(ar(2, 0b0001), None, 32, 0x29, 2, |_| {}),
+        [(0x2029, 10), (0x200A, 11)]
+    );
+    // down from 41: 40 is not below 0, so nothing is corrected; from 1, as ever, 1 - 3 + 32
+    assert_eq!(circle(ar(2, 0b0010), None, 32, 0x29, 1, |_| {}), [(0x2029, 40)]);
+    assert_eq!(circle(ar(2, 0b0100), None, 32, 1, 1, t0(3)), [(0x2001, 30)]);
+    // a step of 0 makes the comparison all the same: 41 - 32
+    assert_eq!(circle(ar(2, 0b0011), None, 32, 0x29, 1, t0(0)), [(0x2029, 9)]);
+    // before the access, and an offset, which leaves AR2
+    assert_eq!(circle(ar(2, 0b1100), None, 32, 0x29, 1, |_| {}), [(0x200A, 10)]);
+    assert_eq!(circle(ar(2, 0b0101), None, 32, 0x29, 1, t0(3)), [(0x200C, 0x29)]);
+    // the last index of N bits and the longest step: BK03 = 33, 63 + 32 - 33 = 62, the high bits kept
+    assert_eq!(circle(ar(2, 0b0011), None, 33, 0x123F, 1, t0(32)), [(0x323F, 0x123E)]);
+    // revision 2 keeps the manual's rule: a pointer outside its buffer stops, moved or not
+    for (bk, mode) in [(32u16, 0b0000), (32, 0b0001), (0, 0b0000)] {
+        let (mut c, mut bus) = core(Config::rev2(), &read_word(ar(2, mode), None, &[]));
+        pages(&mut c);
+        set(&mut c, Mode::Ar2lc, true);
+        let r = c.regs_mut();
+        (r.bk[0], r.bsa[1], r.ar[2]) = (bk, 0x2000, 0x29);
+        assert!(
+            matches!(stop(&mut c, &mut bus), Stop::Invalid(w) if w.contains("§6.11.2")),
+            "BK03 {bk}, mode {mode:04b}"
+        );
+    }
+}
+
+#[test]
+fn a_speech_filter_reads_its_state_out_of_ac3_through_a_circular_pointer() {
+    // L3-CIRC-INDEX's evidence, the lattice filter of a voice recorder's coder: MACR.CR *AR7, *CDP+, AC1 :: MACR *AR0+,
+    // *CDP+, AC3 with AR7 = 29h, MDP67 = 0 and BSA67 = 0, BK47 another routine's 32. Word 29h of page 0 is AC3H, read
+    // before the second member writes AC3; the other two pointers wrap in their own buffers of 8
+    let mut a = Asm::default();
+    a.ins(
+        "10000011 mmmmmmnn nnnn00cc uwddbbgr",
+        &[
+            (b'm', xy(7, 0)),
+            (b'n', xy(0, 1)),
+            (b'c', 1),
+            (b'd', 1),
+            (b'b', 3),
+            (b'r', 1),
+        ],
+        None,
+        &[Qual::Cr],
+    );
+    let (mut c, mut bus) = core(Config::lead3(), &a);
+    pages(&mut c);
+    set(&mut c, Mode::Frct, false);
+    let r = c.regs_mut();
+    r.mdp67 = 0;
+    (r.bk, r.bsa) = ([8, 32, 8], [0x0300, 0, 0, 0, 0x0500]);
+    (r.ar[7], r.ar[0], r.cdp) = (0x29, 7, 7);
+    (r.ac[1], r.ac[3]) = (0, 0x4000_1234);
+    bus.inner.put_words(0x05_0307, &[0x2000]);
+    bus.inner.put_words(0x10_0507, &[0x4000]);
+    step(&mut c, &mut bus);
+    let r = c.regs();
+    assert_eq!(r.ac[1], 0x1000_0000, "AC3H (4000h) times the coefficient, rounded");
+    assert_eq!(
+        r.ac[3], 0x4800_0000,
+        "AC3 (40001234h) plus the word times the coefficient, rounded"
+    );
+    assert_eq!((r.ar[7], r.ar[0], r.cdp), (0x29, 0, 0));
 }
 
 #[test]
@@ -1349,88 +1429,4 @@ fn a_write_goes_where_a_read_would() {
     (r.ar[3], r.t[1], r.ar[1]) = (0x0100, 0x20, 0xCAFE);
     step(&mut c, &mut bus);
     assert_eq!((bus.writes.clone(), c.regs().ar[3]), (vec![(0x05_0100, 0xCAFE)], 0x120));
-}
-
-/// A bare bus whose core reads a pointer used and not moved in a circular buffer of zero words as linear
-/// (`ngfxe_cpu_c55x::CircularZero::Linear`).
-struct ZeroLinear(ngfxe_cpu_c55x::BareBus);
-
-impl ngfxe_emu_core::StepCrossing for ZeroLinear {}
-
-impl ngfxe_cpu_c55x::C55xBus for ZeroLinear {
-    const CORE: ngfxe_cpu_c55x::CoreFacts = ngfxe_cpu_c55x::CoreFacts {
-        circular_zero: ngfxe_cpu_c55x::CircularZero::Linear,
-        ..ngfxe_cpu_c55x::CoreFacts::REFERENCE
-    };
-
-    fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
-        self.0.fetch(addr, buf)
-    }
-
-    fn read(&mut self, word: u32, at: ngfxe_emu_core::Origin) -> Result<u16, BusFault> {
-        self.0.read(word, at)
-    }
-
-    fn write(&mut self, word: u32, value: u16, at: ngfxe_emu_core::Origin) -> Result<(), BusFault> {
-        self.0.write(word, value, at)
-    }
-
-    fn io_read(&mut self, port: u16, at: ngfxe_emu_core::Origin) -> Result<u16, BusFault> {
-        self.0.io_read(port, at)
-    }
-
-    fn io_write(&mut self, port: u16, value: u16, at: ngfxe_emu_core::Origin) -> Result<(), BusFault> {
-        self.0.io_write(port, value, at)
-    }
-}
-
-#[test]
-fn a_zero_sized_circular_buffer_stops_the_reference_core_and_reads_linear_where_the_core_says_so() {
-    // BK03 = 0, AR2 circular at BSA23 = 2000h, AR2 = 29h: the reference core stops at *AR2 (SPRU371F §6.11.2); a core
-    // whose bus states `CircularZero::Linear` reads 2000h + 29h and leaves AR2, and still stops at *AR2+
-    let (mut c, mut bus) = core(Config::lead3(), &read_word(ar(2, 0b0000), None, &[]));
-    pages(&mut c);
-    set(&mut c, Mode::Ar2lc, true);
-    let r = c.regs_mut();
-    (r.bk[0], r.bsa[1], r.ar[2]) = (0, 0x2000, 0x29);
-    assert!(
-        matches!(stop(&mut c, &mut bus), Stop::Invalid(_)),
-        "the reference stops"
-    );
-    for (code, runs) in [(0b0000, true), (0b0001, false)] {
-        let a = read_word(ar(2, code), None, &[]);
-        let ram = a_unit::ram(&a.bytes);
-        let mut bus = support::Recorder::new(ZeroLinear(ram.inner));
-        let mut c = ngfxe_cpu_c55x::Lead3::new(Config::lead3());
-        c.force_pc(support::CODE);
-        set_lead3_circ(&mut c);
-        let r = c.regs_mut();
-        (r.bk[0], r.bsa[1], r.ar[2]) = (0, 0x2000, 0x29);
-        let s = c.step(&mut bus);
-        if runs {
-            assert_eq!(
-                s,
-                ngfxe_cpu_c55x::Step::Ran,
-                "{:?}",
-                c.stopped().map(ToString::to_string)
-            );
-            assert_eq!(
-                (bus.reads.first().map(|w| w & 0xFFFF), c.regs().ar[2]),
-                (Some(0x2029), 0x29)
-            );
-        } else {
-            assert_eq!(s, ngfxe_cpu_c55x::Step::Stopped, "a moved pointer still stops");
-        }
-    }
-}
-
-/// The modes [`core`] and [`pages`] set, and AR2 circular, on a core over another bus.
-fn set_lead3_circ<B: ngfxe_cpu_c55x::C55xBus>(c: &mut ngfxe_cpu_c55x::Lead3<B>) {
-    let r = c.regs_mut();
-    r.mdp05 = 0x05;
-    r.mdp67 = 0x16;
-    r.dph = 0x10;
-    r.arh = [0x13, 0x13, 0x13, 0x13, 0x13, 0x13, 0x17, 0x17];
-    r.cdph = 0x01;
-    assert!(c.set_mode(Mode::Ar2lc, true), "AR2LC has a place in the Lead3's layout");
 }

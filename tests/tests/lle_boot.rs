@@ -55,6 +55,68 @@ const CENSUS: [(usize, u16, u64, u64); 8] = [
 /// Instructions a boot may run before it must reach its first idle.
 const BUDGET: u64 = 3_000_000;
 
+/// What a build's boot and its v14 handler touch where its program differs from the families' (the checks hold every
+/// other build to these: the DSP's id read once, SCUAR polled before `main`'s first idle, `TIFPFMSR1/2` read and
+/// written once each on family B's code, the m2d ring's head compared with its tail in v14).
+struct OwnBoot {
+    /// Reads of the DSP's id (`DSP_UPPIdR`, port 5800h) before the first idle.
+    id_reads: u64,
+    /// Whether the boot reads SCUAR (port 8381h) before the first idle.
+    scuar: bool,
+    /// `TIFPFMSR1`'s reads and writes, then `TIFPFMSR2`'s, before the first idle.
+    tif: (u64, u64, u64, u64),
+    /// Whether v14's handler compares the m2d ring's head with its tail.
+    m2d_compare: bool,
+}
+
+/// The 3100's two builds, each fact read from the build's own DSP code \[C:static: the descent over its die's DSP
+/// image, its port census and its call graph\], and the 8310's, counted in this trial \[C:run\].
+const OWN_BOOTS: &[(&str, OwnBoot)] = &[
+    // the 8310's 06.20: up to main's first idle no read of the id port, none of SCUAR and no access of TIFPFMSR1/2, and
+    // v14 reads no m2d cursor, as on the 3100's 03.10
+    (
+        "nhm7-v0620",
+        OwnBoot {
+            id_reads: 0,
+            scuar: false,
+            tif: (0, 0, 0, 0),
+            m2d_compare: false,
+        },
+    ),
+    // 06.31: its init reads the id port once (0x831CAA, after the port 1 write and two NOPs). Its code names
+    // TIFPFMSR1/2 (7800h, 7801h) as no port (7800h only as a bit-field mask, 0x436F44). Main's six calls before its
+    // loop (0x831ABA to 0x831B12) reach none of its 31 SCUAR reads and no indirect call, where the fourth of RM-37
+    // 03.10's (0x83DA7F) and of RH-20 04.08's (0x84B815) holds the boot's two SCUAR polls. v14 (0x019EB8) compares
+    // *(#61F4h) with *(#61F5h) at 0x019EE4.
+    (
+        "rh19-v0631",
+        OwnBoot {
+            id_reads: 1,
+            scuar: false,
+            tif: (0, 0, 0, 0),
+            m2d_compare: true,
+        },
+    ),
+    // 03.10: no instruction of its code names 5800h; its init (0x831A81) goes from the port 1 write straight to port
+    // 8024's, where 06.31's reads the id port. TIFPFMSR1/2 as 06.31's (7800h only as the mask at 0x436D7B). Main's six
+    // calls before its loop (0x8318A9 to 0x831901) reach none of its 31 SCUAR reads and no indirect call. v14
+    // (0x019E32) reads no m2d cursor.
+    (
+        "rh19-v0310",
+        OwnBoot {
+            id_reads: 0,
+            scuar: false,
+            tif: (0, 0, 0, 0),
+            m2d_compare: false,
+        },
+    ),
+];
+
+/// `build`'s own boot, where its program differs from the families'.
+fn own_boot(build: &str) -> Option<&'static OwnBoot> {
+    OWN_BOOTS.iter().find(|(b, _)| *b == build).map(|(_, o)| o)
+}
+
 /// How the boot ended.
 #[derive(Debug, PartialEq, Eq)]
 enum End {
@@ -134,12 +196,14 @@ fn boot(build: &str, asic: u16, r2: u16, c: &mut Checks) -> Result<(), Failed> {
     c.ok("ICR written (the idle routine)", r.d.rhea.n_wr[1][1] >= 1)?;
     let mif = r.d.dspmif.lle.as_deref().unwrap();
     c.eq("the reset handler's four R3 writes", mif.n_wr[3], 4)?;
-    c.eq("the DSP's id read", mif.n_rd[0], 1)?;
+    let own = own_boot(build);
+    c.eq("the DSP's id read", mif.n_rd[0], own.map_or(1, |o| o.id_reads))?;
     c.eq("no reset pulse, one release", (mif.resets, mif.releases), (0, 1))?;
     // the idle flags the boot polls: answered by the devices
-    c.ok(
+    c.eq(
         "SCUAR read by the DSP (port 8381h)",
         r.d.scu.latches.counts("SCUAR").unwrap()[1] >= 1,
+        own.is_none_or(|o| o.scuar),
     )?;
     c.ok(
         "MFISIOAAR read by the DSP (port 8490h)",
@@ -223,9 +287,9 @@ fn boot(build: &str, asic: u16, r2: u16, c: &mut Checks) -> Result<(), Failed> {
         )?;
         let t = r.d.testif.lle.as_deref().unwrap();
         c.eq(
-            "TIFPFMSR1/2 read and written once each",
+            "TIFPFMSR1/2 read and written (family B's: once each)",
             (t.n_rd[0], t.n_wr[0], t.n_rd[1], t.n_wr[1]),
-            (1, 1, 1, 1),
+            own.map_or((1, 1, 1, 1), |o| o.tif),
         )?;
         c.eq("no rate change", rates, 0)?;
     }
@@ -329,9 +393,10 @@ fn first_m2d(build: &str, core: &mut Lead3<DspBus>, bus: &mut DspBus, c: &mut Ch
         bus.rig.d.ctsi.dsp_half().unwrap().n_dsp_reads > reads0,
     )?;
     c.eq("back to its idle", end, End::Idle)?;
-    c.ok(
+    c.eq(
         "and compared the m2d head with the tail",
         bus.cursor_reads[0] > cur0[0] && bus.cursor_reads[1] > cur0[1],
+        own_boot(build).is_none_or(|o| o.m2d_compare),
     )?;
     Ok(())
 }

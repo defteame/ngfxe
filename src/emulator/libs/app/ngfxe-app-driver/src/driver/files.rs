@@ -4,7 +4,7 @@
 //! opened, then the blocks each write of the kept state changed, so the reader follows the phone with no storage read
 //! and no machine touched. A phone that keeps nothing has no kept state to follow: its flash is compared with what was
 //! handed over last, at the same pace. A snapshot loaded drops what was read: the phone is kept at once and its flash
-//! handed over whole again.
+//! handed over whole again. Of a phone without a file system the reader is told that alone ([`FilesFeed::NoFiles`]).
 //!
 //! Each block goes with the phone's own time it was last seen to change at ([`Flash::changed`]): the reader takes a file
 //! once nothing of it changed for a while.
@@ -27,6 +27,8 @@ pub enum FilesFeed<'a> {
     Flash(Flash<'a>),
     /// What was read before is no longer the phone's: it went back to a snapshot. Its flash whole follows.
     Restored,
+    /// The phone has no file system ([`Session::keeps_files`]): there is nothing to read in its flash, and none follows.
+    NoFiles,
 }
 
 /// The phone's flash at a moment.
@@ -125,6 +127,11 @@ impl<E: Opens> Phone<E> {
     /// [`Phone::close_files`]. `false`: the session has no flash to hand over (the machine broke), and the state its
     /// folder keeps is all there is.
     pub fn read_files<H: Host>(&mut self, h: &mut H) -> bool {
+        if !self.s.keeps_files() {
+            self.files.get_or_insert_with(Watch::default);
+            h.files(&FilesFeed::NoFiles);
+            return true;
+        }
         if self.s.status().broken.is_some() || crate::kept::medium(&self.s).is_empty() {
             return false;
         }
@@ -169,6 +176,9 @@ impl<E: Opens> Phone<E> {
 
     /// After a write of the kept state that the folder took: its changed `blocks` to the reader.
     pub(super) fn feed_kept<H: Host>(&mut self, h: &mut H, blocks: &[usize]) {
+        if !self.s.keeps_files() {
+            return;
+        }
         let Some(w) = self.files.as_mut() else { return };
         w.own = None;
         let die = crate::kept::medium(&self.s);
@@ -196,6 +206,9 @@ impl<E: Opens> Phone<E> {
     /// The flash of a phone that keeps nothing (or whose folder refused its state) to the reader: what changed since it
     /// was last handed over.
     pub(super) fn feed_unkept<H: Host>(&mut self, h: &mut H) {
+        if !self.s.keeps_files() {
+            return;
+        }
         let Some(w) = self.files.as_mut() else { return };
         let die = crate::kept::medium(&self.s);
         if die.is_empty() || self.s.status().broken.is_some() {

@@ -21,7 +21,7 @@ const ICONS: Readonly<Record<ServiceRow["kind"], ReactNode>> = {
 };
 
 export function ServicesGroup({ phone }: { phone: PhoneSession }) {
-  const rows = serviceRows(phone.options, phone.face.names);
+  const rows = serviceRows(phone.options, phone.face);
   return (
     <Group title={SERVICES_TITLE} name="services">
       {rows.length === 0 ? (

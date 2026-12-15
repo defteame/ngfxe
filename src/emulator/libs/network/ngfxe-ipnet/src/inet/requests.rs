@@ -166,11 +166,10 @@ impl Network {
             headers: hs,
             body: req.body[..req.body.len().min(POST_MAX)].to_vec(),
         };
-        let wsp = !matches!(waiter, Waiter::Http { .. });
         if self.ask(now, ask, waiter.clone(), page, accept.as_bytes().to_vec()) {
             return true;
         }
-        let r = failure_page(&Profile::of(wsp, &accept), Failure::Busy, b"", &asked);
+        let r = failure_page(&self.profile_of(&waiter, &accept), Failure::Busy, b"", &asked);
         self.deliver(now, &waiter, method, &asked, &r);
         false
     }

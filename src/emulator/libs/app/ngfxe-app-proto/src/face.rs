@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use ngfxe_app_model::content::SendWay;
 use ngfxe_app_model::input::KeyKind;
 
+pub use crate::glass::{FaceGlass, GlassDetail};
 pub use crate::lights::{DrawnLight, FaceEdge, FaceLight, FaceLightKind};
 
 /// What a key is for, apart from its name (the board's key set's `ngfxe_desc::KeyFunction`, as data): what the phone's
@@ -131,6 +132,51 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub files: bool,
+    /// It has a buzzer, whose sound a person may choose (its options' `buzzer`,
+    /// [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub buzzer: bool,
+    /// What the phone can do that not every phone can.
+    #[serde(default)]
+    pub abilities: FaceAbilities,
+}
+
+/// What a phone can do that not every phone can, from its model's facts, its builds' and its board's: an app leaves out
+/// the actions its phone can never use. What is not known counts as able (the default): the app offers it, and the
+/// phone or the core answers.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(default)]
+pub struct FaceAbilities {
+    /// It receives, shows and sends multimedia messages.
+    pub multimedia: bool,
+    /// It installs and runs Java apps.
+    pub java: bool,
+    /// Its browser reads HTML pages. One that reads WML alone opens hardly a site of today's web as served, so a new
+    /// phone with it starts with pages converted.
+    pub html: bool,
+    /// It keeps files: it has a file system. One without has its contacts, messages, calendar and calls alone in *Phone
+    /// content*.
+    pub files: bool,
+    /// It takes content a person installs from a computer (*Install content…*, a dropped file): some build of its model
+    /// has a way in for some kind.
+    pub content: bool,
+    /// It has a camera.
+    pub camera: bool,
+}
+
+impl Default for FaceAbilities {
+    fn default() -> FaceAbilities {
+        FaceAbilities {
+            multimedia: true,
+            java: true,
+            html: true,
+            files: true,
+            content: true,
+            camera: true,
+        }
+    }
 }
 
 /// A setting of the phone's world ([`Face::sensors`]): its name, the session's sensor id, its unit and its range.
@@ -205,6 +251,11 @@ pub struct FaceDisplay {
     pub w: u16,
     /// Its visible rows.
     pub h: u16,
+    /// How its glass looks, on a monochrome display: the shape of its cells and its colours. Omitted on a colour one,
+    /// whose square pixels show the phone's own colours.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub glass: Option<FaceGlass>,
 }
 
 /// What kind of body a phone has: a hint for the Generic phone's drawing and the panel's words only.
@@ -428,7 +479,8 @@ pub struct SkinCap {
 }
 
 /// Where a view shows a phone light: by the id of a face's light ([`Face::lights`]) or a group of them, an outline on
-/// the view's picture and its glow. The page lights it at the level and colour of the lights it names.
+/// the view's picture and its glow, or a picture of the phone with it on. The page lights it at the level and colour of
+/// the lights it names.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SkinLight {
@@ -438,6 +490,24 @@ pub struct SkinLight {
     pub outline: SkinOutline,
     /// How far its glow spreads, picture pixels (0 to 64).
     pub glow: u8,
+    /// The phone with this light on: a picture of the view's picture's size, transparent where the light changes
+    /// nothing, faded in over the view's picture by the light's level in place of a glow. Omitted where the skin brings
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub lit: Option<SkinPicture>,
+}
+
+/// A picture of a skin's package a page loads besides a view's own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SkinPicture {
+    /// Its file in its package (`blue-front-keypad-lit.webp`), beside the view's.
+    pub file: String,
+    /// Its SHA-256, lower-case hex, computed from the file.
+    pub sha256: String,
+    /// Its format.
+    pub format: SkinFormat,
 }
 
 /// A look as the window needs it (`ngfxe_skin::v5`): its package and look id, kind, names, and its views (a picture
@@ -478,6 +548,12 @@ impl Skin {
 }
 
 impl Face {
+    /// How the main display's glass looks, on a phone with a monochrome one.
+    #[must_use]
+    pub fn glass(&self) -> Option<&FaceGlass> {
+        self.displays.first()?.glass.as_ref()
+    }
+
     /// The names as `&str`, for the layout and the translator.
     #[must_use]
     pub fn name_refs(&self) -> Vec<&str> {
@@ -624,5 +700,23 @@ mod tests {
             serde_json::from_str(r#"{"names":["1"],"kinds":["press"],"lcd_w":1,"lcd_h":1,"title":"","about":""}"#)
                 .expect("the older shape reads");
         assert_eq!((old.functions.len(), old.key_with(KeyFunction::Power)), (0, None));
+    }
+
+    /// A face that does not say what its phone can do (an older one) counts as able to do all of it, and one that says
+    /// a part of it as able to do the rest.
+    #[test]
+    fn what_a_face_does_not_say_counts_as_able() {
+        let read = |abilities: &str| -> FaceAbilities {
+            let face =
+                format!(r#"{{"names":["1"],"kinds":["press"],"lcd_w":1,"lcd_h":1,"title":"","about":""{abilities}}}"#);
+            serde_json::from_str::<Face>(&face).expect("a face").abilities
+        };
+        let all = FaceAbilities::default();
+        assert!(all.multimedia && all.java && all.html && all.files && all.content && all.camera);
+        assert_eq!(read(""), all);
+        assert_eq!(
+            read(r#","abilities":{"java":false}"#),
+            FaceAbilities { java: false, ..all }
+        );
     }
 }

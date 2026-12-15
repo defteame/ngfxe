@@ -26,6 +26,21 @@ pub struct DeviceDisplay {
     pub id: String,
     /// `[columns, rows]`.
     pub size: [u16; 2],
+    /// One cell's width and height, in any one unit: `[1, 1]` on a colour display, whose cells are square.
+    pub cell: [u16; 2],
+}
+
+impl DeviceDisplay {
+    /// A display's cells when they are square.
+    pub const SQUARE: [u16; 2] = [1, 1];
+
+    /// The proportions of the area its cells fill, `[across, down]`: its columns and rows, each times its cell.
+    #[must_use]
+    pub fn area(&self) -> [u32; 2] {
+        let [columns, rows] = self.size;
+        let [w, h] = self.cell;
+        [u32::from(columns) * u32::from(w), u32::from(rows) * u32::from(h)]
+    }
 }
 
 /// A light of a device, or a group of them (lights and groups share one list of ids).
@@ -104,6 +119,7 @@ impl Device {
             displays: vec![DeviceDisplay {
                 id: "main".to_owned(),
                 size: lcd,
+                cell: DeviceDisplay::SQUARE,
             }],
             lights: ["display", "keypad"]
                 .into_iter()
@@ -144,6 +160,15 @@ impl Device {
         ));
         d.parts = parts.into_iter().map(|id| DevicePart { id: id.to_owned() }).collect();
         d
+    }
+
+    /// The device with its main display's cells `cell` wide and high (a monochrome display's are taller than wide).
+    #[must_use]
+    pub fn with_cell(mut self, cell: [u16; 2]) -> Device {
+        if let Some(main) = self.displays.first_mut() {
+            main.cell = cell;
+        }
+        self
     }
 
     /// The lights of one of a face's lists ([`Device::face`]'s rule): each light's id with its group's and its part's,
@@ -195,7 +220,8 @@ mod tests {
             d.displays,
             [DeviceDisplay {
                 id: "main".into(),
-                size: [128, 160]
+                size: [128, 160],
+                cell: DeviceDisplay::SQUARE
             }]
         );
         assert_eq!(

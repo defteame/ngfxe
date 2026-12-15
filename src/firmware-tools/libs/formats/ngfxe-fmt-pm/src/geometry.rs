@@ -25,7 +25,8 @@
 //! reference tool reads them). Where no run of 10-byte records fits, the later images' 12-byte records with four
 //! categories, the fourth the content image's pages (the 3220's 03.30 to 06.22, the 6020's 03.52 and the 6820's 03.70:
 //! three devices of 54, 50 and 27 pages \[C:run\]), whose descriptors then name categories up to 3. (3) The class-size
-//! table: the five words `2^(13+k) − 14`, first found after the page table. (4) The directory between them, solved for
+//! table: the five words `2^(13+k) − 14`, first found after the page table, or the first four where an image's flash
+//! has no 128 KiB sector (the 3100's 03.10). (4) The directory between them, solved for
 //! its type count `N`: the class sizes follow `ids + 2N (+ 2 when the list is terminated) + 12N + 2 × pages`, rounded
 //! up to 4 bytes, so at most one `N` fits each layout. It is accepted when the ids are `0` then distinct values in
 //! `1..=400`, the terminator (when there is one) is `0x0000` and every descriptor has a category ≤ 2 and zero padding,
@@ -272,7 +273,8 @@ fn devices_of(img: &[u8], table_at: usize, n_pages: usize, n_cats: usize) -> Opt
     None
 }
 
-/// The first class-size table at or after `from`.
+/// The first class-size table at or after `from`: the five sizes, else, in an image whose flash has no 128 KiB sector,
+/// the first four alone (the 3100's 03.10, whose 64 Mbit part's sectors are 8 and 64 KiB \[C\]).
 fn class_sizes_from(img: &[u8], from: usize) -> Option<usize> {
     let mut want = [0u8; 20];
     for (k, v) in CLASS_SIZES.iter().enumerate() {
@@ -280,8 +282,12 @@ fn class_sizes_from(img: &[u8], from: usize) -> Option<usize> {
             .copy_from_slice(&v.to_be_bytes());
     }
     let tail = img.get(from..)?;
-    tail.windows(20)
-        .position(|w| w == want)
+    [20, 16]
+        .iter()
+        .find_map(|&n| {
+            let want = want.get(..n)?;
+            tail.windows(n).position(|w| w == want)
+        })
         .and_then(|p| from.checked_add(p))
 }
 
@@ -591,6 +597,11 @@ mod tests {
     /// A synthetic image with `devices` (each `(cat0, cat1, cat2)` page counts, 8 KiB parameter sectors and 64 KiB
     /// category-2 sectors) and a directory of `ids`, laid at `at`, with `pad` bytes after the device records.
     fn image(devices: &[(u8, u8, u8)], ids: &[u16], terminated: bool, pad: usize) -> Vec<u8> {
+        image_of(devices, ids, terminated, pad, CLASS_SIZES.len())
+    }
+
+    /// [`image`] with the first `sizes` class sizes alone.
+    fn image_of(devices: &[(u8, u8, u8)], ids: &[u16], terminated: bool, pad: usize, sizes: usize) -> Vec<u8> {
         let mut b = alloc::vec![0x5Au8; 0x1_0000];
         let mut p = 0x1000;
         let mut first = 0u16;
@@ -639,11 +650,22 @@ mod tests {
         }
         p += pages.len();
         p = (p + 3) & !3;
-        for s in CLASS_SIZES {
+        for s in &CLASS_SIZES[..sizes] {
             b[p..p + 4].copy_from_slice(&s.to_be_bytes());
             p += 4;
         }
         b
+    }
+
+    #[test]
+    fn two_devices_and_four_class_sizes() {
+        // the 3100's 03.10 shape: two devices of the same pages, no 128 KiB class, an unterminated list
+        let ids: Vec<u16> = (1..=117).map(|k| k * 3).collect();
+        let g = Geometry::locate(&image_of(&[(2, 6, 23), (2, 6, 23)], &ids, false, 0, 4)).unwrap();
+        assert_eq!((g.devices.len(), g.pages.len(), g.n_types()), (2, 62, 118));
+        assert_eq!(g.devices.iter().map(|d| d.first_page).collect::<Vec<_>>(), [0, 31]);
+        assert!(!g.id_list_terminated);
+        assert_eq!(g.device(1)[8].category, Some(2));
     }
 
     #[test]

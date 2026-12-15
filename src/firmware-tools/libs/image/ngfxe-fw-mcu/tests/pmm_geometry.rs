@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The PMM geometry ([`PmmGeometry`]) read out of synthetic images (`ngfxe-testkit`'s tables, never cut from firmware):
-//! the pages, devices, categories and class sizes as laid, a second device, and each [`GeometryError`] (no directory,
-//! no page table, no device records, a class size that is not a sector less 14, a page the tables do not describe). The
-//! PMM writer's words for each are `ngfxe-fw-write`'s `tests/pmm.rs`.
+//! the pages, devices, categories and class sizes as laid, a second device, the four class sizes of a flash with no
+//! 128 KiB sector, and each [`GeometryError`] (no directory, no page table, no device records, a class size that is not
+//! a sector less 14, a page the tables do not describe). The PMM writer's words for each are `ngfxe-fw-write`'s
+//! `tests/pmm.rs`.
 
 use ngfxe_fw_mcu::pmdir::{GeometryError, PmmGeometry};
 use ngfxe_testkit::synth::mcu::{McuSpec, image};
@@ -54,6 +55,45 @@ fn the_geometry_as_read_out_of_the_image() {
     });
     let g2 = PmmGeometry::from_image(&img2).unwrap();
     assert_eq!((g2.pages.len(), g2.devices.len(), g2.devices[0].n_pages), (202, 2, 103));
+}
+
+/// The 3100's 03.10 shape: two devices of the same 31 pages, an unterminated list, and the class sizes of 8 to 64 KiB
+/// sectors alone (its flash has no 128 KiB sector), the word after them no class size.
+#[test]
+fn four_class_sizes_where_the_flash_has_no_128_kib_sector() {
+    let device = DeviceSpec {
+        cat0: 2,
+        cat1: 6,
+        cat2: 23,
+        cat3: None,
+        class: 5,
+    };
+    let spec = TablesSpec {
+        devices: vec![device; 2],
+        pad: false,
+        terminated: false,
+        ..TablesSpec::one_device(117)
+    };
+    let (mut img, t) = laid(&spec);
+    img[t.sizes_at + 16..t.sizes_at + 20].copy_from_slice(&0x5A5A_5A5Au32.to_be_bytes());
+    let g = PmmGeometry::from_image(&img).unwrap();
+    assert_eq!((g.pages.len(), g.devices.len(), g.devices[0].n_pages), (62, 2, 31));
+    assert_eq!((g.directory.len(), g.rec_id_max), (118, 117));
+    assert_eq!(g.categories(), [(0, 2), (2, 6), (8, 23)]);
+    assert_eq!(g.class_size, [0x1FF2, 0x3FF2, 0x7FF2, 0xFFF2]);
+    assert_eq!((g.page_size(0).unwrap(), g.page_size(8).unwrap()), (0x1FF2, 0xFFF2));
+    // a page of class 4 needs the fifth size: the word after the four is refused as one
+    img[g.class_off + 8] = 4;
+    assert_eq!(
+        PmmGeometry::from_image(&img),
+        Err(GeometryError::SizeClass {
+            class: 4,
+            size: 0x5A5A_5A5A
+        })
+    );
+    // the five sizes are read as before
+    let (img, _) = laid(&spec);
+    assert_eq!(PmmGeometry::from_image(&img).unwrap().class_size.len(), 5);
 }
 
 #[test]

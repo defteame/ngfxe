@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone's thumbnail: its default picture look's front picture cut to the phone's frame (`frame`, picture pixels) and
 // fitted to the box (the same file the phone view shows, so it is fetched once, lazily), on a small stage
-// (`.thumb-stage`: the stage colour and its floor; the pictures are cutouts) with a dark screen beneath its display; a
-// drawn-phone glyph on the same stage where there is no picture; a warning where the image cannot run.
+// (`.thumb-stage`: the stage colour and its floor; the pictures are cutouts) with a dark screen beneath its display (a
+// monochrome one: its empty glass); a drawn-phone glyph on the same stage where there is no picture; a warning where
+// the image cannot run.
 
 import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { Panel, Skin, SkinView } from "../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
+import { groundBox, groundUnlit } from "../../model/lights/glass";
 import { defaultPhoto } from "../../model/skin/shown";
 import { FramedPicture } from "../../shared/picture/FramedPicture";
 import { PhoneGlyph } from "../../shared/picture/PhoneGlyph";
@@ -50,6 +52,7 @@ export function PhoneThumb({
 }) {
   // the phone's default picture (its default look's default view)
   const shown = panel?.face ? defaultPhoto(panel.face, "") : null;
+  const ground = panel?.face ? groundUnlit(panel.face) : null;
   const url = useSkinUrl(shown?.skin, shown?.view);
   const [failed, setFailed] = useState(false);
   const w = Math.round(size * 0.58);
@@ -61,7 +64,8 @@ export function PhoneThumb({
         width={w}
         height={size}
         size={shown.view.size}
-        screen={shown.screen}
+        screen={ground === null ? shown.screen : groundBox(shown.screen)}
+        ground={ground ?? undefined}
         lazy
         onError={() => {
           setFailed(true);

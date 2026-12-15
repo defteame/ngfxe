@@ -14,9 +14,16 @@
 //! follow from the UEM's registers and the GenIO latches and are worked out again after a load ([`Outputs::loaded`])
 //! and the UPP's reset ([`Outputs::resample`]).
 //!
-//! The buzzer is a pulse at the frequency the UEM's pins decode, the inverse of the firmware's encoding
-//! `f = cbus × F / (F + 2^21)` \[D\] (`ngfxe-pmic-uem`'s `out`), with duty `BPWMR[5:0] / 64` and a peak of `0x3000` of
-//! full scale \[S\].
+//! The UEM drives the buzzer with a pulse at the frequency its pins decode, the inverse of the firmware's encoding
+//! `f = cbus × F / (F + 2^21)` \[D\] (`ngfxe-pmic-uem`'s `out`), with duty `BPWMR[5:0] / 128`, so never more than half
+//! the period. The NHM-7's five ringing volumes write 1, 2, 3, 5 and 63 for a tune's low notes and 1, 2, 4, 8 and 32 for
+//! its high ones \[C:run on 06.20\]. As 128ths each volume is louder than the one before, and the two lists sound alike
+//! at each, within 3 dB; as 64ths the loudest volume's low notes would be as quiet as the first's \[D\].
+//!
+//! A pulse that thin has overtones about as strong as its note up to the highest, which a buzzer doesn't give back. So a
+//! board that describes its buzzer ([`BuzzerFacts`]) hears each overtone at the strength the part has there
+//! ([`Wave::Sounder`]), in the sound of it the host chose ([`Outputs::set_buzzer_tone`]). On a board that doesn't, the
+//! pulse itself is played, with a peak of `0x3000` of full scale at half the period \[S\].
 
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
@@ -24,13 +31,15 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use ngfxe_emu_core::surface::{LightEdge, LightKind, ReportSection, ReportValue};
+use ngfxe_emu_core::surface::{BuzzerTone, LightEdge, LightKind, ReportSection, ReportValue};
 use ngfxe_emu_core::{Effects, Stream};
 use ngfxe_emu_instruments::probe::fixed;
 use ngfxe_emu_state::{Skip, Visit, Visitor};
 use ngfxe_ip_upp::pup::Pup;
 use ngfxe_part_audio::{Audio, SourceId, Tone, Wave};
 use ngfxe_pmic_uem::{Buzzer, Lights, Uem, Vibra, mode};
+
+use crate::board::BuzzerFacts;
 
 /// The `outputs` section's version.
 pub const STATE_VERSION: u32 = 1;
@@ -45,7 +54,7 @@ pub const EDGES_KEPT: usize = 1024;
 pub const DISPLAY_LIGHT: &str = "display";
 /// The keypad light's name there (`ngfxe_desc::light::KEYPAD`).
 pub const KEYPAD_LIGHT: &str = "keypad";
-/// The buzzer's loudness in the mix \[S\].
+/// The loudness in the mix of a buzzer the board doesn't describe \[S\].
 const BUZZER_LEVEL: u16 = 0x3000;
 
 /// Which UEM output lights a board's LEDs.
@@ -120,6 +129,12 @@ pub struct Outputs {
     lit_ticks: u64,
     vibra_since: u64,
     vibra_ticks: u64,
+    /// How the buzzer's pulse is heard: as it is, or through the board's part. Not state.
+    buzzer_wave: Wave,
+    /// Its level in the mix. Not state.
+    buzzer_level: u16,
+    /// The sound of the part that the host chose. Not state.
+    buzzer_tone: BuzzerTone,
     /// Not state. Boxed: the node is built on the stack.
     t: Box<LightTable>,
 }
@@ -172,6 +187,9 @@ impl Outputs {
             lit_ticks: 0,
             vibra_since: 0,
             vibra_ticks: 0,
+            buzzer_wave: Wave::Pulse,
+            buzzer_level: BUZZER_LEVEL,
+            buzzer_tone: BuzzerTone::default(),
             t: Box::new(LightTable {
                 rows: Vec::from([
                     LightRow::on_output(DISPLAY_LIGHT, LightKind::Display, wiring.display),
@@ -207,6 +225,26 @@ impl Outputs {
         self.t.levels = alloc::vec![0; rows.len()];
         self.t.rows = rows;
         self.t.own = true;
+    }
+
+    /// The buzzer is heard through the board's part `b` from here on, in its default sound.
+    #[inline(never)]
+    pub fn set_buzzer_part(&mut self, b: &BuzzerFacts, audio: &mut Audio) {
+        self.buzzer_wave = Wave::Sounder;
+        self.buzzer_level = b.level;
+        self.set_buzzer_tone(b, BuzzerTone::default(), audio);
+    }
+
+    /// Plays the board's buzzer `b` as `tone` says, in the middle of a note too.
+    pub fn set_buzzer_tone(&mut self, b: &BuzzerFacts, tone: BuzzerTone, audio: &mut Audio) {
+        self.buzzer_tone = tone;
+        audio.set_sounder(b.response(tone));
+    }
+
+    /// The sound of the board's buzzer that is playing.
+    #[must_use]
+    pub const fn buzzer_tone(&self) -> BuzzerTone {
+        self.buzzer_tone
     }
 
     /// A row's level for the drivers `l`, the bound latches and the power `on`.
@@ -318,9 +356,9 @@ impl Outputs {
             if nb.on {
                 let t = Tone {
                     freq_mhz: [nb.freq_mhz, 0],
-                    level: BUZZER_LEVEL,
-                    wave: Wave::Pulse as u8,
-                    duty: nb.pwm.wrapping_mul(4), // 0..63 of 64 -> a duty in 1/256 steps
+                    level: self.buzzer_level,
+                    wave: self.buzzer_wave as u8,
+                    duty: nb.pwm.wrapping_mul(2), // 0..63 of 128 -> a duty in 1/256 steps
                 };
                 let _ = a.tone(SourceId(src), 0, now, &t);
             } else {
@@ -701,7 +739,7 @@ mod tests {
     use ngfxe_ip_upp::pup::Pup;
     use ngfxe_pmic_uem::uemek;
 
-    use super::{LightRow, LightWiring, Outputs, OutputsReport, light};
+    use super::{BUZZER_LEVEL, LightRow, LightWiring, Outputs, OutputsReport, light};
 
     const HZ: u32 = 26_000_000;
     const CBUS_HZ: u32 = 1_000_000;
@@ -785,6 +823,35 @@ mod tests {
             r.line(),
             "outputs   display light on 1.0 s of 1.0 s (1 change(s)); vibra 1 run(s), 1.0 s; buzzer 1 tone(s)"
         );
+    }
+
+    /// The ringing volumes as the NHM-7's 06.20 writes them, 1 to 5, for a tune's low notes and its high ones: each
+    /// sounds at least 3 dB louder than the one before it, and the loudest is a square wave's.
+    #[test]
+    fn each_ringing_volume_sounds_louder_than_the_one_before() {
+        for (hz, pwms) in [(740, [1, 2, 3, 5, 63]), (1319, [1, 2, 4, 8, 32])] {
+            let mut before = 0.0;
+            for pwm in pwms {
+                let mut audio = Audio::new(HZ).unwrap();
+                let mut o = Outputs::new(Some(&mut audio), wiring(), CBUS_HZ, HZ, false);
+                let mut cx = Ctx::new("test");
+                let mut u = busy_uem();
+                u.reg[0x13] = pwm;
+                u.reg[0x18] = buzzfreq_word(hz, 13_000_000, 0x4B);
+                o.on_uem(&u, 0, 0, Some(&mut audio), &mut cx.fx);
+                let mut pcm = Vec::new();
+                audio.render(u64::from(HZ / 2), |p| pcm.extend(p.iter().map(|&v| f64::from(v))));
+                let steady = &pcm[1000..];
+                let n = steady.len() as f64;
+                let mean = steady.iter().sum::<f64>() / n;
+                let power = steady.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / n;
+                assert!(mean.abs() < 100.0, "{hz} Hz, pwm {pwm}: no offset, {mean}");
+                assert!(power > 1.99 * before, "{hz} Hz, pwm {pwm}: {power} after {before}");
+                before = power;
+            }
+            let square = f64::from(BUZZER_LEVEL) * f64::from(BUZZER_LEVEL);
+            assert!(before > 0.6 * square, "{hz} Hz, the loudest: {before} of {square}");
+        }
     }
 
     /// Leaving PWR_ON turns every output off and stops the mixer; a change still settling is the report's first line,

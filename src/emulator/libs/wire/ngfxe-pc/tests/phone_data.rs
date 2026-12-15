@@ -409,6 +409,133 @@ fn a_calendar_longer_than_one_answer_is_read_whole() {
     assert_eq!(counts(&ups).last(), Some(&(122, 122)));
 }
 
+/// A calendar that was read: what came of it, how far it was each time it said so, and what the phone was asked, each
+/// message's type and what it asks for.
+struct Calendar {
+    read: PersonalRead,
+    counted: Vec<(u64, u64)>,
+    asked: Vec<(u8, u8)>,
+}
+
+impl Calendar {
+    /// How often the phone was asked for this.
+    fn times(&self, what: (u8, u8)) -> usize {
+        self.asked.iter().filter(|a| **a == what).count()
+    }
+}
+
+/// The calendar read from a phone that answers with `script`.
+fn calendar_of(script: phone::Script_) -> Calendar {
+    let mut phone = Phone::new(script);
+    let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 7);
+    let id = pc
+        .push(Job::ReadPersonal {
+            list: List::Calendar,
+            wait: false,
+        })
+        .unwrap();
+    let ups = run_fbus(&mut pc, &mut phone, Duration::from_secs(600));
+    let asked = [0x13, 0x55].iter().flat_map(|typ| phone.sent(*typ));
+    let asked = asked.map(|g| (g.typ, g.payload()[3])).collect();
+    match finished(&ups, id).clone() {
+        Ok(Outcome::Personal(read)) => Calendar {
+            read,
+            counted: counts(&ups),
+            asked,
+        },
+        e => panic!("{e:?}"),
+    }
+}
+
+/// An older phone's calendar: 60 meetings, 25 to an answer, one of them erased since; and five to-dos, two to an answer.
+/// It leaves the newer messages unanswered.
+#[test]
+fn an_older_phone_s_calendar_is_read_by_its_own_messages() {
+    let after = |all: Vec<u32>, last: u32, first: bool, fit: usize| -> Vec<u32> {
+        let from = if first {
+            0
+        } else {
+            all.iter().position(|n| *n == last).unwrap() + 1
+        };
+        all[from..].iter().take(fit).copied().collect()
+    };
+    let got = calendar_of(Box::new(move |typ, p, _| {
+        let a = match (typ, p[3]) {
+            (0x13, 0x3A) => {
+                let last = u16::from_be_bytes([p[4], p[5]]);
+                let n = after((1..=60).rev().collect(), u32::from(last), last == 0xFFFE, 25);
+                let mut a = vec![1, 0x43, 0, 0x3B, 0, 60, n.len() as u8, 7];
+                a.extend(n.iter().flat_map(|n| (*n as u16).to_be_bytes()));
+                a
+            }
+            (0x13, 0x19) if p[5] == 33 => vec![1, 0x43, 0, 0x1A, 0, 0, 0x10, 1],
+            (0x13, 0x19) => {
+                let mut a = vec![1, 0x43, 0, 0x1A, p[4], p[5], 1, 0, 7, 0xD2, 12, 7, 10, 30];
+                a.extend([0xFF, 0xFF, 0, 0, 4, 0]);
+                a.extend(ucs2("Plan"));
+                a
+            }
+            (0x55, 0x15) => {
+                let last = u32::from_be_bytes([p[6], p[7], p[8], p[9]]);
+                let n = after((0x8000_0000..=0x8000_0004).rev().collect(), last, p[4] == 1, 2);
+                let mut a = vec![1, 0x47, 0, 0x16, 0, n.len() as u8, 0, 5, 0, 0];
+                a.extend(n.iter().flat_map(|n| n.to_be_bytes()));
+                a
+            }
+            (0x55, 0x03) => {
+                let mut a = vec![1, 0x47, 0, 4, 1, 0, p[6], p[7], p[8], p[9], 5, 0, 0, 0];
+                a.extend(ucs2("Eggs\0"));
+                a
+            }
+            _ => return Some(Vec::new()),
+        };
+        Some(vec![(typ, a)])
+    }));
+    let c = got.read.found.calendar.as_ref().unwrap();
+    let places: Vec<u32> = c.events.iter().map(|e| e.location).collect();
+    assert_eq!(places, (1..=60).rev().filter(|n| *n != 33).collect::<Vec<u32>>());
+    assert!(
+        c.events
+            .iter()
+            .all(|e| e.text == "Plan" && e.start == When::new(2002, 12, 7, 10, 30, 0))
+    );
+    let todos: Vec<_> = c.todos.iter().map(|t| (t.location, t.text.as_str())).collect();
+    assert_eq!(todos.len(), 5);
+    assert_eq!(todos[0], (0x8000_0004, "Eggs"));
+    assert_eq!((c.notes.len(), got.read.lost, got.read.no_sim), (0, 1, None));
+    assert_eq!(got.counted.last(), Some(&(65, 65)));
+    assert_eq!(
+        (got.times((0x13, 0x9E)), got.times((0x13, 0x3A))),
+        (1, 3),
+        "the other calendar once, its own till the end"
+    );
+    assert_eq!((got.times((0x13, 0x7D)), got.times((0x55, 0x15))), (0, 3));
+}
+
+/// A phone too busy for the first request, which answers the older calendar's list as the newer phones do, and the older
+/// to-do list not at all: its calendar is read all the same.
+#[test]
+fn a_busy_phone_s_calendar_is_not_taken_for_an_older_one() {
+    let mut s = Store::default();
+    s.calendar.insert(3, (0, "Meeting"));
+    s.calendar.insert(4, (2, "A note"));
+    let mut heard = false;
+    let got = calendar_of(Box::new(move |typ, p, _| match (typ, p[3]) {
+        (0x13, 0x9E) if !heard => {
+            heard = true;
+            Some(Vec::new())
+        }
+        (0x13, 0x3A) => Some(vec![(typ, vec![1, 0x56, 0, 0x3B, 0, 0, 0, 0])]),
+        (0x55, _) => Some(Vec::new()),
+        _ => s.answer(typ, p),
+    }));
+    let c = got.read.found.calendar.as_ref().unwrap();
+    assert_eq!((c.events.len(), c.notes.len(), got.read.lost), (1, 1, 0));
+    assert_eq!((got.times((0x13, 0x3A)), got.times((0x55, 0x15))), (0, 1));
+    // the first list twice, and one for each other kind
+    assert_eq!(got.times((0x13, 0x9E)), 4);
+}
+
 #[test]
 fn calls_are_read_by_list() {
     let mut s = Store::default();

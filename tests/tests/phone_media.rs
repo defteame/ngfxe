@@ -10,9 +10,9 @@
 //!   attributes. An object that records no size is answered with its data's length, which is the reader's size, so two
 //!   sources are compared and never a field with itself;
 //! - as the phone writes (`--ignored`): its flash read at every millisecond of its own time that changed it, through its
-//!   first 10 s, as it keeps a photo and as that photo is deleted over the cable. A record, or a sector of the volume, is
-//!   for some milliseconds neither the old nor the new; whatever moment the flash is read at, every file that does not
-//!   change is there, at its place, with its bytes.
+//!   first 10 s and, where it has a camera, as it keeps a photo and as that photo is deleted over the cable. A record, or
+//!   a sector of the volume, is for some milliseconds neither the old nor the new; whatever moment the flash is read at,
+//!   every file that does not change is there, at its place, with its bytes.
 //!
 //! Nothing of a die is kept: the trial compares and prints counts. `NGFXE_BUILDS` narrows the builds.
 
@@ -402,10 +402,13 @@ fn found_by(e: &Entry) -> FileRef {
     }
 }
 
-/// The flash read at every change.
+/// The flash read at every change: through the phone's first 10 s, and where it has a camera as it keeps a photo.
 fn as_it_writes(build: &str, ck: &mut Checks) -> Result<(), Failed> {
     let mut p = Writing::open(build, &die(build)?);
     p.watched("its first 10 s", ck, |p| p.run_ms(10_000))?;
+    if !ngfxe_tests::builds().camera().ids().contains(&build) {
+        return Ok(());
+    }
     p.run_ms(13_000);
     let (to_viewfinder, capture) = photo(build).rsplit_once(' ').unwrap_or_default();
     for k in to_viewfinder.split_whitespace() {
@@ -435,7 +438,7 @@ fn as_it_writes(build: &str, ck: &mut Checks) -> Result<(), Failed> {
 fn main() {
     cli_runs::serve();
     let mut trials: Vec<Trial> = Vec::new();
-    for b in ngfxe_tests::builds().trialled().selected().family("upp").ids() {
+    for b in ngfxe_tests::builds().trialled().selected().family("upp").files().ids() {
         trials.push(trial::on_die(
             &format!("phone_media {b}: the factory's die"),
             b,

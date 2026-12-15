@@ -104,6 +104,7 @@ pub(super) fn map_view(fab: &mut Fab, bf: &BoardFacts, plan: Option<&Plan>) -> R
         .view
         .region_named("flash")
         .ok_or_else(|| err("the NOR's flash window is missing"))?;
+    map_flash_copies(fab, bf)?;
     let wiring = fab.d.stwire.is_some();
     let lle = fab.d.lle.is_some();
     let mut sk = 0u16;
@@ -144,6 +145,39 @@ pub(super) fn map_view(fab: &mut Fab, bf: &BoardFacts, plan: Option<&Plan>) -> R
         c.set_blocks(crate::coverage::blocks(wiring, lle));
     }
     fab.place_vectors();
+    Ok(())
+}
+
+/// The copies of a NOR die smaller than chip select 0's decode ([`crate::node::CS0_DECODE`]), in the flash window and
+/// in its raw alias: the part has no address line above its size, so it answers in each copy of itself above it. Each
+/// copy is an MMIO region over the die's store that dispatches to the die's device: a read answers as the die's mode
+/// says (the array or its status), a write reaches its command machine, and a fetch takes the array, as in the window.
+/// A die that fills the decode, as every 128 Mbit board's does, has none.
+fn map_flash_copies(fab: &mut Fab, bf: &BoardFacts) -> Result<(), NodeRefusal> {
+    let die = bf.flash_bytes;
+    let windows = [(bf.flash_base, "flash-copy"), (bf.flash_raw_alias, "flash-raw-copy")];
+    for (base, name) in windows {
+        if base == 0 {
+            continue;
+        }
+        let mut at = die;
+        while at < crate::node::CS0_DECODE {
+            let r = Region {
+                exec_ok: true,
+                writable: false,
+                backing: Some(Backing {
+                    store: fab.ids.nor,
+                    offset: 0,
+                }),
+                dev: Some(id::NOR),
+                ..Region::new(name, base + at, die, kind::MMIO)
+            };
+            fab.view
+                .add(r, &fab.stores)
+                .map_err(|e| err(format!("the NOR's copy at 0x{:08X} refused ({e:?})", base + at)))?;
+            at += die;
+        }
+    }
     Ok(())
 }
 

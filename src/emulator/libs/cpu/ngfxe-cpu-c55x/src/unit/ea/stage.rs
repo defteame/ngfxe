@@ -139,19 +139,14 @@ fn circular_stage<B: C55xBus, const P: bool>(
     let lead3 = x.cfg().page == PageModel::Lead3Mdp;
     // a move: a programmed step (an offset, a constant, T0, AR0, T1), or the size's fixed ±1/±2
     let step = |from: u16, d: i32, programmed: bool| -> Result<u16, Stop> {
-        circ_check(from, d, bk, programmed)?;
+        circ_check(x.cfg().page, from, d, bk, programmed)?;
         Ok(circ_step_at(from, d, bk, late))
     };
     let signed = |w: u16| i32::from(w as i16);
-    // under the Lead3 a bit-reversed pointer is no circular pointer, its BSAxx only added (L3-REV-CIRC)
-    let rev = lead3 && matches!(m, Modifier::PostAddT0B | Modifier::PostSubT0B);
-    // a pointer used and not moved in a buffer of zero words: the bus's core says whether it is linear
-    // (`crate::facts::CircularZero`)
-    let unmoved_zero =
-        bk == 0 && matches!(m, Modifier::None) && matches!(B::CORE.circular_zero, crate::facts::CircularZero::Linear);
-    if !rev && !unmoved_zero {
-        // the pointer is in its buffer whatever the operand does with it
-        circ_check(v, 0, bk, false)?;
+    if !lead3 {
+        // the pointer is in its buffer whatever the operand does with it; under the Lead3 only a move has rules
+        // (L3-CIRC-INDEX), and a bit-reversed one none, its pointer no circular pointer (L3-REV-CIRC)
+        circ_check(x.cfg().page, v, 0, bk, false)?;
     }
     let (index, update) = match m {
         Modifier::None => (v, None),

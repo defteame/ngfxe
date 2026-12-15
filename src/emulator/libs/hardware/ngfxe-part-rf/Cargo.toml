@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-part-rf"
-description = "Models of the Helgo and HAGAR RF dies on the UPP's control bus"
+description = "The RF die on the UPP's RF control bus: the transceiver's registers as the DSP's own code programs them through the SCU"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

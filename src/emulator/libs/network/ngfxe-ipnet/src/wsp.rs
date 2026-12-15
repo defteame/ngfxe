@@ -11,14 +11,20 @@
 //! the Connect's headers become the session's default request headers). Get, Head, Post and the other methods of
 //! table 34 → Reply (status, content type, headers, and a body except for Head). Disconnect ends the session.
 //! Connectionless: the same methods and Reply behind a transaction id octet.
+//!
+//! A page or picture the gateway makes is no larger than the browser takes: its session's Client-SDU-Size
+//! (`Wap::takes`), or the standard's default without a session (`ROOM_CL`). What a site or an app sends as it is
+//! may be larger: over a session the transaction aborts and the phone says so; without one it goes out whole
+//! (`reply_cl`).
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_media::wsp as enc;
+use ngfxe_transcode::{Profile, notice};
 
 use crate::wtp::{self, TRANS, Trans};
-use crate::{gate, wsph};
+use crate::{gate, inet, wire, wsph};
 
 /// Connectionless WSP's port.
 pub const PORT_CL: u16 = 9200;
@@ -44,6 +50,12 @@ pub(crate) const POST: u8 = 0x60;
 const PUT: u8 = 0x61;
 /// The abort reason `PROTOERR` (WAP-230 table 35), for a PDU this side does not answer.
 const PROTOERR: u8 = 0xE0;
+/// The octets of a Reply before the body of a page or picture the gateway makes ([`reply_pdu`]): the type, the status,
+/// the headers' length and a content type of one octet.
+const REPLY_HEAD: usize = 4;
+/// The largest body of a page or picture the gateway makes for a connectionless browser, which proposes no size: §8.3.3's
+/// default less the transaction id and the Reply's head.
+pub(crate) const ROOM_CL: usize = wtp::SDU_DEFAULT - 1 - REPLY_HEAD;
 
 /// Most octets of a Connect's headers a session keeps \[S\].
 pub const SESSION_HEADERS_MAX: usize = 1_024;
@@ -59,7 +71,8 @@ pub struct Session {
     pub rport: u16,
     /// The session id.
     pub id: u32,
-    /// Client-SDU-Size (WAP-230 §8.3.2.1), the largest reply the client takes (0: none proposed; default 1400, §8.3.3).
+    /// Client-SDU-Size (WAP-230 §8.3.2.1), the largest reply the client takes (0: none proposed, or no limit;
+    /// `Wap::takes`).
     pub client_sdu: u32,
     /// The Connect's headers, the session's defaults (WAP-230 §8.2.2.1), at most [`SESSION_HEADERS_MAX`].
     pub headers: Vec<u8>,
@@ -175,6 +188,23 @@ pub(crate) fn reply_pdu(resp: &gate::Resp, head: bool, out: &mut Vec<u8>) {
     }
 }
 
+/// The connectionless Reply carrying `resp` under transaction id `tid`, and whether it is another: this mode has no
+/// abort, so where `resp` is more than a datagram carries, a page saying so goes in its place.
+pub(crate) fn reply_cl(tid: u8, resp: &gate::Resp, head: bool) -> (Vec<u8>, bool) {
+    let write = |r: &gate::Resp| {
+        let mut o = alloc::vec![tid];
+        reply_pdu(r, head, &mut o);
+        o
+    };
+    let o = write(resp);
+    if o.len() <= wire::UDP_DATA_MAX {
+        return (o, false);
+    }
+    let p = Profile::of(true, "").within(ROOM_CL);
+    let what = ["The page is too large for the phone."];
+    (write(&inet::resp_of(notice(&p, 502, "Too large", &what, None))), true)
+}
+
 /// What the gateway did, for the trace.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum Did {
@@ -276,6 +306,20 @@ fn with_what(trace: String, what: &str) -> String {
 }
 
 impl Wap {
+    /// The session of the browser at `remote:rport`.
+    pub(crate) fn session(&self, remote: [u8; 4], rport: u16) -> Option<&Session> {
+        self.sessions
+            .iter()
+            .find(|s| s.active && s.remote == remote && s.rport == rport)
+    }
+
+    /// The largest body, in octets, of a page or picture the gateway makes for the browser at `remote:rport`, so that
+    /// its Reply is no longer than the session takes ([`Wap::takes`]).
+    #[must_use]
+    pub(crate) fn room(&self, remote: [u8; 4], rport: u16, sar: bool) -> usize {
+        self.takes(remote, rport, sar).saturating_sub(REPLY_HEAD)
+    }
+
     /// Handles a connectionless WSP datagram (port 9200); returns the answer's payload and what was done.
     pub(crate) fn connectionless(&mut self, data: &[u8], ctx: &mut gate::Ctx<'_>) -> (Option<Vec<u8>>, Did) {
         let (Some(&tid), Some(&ty)) = (data.first(), data.get(1)) else {
@@ -288,8 +332,9 @@ impl Wap {
         let Some((req, trace)) = method_req(ty, &data[2..], &[]) else {
             return (None, Did::Quiet);
         };
-        let mut out = alloc::vec![tid];
-        let resp = reply(&req, ctx, ty == HEAD, &mut out);
+        ctx.room = ROOM_CL;
+        let resp = gate::handle(&req, true, ctx);
+        let (out, _) = reply_cl(tid, &resp, ty == HEAD);
         self.n_methods = self.n_methods.wrapping_add(1);
         let status = gate::status_text(resp.status);
         (
@@ -303,8 +348,16 @@ impl Wap {
         )
     }
 
-    /// Answers a WSP PDU carried by a class 2 Invoke from `remote:rport`; returns the reply PDU and what was done.
-    fn wsp_co(&mut self, remote: [u8; 4], rport: u16, pdu: &[u8], ctx: &mut gate::Ctx<'_>) -> (Option<Vec<u8>>, Did) {
+    /// Answers a WSP PDU carried by a class 2 Invoke from `remote:rport`, whose WTP re-assembles with `sar`; returns
+    /// the reply PDU and what was done.
+    fn wsp_co(
+        &mut self,
+        remote: [u8; 4],
+        rport: u16,
+        sar: bool,
+        pdu: &[u8],
+        ctx: &mut gate::Ctx<'_>,
+    ) -> (Option<Vec<u8>>, Did) {
         let Some(&ty) = pdu.first() else {
             return (None, Did::Quiet);
         };
@@ -357,16 +410,12 @@ impl Wap {
             }
             RESUME => (Some(alloc::vec![REPLY, 0x20, 0x00]), Did::Quiet),
             GET..=TRACE | POST..=PUT => {
-                let session = self
-                    .sessions
-                    .iter()
-                    .find(|s| s.active && s.remote == remote && s.rport == rport)
-                    .map(|s| s.headers.clone())
-                    .unwrap_or_default();
-                let Some((req, trace)) = method_req(ty, &pdu[1..], &session) else {
+                let defaults = self.session(remote, rport).map(|s| &s.headers[..]).unwrap_or_default();
+                let Some((req, trace)) = method_req(ty, &pdu[1..], defaults) else {
                     return (None, Did::Quiet);
                 };
                 let mut out = Vec::new();
+                ctx.room = self.room(remote, rport, sar);
                 let resp = reply(&req, ctx, ty == HEAD, &mut out);
                 self.n_methods = self.n_methods.wrapping_add(1);
                 let status = gate::status_text(resp.status);
@@ -408,7 +457,9 @@ impl Wap {
         ctx: &mut gate::Ctx<'_>,
     ) -> (Vec<Vec<u8>>, Did) {
         let mut out = Vec::new();
-        let (pdu, did) = self.wsp_co(remote, rport, body, ctx);
+        // SAR unless GTR and TTR are both set (§8.2.2); a re-assembled Invoke's last packet has TTR alone
+        let sar = wtp::sar(h);
+        let (pdu, did) = self.wsp_co(remote, rport, sar, body, ctx);
         // GTR and TTR for the trace (WAP-224 §8.2.2)
         let flags = alloc::format!("; invoke 0x{h:02X} GTR {} TTR {}", (h >> 2) & 1, (h >> 1) & 1);
         let did = match did {
@@ -421,8 +472,7 @@ impl Wap {
             out.push(wtp::abort(tid, wtp::ABORT_USER, PROTOERR));
             return (out, Did::Quiet);
         };
-        // SAR unless GTR and TTR are both set (§8.2.2); a re-assembled Invoke's last packet has TTR alone
-        out.extend(self.result(now, remote, rport, tid, wtp::sar(h), pdu));
+        out.extend(self.result(now, remote, rport, tid, sar, pdu));
         (out, did)
     }
 }
@@ -440,6 +490,7 @@ pub(crate) mod tests {
             name: b"Net",
             jar: alloc::boxed::Box::leak(alloc::boxed::Box::default()),
             content: ngfxe_emu_core::net_options::Content::Adapted,
+            room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
         }
@@ -476,6 +527,23 @@ pub(crate) mod tests {
             ),
             (0x20, 0x44, 0x62, 0x32)
         );
+    }
+
+    /// A connectionless Reply goes whole up to what a datagram carries; over that a page that says so goes instead, short
+    /// enough for any such browser.
+    #[test]
+    fn a_connectionless_reply_too_large_for_a_datagram_says_so() {
+        let most = wire::UDP_DATA_MAX - 1 - REPLY_HEAD;
+        let whole = gate::Resp::ok("image/gif", alloc::vec![7; most]);
+        let (o, another) = reply_cl(9, &whole, false);
+        assert_eq!((o.len(), another), (wire::UDP_DATA_MAX, false));
+        assert_eq!(o[..5], [9, REPLY, 0x20, 1, 0x9D]);
+        let long = gate::Resp::ok("image/gif", alloc::vec![7; most + 1]);
+        assert!(!reply_cl(9, &long, true).1, "a Head's reply has no body");
+        let (o, another) = reply_cl(9, &long, false);
+        assert_eq!((&o[..3], another), (&[9, REPLY, 0x62][..], true));
+        assert!(o.len() < wtp::SDU_DEFAULT);
+        assert!(String::from_utf8_lossy(&o).contains("The page is too large for the phone."));
     }
 
     /// A type with a charset is written in the general form; one without, as a short integer or text.

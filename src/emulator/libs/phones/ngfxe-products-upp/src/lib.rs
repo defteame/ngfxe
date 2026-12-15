@@ -34,6 +34,7 @@ pub mod products {
     pub mod nhl4jx;
     pub mod nhm7;
     pub mod npl5;
+    pub mod rh19;
     pub mod rh20;
     pub mod rh37;
     pub mod rm37;
@@ -45,6 +46,7 @@ pub static PRODUCTS: &[&Product] = &[
     &products::nhl4jx::PRODUCT,
     &products::nhm7::PRODUCT,
     &products::npl5::PRODUCT,
+    &products::rh19::PRODUCT,
     &products::rh20::PRODUCT,
     &products::rh37::PRODUCT,
     &products::rm37::PRODUCT,
@@ -57,6 +59,7 @@ pub static MACHINE_DIGESTS: &[ngfxe_desc::DigestPins] = &[
     ngfxe_desc::DigestPins::recorded(include_str!("products/nhl4jx/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/nhm7/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/npl5/machine-digests.tsv")),
+    ngfxe_desc::DigestPins::recorded(include_str!("products/rh19/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/rh20/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/rh37/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/rm37/machine-digests.tsv")),
@@ -77,9 +80,9 @@ pub static FAMILY: Family = Family {
 /// assembly's `node-upp`) with the UPP line and the UPP8M dies it has a revision row for (v3.5 in two packages);
 /// `ngfxe-cpu-arm`'s ARM7TDMI; `ngfxe-ip-lead3`'s Lead3 megacell around `ngfxe-cpu-c55x`'s Lead3 phase 2+; the
 /// stand-in `ngfxe-dsp-hle-mdi` in the MDI slot; `ngfxe-pmic-uem` for the UEM lineage; the companion, panel, camera
-/// accelerator and RF die models the node's builder knows; Helgo's three bands (900 for both GSM 900s); the DCT-4 lay
-/// procedures; one node. The catalogue judges a board against this row and the other enabled families' rows; the
-/// assembly's test holds the node crate's tables to it.
+/// accelerator and RF die models the node's builder knows; the RF dies' three bands (900 for both GSM 900s); the
+/// DCT-4 lay procedures; one node. The catalogue judges a board against this row and the other enabled families' rows;
+/// the assembly's test holds the node crate's tables to it.
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Upp],
     silicon: &[
@@ -106,6 +109,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("stv0900-3"),
         ModelKey("helgo"),
         ModelKey("hagar5"),
+        ModelKey("mjoelner"),
         ModelKey("magic"),
     ],
     bands: &[Band::Pgsm900, Band::Egsm900, Band::Dcs1800, Band::Pcs1900],
@@ -113,6 +117,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ProcedureId("dct4"),
         ProcedureId("dct4-image"),
         ProcedureId("dct4-areas"),
+        ProcedureId("dct4-ppm"),
     ],
     max_nodes: 1,
     ev: Ev::c(

@@ -88,13 +88,16 @@ describe("the plugs a phone is left with", () => {
 
   it("show in the rows by the connector's kind: the status while it runs, else the options", () => {
     const o = { ...defaultOptions(), charger: true, sim_holder: false };
-    expect(["dc-jack", "sim-holder"].map((k) => pinIn(k, null, o))).toEqual([true, false]);
+    const rows = ["dc-jack", "headset-jack", "sim-holder"];
+    expect(rows.map((k) => pinIn(k, null, o))).toEqual([true, false, false]);
+    expect(pinIn("headset-jack", null, { ...o, headset: true })).toBe(true);
     const s = status({ headset: true });
-    expect(["dc-jack", "sim-holder"].map((k) => pinIn(k, s, o))).toEqual([false, true]);
+    expect(rows.map((k) => pinIn(k, s, o))).toEqual([false, true, true]);
     // the Pop-Port's is its one choice, no row's
     expect(pinIn("pop-port", s, { ...o, headset: true })).toBe(false);
-    expect(["dc-jack", "pop-port", "sim-holder", "functional-cover"].map(pinField)).toEqual([
+    expect(["dc-jack", "headset-jack", "pop-port", "sim-holder", "functional-cover"].map(pinField)).toEqual([
       "charger",
+      "headset",
       null,
       "sim_holder",
       null,

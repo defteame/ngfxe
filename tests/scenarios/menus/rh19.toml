@@ -1,0 +1,677 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# SCRIPTS FOR THE MENU SET `rh19` (the 3100's builds; builds.toml's `menus`): the scenarios' scripts, options and
+# logs for these builds (or for one build, where it differs) and the macros' variants. The scenarios are defined in
+# scenarios.toml; the runner merges this file into its [scenario.X] and [macros] tables and refuses a key both files
+# hold.
+#
+# The 3100's menus are Series 40's first edition, as 06.31 draws them: two soft keys and the four-way Navi key, no
+# middle key. The left soft key is the idle's "Menu", a list's "Select" and "Options", an editor's "OK"; the right one
+# the idle's "Contacts", a list's "Back" and the main menu's "Exit". The main menu, one item a page: 1 Messages,
+# 2 Call register, 3 Contacts, 4 Profiles, 5 Settings, 6 Alarm clock, 7 Gallery, 8 Calendar, 9 Games,
+# 10 Applications, 11 Extras, 12 Services, 13 Go to, 14 Net monitor. A die fresh from the factory has no clock:
+# Calendar and Alarm clock ask for it first. Settings lists Enhancement settings once a headset has been plugged in.
+
+[macros]
+# three-tones as in scenarios.toml, but the 3100's player plays a melody at once on Open: each is let play to its
+# end, its player's Options (Play first) looked at, and Back to the list.
+three-tones-rh19 = """
+key lsk
+screen tones new
+key lsk
+screen tone-options new
+key lsk
+screen player timeout=1500M
+key lsk
+screen player-options new
+key rsk
+screen player-again new
+key rsk
+screen tones new
+key down
+screen tones-2 new
+key lsk
+screen tone-options-2 new
+key lsk
+screen player-2 timeout=1500M
+key lsk
+screen player-options-2 new
+key rsk
+screen player-again-2 new
+key rsk
+screen tones-2 new
+key down
+screen tones-3 new
+key lsk
+screen tone-options-3 new
+key lsk
+screen player-3 timeout=1500M
+key lsk
+screen player-options-3 new
+key rsk
+screen player-again-3 new
+key rsk
+screen tones-3 new
+"""
+# gw-story-post (browser-gateway): the story's comment form from its first field to Post, one press per field, and
+# once more at the choice, as on the 6610i.
+gw-story-post-rh19 = """
+key down
+wait 60M
+screen story-comment region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key down
+wait 60M
+screen story-choice region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key down
+wait 60M
+screen story-choice2 region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key down
+wait 60M
+screen story-post region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+"""
+# set-clock: Settings > Time and date settings > Clock > Set the time, the clock to 10:00, then Date > Set the date,
+# 23-09-2026, and the idle. The time taken, a note says so ("Time is set") and the phone goes back to Time and date,
+# where the clock ticks and an item left lit a few seconds shows its help: the note and that list are read by their
+# soft keys alone, and the list left at once.
+set-clock-rh19 = """
+key lsk
+screen _clk-menu timeout=900M
+key down*4
+key lsk
+screen clk-settings new
+key down*2
+key lsk
+screen clk-timedate new
+key lsk
+screen clk-clock new
+key down
+key lsk
+screen clk-time new
+type 1000
+screen clk-time-typed new
+key lsk
+screen _time-set region={softkeys} still={softkeys} timeout=1500M new
+screen clk-timedate-back region={softkeys} still={softkeys} timeout=1500M new
+key down
+key lsk
+screen clk-date-list new
+key down
+key lsk
+screen clk-date new
+type 23092026
+screen clk-date-typed new
+key lsk
+wait 130M
+key end
+screen clk-idle region={softkeys} new
+"""
+# welcome: the operator's settings on a GPRS cell, saved: internet, then MMS (the OTA settings format: a note each,
+# the second soon after the first), as the 6610i takes them.
+welcome-rh19 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received region=16,48,90,24 settle=30M timeout=2500M new
+key lsk
+screen options new
+key lsk
+screen details new
+key lsk
+screen _activated region=0,16,128,96 new
+screen mms-settings region=16,48,90,24 settle=30M timeout=3000M new
+key lsk
+screen mms-options new
+key lsk
+screen mms-details new
+key lsk
+screen _mms-activated region=0,16,128,96 new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+"""
+# inet-goto: Services (the 12th item) > Go to address (the 6th), the address editor.
+inet-goto-rh19 = """
+use welcome
+use set-clock
+key lsk
+screen menu new
+key down*11
+screen services-item new
+key lsk
+screen services new
+key down*5
+screen services-goto new
+key lsk
+wait 300M
+"""
+inet-deck-rh19 = """
+use inet-goto
+use type-mix
+wait 60M
+key lsk
+screen deck region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+end
+"""
+# ota-hello: Services > Home, the operator's home page, its link to Hello 1.0 and the app installed. On 03.10 the page
+# lists Hello's link before About this network, so one press down reaches it (ota-link-rh19-v0310); 06.31 lists it
+# second.
+ota-link-rh19-v0310 = """
+key down
+wait 60M
+"""
+ota-hello-rh19 = """
+use welcome
+use set-clock
+key lsk
+screen menu new
+key down*11
+screen services-item new
+key lsk
+screen services new
+key lsk
+screen home region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+use ota-link
+screen at-hello region=0,12,128,100 still=0,12,128,100 settle=30M timeout=600M
+use ota-install
+screen hello region=0,12,128,100 still=0,12,128,100 settle=100M timeout=3000M new
+end
+"""
+ota-install-rh19 = """
+key lsk
+screen link-options new
+key lsk
+screen download settle=30M timeout=2000M new
+key lsk
+screen saved settle=30M timeout=8000M new
+key lsk
+"""
+app-hello-rh19 = """
+use inet-goto
+use type-ota
+wait 60M
+key lsk
+screen apps region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+use ota-install
+screen hello region=0,12,128,100 still=0,12,128,100 settle=100M timeout=3000M new
+end
+"""
+# app-jnet on 03.10: an app connects via Default as it is installed, which on 03.10 names no settings, so its http://
+# ends in an IOException before any data connection, with no question (measured). So the app is not opened at once:
+# the browser is left (Exit, Quit browsing? Yes), then Games › Select game › Net test (the first) › Options › Connect via › Application ›
+# the operator's set, then Open; then 03.10 asks for network access once, as 06.31 does.
+app-jnet-rh19-v0310 = """
+use inet-goto
+use type-jnet
+wait 60M
+key lsk
+screen apps region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+key lsk
+screen link-options new
+key lsk
+screen download settle=30M timeout=2000M new
+key lsk
+screen saved settle=30M timeout=8000M new
+key rsk
+screen _after-saved settle=60M timeout=2000M new
+key rsk
+screen quit-browsing settle=60M timeout=2000M new
+key lsk
+screen _browser-left settle=100M timeout=2000M new
+key end
+screen idle-installed region={softkeys} settle=100M timeout=2000M new
+key lsk
+screen menu new
+key down*8
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list settle=60M timeout=1500M new
+key lsk
+screen game-options new
+key down*5
+screen connect-via-item new
+key lsk
+screen connect-via new
+key up
+screen connect-application new
+key lsk
+screen sets settle=60M timeout=1500M new
+key lsk
+screen connect-chosen settle=60M timeout=1500M new
+key rsk
+screen game-options-back new
+key up*5
+screen open-item new
+key lsk
+screen allow-web settle=100M timeout=3000M new
+key lsk
+screen results region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+# app-jnet: 06.31 asks once, for http://; it offers no socket:// (the form reads `tcp none`), where the 6610i asks
+# again for it.
+app-jnet-rh19 = """
+use inet-goto
+use type-jnet
+wait 60M
+key lsk
+screen apps region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+use ota-install
+screen allow-web settle=100M timeout=3000M new
+key lsk
+screen results region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+[scenario.menu-tour]
+# Calendar asks for the clock on a fresh die, Services starts the browser, Go to lists shortcuts to set and Net monitor
+# shows live cell data: each is highlighted, not opened.
+script-rh19 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen m01-first new
+key lsk
+screen m01-open new
+key rsk
+screen m01 new
+key down
+screen m02 new
+key lsk
+screen m02-open new
+key rsk
+screen m02 new
+key down
+screen m03 new
+key lsk
+screen m03-open new
+key rsk
+screen m03 new
+key down
+screen m04 new
+key lsk
+screen m04-open new
+key rsk
+screen m04 new
+key down
+screen m05 new
+key lsk
+screen m05-open new
+key rsk
+screen m05 new
+key down
+screen m06 new
+key lsk
+screen m06-open new
+key rsk
+screen m06 new
+key down
+screen m07 new
+key lsk
+screen m07-open new
+key rsk
+screen m07 new
+key down
+screen m08 new
+key down
+screen m09 new
+key lsk
+screen m09-open new
+key rsk
+screen m09 new
+key down
+screen m10 new
+key lsk
+screen m10-open new
+key rsk
+screen m10 new
+key down
+screen m11 new
+key lsk
+screen m11-open new
+key rsk
+screen m11 new
+key down
+screen m12 new
+key down
+screen m13 new
+key down
+screen m14 new
+key down
+screen m01-wrap new
+key rsk
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.gallery-picture]
+# Gallery > View folders > Images > Control.jpg, the second picture (Build.gif, the first, is animated and never
+# rests): Options > Open.
+script-rh19 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*6
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key lsk
+screen images new timeout=1500M
+key down
+screen images-control new
+key lsk
+screen picture-options new
+key lsk
+screen picture new timeout=1500M
+key rsk
+screen images-again new timeout=1500M
+end
+"""
+
+[scenario.gallery-tones]
+# Gallery > View folders > Tones (the second folder): the first three melodies, each opened from its Options.
+script-rh19 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*6
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down
+screen folders-tones new
+use three-tones
+end
+"""
+
+[scenario.gallery-tones-stop]
+# Gallery > View folders > Tones > Bouganville: Options > Open shows the player (Options / Back), which plays the melody
+# a moment later (Options / Stop, the lights and the vibra in time); Stop leaves the player (Options / Back), and Back
+# the Tones list. The 3100's program mixes its melodies into
+# the DSP's own output, never the MIDI source the scenario's log reads, so its log reads that output: under 8 s in all,
+# the start-up tune's 6 s and the melody's first moment (left to its end, the melody brings it to 9 s; measured).
+log-rh19 = ['^audio +source dsp +tones=0 offs=0 clips=[0-9]+ sounding [0-7]\.[0-9]{2} s ']
+script-rh19 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*6
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down
+screen folders-tones new
+key lsk
+screen tones new
+key lsk
+screen tone-options new
+key lsk
+screen player region={softkeys} still={softkeys} timeout=600M new
+screen playing region={softkeys} still={softkeys} timeout=600M new
+key rsk
+screen stopped region={softkeys} still={softkeys} timeout=600M new
+wait 40M
+key rsk
+screen tones-again timeout=600M new
+wait 400M
+end
+"""
+
+[scenario.java-game]
+# Games > Select game > Bowling, the first: Options > Open; the game's own screens, then the End key.
+script-rh19 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*8
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new timeout=1500M
+key lsk
+screen game-options new
+key lsk
+screen game-start new timeout=3000M
+wait 300M
+mark running
+end
+"""
+
+[scenario.alarm]
+# Alarm clock > Alarm time: "Set clock first", the clock to 09:00, then the alarm to 09:01, "Alarm on". Switched off,
+# the phone is powered on by its clock about half a minute later: the alarm's note blinks, so the checkpoint looks at
+# its soft keys. Stop asks "Switch the phone on?"; No switches it off again.
+script-rh19 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*5
+screen alarm-item new
+key lsk
+screen alarm new
+key lsk
+screen clock new
+type 0900
+screen clock-typed new
+key lsk
+screen alarm-time new timeout=600M
+type 0901
+screen alarm-typed new
+key lsk
+screen alarm-on new timeout=600M
+key end
+screen idle-alarm-set region=0,0,128,12 new timeout=600M
+key power hold=40M
+off timeout=1000M
+screen dark new
+screen alarm-view region={softkeys} still={softkeys} timeout=3000M new
+key lsk
+screen switch-on new
+key rsk
+off timeout=1000M
+"""
+
+# The internet row: mix.test's deck, and Hello and Net test over the air (MIDP 1.0).
+[scenario.internet-deck]
+script-rh19 = """
+use inet-deck
+"""
+
+[scenario.internet-deck-served]
+script-rh19 = """
+use inet-deck
+"""
+
+[scenario.internet-ota]
+script-rh19 = """
+use ota-hello
+"""
+
+[scenario.internet-app]
+script-rh19 = """
+use app-hello
+"""
+
+[scenario.internet-app-served]
+script-rh19 = """
+use app-hello
+"""
+
+[scenario.internet-jnet]
+script-rh19 = """
+use app-jnet
+"""
+
+# The operator's settings over the air (the OTA settings format), viewed and saved; then Services > Settings >
+# Connection settings > Edit active service settings reads them back: the name, the home page, Session mode Permanent,
+# Connection security Off (an item the 6610i's list has not), Data bearer GPRS, and its bearer settings, GPRS
+# connection When needed and the access point `internet`.
+[scenario.settings-in]
+script-rh19 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received region=16,48,90,24 timeout=2500M new
+key lsk
+screen options new
+key lsk
+screen details new
+key lsk
+screen _activated region=0,16,128,96 new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key up*3
+screen services new
+key lsk
+screen service-options new
+key down*4
+screen service-settings-item new
+key lsk
+screen service-settings new
+key lsk
+screen connection-settings new
+key down
+screen edit-item new
+key lsk
+screen set-name new
+key down
+screen set-homepage new
+key down
+screen set-session new
+key down*2
+screen set-bearer new
+key down
+screen set-bearer-settings-item new
+key lsk
+screen bearer-connection new
+key down
+screen bearer-apn new
+end
+"""
+
+[scenario.browser-home]
+script-rh19 = """
+use welcome
+use set-clock
+key lsk
+screen menu new
+key down*11
+screen services-item new
+key lsk
+screen services new
+key lsk
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+# From the operator's home page, About > Sample of the web: the front page, the story, and its comment form sent. A
+# page is in when its soft keys read Options and Back (085E0D383CDF3A16 on the 3100's font, measured).
+[scenario.browser-gateway]
+script-rh19 = """
+use welcome
+use set-clock
+key lsk
+screen menu new
+key down*11
+screen services-item new
+key lsk
+screen services new
+key lsk
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+wait 600M
+screen home-ready region={softkeys} still={softkeys} settle=100M timeout=8000M
+use gw-home-link
+key lsk
+screen about-options new
+key lsk
+wait 200M
+screen _about-loaded region={softkeys} still={softkeys} settle=100M timeout=8000M expect=085E0D383CDF3A16
+screen about region=0,12,128,100 still=0,12,128,100 settle=100M timeout=2000M
+wait 600M
+key lsk
+screen sample-options new
+key lsk
+wait 200M
+screen _sample-loaded region={softkeys} still={softkeys} settle=100M timeout=8000M expect=085E0D383CDF3A16
+screen sample region=0,12,128,100 still=0,12,128,100 settle=100M timeout=2000M
+wait 600M
+key lsk
+screen story-options new
+key lsk
+wait 200M
+screen _story-loaded region={softkeys} still={softkeys} settle=100M timeout=8000M expect=085E0D383CDF3A16
+screen story region=0,12,128,100 still=0,12,128,100 settle=100M timeout=2000M
+wait 800M
+use gw-story-post
+key lsk
+screen thanks-options new
+key lsk
+wait 200M
+screen _thanks-loaded region={softkeys} still={softkeys} settle=100M timeout=8000M expect=085E0D383CDF3A16
+screen thanks region=0,12,128,100 still=0,12,128,100 settle=100M timeout=2000M
+wait 600M
+end
+"""
+
+# A picture message from the network: its note, Show, the message.
+[scenario.mms-in]
+script-rh19 = """
+use welcome
+screen mms-received region=16,48,90,24 settle=30M timeout=4000M new
+key lsk
+screen mms-shown region=0,12,128,100 still=0,12,128,100 settle=100M timeout=1500M new
+end
+"""
+
+# A picture message from the phone: Messages › Multimedia msgs. › Create message, a text, Options › Insert image from
+# Gallery's Images (the first folder): Control.jpg, the second (Build.gif, the first, animates and the echo's view would
+# never rest); Send to 5550100; End, and the echo shown.
+[scenario.mms-out]
+script-rh19 = """
+use welcome
+key lsk
+screen menu new
+key lsk
+screen messages new
+key down
+screen messages-mms new
+key lsk
+screen mms-menu new
+key lsk
+screen editor region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+type 46
+screen typed region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+key lsk
+screen editor-options new
+key down*4
+screen editor-insert new
+key lsk
+screen gallery timeout=1500M new
+key lsk
+screen images timeout=1500M new
+key down
+screen images-control new
+key lsk
+screen picture-options timeout=1500M new
+key lsk
+wait 400M
+screen with-picture region=0,0,128,12 still=0,0,128,12 timeout=1500M
+key lsk
+screen send-options new
+key lsk
+wait 300M
+type 5550100
+wait 100M
+screen number region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+wait 300M
+key end
+wait 500M
+screen _idle-again region=16,48,90,24 settle=100M timeout=1500M
+screen echo-received region=16,48,90,24 settle=30M timeout=4000M new
+key lsk
+screen echo-shown region=0,12,128,100 still=0,12,128,100 settle=100M timeout=1500M new
+end
+"""

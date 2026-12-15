@@ -85,6 +85,7 @@ fn check_row(section: &str, row: &Value, at: &str, r: &mut Report) {
             "status",
             "model",
             "lands_in",
+            "measured_on",
             "crate",
             "code",
             "processor",
@@ -110,6 +111,13 @@ fn check_row(section: &str, row: &Value, at: &str, r: &mut Report) {
         && (code.items().len() != row.texts("code").len() || !matches!(code, Value::Seq(_)))
     {
         r.fail(format!("{HARDWARE}: {at}: code: a list of texts"));
+    }
+    if let Some(on) = row.get("measured_on")
+        && (on.items().len() != row.texts("measured_on").len() || !matches!(on, Value::Seq(_)) || on.items().is_empty())
+    {
+        r.fail(format!(
+            "{HARDWARE}: {at}: measured_on: a list of designators, not empty"
+        ));
     }
     if let Some(p) = row.get("processor") {
         for k in unknown_keys(p, &["first", "later"]) {

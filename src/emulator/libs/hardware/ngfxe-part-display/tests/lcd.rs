@@ -21,7 +21,7 @@ use ngfxe_part_display::{Lcd, LcdView, state};
 
 // The firmware's and the module's facts, not the model's.
 
-/// The glass's columns (the service manual). No drawing path uses it; it closes the four layers' arithmetic below.
+/// The glass's columns (the service manual): the UPP boards' view, and the four layers' arithmetic below.
 const GLASS_W: u16 = 130;
 /// The glass's rows.
 const GLASS_H: u16 = 130;
@@ -456,7 +456,7 @@ fn mono_page_stream_is_rendered_without_changing_colour_state() {
     assert_eq!(panel.cmds, CmdSet::Mono);
     assert!(cmd_spec_in(CmdSet::Mono, 0xB0).is_some());
     assert!(cmd_spec_in(CmdSet::Mono, 0xB7).is_some());
-    assert!(cmd_spec_in(CmdSet::Mono, 0x99).is_none());
+    assert!(cmd_spec_in(CmdSet::Mono, 0x39).is_none());
 
     let view = LcdView {
         org_row: 0,
@@ -520,6 +520,38 @@ fn mono_page_stream_is_rendered_without_changing_colour_state() {
 
     // The colour controller's command table remains the original path.
     assert_eq!(cmd_spec_in(CmdSet::Serial, op::RAMWR).unwrap().nargs, NARGS_STREAM);
+}
+
+/// The set-up the firmware sends the monochrome controller, at power-on and every four seconds: every command of it is
+/// known, at any contrast, and none but the display's switch moves the picture. A setting of theirs the picture isn't
+/// drawn by is still counted.
+#[test]
+fn the_monochrome_set_up_is_decoded() {
+    let view = LcdView {
+        org_row: 0,
+        org_col: 0,
+        rows: MONO_H,
+        cols: MONO_W,
+    };
+    let mut lcd = Lcd::new(panel_by_name("display-mono-84x48").unwrap(), &view).unwrap();
+    for op in [0xB0, 0x10, 0x00] {
+        lcd.write(false, op);
+    }
+    lcd.write(true, 0x05);
+    for op in [0xAF, 0xA6, 0xA4, 0x40, 0xC0, 0xEE, 0x2F, 0x21, 0x92, 0xA3] {
+        lcd.write(false, op);
+    }
+    for contrast in (0x20..=0x27).chain(0x80..=0x9F) {
+        lcd.write(false, contrast);
+    }
+    assert_eq!(lcd.n_unknown_cmds, 0);
+    let column: Vec<_> = (0..4).map(|row| lcd.glass_pixel(row, 0)).collect();
+    assert_eq!(column, [0x0000, 0x0FFF, 0x0000, 0x0FFF]);
+
+    for other in [0xA5, 0x41, 0xC8, 0x28] {
+        lcd.write(false, other);
+    }
+    assert_eq!(lcd.n_unknown_cmds, 4);
 }
 
 #[test]
@@ -755,6 +787,94 @@ fn test_lcd_window() {
     assert_eq!(tb, 0x45, "the same handshake, through the seam");
 }
 
+/// The glass's view (`LcdView::GLASS`): cells 1..130 on both axes, the frame window's 128 x 128 and the one-cell edge
+/// round it, which the frame never paints. With the 12-bit panels' power-on clear (every cell white) and a black frame,
+/// the glass shows a white ring round the frame; the frame window shows the frame alone.
+#[test]
+fn the_glass_view_shows_the_edge_round_the_frame() {
+    assert_eq!(
+        LcdView::GLASS,
+        LcdView {
+            org_row: ORG_ROW - 1,
+            org_col: ORG_COL - 1,
+            rows: GLASS_H,
+            cols: GLASS_W,
+        }
+    );
+    // one cell of RAM is left outside the glass on each side: 1 + 130 + 1 = 132
+    assert_eq!(LcdView::GLASS.org_row + LcdView::GLASS.rows + 1, RAM_H);
+    assert_eq!(LcdView::GLASS.org_col + LcdView::GLASS.cols + 1, RAM_W);
+
+    let white = rgb444(15, 15, 15);
+    let mut g = Rig::new("lds172");
+    g.lcd = Lcd::new(panel_by_name("lds172").unwrap(), &LcdView::GLASS).unwrap();
+    g.cmd(op::SLPOUT);
+    g.cmd(op::DISPON);
+    // the power-on clear: 0x2208 three-byte groups over the whole RAM [C]
+    g.fw_set_area(0, 0x83, 0, 0x83);
+    for _ in 0..0x2208 {
+        g.send_pair(white, white);
+    }
+    g.paint_all(0);
+    let edge = |r: u16, c: u16| r == 0 || c == 0 || r == GLASS_H - 1 || c == GLASS_W - 1;
+    let wrong = (0..GLASS_H)
+        .flat_map(|r| (0..GLASS_W).map(move |c| (r, c)))
+        .filter(|&(r, c)| g.lcd.glass_pixel(r, c) != if edge(r, c) { white } else { 0 })
+        .count();
+    assert_eq!(wrong, 0, "a white ring round a black frame");
+    // visible (0, 0) is cell (1, 1); visible (1, 1) the frame's first cell, (2, 2)
+    assert_eq!(g.lcd.view_pixel(0, 0), g.lcd.ram_cell(1, 1));
+    assert_eq!(g.lcd.view_pixel(1, 1), g.lcd.ram_cell(ORG_ROW, ORG_COL));
+    assert_eq!(g.lcd.view_pixel(GLASS_H - 1, GLASS_W - 1), g.lcd.ram_cell(130, 130));
+
+    // the surface a host takes is the glass's 130 x 130; a frame-sized buffer is refused
+    let mut surface = vec![0u16; usize::from(GLASS_W) * usize::from(GLASS_H)];
+    assert_eq!(g.lcd.copy_view(&mut surface), Ok(()));
+    assert_eq!((surface[0], surface[usize::from(GLASS_W) + 1]), (white, 0));
+    assert_eq!(
+        g.lcd.copy_view(&mut surface[..usize::from(FB_W) * usize::from(FB_H)]),
+        Err(ResultCode::ErrInval)
+    );
+
+    // the frame window over the same writes shows the frame alone
+    let mut framed = Rig::new("lds172");
+    framed.cmd(op::SLPOUT);
+    framed.cmd(op::DISPON);
+    framed.fw_set_area(0, 0x83, 0, 0x83);
+    for _ in 0..0x2208 {
+        framed.send_pair(white, white);
+    }
+    framed.paint_all(0);
+    assert!(framed.lcd.ram() == g.lcd.ram(), "the same RAM");
+    assert!((0..FB_H).all(|r| (0..FB_W).all(|c| framed.lcd.glass_pixel(r, c) == 0)));
+}
+
+/// Where the firmware's frame lies in a view (`LcdView::frame_rect`, `Lcd::frame_rect`): at (1, 1) on the glass, the
+/// whole view on the frame window, a monochrome panel's whole view, and the whole view where a view does not hold the
+/// frame whole.
+#[test]
+fn the_frame_lies_at_one_one_on_the_glass() {
+    assert_eq!(LcdView::GLASS.frame_rect(), [1, 1, FB_W, FB_H]);
+    assert_eq!(LcdView::CENTRED.frame_rect(), [0, 0, FB_W, FB_H]);
+    let inside = LcdView {
+        org_row: 3,
+        org_col: 3,
+        rows: 100,
+        cols: 100,
+    };
+    assert_eq!(inside.frame_rect(), [0, 0, 100, 100]);
+    let glass = Lcd::new(panel_by_name("lds172").unwrap(), &LcdView::GLASS).unwrap();
+    assert_eq!(glass.frame_rect(), [1, 1, FB_W, FB_H]);
+    let mono_view = LcdView {
+        org_row: 0,
+        org_col: 0,
+        rows: MONO_H,
+        cols: MONO_W,
+    };
+    let mono = Lcd::new(panel_by_name("display-mono-84x48").unwrap(), &mono_view).unwrap();
+    assert_eq!(mono.frame_rect(), [0, 0, MONO_W, MONO_H]);
+}
+
 #[test]
 fn test_lcd_glass() {
     let white = rgb444(15, 15, 15);
@@ -937,6 +1057,69 @@ fn rgb888_is_the_runners() {
     assert_eq!(&rgb[..6], &[scale(16, 31), scale(32, 63), scale(16, 31), 255, 255, 255]);
     // the screen hash is the FNV-1a-64 of exactly these bytes
     assert_eq!(g.lcd.screen_hash(), ngfxe_digest::fnv::fnv1a64_of(&rgb));
+}
+
+/// A snapshot keeps the window it was saved with, and a load does not hold it to the board's: the RAM is whole, so a
+/// snapshot saved on the frame window (an earlier version's colour phones) restores on the glass's view, showing the
+/// glass at once, and a snapshot of the glass restores on the frame window. A saved window that does not fit the RAM
+/// is refused, naming it.
+#[test]
+fn a_snapshot_restores_on_another_view() {
+    let white = rgb444(15, 15, 15);
+    let mut g = Rig::new("lds172");
+    g.cmd(op::SLPOUT);
+    g.cmd(op::DISPON);
+    g.fw_set_area(0, 0x83, 0, 0x83);
+    for _ in 0..0x2208 {
+        g.send_pair(white, white);
+    }
+    g.fw_set_area(ORG_ROW as u8, WIN_LAST as u8, ORG_COL as u8, WIN_LAST as u8);
+    for row in 0..FB_H {
+        for col in (0..FB_W).step_by(2) {
+            g.send_pair(expected_px(row, col), expected_px(row, col + 1));
+        }
+    }
+    let window = |b: &[u8]| -> Vec<u64> {
+        b[..32]
+            .chunks(8)
+            .map(|c| u64::from_le_bytes(c.try_into().unwrap()))
+            .collect()
+    };
+    let framed = save("lcd", &mut g.lcd).unwrap();
+    assert_eq!(window(&framed), [2, 2, 128, 128], "the saving board's window");
+
+    // on the glass: the board's view kept, every cell restored, the edge shown round the frame
+    let mut glass = Lcd::new(panel_by_name("lds172").unwrap(), &LcdView::GLASS).unwrap();
+    load("lcd", &mut glass, &framed).unwrap();
+    assert_eq!(*glass.view(), LcdView::GLASS);
+    assert!(glass.ram() == g.lcd.ram());
+    assert_eq!(glass.glass_pixel(0, 0), white);
+    assert_eq!(glass.glass_pixel(1, 1), expected_px(0, 0));
+    assert_eq!(glass.glass_pixel(GLASS_H - 2, GLASS_W - 2), expected_px(127, 127));
+    assert_eq!(glass.glass_pixel(GLASS_H - 1, GLASS_W - 1), white);
+
+    // and back: the glass's snapshot names its window and restores on the frame window
+    let whole = save("lcd", &mut glass).unwrap();
+    assert_eq!(window(&whole), [1, 1, 130, 130]);
+    assert_eq!(whole[32..], framed[32..], "the same state");
+    let mut back = Lcd::new(panel_by_name("lds172").unwrap(), &LcdView::CENTRED).unwrap();
+    load("lcd", &mut back, &whole).unwrap();
+    assert_eq!(*back.view(), LcdView::CENTRED);
+    assert!(back.ram() == g.lcd.ram());
+
+    // a window past the RAM, or an empty one, is refused
+    for (at, value) in [(16, 131u64), (24, 0), (0, u64::MAX)] {
+        let mut bad = framed.clone();
+        bad[at..at + 8].copy_from_slice(&value.to_le_bytes());
+        let mut twin = Lcd::new(panel_by_name("lds172").unwrap(), &LcdView::GLASS).unwrap();
+        let err = load("lcd", &mut twin, &bad).unwrap_err();
+        assert_eq!(err.code, ResultCode::ErrFormat, "{}", err.why);
+        assert!(
+            err.why.contains("does not fit the controller's 132 x 132 cells"),
+            "{}",
+            err.why
+        );
+    }
 }
 
 /// A loaded pixel-buffer fill that would index past its buffer, a state the model never produces, is refused.

@@ -218,10 +218,10 @@ function planeFound(doc: SkinDoc, view: ViewRef): boolean {
 
 /** For a view added after the session opened: the frame's middle, upright. */
 const NO_AXIS: AxisHeld = {
-  axis: { at: [0, 0], dir: [0, 1], keystone: 0 },
+  axis: { at: [0, 0], dir: [0, 1], keystone: 0, skew: 0 },
   hand: false,
   words: "",
-  found: { axis: { at: [0, 0], dir: [0, 1], keystone: 0 }, words: "" },
+  found: { axis: { at: [0, 0], dir: [0, 1], keystone: 0, skew: 0 }, words: "" },
 };
 
 export function axisOfSession(s: Pick<SessionState, "axes" | "view">): AxisHeld {

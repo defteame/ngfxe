@@ -6,8 +6,9 @@
 // crate's (every point of its pictures, at several scales and pixel ratios), Generic's at its drawing's (a grid over
 // each key's shape). The lights' cases need `Face.lights` (no view places a light without it).
 
+import { glassOf, pictureSize } from "@ngfxe/core";
 import cases from "@ngfxe/core/skin-cases.json" with { type: "json" };
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
@@ -116,7 +117,9 @@ describe.each(SUITE)("the presenter — $title", ({ face, faceIndex, p }) => {
             const order = bySide(p.views(pose).filter((v) => views.includes(v.id)));
             const anchor = order.find((v) => v.displays.includes(0)) ?? order[0];
             expect(scene.items[scene.anchor]?.view, at).toBe(anchor?.id);
-            // the main display: exact in the anchor alone, on scale × its pixels in device pixels
+            // the main display: exact in the anchor alone, on scale × its pixels in device pixels, a monochrome one's
+            // as high as its cells are
+            const [across, down] = pictureSize(face.lcd_w, face.lcd_h, Math.trunc(scale), glassOf(face));
             const exact = scene.items.flatMap((i, k) =>
               i.screens.filter((s) => s.exact !== null).map((s) => ({ s, k })),
             );
@@ -125,12 +128,9 @@ describe.each(SUITE)("the presenter — $title", ({ face, faceIndex, p }) => {
             for (const { s, k } of exact) {
               expect(k, at).toBe(scene.anchor);
               expect(s.display, at).toBe(0);
-              expect([s.exact?.w, s.exact?.h], at).toEqual([
-                face.lcd_w * Math.trunc(scale),
-                face.lcd_h * Math.trunc(scale),
-              ]);
-              expect(s.box.w * dpr, at).toBeCloseTo(face.lcd_w * Math.trunc(scale), 6);
-              expect(s.box.h * dpr, at).toBeCloseTo(face.lcd_h * Math.trunc(scale), 6);
+              expect([s.exact?.w, s.exact?.h], at).toEqual([across, down]);
+              expect(s.box.w * dpr, at).toBeCloseTo(across, 6);
+              expect(s.box.h * dpr, at).toBeCloseTo(down, 6);
               expect(s.centre[0], at).toBeCloseTo(s.box.x + s.box.w / 2, 6);
               expect(s.centre[1], at).toBeCloseTo(s.box.y + s.box.h / 2, 6);
             }
@@ -304,6 +304,46 @@ describe.each(SUITE)("the presenter — $title", ({ face, faceIndex, p }) => {
         }
       }
       view.unmount();
+    }
+  });
+
+  it("lies over a screen it is cut through for: clipped off a colour display, whole over a monochrome one's glass", async () => {
+    if (p.kind !== "picture") return;
+    const h = await started();
+    // the picture as the page reads it back: clear at its display's centre
+    const context = new Proxy(
+      {},
+      {
+        get: (_, k) => (k === "getImageData" ? () => ({ data: new Uint8ClampedArray(4) }) : () => undefined),
+        set: () => true,
+      },
+    );
+    const read = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+    try {
+      for (const pose of poses(face)) {
+        const scene = p.layout({ pose, views: p.shown(pose), scale: 2, dpr: 1 });
+        if (!scene.items[scene.anchor]?.screens.some((s) => s.exact !== null)) continue;
+        const view = renderIn(
+          h,
+          <TooltipProvider>
+            <PhoneUiContext value={testPhoneUi()}>
+              <SceneView presenter={p} scene={scene} status={{ ...emptyStatus(), powered: true }} />
+            </PhoneUiContext>
+          </TooltipProvider>,
+        );
+        const picture = await waitFor(() => {
+          const el = view.container.querySelector<HTMLImageElement>("img[alt]:not([alt=''])");
+          if (!el) throw new Error("the picture is not drawn yet");
+          return el;
+        });
+        fireEvent.load(picture);
+        expect(picture.style.zIndex, `pose ${pose}`).toBe("1");
+        if (glassOf(face) === null) expect(picture.style.clipPath, `pose ${pose}`).toMatch(/^path\(evenodd, /);
+        else expect(picture.style.clipPath, `pose ${pose}`).toBe("");
+        view.unmount();
+      }
+    } finally {
+      read.mockRestore();
     }
   });
 

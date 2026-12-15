@@ -7,6 +7,7 @@
 //! Host-free: no file, clock, thread, socket or console is touched here, so every target builds it.
 
 pub mod face;
+pub mod glass;
 pub mod library;
 pub mod lights;
 pub mod links;

@@ -5,7 +5,7 @@
 //!
 //! The layouts are Gammu's \[R\], each read back from entries written over the cable on 6220 06.34, 6610i 04.40, 7250i
 //! 05.41, 3220 06.22 and 5140 03.17 \[C:run\]. The 6610i and the 7250i have no notes: their list is empty. Numbers are
-//! big-endian.
+//! big-endian. A phone older than these leaves them unanswered: its messages are [`older`]'s.
 //!
 //! | Byte of an entry | What |
 //! |---|---|
@@ -30,6 +30,8 @@ use ngfxe_bytes::endian::{be_u16, be_u32};
 use ngfxe_media::personal::{Event, EventKind, Note, Priority, Repeat, Todo, When};
 
 use crate::{isi, text};
+
+pub mod older;
 
 /// The calendar's resource (the FBUS frame's type).
 pub const PN_CALENDAR: u8 = 0x13;

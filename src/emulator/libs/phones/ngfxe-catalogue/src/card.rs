@@ -62,6 +62,15 @@ fn fits(board: &Board, want: impl Fn(&Role) -> bool, is: impl Fn(&PartRef) -> bo
     })
 }
 
+/// Whether `board` fits a camera, on any node.
+pub(crate) fn has_camera(board: &Board) -> bool {
+    fits(
+        board,
+        |role| matches!(role, Role::CameraHost),
+        |p| matches!(p, PartRef::CameraHwa(_)),
+    )
+}
+
 /// The display modules the UI node's main display may be fitted with, by `--lcd` id: the default first, then the others
 /// in descriptor order. A display whose view the roles do not give is refused, as in the face.
 fn display(board: &Board, node: &Node) -> Result<Vec<&'static str>, String> {
@@ -117,11 +126,7 @@ pub fn card(r: &Resolved) -> Result<BoardCard, String> {
         companion_title: r.companion.part.title,
         flash_base: die.base,
         flash_bytes: die.bytes,
-        camera: fits(
-            r.board,
-            |role| matches!(role, Role::CameraHost),
-            |p| matches!(p, PartRef::CameraHwa(_)),
-        ),
+        camera: has_camera(r.board),
         ir: fits(
             r.board,
             |role| matches!(role, Role::Ir),
@@ -164,8 +169,9 @@ mod tests {
     use super::*;
     use crate::CATALOGUE;
 
-    /// Every registered board has a card with its NOR at `0x01000000` and its display modules, the pinned default
-    /// first.
+    /// Every registered board has a card with its die where its node's silicon maps the NOR (`0x01000000` on the UPP, 0
+    /// on TIKU), 16 MiB but on the 8310's and the 3100's 64 Mbit dies (8 MiB), and its display modules, the pinned
+    /// default first.
     #[test]
     fn every_registered_board_has_a_card() {
         let mut n = 0;
@@ -173,9 +179,13 @@ mod tests {
             let c = board_card(b.id).expect("a card");
             assert_eq!(c.board_id, b.id);
             assert!(!c.board_title.is_empty() && !c.silicon_id.is_empty() && !c.companion_id.is_empty());
-            assert_eq!(c.flash_base, 0x0100_0000, "{}", b.id);
-            let flash_bytes = if b.id == "nhm7-0801" { 0x0080_0000 } else { 0x0100_0000 };
-            assert_eq!(c.flash_bytes, flash_bytes, "{}", b.id);
+            let base = if b.step_node.id == "tiku" { 0 } else { 0x0100_0000 };
+            let bytes = if b.id == "nhm7-0801" || b.id.starts_with("rh19-") {
+                0x0080_0000
+            } else {
+                0x0100_0000
+            };
+            assert_eq!((c.flash_base, c.flash_bytes), (base, bytes), "{}", b.id);
             // the default display module is the one a phone made on this board pins
             let pinned = crate::fitted::alternatives(b)
                 .into_iter()

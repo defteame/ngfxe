@@ -9,7 +9,7 @@ families:
   - id: "upp"
     generation: "dct4"
     status: "modelled"
-    model: "ngfxe-node-upp, ngfxe-ip-upp, ngfxe-products-upp (the 6220, the 6610i, the 3220, the 5140, the 7250i and the 8310 bring-up)"
+    model: "ngfxe-node-upp, ngfxe-ip-upp, ngfxe-products-upp (the 6220, the 6610i, the 3220, the 5140, the 7250i, the 3100 and the 8310)"
     lands_in: null
   - id: "wd2"
     generation: "dct4"
@@ -501,10 +501,11 @@ items:
       - "ngfxe-pmic-uem::backend::Backend::UemkEdge"
   - id: "uem"
     status: "unknown"
-    model: "ngfxe-pmic-uem, Backend::Uem44, for UEM v4.4 (4370805) on the 8310"
+    model: "ngfxe-pmic-uem, Backend::Uem44, for UEM v4.4 (4370805) on the 8310; the buzzer on its output, BuzzerPart BUZZER_5140211 in ngfxe-parts"
     lands_in: "ngfxe-pmic-uem: the remaining revisions' register rows once their descriptor tables are compared (design:upp-companions)"
     code:
       - "ngfxe-parts::uem::UEM_4370805"
+      - "ngfxe-parts::audio::BUZZER_5140211"
       - "ModelKey:uem-4.4"
       - "ngfxe-pmic-uem::backend::Backend::Uem44"
   - id: "uemc"
@@ -632,9 +633,15 @@ items:
       - "ModelKey:hagar5"
       - "ngfxe-part-rf::hagar::Hagar"
   - id: "mjoelner"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-rf, a module of its own beside helgo behind the one RF die seam (design:architecture; design:upp-rf)"
+    status: "modelled"
+    model: "ngfxe-part-rf::mjoelner: the register map RH-19 06.31's DSP code programs, run on the 3100's board (survey:boards); RH-50 05.01's DSP code read alike, not run (survey:dsp)"
+    lands_in: null
+    measured_on:
+      - "RH-19"
+    code:
+      - "ngfxe-parts::rf::MJOELNER_F3_4370867"
+      - "ModelKey:mjoelner"
+      - "ngfxe-part-rf::mjoelner::Mjoelner"
   - id: "hugin"
     status: "part-model"
     model: null
@@ -705,11 +712,14 @@ items:
     model: null
     lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
   - id: "nor64"
-    status: "reusable"
-    model: null
-    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+    status: "modelled"
+    model: "ngfxe-part-mem::nor; NorDie NOR_COMBO_4341531 and GEOM_64M_TOP_BOOT in ngfxe-parts (the 3100's combination), and the 8310's NOR_4341207"
+    lands_in: null
     code:
+      - "ngfxe-parts::nor::NOR_COMBO_4341531"
+      - "ngfxe-parts::nor::GEOM_64M_TOP_BOOT"
       - "ngfxe-parts::nor::NOR_4341207"
+      - "ngfxe-part-mem::nor::die::Nor"
     note: "the 8310's die uses the measured boot reply and provisional erase geometry"
   - id: "nor128"
     status: "modelled"
@@ -727,9 +737,13 @@ items:
     model: null
     lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
   - id: "combo-nor64-sram4"
-    status: "reusable"
-    model: null
-    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+    status: "modelled"
+    model: "ngfxe-part-mem::nor; MemPackage COMBO_4341531, RamDie SRAM_4MBIT in ngfxe-parts (the 3100's)"
+    lands_in: null
+    code:
+      - "ngfxe-parts::combo::COMBO_4341531"
+      - "ngfxe-parts::ram::SRAM_4MBIT"
+      - "ngfxe-parts::nor::NOR_COMBO_4341531"
   - id: "combo-nor64-utram16"
     status: "reusable"
     model: null
@@ -1129,6 +1143,8 @@ items:
     lands_in: "an IrPart row in ngfxe-parts; ngfxe-part-wireless::cim50m5a where software drives the transceiver (design:architecture; survey:tiku-wd2 G-20)"
     code:
       - "ngfxe-parts::ir::CIM_50M5A"
+      - "ngfxe-parts::ir::CIM_50M5"
+      - "ngfxe-parts::ir::SD_ON_GENIO10"
       - "ngfxe-part-wireless::cim50m5a::Cim50m5a"
       - "ngfxe-parts::ir::TFDU5102"
     note: "the 8310's TFDU5102 uses its shut-down pin and the UPP's ACCIF infrared path"
@@ -1337,11 +1353,12 @@ items:
       - "ngfxe-part-power::Battery"
   - id: "battery-bl5c"
     status: "modelled"
-    model: "BatteryPack BL5B in ngfxe-parts (760 or 850 mAh, candidates); ngfxe-part-power::battery"
+    model: "BatteryPack BL5B in ngfxe-parts (760 or 850 mAh, candidates), BL5C (the TIKU boards') and BL5C_UPP (the 3100's, with the battery scenario's internal resistance); ngfxe-part-power::battery"
     lands_in: null
     code:
       - "ngfxe-parts::power::BL5B"
       - "ngfxe-parts::power::BL5C"
+      - "ngfxe-parts::power::BL5C_UPP"
   - id: "battery-bl4c"
     status: "reusable"
     model: null

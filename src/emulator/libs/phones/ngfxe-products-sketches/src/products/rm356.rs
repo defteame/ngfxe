@@ -27,8 +27,8 @@
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::rap::RapPoint;
 use ngfxe_desc::{
-    Attach, Band, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Ev, Fact, Fitment,
-    ImageRole, Keypad, Node, Part, PartRef, Product, RadioSystem,
+    Abilities, Attach, Band, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Ev, Fact,
+    Fitment, ImageRole, Keypad, Node, Part, PartRef, Product, RadioSystem,
 };
 use ngfxe_parts::sketches::rap;
 
@@ -216,5 +216,6 @@ pub static PRODUCT: Product = Product {
              class B MSC 32' (the general chapter pp. 17-19)"
         ),
     ),
+    abilities: Abilities::unread("not read for this sketch"),
     legality: &[],
 };

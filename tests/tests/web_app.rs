@@ -591,8 +591,8 @@ fn a_phone_is_built_in_the_browser_from_loose_files_and_a_folder() {
         // the .rar: the three in a RAR 4 archive, the main image stored and the packs as literal-only streams (the
         // testkit's builder has no compressor)
         let rar = dir.join("package.rar");
-        let members: Vec<ngfxe_testkit::synth::rar::Member> = ngfxe_tests::loose::three(r, &installer)
-            .expect("the three flash files")
+        let members: Vec<ngfxe_testkit::synth::rar::Member> = ngfxe_tests::loose::flash_files(r, &installer)
+            .expect("the flash files")
             .iter()
             .map(|(n, b)| {
                 use ngfxe_testkit::synth::rar::{Lay, Member};
@@ -772,9 +772,9 @@ fn the_phones_keys_are_held_for_the_machines_time() {
     );
 }
 
-/// On each first-release phone and every picture look it offers, in an iPhone's viewport and a desktop window: after
-/// running, after every key is scrolled into view, and after a resize and a size step, the hotspots keep the picture's
-/// box, unscrolled, and the presenter's hit test at each key's hotspot finds that key.
+/// On each first-release phone, the 3100 and the 8310, with every picture look it offers, in an iPhone's viewport and a
+/// desktop window: after running, after every key is scrolled into view, and after a resize and a size step, the
+/// hotspots keep the picture's box, unscrolled, and the presenter's hit test at each key's hotspot finds that key.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn the_photos_hotspots_stay_on_its_picture_on_every_phone() {
@@ -788,7 +788,15 @@ fn the_photos_hotspots_stay_on_its_picture_on_every_phone() {
     if !chrome_or_skip(test) {
         return;
     }
-    for build in ["rh20-0408", "rm37-0310", "nhl4jx-v0541", "npl5-v0317", "rh37-v0622"] {
+    for build in [
+        "rh20-0408",
+        "rm37-0310",
+        "nhl4jx-v0541",
+        "npl5-v0317",
+        "rh37-v0622",
+        "rh19-v0631",
+        "nhm7-v0620",
+    ] {
         let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
             continue;
         };
@@ -997,10 +1005,10 @@ fn a_release_build_carries_no_diagnostics() {
     assert!(found.is_empty(), "{test}: a release carries the diagnostics: {found:?}");
 }
 
-/// A finger's touch areas on each first-release phone (6220, 6610i, 7250i, 5140, 3220), photo and drawn, in an iPhone's
-/// viewport (and an Android's on the 6220): no point 1.5 mm outside a key is dead, a 3 mm finger beside each key
-/// presses it, a double tap never zooms. On the 6220, taps of 30 and 60 ms, also with the CPU four times slower,
-/// register once each.
+/// A finger's touch areas on each first-release phone (6220, 6610i, 7250i, 5140, 3220), the 3100 and the 8310, photo and
+/// drawn, in an iPhone's viewport (and an Android's on the 6220): no point 1.5 mm outside a key is dead, a 3 mm finger
+/// beside each key presses it, a double tap never zooms. On the 6220, taps of 30 and 60 ms, also with the CPU four times
+/// slower, register once each.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn a_finger_presses_the_key_it_reaches_on_every_phone() {
@@ -1020,6 +1028,8 @@ fn a_finger_presses_the_key_it_reaches_on_every_phone() {
         ("nhl4jx-v0541", &[][..]),
         ("npl5-v0317", &[][..]),
         ("rh37-v0622", &[][..]),
+        ("rh19-v0631", &[][..]),
+        ("nhm7-v0620", &[][..]),
     ] {
         let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
             continue;
@@ -2161,6 +2171,17 @@ fn the_app_sends_its_counts_only_when_turned_on() {
 }
 
 /// The 3220's 06.22 (its Java through its own access point).
+/// A region of the firmware's frame (a scenario script's `X,Y,W,H`) in the pixels of a screenshot of `build`'s phone:
+/// offset by where the frame lies in the board's view, as the scenario runner reads it.
+fn frame_region(build: &str, region: &str) -> String {
+    let board = ngfxe_catalogue::CATALOGUE
+        .build(build)
+        .and_then(|(_, b)| b.pins)
+        .map(|p| p.board)
+        .unwrap_or_else(|| panic!("{build}: no board its die is laid on"));
+    ngfxe_tests::scn::in_view(board, region)
+}
+
 const RELAY_BUILD: &str = "rh37-v0622";
 /// The 3220's form titled `110`, the echo's first octet: its title bar's hash (`internet_replay`'s `ANSWERED_RH37`).
 const RELAY_ANSWERED: &str = "71B88BCAF768C257";
@@ -2227,11 +2248,15 @@ fn a_midlets_own_connection_goes_through_the_relays_websocket() {
         .unwrap_or_else(|| String::from("none"));
     let (die_s, jar_s) = (die.display().to_string(), jar.display().to_string());
     let shots = dir.join("shots").display().to_string();
+    // the form's title bar, as the scenario's checkpoint hashes it
+    let title = frame_region(RELAY_BUILD, "0,0,128,12");
     let args = [
         "--die",
         die_s.as_str(),
         "--jar",
         jar_s.as_str(),
+        "--region",
+        title.as_str(),
         "--answered",
         RELAY_ANSWERED,
         "--dsp",
@@ -2376,6 +2401,7 @@ fn a_java_apps_connections_go_through_the_web_app_and_the_gateway() {
             .unwrap_or_else(|| String::from("none"));
         let (die_s, jar_s) = (die.display().to_string(), jar.display().to_string());
         let shots = dir.join("shots").display().to_string();
+        let page = frame_region(build, "0,12,128,100");
         let args = [
             "--die",
             die_s.as_str(),
@@ -2384,7 +2410,7 @@ fn a_java_apps_connections_go_through_the_web_app_and_the_gateway() {
             "--walk",
             walk,
             "--region",
-            "0,12,128,100",
+            page.as_str(),
             "--answered",
             answered.as_str(),
             "--dsp",
@@ -2781,7 +2807,7 @@ fn the_phones_world_is_set_in_the_app() {
     }
     // the scenario `thermometer`'s region and what it reads there at 37 C after a start
     let d = ngfxe_tests::scn::definitions().expect("the scenarios' definitions");
-    let region = d.regions["thermometer"].replace(' ', "");
+    let region = frame_region(build, &d.regions["thermometer"].replace(' ', ""));
     let g = shards::load_repo(&repo_root()).expect("the scenario goldens");
     let want = g.hashes["thermometer"][build]["idle-37"].clone();
     let Some(r) = on_this_die(test, &dist, &die, &node, "", &["--region", &region], &["world"]) else {
@@ -2852,6 +2878,8 @@ fn a_java_app_over_the_air_installs_in_the_app() {
             .or_else(|| ota.get("*"))
             .expect("the internet-ota goldens")["hello"]
             .clone();
+        // Hello's form, as the scenario's checkpoint hashes it
+        let form = frame_region(build, "0,12,128,100");
         let args = [
             "--jad",
             jad.as_str(),
@@ -2861,6 +2889,8 @@ fn a_java_app_over_the_air_installs_in_the_app() {
             home,
             "--content",
             "adapted",
+            "--region",
+            form.as_str(),
         ];
         let Some(r) = on_this_die(test, &dist, &die, &node, "", &args, &["ota"]) else {
             return;

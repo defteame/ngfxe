@@ -90,6 +90,10 @@ describe("Credits and notices", () => {
         "Demo Phone: the demo core, 2026 · CC0-1.0",
       );
     });
+    expect(within(pictures).getByRole("link", { name: "CC0-1.0" })).toHaveAttribute(
+      "href",
+      "https://creativecommons.org/publicdomain/zero/1.0/",
+    );
     expect(screen.getByRole("link", { name: "ngfxe's repository" })).toHaveAttribute("href", REPOSITORY);
     // each piece's attribution in the author's lines, a wrapped one standing in
     const block = must(screen.getByRole("region", { name: "Music" }).querySelector('[data-slot="code-block"]'));

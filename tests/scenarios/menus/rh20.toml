@@ -613,11 +613,11 @@ screen photo new timeout=1500M
 key rsk
 screen viewfinder-after new timeout=1500M
 key rsk
-screen camera-modes new
+screen camera-modes-after new
 key rsk
-screen media new
+screen media-after new
 key rsk
-screen media-item new
+screen media-item-after new
 key up
 screen gallery-item new
 key lsk
@@ -649,11 +649,11 @@ screen photo new timeout=1500M
 key rsk
 screen viewfinder-after new timeout=1500M
 key rsk
-screen camera-modes new
+screen camera-modes-after new
 key rsk
-screen media new
+screen media-after new
 key rsk
-screen media-item new
+screen media-item-after new
 key up
 screen gallery-item new
 key lsk

@@ -217,8 +217,14 @@ fn a_pairing_names_its_landmark_set_by_its_key_alone() {
         .expect("resolves");
     let p = r.pairing.expect("its pairing");
     assert_eq!((p.landmarks, p.landmarks_path), (Some(SetKey("dct4")), None));
-    // the key is the one every registered pairing names, a built-in set's
+    // the key is the one every registered pairing of a UPP board names, a built-in set's; none binds on a TIKU image
     for (_, g) in CATALOGUE.pairings() {
-        assert_eq!(g.landmarks, Some(SetKey("dct4")));
+        let tiku = g.boards.iter().all(|b| b.step_node.id == "tiku");
+        assert_eq!(
+            g.landmarks,
+            (!tiku).then_some(SetKey("dct4")),
+            "{:?}",
+            g.boards.first().map(|b| b.id)
+        );
     }
 }

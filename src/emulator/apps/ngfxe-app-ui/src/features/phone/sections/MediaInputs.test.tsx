@@ -147,6 +147,20 @@ describe("Status's camera and microphone", () => {
     expect(h.store.getState().preview).toBeNull();
   });
 
+  it("is the microphone's alone on a phone with no camera, and no preview is asked for", async () => {
+    const h = await phone();
+    expect(h.demo.previewing()).toBe(true);
+    const p = h.store.getState().phone;
+    if (p === null) throw new Error("no phone");
+    act(() => {
+      h.store.setState({ phone: { ...p, face: { ...p.face, abilities: { ...p.face.abilities, camera: false } } } });
+    });
+    expect(within(group()).getByRole("heading", { name: "Microphone" })).toBeInTheDocument();
+    expect(within(group()).getAllByRole("combobox")).toHaveLength(1);
+    expect(within(group()).getByRole("combobox", { name: /^Microphone input/ })).toBeInTheDocument();
+    expect(h.demo.previewing()).toBe(false);
+  });
+
   it("on the desktop, keep its own answers, and ask the first time the phone uses this computer's camera", async () => {
     const h = await phone(true);
     const user = userEvent.setup();

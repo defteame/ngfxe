@@ -34,6 +34,7 @@ mod speed {
     use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone};
     use ngfxe_app_model::command::PhoneCmd;
     use ngfxe_app_model::keymap::KeyMap;
+    use ngfxe_app_model::options::BuzzerChoice;
     use ngfxe_app_proto::face::Face;
     use ngfxe_emu_proto::common::HostPath;
     use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
@@ -165,6 +166,7 @@ mod speed {
             sensors: Vec::new(),
             takes: Vec::new(),
             sounds_kept: 20,
+            buzzer: BuzzerChoice::default(),
             ota: Vec::new(),
             ports: ngfxe_app_driver::driver::Ports::default(),
         });

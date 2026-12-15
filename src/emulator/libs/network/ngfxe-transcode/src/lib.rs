@@ -24,6 +24,7 @@ mod build;
 pub mod charset;
 pub mod doc;
 pub mod entity;
+mod fit;
 mod html;
 pub mod image;
 mod page;

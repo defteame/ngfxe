@@ -27,6 +27,7 @@ interface CaseFrame {
   readonly at: Pt;
   readonly dir: Pt;
   readonly keystone: number;
+  readonly skew: number;
   readonly plane: boolean;
   readonly pairs: number;
   readonly centres: number;
@@ -116,6 +117,8 @@ describe("the frame of a /5 view, held to the crate's", () => {
       if (f === undefined || own === undefined) continue;
       if (f.plane) planes += 1;
       expect(apart(f.axis.at, c.frame.at), at).toBeLessThanOrEqual(1e-6);
+      // a skew 1e-9 off moves a point a thousand pixels across by 1e-6 px
+      expect(Math.abs(f.axis.skew - c.frame.skew), at).toBeLessThanOrEqual(1e-9);
       expect(Math.abs(f.misfit - c.frame.misfit), at).toBeLessThanOrEqual(1e-6);
       expect([f.plane, f.pairs, f.centres], at).toEqual([c.frame.plane, c.frame.pairs, c.frame.centres]);
       expect(frameWords(f), at).toBe(c.words);

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 # What the scenarios take of each build they run on: a table per build, in the catalogue's order (products by module
-# name: nhl4jx, npl5, rh20, rh37, rm37). The build itself (identity, title, pins, status) is the catalogue's
+# name: nhl4jx, nhm7, npl5, rh19, rh20, rh37, rm37). The build itself (identity, title, pins, status) is the catalogue's
 # (src/emulator/libs/phones/ngfxe-products-*); `ngfxe factory` makes its die from those pins, with files found through
 # the library index (`ngfxe library index`, beside the data roots, never in the tree).
 #
@@ -21,9 +21,24 @@
 menus      = "rm37"
 signatures = "dct4"
 
+# 8310 NHM-7, MCU 06.20
+[nhm7-v0620]
+menus      = "nhm7"
+signatures = "dct4"
+
 # 5140 NPL-5, MCU 03.17
 [npl5-v0317]
 menus      = "npl5"
+signatures = "dct4"
+
+# 3100 RH-19, MCU 06.31
+[rh19-v0631]
+menus      = "rh19"
+signatures = "dct4"
+
+# 3100 RH-19, MCU 03.10
+[rh19-v0310]
+menus      = "rh19"
 signatures = "dct4"
 
 # 6220 RH-20, MCU 04.08

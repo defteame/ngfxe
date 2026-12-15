@@ -1,22 +1,29 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Models of the Helgo and HAGAR RF dies on the UPP's control bus.
-//!
-//! The Helgo family fills N500 on the RH-20 (HELGO73A) and RM-37 (HLGA618A) and is programmed through the SCU
-//! ([`helgo`]).
+//! The RF die on the UPP's RF control bus: the transceiver's registers as the DSP's own code programs them through
+//! the SCU. One seam, [`RfDie`], holds whichever die a board fits ([`die`]); each family is a module of its own: the
+//! Helgo family ([`helgo`]: the DCT-4 boards' N500, HELGO73A on RH-20, HLGA618A on RM-37, HELGO85 on RH-37 and NPL-5),
+//! HAGAR 5 ([`hagar`]: the NHM-7's) and the Mjoelner ([`mjoelner`]: PMB3346, N601 on RH-19). The GSM band plan they
+//! share is the crate's ([`band`]).
 //!
 //! The service manual says what crosses the bus: "the frequency band, mode of operation, and synthesizer channel …
-//! exact timing information and receiver gain settings" (SYSMOD p.45) \[R\]. The model follows every RF-bus transfer
-//! the six builds make in LLE mode (the lab's `rf-traffic`) and the code that forms them. It answers what the code
-//! reads back (the version field it branches on), keeps what it writes, and derives the synthesiser's divider and the
-//! frequency it tunes, the band, the ARFCN and the receiver's gain in dB. It exists in LLE mode only; HLE mode has no
-//! RF die.
+//! exact timing information and receiver gain settings" (SYSMOD p.45) \[R\]. A model follows every RF-bus transfer
+//! its builds make in LLE mode (the lab's `rf-traffic`) and the code that forms them. It answers what the code reads
+//! back, keeps what it writes, and derives what the node's receive and transmit paths need: the carrier the die is
+//! tuned to and the receiver's gain in dB. It exists in LLE mode only; HLE mode has no RF die.
 //!
-//! The NHM-7 board fits [`hagar`]. The node turns the board's `ngfxe_desc::RfPart` into the corresponding die model.
+//! Models never see descriptors: the node turns the board's `ngfxe_desc::RfPart` into a model by its key
+//! ([`RfDie::of`]).
 
 #![no_std]
 
+pub mod band;
+pub mod die;
 pub mod hagar;
 pub mod helgo;
+pub mod mjoelner;
 
-pub use helgo::{Band, Helgo, HelgoConfig};
+pub use band::{Band, arfcn, arfcn_tx, rx_hz, tx_hz};
+pub use die::{MODEL_KEYS, Programs, RfDie};
+pub use helgo::{Helgo, HelgoConfig};
+pub use mjoelner::Mjoelner;

@@ -102,6 +102,18 @@ pub mod audio {
     pub const FM_ROUTE_EARLY_MASK: u16 = 0x4C00;
     /// The early UEM's MIC3 route enabled, in [`FM_ROUTE_EARLY_MASK`].
     pub const FM_ROUTE_EARLY: u16 = 0x4000;
+    /// The FM route's gain in Q16 for each `GainCtrl` (bits 3–0), the outputs' amplifier: 2 dB quieter a step up
+    /// \[C:fw: the steps, Phoenix's\]. 1 is 4, the early UEM's setting at the radio's loudest \[C:run\].
+    pub(crate) const FM_OUT_Q16: [u32; 16] = [
+        164_619, 130_762, 103_868, 82_505, 65_536, 52_057, 41_350, 32_846, 26_090, 20_724, 16_462, 13_076, 10_387,
+        8250, 6554, 5206,
+    ];
+    /// The FM route's gain in Q16 for each `MicGainCtrl` (bits 7–4), the inputs' second amplifier: 1.5 dB louder a step
+    /// up \[C:fw: the steps, Phoenix's\]. 1 is 10, the early UEM's setting at the radio's loudest \[C:run\].
+    pub(crate) const FM_IN_Q16: [u32; 16] = [
+        11_654, 13_851, 16_462, 19_565, 23_253, 27_636, 32_846, 39_037, 46_396, 55_142, 65_536, 77_890, 92_572,
+        110_022, 130_762, 155_410,
+    ];
 }
 
 /// `CharCtrlR` (0x0D) bits, as `hw_charger_pwm_set` sets them [C for the writes; D for the meanings].

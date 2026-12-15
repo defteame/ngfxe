@@ -142,11 +142,11 @@ function axisDragged(ctx: ToolCtx, s: Extract<SelectState, { kind: "axis" }>, at
     const dy = at[1] - pivot;
     if (shift || Math.abs(dy) < 1) return axisUpright(x, 0);
     const b = (at[0] - x) / dy;
-    return { at: [x - b * pivot, 0], dir: unitOf([b, 1]), keystone: 0 };
+    return { at: [x - b * pivot, 0], dir: unitOf([b, 1]), keystone: 0, skew: 0 };
   }
   const across = [s.from.dir[1], -s.from.dir[0]] as const;
   const k = (at[0] - s.at[0]) * across[0] + (at[1] - s.at[1]) * across[1];
-  return { at: [s.from.at[0] + k * across[0], s.from.at[1] + k * across[1]], dir: s.from.dir, keystone: 0 };
+  return { at: [s.from.at[0] + k * across[0], s.from.at[1] + k * across[1]], dir: s.from.dir, keystone: 0, skew: 0 };
 }
 
 /** A way made a unit's length. */

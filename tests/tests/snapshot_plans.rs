@@ -43,7 +43,12 @@ const SWITCH: &str = "NGFXE_SNAPSHOT_PLANS";
 
 /// Plans that fail on a build for the reason given, until it is gone: each still runs, and passes only by failing
 /// with exactly the failure given; a pass fails, to take it off.
-const KNOWN: &[(&str, &str, &str, &str)] = &[];
+const KNOWN: &[(&str, &str, &str, &str)] = &[(
+    "nhm7-v0620",
+    "rewind",
+    "run A wrote no capture: the run did not fail, or the ring said nothing",
+    "no landmark of the built-in set finds this firmware's reset, so the ring has no failure to write at",
+)];
 
 /// The checker's patterns.
 struct Rules {
@@ -161,7 +166,9 @@ struct Printed {
 /// DSP the build's goldens were recorded on.
 fn base(build: &str, die: &Path, args: &[&str], scenario: &str, work: &Path) -> Result<Vec<String>, Failed> {
     std::fs::create_dir_all(work).map_err(|e| Failed::from(e.to_string()))?;
-    plans::base_args(die, args, scenario, &ngfxe_tests::recorded_dsp(build), work)
+    let defs = ngfxe_tests::scn::definitions().map_err(Failed::from)?;
+    let scenario = plans::script_on(build, scenario, &defs).map_err(Failed::from)?;
+    plans::base_args(die, args, &scenario, &ngfxe_tests::recorded_dsp(build), work)
         .map_err(|e| Failed::from(e.to_string()))
 }
 

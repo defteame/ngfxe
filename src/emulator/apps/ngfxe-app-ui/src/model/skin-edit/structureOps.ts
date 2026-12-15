@@ -22,7 +22,7 @@ import { colourRefusal, LOOK_COLOURS } from "../skin/looks";
 import { listWords } from "./byHand";
 import { copyInto, viewWords, type OutlineKind } from "./copyOutlines";
 import { setField, viewAt, type NewPicture, type ShapeRef, type SkinDoc, type ViewRef } from "./document";
-import { filesNamed, pictureFile, posesOf } from "./pictures";
+import { filesNamed, pictureFile, pictureFiles, posesOf } from "./pictures";
 import { countWords, LIMITS, lookIdFrom, lookIdRefusal, type ListKind, type NodeRef } from "./structure";
 
 /** An operation's outcome, or why it is refused. */
@@ -145,16 +145,10 @@ function pruned(doc: SkinDoc): SkinDoc {
     : { ...doc, pictures, builtin, copies };
 }
 
-/** The view `v` given its own picture: a copy of its picture's bytes under a free name (`<look>-<side>.<ext>`); its
- *  original and cutout stay with the picture it copies. */
-function ownPicture(doc: SkinDoc, lookId: string, v: Skin5View): { readonly view: Skin5View; readonly doc: SkinDoc } {
-  const from = v.picture.file;
+/** The picture `from` copied under a free name like `stem` with its extension: the name, and the document holding it. */
+function copyOf(doc: SkinDoc, from: string, stem: string): { readonly file: string; readonly doc: SkinDoc } {
   const dot = from.lastIndexOf(".");
-  const ext = dot > 0 ? from.slice(dot) : "";
-  const poses = posesOf(v);
-  const file = pictureFile(doc, `${lookId}-${v.side}${poses.length === 0 ? "" : `-${poses.join("-")}`}${ext}`);
-  const { original: _original, cutout: _cutout, ...picture } = v.picture;
-  const view: Skin5View = { ...v, picture: { ...picture, file } };
+  const file = pictureFile(doc, `${stem}${dot > 0 ? from.slice(dot) : ""}`);
   const fresh = doc.pictures.get(from);
   const pictures = new Map(doc.pictures);
   const copies = new Map(doc.copies);
@@ -162,7 +156,30 @@ function ownPicture(doc: SkinDoc, lookId: string, v: Skin5View): { readonly view
   if (fresh !== undefined) pictures.set(file, fresh);
   else copies.set(file, doc.copies.get(from) ?? from);
   const builtin = doc.builtin.has(from) ? new Set([...doc.builtin, file]) : doc.builtin;
-  return { view, doc: { ...doc, pictures, copies, builtin } };
+  return { file, doc: { ...doc, pictures, copies, builtin } };
+}
+
+/** The view `v` given its own pictures: copies of its picture's bytes and of its lights', under free names
+ *  (`<look>-<side>.<ext>`, `<look>-<side>-<light>-lit.<ext>`); its original and cutout stay with the picture it
+ *  copies. */
+function ownPicture(doc: SkinDoc, lookId: string, v: Skin5View): { readonly view: Skin5View; readonly doc: SkinDoc } {
+  const poses = posesOf(v);
+  const stem = `${lookId}-${v.side}${poses.length === 0 ? "" : `-${poses.join("-")}`}`;
+  const { original: _original, cutout: _cutout, ...picture } = v.picture;
+  const own = copyOf(doc, picture.file, stem);
+  let next = own.doc;
+  const lights = v.lights?.map((l) => {
+    if (l.lit === undefined) return l;
+    const lit = copyOf(next, l.lit.file, `${stem}-${l.light}-lit`);
+    next = lit.doc;
+    return { ...l, lit: { ...l.lit, file: lit.file } };
+  });
+  const view: Skin5View = {
+    ...v,
+    picture: { ...picture, file: own.file },
+    ...(lights === undefined ? {} : { lights }),
+  };
+  return { view, doc: next };
 }
 
 function viewOf(slot: ViewSlot, p: PictureIn, file: string, scale?: number): Skin5View {
@@ -800,10 +817,10 @@ function outlinesIn(v: Skin5View): number {
 }
 
 function picturesOnly(doc: SkinDoc, views: readonly Skin5View[]): number {
-  const gone = new Set(views.map((v) => v.picture.file));
+  const gone = new Set(views.flatMap(pictureFiles));
   for (const l of doc.manifest.looks) {
     if (l.kind !== "picture") continue;
-    for (const v of l.views) if (!views.includes(v)) gone.delete(v.picture.file);
+    for (const v of l.views) if (!views.includes(v)) for (const f of pictureFiles(v)) gone.delete(f);
   }
   return gone.size;
 }

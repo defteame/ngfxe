@@ -7,8 +7,8 @@
 //! - the product catalog's pictures (`product-catalog/`), each display copy by its `photos` record in the catalog's
 //!   `facts.yaml`: Nokia's own pictures alone; a third-party copy is refused, its record holding no licence or
 //!   permission (`THIRD_PARTY`);
-//! - a built-in skin's picture, by its package's `skin.json` (its credit and year, terms or licence, sources, how its
-//!   cutout was made; its digest and size computed from the file);
+//! - a built-in skin's pictures, a view's and its lights' `lit` ones, by its package's `skin.json` (its credit and
+//!   year, terms or licence, sources, how it was made; its digest and size computed from the file);
 //! - an archived file of the device content, by `catalogue.tsv` (its folder, provenance, size and SHA-256) and the
 //!   vendor its application's `app.toml` names;
 //! - a built-in sound of another's, by `sounds.json` (the author, the credit asked for, its page and source, its
@@ -27,7 +27,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use ngfxe_catalog_facts::ROOT as FACTS;
 use ngfxe_catalog_facts::yaml;
-use ngfxe_skin::v5::{Folder, MANIFEST, Rights, View};
+use ngfxe_skin::v5::{Folder, Light, MANIFEST, Rights, View, licence_page};
 use ngfxe_sounds::manifest::{Item, Manifest as Sounds, Piece};
 
 use crate::util::generated::{FileState, write_or_check};
@@ -609,13 +609,13 @@ fn skin_package_rows(skins: &str, p: &Path) -> Result<(Vec<Row>, Vec<String>)> {
     })
 }
 
-/// The rows a skin package makes — each view's picture under its rights, its digest and size computed from its file —
-/// and what it lacks.
+/// The rows a skin package makes — each view's picture and its lights' under their rights, its digest and size computed
+/// from its file — and what it lacks.
 fn skin_rows_of(f: &Folder) -> (Vec<Row>, Vec<String>) {
     let (mut rows, mut problems) = (Vec::new(), Vec::new());
-    for l in &f.package.looks {
-        for v in l.views() {
-            let pic = &v.picture;
+    for v in f.package.looks.iter().flat_map(|l| l.views()) {
+        let lit = v.lights.iter().filter_map(|l| Some((l.lit.as_ref()?, lit_made(l))));
+        for (pic, made) in std::iter::once((&v.picture, made_of(v))).chain(lit) {
             match (f.sha256(&pic.file), f.file(&pic.file)) {
                 (Some(sha256), Some(bytes)) => rows.push(skin_row(
                     &f.package.id,
@@ -624,7 +624,10 @@ fn skin_rows_of(f: &Folder) -> (Vec<Row>, Vec<String>) {
                     bytes.len() as u64,
                     "skin picture",
                     &pic.rights,
-                    made_of(v),
+                    match changed(&pic.rights) {
+                        Some(said) => format!("{said}; {made}"),
+                        None => made,
+                    },
                 )),
                 _ => problems.push(format!("`{}` is not in the package", pic.file)),
             }
@@ -641,35 +644,68 @@ fn without_year(credit: &str) -> &str {
     }
 }
 
-/// A skin file's row under its picture's rights: its rights holder its credit's, without the year the credit ends
-/// with (Nokia's, for a Nokia press image).
+/// Whose a skin's picture is, by its rights: Nokia's, for a press picture its credit says is Nokia's; whoever the
+/// credit names before its licence (`A. Person / A Museum, CC BY 4.0. …`: `A. Person / A Museum`); else the credit,
+/// without the year it ends with.
+fn holder_of(rights: &Rights) -> String {
+    let credit = without_year(&rights.credit);
+    if rights.licence.is_none() && credit.contains("Nokia") {
+        return "Nokia".to_owned();
+    }
+    // the licence as a credit writes it: "CC BY-SA 4.0" for `CC-BY-SA-4.0`
+    let plain = |s: &str| s.replace('-', " ");
+    let by = rights
+        .licence
+        .as_ref()
+        .and_then(|l| plain(credit).find(&format!(", {}", plain(l))))
+        .map_or(credit, |at| &credit[..at])
+        .trim();
+    if by.is_empty() {
+        "unknown (no credit recorded)".to_owned()
+    } else {
+        by.to_owned()
+    }
+}
+
+/// What a licensed picture's credit says was changed, after its `Changed: ` (`…, CC BY 4.0. Changed: straightened`).
+fn changed(rights: &Rights) -> Option<&str> {
+    rights.licence.as_ref()?;
+    rights
+        .credit
+        .rsplit_once("Changed: ")
+        .map(|(_, said)| said.trim_end_matches('.'))
+}
+
+/// A skin file's row under its picture's rights: its terms the publisher's as the package gives them, else its licence
+/// with that licence's page.
 fn skin_row(package: &str, file: &str, sha256: &str, bytes: u64, kind: &str, rights: &Rights, made: String) -> Row {
-    let credit = rights.credit.clone();
-    let holder = without_year(&credit);
     let source = rights.sources.first();
     Row {
         path: format!("{SKINS}/{package}/{file}"),
         sha256: sha256.to_owned(),
         bytes,
         kind: kind.to_owned(),
-        rights_holder: if holder.contains("Nokia") {
-            "Nokia".to_owned()
-        } else if holder.is_empty() {
-            "unknown (no credit recorded)".to_owned()
-        } else {
-            holder.to_owned()
-        },
-        credit,
+        rights_holder: holder_of(rights),
+        credit: rights.credit.clone(),
         source_url: source.map(|s| s.url.clone()).unwrap_or_default(),
         archive_url: source.and_then(|s| s.archive.clone()).unwrap_or_default(),
         date_read: String::new(),
-        terms: rights
-            .terms
-            .clone()
-            .or_else(|| rights.licence.clone())
-            .unwrap_or_else(|| NO_TERMS.to_owned()),
+        terms: match (&rights.terms, &rights.licence) {
+            (Some(t), _) => t.clone(),
+            (None, Some(l)) => licence_page(l).map_or_else(|| l.clone(), |page| format!("{l} ({page})")),
+            (None, None) => NO_TERMS.to_owned(),
+        },
         made,
     }
+}
+
+/// What the project did to a light's `lit` picture.
+fn lit_made(l: &Light) -> String {
+    format!(
+        "the view's picture with its light `{}` on: a lossless WebP with alpha, transparent where the light changes \
+         nothing",
+        l.light
+    )
 }
 
 /// What the project did to a view's picture, by its recipe.
@@ -680,6 +716,9 @@ fn made_of(v: &View) -> String {
     let mut s = "cut out of its background into a lossless WebP with alpha".to_owned();
     if let Some([w, h]) = c.reduce {
         let _ = write!(s, ", reduced to {w}x{h} pixels");
+    }
+    if !c.shade.is_empty() {
+        s.push_str(", the frame's shade laid on the screen's glass");
     }
     s
 }
@@ -983,6 +1022,71 @@ mod tests {
                 "{rel}: {why}"
             );
         }
+    }
+
+    /// A package of one view and one light with its picture, as `skin.json` has it: the rows it makes.
+    fn rows_of(picture: &str, lit: &str) -> Vec<Row> {
+        let text = format!(
+            r#"{{"schema": "ngfxe.skin/5", "id": "zz-1", "title": "t", "version": 1, "author": "a", "fits": ["ZZ-1"],
+            "looks": [{{"kind": "picture", "id": "blue", "title": "Blue", "views": [{{"side": "front",
+            "picture": {{"file": "blue-front.webp", {picture}, "original": {{"file": "blue-front-original.png"}},
+            "cutout": {{}}}}, "frame": [0, 0, 40, 40], "lights": [{{"light": "keypad",
+            "lit": {{"file": "blue-front-keypad-lit.webp", {lit}}},
+            "outline": [[1, 1], [9, 1], [9, 9]]}}]}}]}}]}}"#
+        );
+        let files = BTreeMap::from([
+            ("blue-front.webp".to_owned(), vec![1, 2, 3]),
+            ("blue-front-keypad-lit.webp".to_owned(), vec![4, 5]),
+        ]);
+        let f = Folder::new(ngfxe_skin::v5::Package::parse(&text).expect("a manifest"), files);
+        let (rows, problems) = skin_rows_of(&f);
+        assert!(problems.is_empty(), "{problems:?}");
+        rows
+    }
+
+    /// A picture under a licence: its maker's, its terms the licence's with its page, what its credit says was changed
+    /// before what the recipe did; and its light's picture a row of its own under its own credit.
+    #[test]
+    fn a_licensed_skin_picture_and_its_lights_make_rows() {
+        let source = r#""sources": [{"url": "https://example.org/a"}]"#;
+        let rows = rows_of(
+            &format!(
+                r#""credit": "A. Person / A Museum, CC BY 4.0. The phone: A 1, 2001, by A Oy. Changed: straightened",
+                "terms": "CC-BY: https://creativecommons.org/licenses/by/4.0/", "licence": "CC-BY-4.0", {source}"#
+            ),
+            &format!(r#""credit": "The light: B. Person, after Nokia's photo", "licence": "CC-BY-4.0", {source}"#),
+        );
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        assert_eq!(
+            (rows[0].path.as_str(), rows[0].bytes),
+            ("skins/zz-1/blue-front.webp", 3)
+        );
+        assert_eq!(rows[0].rights_holder, "A. Person / A Museum");
+        assert_eq!(rows[0].terms, "CC-BY: https://creativecommons.org/licenses/by/4.0/");
+        assert_eq!(
+            rows[0].made,
+            "straightened; cut out of its background into a lossless WebP with alpha"
+        );
+        assert_eq!(rows[0].source_url, "https://example.org/a");
+        assert_eq!(
+            (rows[1].path.as_str(), rows[1].bytes),
+            ("skins/zz-1/blue-front-keypad-lit.webp", 2)
+        );
+        assert_eq!(rows[1].rights_holder, "The light: B. Person, after Nokia's photo");
+        assert_eq!(
+            rows[1].terms,
+            "CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)"
+        );
+        assert!(rows[1].made.contains("its light `keypad` on"), "{}", rows[1].made);
+        // a press picture's as before: Nokia's, its terms word for word, nothing taken from its credit
+        let press = r#""credit": "Nokia press image, 2003; a copy", "terms": "Press Use Only.""#;
+        let rows = rows_of(press, press);
+        assert_eq!(rows[0].rights_holder, "Nokia");
+        assert_eq!(rows[0].terms, "Press Use Only.");
+        assert_eq!(
+            rows[0].made,
+            "cut out of its background into a lossless WebP with alpha"
+        );
     }
 
     #[test]

@@ -35,8 +35,8 @@ use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
-    Attach, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Endpoint, Ev, Fact, Fitment,
-    ImageRole, Link, LinkKind, Node, Part, PartRef, Product,
+    Abilities, Attach, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Endpoint, Ev, Fact,
+    Fitment, ImageRole, Link, LinkKind, Node, Part, PartRef, Product,
 };
 use ngfxe_parts::sketches::{omap1, upp};
 use ngfxe_parts::upp::UPP8M_V3_5_PBGA173;
@@ -99,6 +99,7 @@ static CMT_UEM_SETUP: UemSetup = UemSetup {
         ),
     ),
     thermometer: None,
+    buzzer: None,
 };
 
 /// Why the accessory's levels are not recorded, though the lines are the CMT's.
@@ -350,5 +351,6 @@ pub static PRODUCT: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("not read for this sketch"),
+    abilities: Abilities::unread("not read for this sketch"),
     legality: &[],
 };

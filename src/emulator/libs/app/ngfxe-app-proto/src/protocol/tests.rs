@@ -7,7 +7,7 @@ use crate::library::RestartFrom;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState, hold_ms};
 use ngfxe_app_model::content::{QueueCmd, Via};
 use ngfxe_app_model::keycode::{Code, Mods};
-use ngfxe_app_model::options::{PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
+use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
 use ngfxe_app_model::personal::{
     NoSim, PersonalData, PersonalFound, PersonalList, PersonalRow, PersonalState, PersonalView,
 };
@@ -60,7 +60,12 @@ fn page_json(c: &Command) -> serde_json::Value {
             dsp,
         } => json!({"type": "open", "key": key, "options": options, "from": from, "dsp": dsp}),
         Command::Phone(inner) => tagged("phone", inner),
-        Command::Display { scale, dim } => json!({"type": "display", "scale": scale, "dim": dim}),
+        Command::Display {
+            scale,
+            dim,
+            margin,
+            plain,
+        } => json!({"type": "display", "scale": scale, "dim": dim, "margin": margin, "plain": plain}),
         Command::Audio => json!({"type": "audio"}),
         Command::WriteConfig { name, text } => json!({"type": "write_config", "name": name, "text": text}),
         Command::CheckKeymap { text } => json!({"type": "check_keymap", "text": text}),
@@ -391,6 +396,12 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             value: 3599,
         },
         PhoneCommand::KeepSounds { count: 20 },
+        PhoneCommand::Buzzer {
+            tone: BuzzerChoice::Softer,
+        },
+        PhoneCommand::Buzzer {
+            tone: BuzzerChoice::Brighter,
+        },
         PhoneCommand::Persist,
         PhoneCommand::Close,
     ];
@@ -422,6 +433,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::Battery { .. }
             | PhoneCommand::Sensor { .. }
             | PhoneCommand::KeepSounds { .. }
+            | PhoneCommand::Buzzer { .. }
             | PhoneCommand::Persist
             | PhoneCommand::Close => {}
         }
@@ -682,7 +694,18 @@ fn every_command() -> Vec<Command> {
             from: RestartFrom::Snapshot("phones/p/snapshots/a.snap".into()),
             dsp: Some(DspMode::Lle),
         },
-        Command::Display { scale: 8, dim: true },
+        Command::Display {
+            scale: 8,
+            dim: true,
+            margin: None,
+            plain: None,
+        },
+        Command::Display {
+            scale: 3,
+            dim: true,
+            margin: Some(25),
+            plain: Some(true),
+        },
         Command::Audio,
         Command::WriteConfig {
             name: "keymap.ini".into(),
@@ -1288,6 +1311,8 @@ fn the_hand_reader_refuses_and_takes_what_serde_does() {
         r#"{"type":"refresh","extra":[1,{"a":2}]}"#,
         r#"{"key":"k","type":"remove"}"#,
         r#"{"type":"display","scale":2,"dim":false,"canvas":null}"#,
+        r#"{"type":"display","scale":2,"dim":false,"margin":17}"#,
+        r#"{"type":"display","scale":2,"dim":false,"plain":true}"#,
         r#"{"type":"probe","request":{"steps":9},"sliced":true}"#,
         r#"{"type":"probe","request":{},"sliced":true}"#,
         r#"{"type":"phone","cmd":"key","code":"Fly","mods":0,"down":true,"repeat":false}"#,
@@ -1310,6 +1335,8 @@ fn the_hand_reader_refuses_and_takes_what_serde_does() {
         r#"{"type":"display","scale":-1,"dim":false}"#,
         r#"{"type":"display","scale":4294967296,"dim":false}"#,
         r#"{"type":"display","scale":2,"dim":1}"#,
+        r#"{"type":"display","scale":2,"dim":true,"margin":-1}"#,
+        r#"{"type":"display","scale":2,"dim":true,"plain":0}"#,
         r#"{"type":"phone","cmd":"key","code":"KeyS","mods":256,"down":true,"repeat":false}"#,
         r#"{"type":"phone","cmd":"key","code":"KeyS","mods":0,"down":true}"#,
         r#"{"type":"phone","cmd":"press","key":65536,"down":true}"#,
@@ -1447,6 +1474,7 @@ fn an_unlisted_build_s_row_comes_with_its_file() {
         firmware: "V 05.15".into(),
         boards: vec!["xx1-0901".into()],
         files: Vec::new(),
+        no_content: false,
         die: String::new(),
         dies: Vec::new(),
         dsp: vec!["lle".into()],
@@ -1465,6 +1493,7 @@ fn an_unlisted_build_s_row_comes_with_its_file() {
             unlisted: vec![ModelSupport {
                 product: "XX-1".into(),
                 model: "Demo".into(),
+                also: Vec::new(),
                 skin: String::new(),
                 revisions: Vec::new(),
                 builds: vec![row(Some(Trial::NotTested))],
@@ -1591,6 +1620,7 @@ fn events_write_the_json_a_page_reads() {
                     swatch: Some([1, 2, 3]),
                     front: Some("front.webp".into()),
                     frame: Some([10, 20, 300, 600]),
+                    glass: None,
                 }],
                 fits: vec!["AB-12".into()],
                 description: Some("Mine, from my own photos.".into()),
@@ -2118,6 +2148,37 @@ fn the_desktops_capabilities_are_sorted_and_its_own() {
     ] {
         assert!(!d.contains(&page), "{page:?}");
     }
+}
+
+/// The buzzer's sound reaches a phone that has a buzzer by each choice's name; a phone without one refuses it.
+#[test]
+fn the_buzzer_s_sound_is_for_a_phone_with_a_buzzer() {
+    let with = Face { buzzer: true, ..face() };
+    for (name, tone) in read::BUZZER_CHOICES {
+        // a choice added fails to compile here until it is listed in `read::BUZZER_CHOICES`
+        match tone {
+            BuzzerChoice::Softer | BuzzerChoice::Brighter => {}
+        }
+        let said = format!(r#"{{"type":"phone","cmd":"buzzer","tone":"{name}"}}"#);
+        let Ok(Command::Phone(c)) = Command::from_json(&said) else {
+            panic!("{said}: not a phone's command");
+        };
+        assert_eq!(c, PhoneCommand::Buzzer { tone });
+        assert_eq!(c.to_cmd(&with), Ok(PhoneCmd::Buzzer(tone)));
+        assert_eq!(c.to_cmd(&face()), Err("This phone has no buzzer".to_owned()));
+    }
+    for bad in [
+        r#"{"type":"phone","cmd":"buzzer"}"#,
+        r#"{"type":"phone","cmd":"buzzer","tone":"loud"}"#,
+    ] {
+        assert!(Command::from_json(bad).is_err(), "{bad}");
+    }
+    // a face says so only where it has one
+    let wire = |f: &Face| serde_json::to_value(f).unwrap().get("buzzer").cloned();
+    assert_eq!(
+        (wire(&with), wire(&face())),
+        (Some(serde_json::Value::Bool(true)), None)
+    );
 }
 
 /// Captured sounds kept: a count within its range, or none at all (*Keep captured sounds* off).

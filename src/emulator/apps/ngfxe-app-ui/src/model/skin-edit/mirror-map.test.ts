@@ -42,7 +42,7 @@ describe("the map", () => {
   });
 
   it("a keystone's local scale is √|det J| of the map", () => {
-    const axis: Axis = { at: [100, 0], dir: [0, 1], keystone: 2e-4 };
+    const axis: Axis = { at: [100, 0], dir: [0, 1], keystone: 2e-4, skew: 0 };
     expect(localScale(AXIS, [10, 10])).toBe(1);
     const p: Pt = [60, 40];
     const e = 1e-4;

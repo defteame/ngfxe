@@ -51,10 +51,16 @@ fn give(port: &MessagePort, m: &Object, bytes: Option<&Uint8Array>) {
     let _ = port.post_message_with_transferable(m, &t);
 }
 
+/// What a files worker has read is dropped, and `state` is where its listing stands then.
+fn dropped(port: &MessagePort, state: &str) {
+    give(port, &message("dropped", &[("state", state.into())]), None);
+}
+
 /// The running phone's flash to its files worker (the driver's `Host::files`).
 pub(super) fn feed(port: &MessagePort, f: &FilesFeed<'_>) {
     match f {
-        FilesFeed::Restored => give(port, &message("dropped", &[("state", "after_snapshot".into())]), None),
+        FilesFeed::Restored => dropped(port, "after_snapshot"),
+        FilesFeed::NoFiles => dropped(port, "ready"),
         FilesFeed::Flash(f) => flash(port, f),
     }
 }
@@ -173,7 +179,7 @@ pub(super) async fn read(w: &Shared, key: &str) {
         }
         // never run, or reset: what its flash image holds
         Ok(None) => match Box::pin(image_of(w, &store, &dir)).await {
-            Some(b) => still(&port, "image", None, &b),
+            Some((b, _)) => still(&port, "image", None, &b),
             None => failed(
                 &port,
                 "This phone has no memory of its own, and its flash image is not here",
@@ -204,7 +210,7 @@ pub(super) fn close(w: &Shared, key: &str) {
 pub(super) fn reopened(w: &Shared) {
     let ports = w.borrow().services.files.clone();
     for port in &ports {
-        give(port, &message("dropped", &[("state", "after_restart".into())]), None);
+        dropped(port, "after_restart");
     }
     if !ports.is_empty() {
         let _ = with_phone(w, |p, host| p.read_files(host));
@@ -216,10 +222,11 @@ fn failed(port: &MessagePort, why: &str) {
     give(port, &message("failed", &[("why", why.into())]), None);
 }
 
-/// The flash image the phone of `dir` was made from, where this browser has it.
-async fn image_of(w: &Shared, store: &Store, dir: &PhoneDir) -> Option<Vec<u8>> {
-    let key = Box::pin(library::image_key(w, store, dir)).await?;
-    store.read(&key).await.ok().flatten()
+/// The flash image the phone of `dir` was made from, where this browser has it, and whether it is a die the factory
+/// made.
+async fn image_of(w: &Shared, store: &Store, dir: &PhoneDir) -> Option<(Vec<u8>, bool)> {
+    let (key, factory) = Box::pin(library::image_key(w, store, dir)).await?;
+    store.read(&key).await.ok().flatten().map(|b| (b, factory))
 }
 
 /// What tells the phone's pre-built files: its folder's `prebuilt.tsv`, else the flash image it was made from, whose
@@ -236,7 +243,7 @@ async fn prebuilt(w: &Shared, store: &Store, dir: &PhoneDir, port: &MessagePort)
     if record_of(store, dir).await.is_none() {
         return;
     }
-    let Some(image) = Box::pin(image_of(w, store, dir)).await else {
+    let Some((image, factory)) = Box::pin(image_of(w, store, dir)).await else {
         return;
     };
     let store2 = store.clone();
@@ -265,5 +272,9 @@ async fn prebuilt(w: &Shared, store: &Store, dir: &PhoneDir, port: &MessagePort)
     port.set_onmessage(Some(kept.as_ref().unchecked_ref()));
     // the port's own from here; it goes with the port
     kept.forget();
-    give(port, &message("image", &[]), Some(&Uint8Array::from(image.as_slice())));
+    give(
+        port,
+        &message("image", &[("factory", factory.into())]),
+        Some(&Uint8Array::from(image.as_slice())),
+    );
 }

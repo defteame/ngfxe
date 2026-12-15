@@ -1,6 +1,98 @@
 {
   "models": [
     {
+      "product": "RH-19",
+      "model": "Nokia 3100",
+      "also": [
+        "Nokia 3120"
+      ],
+      "skin": "rh-19/blue",
+      "revisions": [
+        {
+          "board": "rh19-2701",
+          "name": "HWID 2701..2704",
+          "title": "Nokia 3100 (RH-19), HWID 2701-2704",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "rh19-v0631",
+          "firmware": "V 06.31",
+          "boards": [
+            "rh19-2701"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "RH-19dp_v_10.00__mcu06.31.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set, its payload in a solid .dpc"
+            },
+            {
+              "role": "product_file",
+              "name": "3100.PM",
+              "what": "product file",
+              "format": "a Phoenix product file (.pm): the product's permanent memory",
+              "optional": true
+            }
+          ],
+          "die": "34db4e39a68fce593ac67dec45943f8a389895dcd7a8a026b4d9309ac2d791d4",
+          "dies": [
+            {
+              "id": "rh19-v0631",
+              "sha256": "34db4e39a68fce593ac67dec45943f8a389895dcd7a8a026b4d9309ac2d791d4",
+              "product_file": true,
+              "runs_fully_with": [
+                "lle"
+              ]
+            },
+            {
+              "id": "rh19-v0631-bare",
+              "sha256": "3b40eae5896e78e4dc3380e83b1f5c70d88e91eddae45d6e27133473d3fa9ddb",
+              "product_file": false,
+              "runs_fully_with": [
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle"
+          ]
+        },
+        {
+          "build": "rh19-v0310",
+          "firmware": "V 03.10",
+          "boards": [
+            "rh19-2701"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "RH-19dp_v_2.02_mcu03.51-Oct29-124038.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            }
+          ],
+          "die": "b078faac5fc6d805e01c39b36d2da2424e02084a487bdc519b7bfe37c1d91b94",
+          "dies": [
+            {
+              "id": "rh19-v0310",
+              "sha256": "b078faac5fc6d805e01c39b36d2da2424e02084a487bdc519b7bfe37c1d91b94",
+              "product_file": false,
+              "runs_fully_with": [
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle"
+          ]
+        }
+      ]
+    },
+    {
       "product": "RH-37",
       "model": "Nokia 3220",
       "skin": "rh-37/blue",
@@ -486,6 +578,55 @@
             {
               "id": "nhl4jx-v0541-bare",
               "sha256": "7e32e25e1956351294702cd6b1a2f74269cab35b5828cefa5ec9a048f4bb6abf",
+              "product_file": false,
+              "runs_fully_with": [
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle"
+          ]
+        }
+      ]
+    },
+    {
+      "product": "NHM-7",
+      "model": "Nokia 8310",
+      "also": [
+        "Nokia 6500"
+      ],
+      "skin": "nhm-7/blue",
+      "revisions": [
+        {
+          "board": "nhm7-0801",
+          "name": "HWID 0801..0802",
+          "title": "Nokia 8310 (NHM-7), HWID 0801–0802",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "nhm7-v0620",
+          "firmware": "V 06.20",
+          "boards": [
+            "nhm7-0801"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "NHM-7_dp_v_15.0_MCUSW6_20.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            }
+          ],
+          "no_content": true,
+          "die": "2f51d4c53f5bc1fedd8014e8169ccc71f1d695be8250d79cb2d14c734bd7f1ea",
+          "dies": [
+            {
+              "id": "nhm7-v0620",
+              "sha256": "2f51d4c53f5bc1fedd8014e8169ccc71f1d695be8250d79cb2d14c734bd7f1ea",
               "product_file": false,
               "runs_fully_with": [
                 "lle"

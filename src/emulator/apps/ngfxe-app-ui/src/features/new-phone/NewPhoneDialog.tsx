@@ -30,7 +30,7 @@ import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import { allowedBy, dspOfferOf } from "../../model/library/models";
 import { revisionsFor, revisionWords } from "../../model/library/revisions";
 import { DEFAULT_DSP } from "../../model/options/dsp";
-import { checkOptions, defaultOptions } from "../../model/options/options";
+import { checkOptions } from "../../model/options/options";
 import { changedSections, newDefaults } from "../../model/options/summary";
 import { useApp, useAppStore } from "../../store/context";
 import { forNewPhone, imageOf, revisionsOf } from "../../store/phones";
@@ -116,7 +116,8 @@ export function NewPhoneDialog() {
   const image = useApp((s) => imageOf(s, s.flow.image));
   const panel = useApp((s) => panelOf(s.library, s.flow.image));
   const offer = useApp((s) => dspOfferOf(s, s.flow.image));
-  const host = useSummaryHost(panel?.face ?? null);
+  const face = panel?.face ?? null;
+  const host = useSummaryHost(face);
   const revision = useRevision();
   const id = useId();
   const name = useRef<HTMLInputElement>(null);
@@ -125,7 +126,7 @@ export function NewPhoneDialog() {
   const act = store.getState;
   // a new phone's defaults: LLE, the phone's own DSP code (never the page's running module, nor the last phone's),
   // unless the image's build does not offer it (then its first)
-  const defaults = { ...newDefaults(), dsp: allowedBy(offer, DEFAULT_DSP) };
+  const defaults = { ...newDefaults(face), dsp: allowedBy(offer, DEFAULT_DSP) };
   const changed = changedSections(draft, f.dsp, defaults, host).size > 0;
   const why = f.name.trim() === "" ? "Name needed" : f.image === null ? "No flash image" : checkOptions(draft);
   // a failed start: its words in sight at the body's end
@@ -203,7 +204,7 @@ export function NewPhoneDialog() {
                     disabled={!changed || f.busy}
                     aria-describedby={changed ? undefined : `${id}-defaults`}
                     onClick={() => {
-                      act().setDraft(forNewPhone(act(), defaultOptions(), f.board));
+                      act().setDraft(forNewPhone(act(), defaults.options, f.board));
                       act().setFlow({ dsp: defaults.dsp });
                     }}
                   >
@@ -222,7 +223,7 @@ export function NewPhoneDialog() {
                 onDsp={(d) => {
                   act().setFlow({ dsp: d });
                 }}
-                face={panel?.face ?? null}
+                face={face}
                 image={f.image}
                 revision={image ? revision : undefined}
               />

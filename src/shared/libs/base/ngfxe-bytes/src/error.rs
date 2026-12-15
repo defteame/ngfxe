@@ -7,7 +7,6 @@ use alloc::boxed::Box;
 /// What a byte source can fail with. It maps one-to-one into the tools' `Error::Io`, with the node and absolute offset
 /// attached by the VFS.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum IoError {
     /// The source is shorter than the structure says: a fact about the data (the tools' `Format` status), not a host
     /// failure.

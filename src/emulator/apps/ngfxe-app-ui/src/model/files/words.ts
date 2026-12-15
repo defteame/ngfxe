@@ -23,6 +23,8 @@ export const ADD_FILES = "Add files…";
 /** Where a phone that does not run takes none. */
 export const ADD_RUNNING = "Files can be added while the phone runs.";
 export const EXPORT_INSTANCE = "Export phone instance";
+/** Under the lists of a phone without a file system: what else saves what is on it. */
+export const NO_FILE_SYSTEM = `This phone has no file system, so there are no files to save. ${EXPORT_INSTANCE}… saves the whole phone, Screenshot saves its screen, and Captured sounds keeps what it plays.`;
 /** The one tick of an exported instance: what the phone did, beside what it is. */
 export const LEAVE_HISTORY = "Leave out snapshots, replays, screenshots, captured sounds and sent multimedia messages";
 /** What an exported instance holds that its person may have deleted: with its history, and always. */

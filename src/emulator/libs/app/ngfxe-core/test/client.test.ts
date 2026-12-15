@@ -1264,6 +1264,16 @@ describe("the client", () => {
     expect(() => core.attachDisplay({} as HTMLCanvasElement)).toThrow(/OffscreenCanvas/);
     core.setDisplay({ scale: 3 });
     expect((await fake.next("display")).command).toEqual({ type: "display", scale: 3, dim: true });
+    // a monochrome display's glass round its cells, kept until it is set again
+    core.setDisplay({ margin: 25 });
+    expect((await fake.next("display")).command).toEqual({ type: "display", scale: 3, dim: true, margin: 25 });
+    core.setDisplay({ scale: 2, margin: 0 });
+    expect((await fake.next("display")).command).toEqual({ type: "display", scale: 2, dim: true });
+    // its pixels flat, until they are asked for as they look
+    core.setDisplay({ plain: true });
+    expect((await fake.next("display")).command).toEqual({ type: "display", scale: 2, dim: true, plain: true });
+    core.setDisplay({ plain: false });
+    expect((await fake.next("display")).command).toEqual({ type: "display", scale: 2, dim: true });
   });
 
   it("attaches a live camera: its name, a frame for each ask at 15 a second at most, its pixels beside", async () => {

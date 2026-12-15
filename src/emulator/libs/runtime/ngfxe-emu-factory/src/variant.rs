@@ -70,12 +70,13 @@ pub struct Variant {
     pub mcu: Option<String>,
     /// The language pack's flash file.
     pub ppm: String,
-    /// The content's flash file: a content pack, or a content image.
+    /// The content's flash file: a content pack, or a content image. Empty for a package that flashes none.
     pub content: String,
 }
 
 impl Variant {
-    /// The variant an entry of a package's table makes; `None` for an entry that lacks a pack.
+    /// The variant an entry of a package's table makes; `None` for an entry that lacks a pack. An entry that is
+    /// complete without a content is a package's that flashes none.
     #[must_use]
     pub fn of_entry(e: &PackageVariant) -> Option<Variant> {
         Some(Variant {
@@ -85,7 +86,7 @@ impl Variant {
             languages: e.languages.iter().map(|l| l.name.clone()).collect(),
             mcu: e.mcu.clone(),
             ppm: e.ppm.clone()?,
-            content: e.content.clone()?,
+            content: e.content.clone().or_else(|| e.complete.then(String::new))?,
         })
     }
 
@@ -164,7 +165,7 @@ pub struct VariantStamp {
     pub languages: Vec<String>,
     /// The language pack's flash file as given: its size and SHA-256.
     pub ppm: Fingerprint,
-    /// The content's flash file as given.
+    /// The content's flash file as given; of no bytes for a package that flashes none.
     pub content: Fingerprint,
 }
 
@@ -189,7 +190,7 @@ pub fn reference_entry(product: &Product, build: &Build, entries: &[PackageVaria
         .or_else(|| pins.member(ImageRole::ContentImage));
     entries.iter().position(|e| {
         same_file(e.ppm.as_deref(), pins.member(ImageRole::Ppm))
-            && same_file(e.content.as_deref(), content)
+            && (same_file(e.content.as_deref(), content) || (e.content.is_none() && content.is_none()))
             && e.mcu
                 .as_deref()
                 .is_none_or(|m| same_file(Some(m), pins.member(ImageRole::Mcu)))
@@ -405,12 +406,22 @@ mod tests {
         assert_eq!(bare.name(), "language pack X");
         let incomplete = PackageVariant {
             content: None,
+            complete: false,
             ..t[0].clone()
         };
         assert_eq!(
             Variant::of_entry(&incomplete),
             None,
             "an entry that lacks a pack makes none"
+        );
+        let early = PackageVariant {
+            content: None,
+            ..t[0].clone()
+        };
+        assert_eq!(
+            Variant::of_entry(&early).map(|v| (v.ppm, v.content)),
+            Some((String::from("pack.E"), String::new())),
+            "a package that flashes no content"
         );
         assert_eq!(
             not_trialled("06.34"),

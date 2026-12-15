@@ -339,7 +339,13 @@ fn the_helper_lists_reads_and_saves_and_ends_with_its_input() {
     let image = dir.path().join("final.nor");
     std::fs::write(&image, die(&[file("Gallery/Graphics", "Dot.gif", 0x20005, &gif())])).expect("an image");
     let mut a = App::start();
-    a.ask(&Ask::Image { path: image.clone() }, &[]);
+    a.ask(
+        &Ask::Image {
+            path: image.clone(),
+            factory: true,
+        },
+        &[],
+    );
     let tsv = a.until(|a, _| match a {
         Answer::Prebuilt { tsv } => Some(tsv.clone()),
         _ => None,

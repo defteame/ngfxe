@@ -4,7 +4,7 @@
 //! picker shows.
 
 use ngfxe_catalogue::CATALOGUE;
-use ngfxe_desc::PmSource;
+use ngfxe_desc::{PmSource, Product};
 use ngfxe_fw_core::ctx::DefaultCtx;
 
 use super::identify::{base, installer_builds, is_product_file};
@@ -21,7 +21,7 @@ pub fn variants(name: &str, bytes: &[u8]) -> Vec<Offered> {
     let name = base(name);
     let registered = installer_builds(name, bytes).into_iter().filter_map(|id| {
         let (product, build) = CATALOGUE.build(&id)?;
-        let entries = package_variants(name, bytes, product.designator).ok()?;
+        let entries = package_variants(name, bytes, product).ok()?;
         let reference = crate::variant::reference_entry(product, build, &entries);
         Some(Offered {
             build: id,
@@ -52,15 +52,18 @@ pub struct Offered {
     pub reference: Option<usize>,
 }
 
-/// The table of variants of the package `bytes` named `name` for the product `designator`.
+/// The table of variants of the package `bytes` named `name` for `product`, read where its files lie
+/// ([`crate::unlisted::files_at`]).
 pub(super) fn package_variants(
     name: &str,
     bytes: &[u8],
-    designator: &str,
+    product: &Product,
 ) -> Result<Vec<ngfxe_fw_facade::package::PackageVariant>, String> {
     let (s, root) = open_package(name, bytes)?;
     let d = DefaultCtx::default();
-    ngfxe_fw_facade::package::variants(&s, root, designator, &d.ctx())
+    let ctx = d.ctx();
+    crate::unlisted::files_at(&s, root, product, &ctx)
+        .and_then(|at| ngfxe_fw_facade::package::variants(&s, at, product.designator, &ctx))
         .map_err(|e| format!("{name}: its table of variants: {e}"))
 }
 
@@ -91,8 +94,9 @@ pub struct Offer {
 /// The group of the list a variant is of: its content and its rows' groups say which.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OfferKind {
-    /// A retail edition: its content pack is the one its language pack's letter names (`Euro E`, `APAC S`); the
-    /// replacement units' and country editions' rows that lay the same files are folded into it.
+    /// A retail edition: its content pack is the one its language pack's letter names (`Euro E`, `APAC S`), or its
+    /// package flashes none; the replacement units' and country editions' rows that lay the same files are folded into
+    /// it.
     Standard,
     /// A retail edition every row of which names a country (`Country Variant …`).
     Country,
@@ -101,13 +105,25 @@ pub enum OfferKind {
     Operator,
 }
 
-/// The kind of an entry whose content file is `content`, its language pack's letter `letter`, its rows' groups
-/// `groups` ([`OfferKind`]): an operator's where the content's id (`crate::set::content_id`) is not the letter.
-fn kind_of(content: Option<&str>, letter: Option<&str>, groups: &[Option<String>]) -> OfferKind {
-    let retail = content
-        .and_then(crate::set::content_id)
-        .zip(letter)
-        .is_some_and(|(c, l)| c.eq_ignore_ascii_case(l));
+/// An entry's content, for its kind ([`kind_of`]).
+#[derive(Clone, Copy)]
+enum Content<'a> {
+    /// Its package flashes none.
+    None,
+    /// Its flash file, where the files given hold it.
+    File(Option<&'a str>),
+}
+
+/// The kind of an entry whose content is `content`, its language pack's letter `letter`, its rows' groups `groups`
+/// ([`OfferKind`]): an operator's where the content's id (`crate::set::content_id`) is not the letter.
+fn kind_of(content: Content<'_>, letter: Option<&str>, groups: &[Option<String>]) -> OfferKind {
+    let retail = match content {
+        Content::None => true,
+        Content::File(name) => name
+            .and_then(crate::set::content_id)
+            .zip(letter)
+            .is_some_and(|(c, l)| c.eq_ignore_ascii_case(l)),
+    };
     if !retail {
         return OfferKind::Operator;
     }
@@ -139,7 +155,7 @@ impl Offer {
 /// installer whose package names no variant, RH-37's).
 pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, String> {
     if CATALOGUE.build(build).is_none() && Unlisted::by_id(build).is_none() {
-        return Err(format!("{build}: not a firmware this ngfxe builds"));
+        return Err(crate::unlisted::no_build(build));
     }
     let rest: Vec<(String, Vec<u8>)> = files.iter().filter(|(n, b)| !is_product_file(n, b)).cloned().collect();
     for (name, bytes) in &rest {
@@ -167,7 +183,10 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                     reference,
                     complete: e.complete,
                     kind: kind_of(
-                        e.content.as_deref(),
+                        match &e.content {
+                            None if e.complete => Content::None,
+                            c => Content::File(c.as_deref()),
+                        },
                         e.letter.as_deref(),
                         &e.rows.iter().map(|r| r.group.clone()).collect::<Vec<_>>(),
                     ),
@@ -186,6 +205,7 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                 "{build}: no variant among these files (no package's table names one, no language pack of it is here)"
             )
         })?;
+    let with_content = crate::set::lays_content(f);
     Ok(crate::set::variants(&set, f)
         .into_iter()
         .map(|v| {
@@ -204,8 +224,13 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                 })
                 .collect();
             let code = v.code();
-            let content = v.content.and_then(|c| set.members.get(c)).map(|m| m.name.clone());
-            let kind = kind_of(content.as_deref(), Some(&v.id), std::slice::from_ref(&v.group));
+            let name = v.content.and_then(|c| set.members.get(c)).map(|m| m.name.as_str());
+            let content = if with_content {
+                Content::File(name)
+            } else {
+                Content::None
+            };
+            let kind = kind_of(content, Some(&v.id), std::slice::from_ref(&v.group));
             Offer {
                 kind,
                 die: if v.reference {
@@ -225,7 +250,7 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                 letter: Some(v.id),
                 languages,
                 reference: v.reference,
-                complete: v.content.is_some(),
+                complete: v.content.is_some() || !with_content,
             }
         })
         .collect())
@@ -240,9 +265,10 @@ mod tests {
     #[test]
     fn an_offer_s_kind_is_its_content_s_and_its_rows_groups() {
         let g = |v: &[&str]| v.iter().map(|x| Some((*x).to_owned())).collect::<Vec<_>>();
+        let file = |name| Content::File(Some(name));
         assert_eq!(
             kind_of(
-                Some("rh2040_06.34.ucp_e"),
+                file("rh2040_06.34.ucp_e"),
                 Some("E"),
                 &g(&["Euro E", "SWAP Euro E", "CTV Estonia"])
             ),
@@ -250,13 +276,13 @@ mod tests {
             "a retail content, an operator's row folded in"
         );
         assert_eq!(
-            kind_of(Some("rh2040_06.34.ucp_VOD_C"), Some("C"), &g(&["Vodafone UK"])),
+            kind_of(file("rh2040_06.34.ucp_VOD_C"), Some("C"), &g(&["Vodafone UK"])),
             OfferKind::Operator,
             "an operator's own content"
         );
         assert_eq!(
             kind_of(
-                Some("rh2040_06.34.ucp_a"),
+                file("rh2040_06.34.ucp_a"),
                 Some("A"),
                 &g(&["Country Variant Finland", "Country Variant Sweden"])
             ),
@@ -265,7 +291,7 @@ mod tests {
         );
         assert_eq!(
             kind_of(
-                Some("rh2040_06.34.ucp_a"),
+                file("rh2040_06.34.ucp_a"),
                 Some("A"),
                 &g(&["Euro A", "Country Variant Finland"])
             ),
@@ -273,14 +299,19 @@ mod tests {
             "a country edition's row beside a retail one's"
         );
         assert_eq!(
-            kind_of(Some("rh2040_06.34.ucp_i"), Some("I"), &[]),
+            kind_of(file("rh2040_06.34.ucp_i"), Some("I"), &[]),
             OfferKind::Standard,
             "a pack by its letter"
         );
         assert_eq!(
-            kind_of(None, Some("I"), &[]),
+            kind_of(Content::File(None), Some("I"), &[]),
             OfferKind::Operator,
             "no content: not retail"
+        );
+        assert_eq!(
+            kind_of(Content::None, Some("C"), &g(&["Euro-C Dark", "An Operator"])),
+            OfferKind::Standard,
+            "a package that flashes no content: its language packs"
         );
     }
 }

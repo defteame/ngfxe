@@ -103,12 +103,12 @@ function ModelCard({ o }: { o: ModelOffer }) {
 const GALLERY = "grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-3";
 
 /** How many models the gallery showed last (this browser's note): that many placeholders, as tall as the cards, so
- *  nothing below moves when the models arrive (five the first time). They stand until the core's firmware table comes:
+ *  nothing below moves when the models arrive (seven the first time). They stand until the core's firmware table comes:
  *  cards drawn from the library or registry first and the rest later moved the phone rows down while the page opened.
  */
 function modelsSeen(): number {
   const n = Number(pageStorage.get(HOME_BEFORE));
-  return Number.isInteger(n) && n > 0 && n <= 24 ? n : 5;
+  return Number.isInteger(n) && n > 0 && n <= 24 ? n : 7;
 }
 
 /** *Start new*'s models. */

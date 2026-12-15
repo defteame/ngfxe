@@ -380,6 +380,11 @@ boards: Array<string>,
  */
 files: Array<PackageFile>,
 /**
+ * Its package has no content pack (omitted otherwise): an early phone's, whose loose files are the phone's
+ * software and a language pack.
+ */
+no_content?: boolean,
+/**
  * The SHA-256 of the image the emulator's golden tests run (a build is held to it), hex.
  */
 die: string,
@@ -398,6 +403,11 @@ dsp: Array<string>,
  * registers ([`FirmwareFile::unlisted`]), which a page shows on the build's card.
  */
 trial?: Trial, };
+
+/**
+ * How a phone's buzzer sounds (*Buzzer sound*); a phone without one plays the same either way.
+ */
+export type BuzzerChoice = "softer" | "brighter";
 
 /**
  * What a kind was decided by.
@@ -560,8 +570,8 @@ export type CameraChoice = "ask" | "pattern" | "none" | "file" | "live";
 
 /**
  * What a core's host can do beyond the protocol every core speaks, announced in [`Event::Ready`]
- * (`docs/architecture/apps.md#one-ui-two-hosts`). The app shows what the host has; no page code asks which host it
- * runs on.
+ * (`docs/architecture/apps.md#one-ui-two-hosts`). The page shows what the host can do by these. It asks which host it
+ * runs on (`inDesktop()`) only for the shell's look, its words and links, the core's wiring and two defaults.
  */
 export type Capability = "page_audio" | "host_audio" | "page_capture" | "downloads" | "host_files" | "import" | "export" | "premade" | "content" | "probe" | "persist_storage" | "host_links" | "host_dialogs" | "host_capture" | "host_dsp" | "image_server" | "tcp_links" | "internet" | "relay" | "build_images" | "phone_files";
 
@@ -671,9 +681,20 @@ dsp?: DspMode | null, } | { "type": "phone" } & PhoneCommand | { "type": "displa
  */
 scale: number,
 /**
- * Dimmed as the display's light leaves it (down to 40 % unlit); false draws the LCD's pixels as they are.
+ * Dimmed as the display's light leaves it (down to 40 % unlit); false draws the LCD's pixels as they are, a
+ * monochrome display fully lit.
  */
-dim: boolean, } | { "type": "audio" } | { "type": "write_config",
+dim: boolean,
+/**
+ * How far a monochrome display's glass goes on round its cells, canvas pixels on every side: the page shows as
+ * much of it as the phone's window leaves. Null or left out: the cells alone; a colour display has none.
+ */
+margin?: number | null,
+/**
+ * A monochrome display's cells flat. Null, left out or false: with what shows in its glass from near, the lines
+ * between the cells, their shadow and the glass's grain ([`crate::glass::GlassDetail`]).
+ */
+plain?: boolean | null, } | { "type": "audio" } | { "type": "write_config",
 /**
  * The file's name (`keymap.ini`).
  */
@@ -1178,7 +1199,7 @@ export type CompassView = "none" | "off" | "calibrating" | "measuring";
 /**
  * How a Live option reaches a running phone.
  */
-export type ConfigApplies = "view" | "record" | "plug" | "live_camera" | "live_mic" | "links" | "keymap" | "camera_source" | "sensor" | "sounds";
+export type ConfigApplies = "view" | "record" | "plug" | "live_camera" | "live_mic" | "links" | "keymap" | "camera_source" | "sensor" | "sounds" | "buzzer";
 
 /**
  * The configuration's groups, in the order the app shows them.
@@ -1777,7 +1798,7 @@ sha256: string | null,
  */
 error: string | null, } | { "type": "display",
 /**
- * Pixels across (the LCD's × `scale`).
+ * Pixels across (the LCD's × `scale`, with a monochrome display's margin).
  */
 width: number,
 /**
@@ -2009,7 +2030,50 @@ send_ways?: Array<SendWay>,
 /**
  * Its own files can be read from its flash (*Phone content*, *Export all content…*).
  */
-files?: boolean, };
+files?: boolean,
+/**
+ * It has a buzzer, whose sound a person may choose (its options' `buzzer`,
+ * [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
+ */
+buzzer?: boolean,
+/**
+ * What the phone can do that not every phone can.
+ */
+abilities: FaceAbilities, };
+
+/**
+ * What a phone can do that not every phone can, from its model's facts, its builds' and its board's: an app leaves out
+ * the actions its phone can never use. What is not known counts as able (the default): the app offers it, and the
+ * phone or the core answers.
+ */
+export type FaceAbilities = {
+/**
+ * It receives, shows and sends multimedia messages.
+ */
+multimedia: boolean,
+/**
+ * It installs and runs Java apps.
+ */
+java: boolean,
+/**
+ * Its browser reads HTML pages. One that reads WML alone opens hardly a site of today's web as served, so a new
+ * phone with it starts with pages converted.
+ */
+html: boolean,
+/**
+ * It keeps files: it has a file system. One without has its contacts, messages, calendar and calls alone in *Phone
+ * content*.
+ */
+files: boolean,
+/**
+ * It takes content a person installs from a computer (*Install content…*, a dropped file): some build of its model
+ * has a way in for some kind.
+ */
+content: boolean,
+/**
+ * It has a camera.
+ */
+camera: boolean, };
 
 /**
  * An accessory a connector takes: its id, its name, the key that carries it, and the words for it while plugged in.
@@ -2073,7 +2137,12 @@ w: number,
 /**
  * Its visible rows.
  */
-h: number, };
+h: number,
+/**
+ * How its glass looks, on a monochrome display: the shape of its cells and its colours. Omitted on a colour one,
+ * whose square pixels show the phone's own colours.
+ */
+glass?: FaceGlass, };
 
 /**
  * Which face or edge of the phone a light shines from, as a person holding it upright sees it from the front.
@@ -2084,6 +2153,40 @@ export type FaceEdge = "front" | "left" | "right" | "top" | "bottom" | "back";
  * What kind of body a phone has: a hint for the Generic phone's drawing and the panel's words only.
  */
 export type FaceForm = "bar" | "fold" | "slide" | "flip-keyboard" | "swivel" | "twist" | "fold-twist" | "communicator";
+
+/**
+ * How a monochrome display's glass looks: the shape of its cells, how far it goes on round them, the colours (sRGB) of
+ * a clear and a dark one by the room's light and with the phone's own light at full, and what shows in it from near.
+ */
+export type FaceGlass = {
+/**
+ * From one cell to the next, `[across, down]`, in micrometres.
+ */
+pitch: [number, number],
+/**
+ * The glass round the cells that the phone's window shows, `[left, top, right, bottom]`, in micrometres.
+ */
+round: [number, number, number, number],
+/**
+ * A clear cell, and the glass round the cells, unlit.
+ */
+ground: [number, number, number],
+/**
+ * A dark cell, unlit.
+ */
+ink: [number, number, number],
+/**
+ * A clear cell, and the glass round the cells, with the light at full.
+ */
+ground_lit: [number, number, number],
+/**
+ * A dark cell, with the light at full.
+ */
+ink_lit: [number, number, number],
+/**
+ * What shows from near.
+ */
+detail: GlassDetail, };
 
 /**
  * One of the phone's lights as its face lists it (the board's list, `ngfxe_desc::light`): its name, what it is for,
@@ -2728,6 +2831,46 @@ domain: string,
  * Its lifetime, days (90, renewed by the app at each load; WebKit caps a script's cookie at seven).
  */
 days: number, };
+
+/**
+ * What shows in a monochrome glass from near, in whole numbers: the clear lines between its cells, the soft shadow its
+ * dark cells cast on the reflector a little behind them, and the reflector's grain. All 0: flat cells.
+ */
+export type GlassDetail = {
+/**
+ * The clear line between one cell and the next, `[across, down]`, micrometres.
+ */
+line: [number, number],
+/**
+ * How far to the right and down a dark cell's shadow falls, micrometres.
+ */
+shadow: [number, number],
+/**
+ * How soft the shadow is: its blur's standard deviation, micrometres.
+ */
+blur: number,
+/**
+ * How much of the light from above a wide shadow takes, percent.
+ */
+dark: number,
+/**
+ * How much of the phone's own light falls through the cells as the room's does, and so has a part in the shadow
+ * and the grain, percent.
+ */
+own_light: number,
+/**
+ * How much of the light a clear cell keeps back while the phone shows a picture, per mille: so much darker it is
+ * than the glass round the cells.
+ */
+clear: number,
+/**
+ * How wide a grain is: its standard deviation, micrometres.
+ */
+grain: number,
+/**
+ * How strong the grain is: the standard deviation of the light from above, in points a grain wide, per mille.
+ */
+grain_light: number, };
 
 /**
  * A flash image as the model pages, *Files no phone can run* and *New phone* show it.
@@ -3497,6 +3640,10 @@ product: string,
  */
 model: string,
 /**
+ * The other names its type was sold under (omitted when it has none).
+ */
+also?: Array<string>,
+/**
  * The built-in look it shows first, `<package>/<look>` (`rh-20/grey`; a package's id alone: its first look); empty
  * where it has none.
  */
@@ -4137,7 +4284,11 @@ value: number, } | { "cmd": "keep_sounds",
 /**
  * How many.
  */
-count: number, } | { "cmd": "persist" } | { "cmd": "close" };
+count: number, } | { "cmd": "buzzer",
+/**
+ * Softer, or brighter.
+ */
+tone: BuzzerChoice, } | { "cmd": "persist" } | { "cmd": "close" };
 
 /**
  * A row of the apps' file browser: the file, with what the browser groups it by.
@@ -4357,8 +4508,8 @@ cover: boolean,
  */
 charger: boolean,
 /**
- * A basic headset in the Pop-Port, kept like the charger ([`PhoneOptions::charger`]). A file without the key reads
- * as out.
+ * A basic headset in the Pop-Port or a headset socket, kept like the charger ([`PhoneOptions::charger`]). A file
+ * without the key reads as out.
  */
 headset: boolean,
 /**
@@ -4411,7 +4562,19 @@ send_by: string,
  * included. Off, the phone takes none and its folder holds none; [`PhoneOptions::sounds_kept`] stays for when it
  * is on again.
  */
-keep_sounds?: boolean, };
+keep_sounds?: boolean,
+/**
+ * *Realistic LCD*: a monochrome display drawn with what shows in its glass from near, the fine lines between its
+ * pixels, their shadow and the glass's grain; off, its pixels flat. A colour display is drawn the same either way.
+ * A file without the key reads as on.
+ */
+realistic_lcd: boolean,
+/**
+ * *Buzzer sound*: how the buzzer of a phone that has one sounds, changed at once while the phone runs (Live). It
+ * is the host's own setting: never the session's options, and no snapshot holds it, so a host gives it to the
+ * session after every open. A file without the key reads as softer.
+ */
+buzzer: BuzzerChoice, };
 
 /**
  * Where a phone's session stands.
@@ -5254,7 +5417,12 @@ front?: string | null,
  * Where the phone stands in that picture, in its pixels (the view's `frame`: a card's tile fits to it, cropping a
  * picture wider than the phone), with the picture.
  */
-frame?: [number, number, number, number] | null, };
+frame?: [number, number, number, number] | null,
+/**
+ * The phone's monochrome display in that picture, which a card draws unlit beneath it. Omitted for a phone with a
+ * colour display.
+ */
+glass?: SkinGlass, };
 
 /**
  * A row of a view's checklist: a display, a key, a light or a pose of the face, and its state on the view.
@@ -5353,6 +5521,19 @@ about?: SkinAbout, };
 export type SkinFormat = "jpeg" | "png" | "webp" | "svg";
 
 /**
+ * A monochrome display with its light off, as a card draws it beneath a picture cut through at its window.
+ */
+export type SkinGlass = {
+/**
+ * Where its cells are, in the picture's pixels (the view's screen).
+ */
+screen: [number, number, number, number],
+/**
+ * Its glass's colour: red, green, blue.
+ */
+ground: [number, number, number], };
+
+/**
  * A key a view places.
  */
 export type SkinKey = {
@@ -5399,7 +5580,8 @@ running?: Array<Skin> | null, };
 
 /**
  * Where a view shows a phone light: by the id of a face's light ([`Face::lights`]) or a group of them, an outline on
- * the view's picture and its glow. The page lights it at the level and colour of the lights it names.
+ * the view's picture and its glow, or a picture of the phone with it on. The page lights it at the level and colour of
+ * the lights it names.
  */
 export type SkinLight = {
 /**
@@ -5413,7 +5595,13 @@ outline: SkinOutline,
 /**
  * How far its glow spreads, picture pixels (0 to 64).
  */
-glow: number, };
+glow: number,
+/**
+ * The phone with this light on: a picture of the view's picture's size, transparent where the light changes
+ * nothing, faded in over the view's picture by the light's level in place of a glow. Omitted where the skin brings
+ * none.
+ */
+lit?: SkinPicture, };
 
 /**
  * A place on a view that is grabbed to change the pose (`ngfxe_skin::v5::Move`, as data).
@@ -5492,6 +5680,23 @@ front?: string | null,
  * each is and on what terms, as *Credits and notices* lists them; none where it records none.
  */
 pictures?: Array<PictureCredit>, };
+
+/**
+ * A picture of a skin's package a page loads besides a view's own.
+ */
+export type SkinPicture = {
+/**
+ * Its file in its package (`blue-front-keypad-lit.webp`), beside the view's.
+ */
+file: string,
+/**
+ * Its SHA-256, lower-case hex, computed from the file.
+ */
+sha256: string,
+/**
+ * Its format.
+ */
+format: SkinFormat, };
 
 /**
  * What a row of a view's checklist is.
@@ -6978,6 +7183,15 @@ export const CONFIG_ITEMS: readonly ConfigItem[] = [
     "applies": null
   },
   {
+    "id": "buzzer",
+    "field": true,
+    "group": "audio",
+    "label": "Buzzer sound",
+    "kind": "live",
+    "why": "",
+    "applies": "buzzer"
+  },
+  {
     "id": "keep_sounds",
     "field": true,
     "group": "audio",
@@ -7144,6 +7358,15 @@ export const CONFIG_ITEMS: readonly ConfigItem[] = [
     "field": true,
     "group": "view",
     "label": "Screen size",
+    "kind": "live",
+    "why": "",
+    "applies": "view"
+  },
+  {
+    "id": "realistic_lcd",
+    "field": true,
+    "group": "view",
+    "label": "Realistic LCD",
     "kind": "live",
     "why": "",
     "applies": "view"
@@ -7658,7 +7881,9 @@ export const DEFAULT_OPTIONS: PhoneOptions = {
   "mic_access": "",
   "sensors": {},
   "sounds_kept": 20,
-  "send_by": ""
+  "send_by": "",
+  "realistic_lcd": true,
+  "buzzer": "softer"
 };
 
 /** The largest scale of the screen and of a screenshot, screen pixels per phone pixel (`ngfxe_app_model::options::MAX_SCALE`). */

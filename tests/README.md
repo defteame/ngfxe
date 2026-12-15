@@ -96,16 +96,16 @@ and a change that moves a pin moves it with its reason. `dsp_image.rs` holds the
 `differential-heavy` runs the core against the N-version reference over 10⁸ compared boundaries at its default scale.
 
 The checks run on the six builds whose pins the build table carries (family A's RH-20 04.08 and 06.34, family B's RM-37
-03.10, 04.10, 04.20 and 04.40) unless a row names the nine tested LLE builds (the six, NHL-4JX 05.41, NPL-5 03.17,
-RH-37 06.22) or the seven of the first DSP generation (the six and NHL-4JX 05.41).
+03.10, 04.10, 04.20 and 04.40) unless a row says otherwise. *Every LLE build* is each verified or bring-up build of the
+table. *The first DSP generation* is those without NPL-5 and RH-37, whose DSP is a later one.
 
 | Check | Holds | Where |
 |---|---|---|
 | LLE boot and device sync | the MCU's unmodified boot releases the DSP once; its registration reaches a ready MCU, which answers and sends the device sync; the DSP reaches `main`'s first `IDLE`, every access decoded | `lle_machine.rs` |
-| Liveness | 200 guest seconds, permissive watchdog: no reset or DSP stop, the phone powered, a `PN_ALIVE` probe answered by the DSP; in `lle_liveness.rs` (the nine; the probe clause on the seven) also every m2d record taken, no MIDI-player loop; starvations recorded, not asserted | `lle_liveness.rs`, `lle_runs liveness` |
+| Liveness | 200 guest seconds, permissive watchdog: no reset or DSP stop, the phone powered, a `PN_ALIVE` probe answered by the DSP; in `lle_liveness.rs` (every LLE build) also every m2d record taken, no MIDI-player loop; starvations recorded, not asserted | `lle_liveness.rs`, `lle_runs liveness` |
 | STI trace | from power-on past the MCU's first band scan, the DSP's STI writes and the decoder's reading, recorded, not required; any message must decode well-formed; the decoder's negative control | `lle_runs sti` |
 | Determinism | two runs to 400 M steps (or the DSP's stop) byte-identical; three saves of the first, each restored and run to the same end; each save's round trip exact; the same on Linux is not run | `lle_runs determinism` |
-| Replay on the reference | on the nine, the LLE machine's DSP traced from power-on to `main`'s first idle and replayed on the independent reference (`ngfxe-c55x-ref`) with 0 divergences; the traced machine byte-identical to an untraced one at the trace's end | `c55x_replay.rs` (`replay machine`) |
+| Replay on the reference | on every LLE build, the machine's DSP traced from power-on to `main`'s first idle and replayed on the independent reference (`ngfxe-c55x-ref`) with 0 divergences; the traced machine byte-identical to an untraced one at the trace's end | `c55x_replay.rs` (`replay machine`) |
 | Soak under `Shadow` | 30 minutes, the HLE predicting beside the Lead3: the comparator's table at 200 s held to `lle_shadow six`'s pins; at 30 minutes every predicted class paired, none missing, outside a window or extra, no field mismatched (the song's end, unpredicted, stays pending); the calibration race's controls (`F2/03 → F2/04`) | `lle_soak shadow`, `lle_soak calibration`, `lle_shadow six` |
 | Wake-ups | in both soaks, the registered wake-ups and their cadence, recorded against the DSP's RET writes and, in `Shadow`, the HLE's registrations | `lle_soak.rs` |
 | Soak in LLE mode | 30 minutes, strict watchdog: no reset, 0 starvations, the phone powered at every sample, no DSP stop, every probe answered, every m2d record taken, the DSP's crash records in the API RAM zero; its first clause at 200 guest seconds | `lle_soak lle` |
@@ -116,11 +116,11 @@ RH-37 06.22) or the seven of the first DSP generation (the six and NHL-4JX 05.41
 | Codec path | rate and format recorded (8,000 frames a second, five 16-bit words a frame each way, the earpiece's to the mixer at 16 kHz); the mixer's output rate and rendered count as HLE mode's on the same die | `lle_sound codec` |
 | AMR codec | on family A, the phone's AMR encoder and decoder bit for bit against the 3GPP reference on the TS 26.074 sequences T00–T20 and T22. Pinned as measured: MR475's encoder, called in phases, leaves the reference from the fourth to the twelfth frame of every sequence | `dsp_amr.rs` (`--ignored`) |
 | Noisy channel | on RM-37 03.10, at each preset raw bit-error rate: the xCCH blocks' error rate against the air the DSP heard, beside the reference decoder's, and the reported RXQUAL, in preset bands | `lle_ladder.rs` |
-| Scenarios | on both machines of the nine, `boot-idle`, `sms-in` and `sms-out` by the scripted user: every checkpoint on its golden hash, every log pattern matched, no reset | `lle_ladder.rs` |
-| Uplink | on the nine, every block the MCU hands the DSP (`SEND_BLOCK`, the SDCCH and its SACCH) reaches the network as exactly that block | `lle_ladder.rs` |
-| `Shadow` over the air | on the seven, through the registration and a short message: the radio-independent classes paired, no field mismatched, none missing or outside its window; radio classes printed, not checked | `lle_ladder.rs` |
-| Battery sample | on the nine, the UEM's Tx-synchronised battery sample: a burst takes an armed sample | `lle_ladder.rs` |
-| GPRS attach | on the seven, the SGSN's ATTACH REQUEST, ATTACH ACCEPT and ATTACH COMPLETE, the contention resolved, the polls answered, both TBFs ended | `lle_gprs.rs` |
+| Scenarios | on both machines of every LLE build, `boot-idle`, `sms-in` and `sms-out` by the scripted user: every checkpoint on its golden hash, every log pattern matched, no reset | `lle_ladder.rs` |
+| Uplink | on every LLE build, every block the MCU hands the DSP (`SEND_BLOCK`, the SDCCH and its SACCH) reaches the network as exactly that block | `lle_ladder.rs` |
+| `Shadow` over the air | on the first DSP generation, through the registration and a short message: the radio-independent classes paired, no field mismatched, none missing or outside its window; radio classes printed, not checked | `lle_ladder.rs` |
+| Battery sample | on every LLE build, the UEM's Tx-synchronised battery sample: a burst takes an armed sample | `lle_ladder.rs` |
+| GPRS attach | on the six and NHL-4JX 05.41, the SGSN's ATTACH REQUEST, ATTACH ACCEPT and ATTACH COMPLETE, the contention resolved, the polls answered, both TBFs ended | `lle_gprs.rs` |
 | Web LLE boot | the web build's LLE module boots RH-20 04.08 and RM-37 04.40 with the cell on the air, past the device sync, start-up tune and registration to the idle screen, to the native LLE run's folds, under Node and in headless Chrome | `web_core.rs` (`the_lle_module_boots_to_the_native_lle_folds`) |
 
 The long tier runs most checks in the steps `lle-liveness-determinism`, `lle-soaks`, `long-lle-batch`, `lle-sound`,

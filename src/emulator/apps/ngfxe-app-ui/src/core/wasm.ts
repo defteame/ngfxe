@@ -42,6 +42,7 @@ import type {
   KeyVerdict,
   PhoneOptions,
   Skin,
+  SkinPicture,
   SkinView,
 } from "./types";
 
@@ -54,8 +55,8 @@ function untag<T extends { type: string }>(e: T): Omit<T, "type"> {
 /** Where a built-in skin's picture is: `@ngfxe/core`'s `skinImageUrl` names a view's under `skins/<package>/` beside
  *  the app's page (`cargo xtask web` puts the packages there: the picture as it is, its cutout a lossless WebP with
  *  alpha), resolved against the page's base. An imported skin's picture is the core's (`skinFile`). */
-export function photoUrl(skin: Skin, view: SkinView, base: string = document.baseURI): string {
-  return new URL(skinImageUrl(skin, view), base).href;
+export function photoUrl(skin: Skin, picture: Pick<SkinView, "file">, base: string = document.baseURI): string {
+  return new URL(skinImageUrl(skin, picture), base).href;
 }
 
 /** A built-in skin package's files, fetched from beside the page as shipped (`skins/<package>/<file>`), which a
@@ -86,17 +87,17 @@ function installedUrl(
   ng: NgfxeCore,
   cache: Map<string, string>,
   skin: Skin,
-  view: SkinView,
+  picture: SkinPicture,
   ms: number = SKIN_FILE_MS,
 ): Promise<string> {
-  const k = `${skin.package}:${view.sha256}`;
+  const k = `${skin.package}:${picture.sha256}`;
   const had = cache.get(k);
   if (had !== undefined) return Promise.resolve(had);
-  const what = `${skin.package}'s ${view.file}`;
+  const what = `${skin.package}'s ${picture.file}`;
   const unanswered = (e: unknown) => e instanceof Error && e.message.startsWith(`${what}: no answer`);
   const ask = () => {
-    const a = diag.skinAsks.push({ package: skin.package, file: view.file, at: diagNow(), outcome: "pending" });
-    return deadline(ng.skinFile(skin.package, view.file), ms, what).then(
+    const a = diag.skinAsks.push({ package: skin.package, file: picture.file, at: diagNow(), outcome: "pending" });
+    return deadline(ng.skinFile(skin.package, picture.file), ms, what).then(
       (blob) => {
         Object.assign(a, { outcome: "blob", ms: diagNow() - a.at, bytes: blob.size });
         return blob;
@@ -118,7 +119,7 @@ function installedUrl(
       throw e;
     })
     .then((blob) => {
-      const url = URL.createObjectURL(pictureBlob(blob, view));
+      const url = URL.createObjectURL(pictureBlob(blob, picture));
       cache.set(k, url);
       return url;
     });
@@ -155,6 +156,8 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
   let family: string | null = opts.family ?? null;
   let attached = new WeakSet<HTMLCanvasElement>();
   let scale = 1;
+  let margin = 0;
+  let plain = false;
   let display = false;
   /** Whether the core dims the screen as its light goes: where the running phone's board names a display light (one
    *  that names none shows its screen lit). */
@@ -443,7 +446,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       const lit = face.lights.some((l) => l.kind === "display");
       if (lit !== dims) {
         dims = lit;
-        if (display) ng.setDisplay({ scale, dim: dims });
+        if (display) ng.setDisplay({ scale, dim: dims, margin, plain });
       }
       return face;
     },
@@ -457,12 +460,14 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       // a canvas's control is transferred once (React's development mode mounts twice)
       if (attached.has(canvas)) return;
       attached.add(canvas);
-      ng.attachDisplay(canvas, { scale, dim: dims });
+      ng.attachDisplay(canvas, { scale, dim: dims, margin, plain });
       display = true;
     },
-    displayScale(s) {
+    displayScale(s, m = 0, flat = false) {
       scale = s;
-      if (display) ng.setDisplay({ scale, dim: dims });
+      margin = m;
+      plain = flat;
+      if (display) ng.setDisplay({ scale, dim: dims, margin, plain });
     },
     async attachAudio(context, queueMs, destination) {
       // a host that plays the sound itself (the desktop's) takes no page audio; the sink's motor follows the buzz's
@@ -504,8 +509,8 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       ng.runShortcut("keymap-reload");
     },
     builtinKeymap: builtinKeymapText,
-    skinUrl: (skin, view) =>
-      skin.installed ? installedUrl(ng, skinUrls, skin, view) : Promise.resolve(photoUrl(skin, view)),
+    skinUrl: (skin, picture) =>
+      skin.installed ? installedUrl(ng, skinUrls, skin, picture) : Promise.resolve(photoUrl(skin, picture)),
     probe: (request, image, more) => ng.probe(request, image, more),
     hash: (path) => ng.hash(path),
     skinList: () => {

@@ -10,8 +10,8 @@
 use ngfxe_catalogue::modelled::{radio, world_serves};
 use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind};
 use ngfxe_desc::{
-    DspDefaults, DspImpl, Ev, Fact, Family, FamilyStatus, FirmwarePairing, ImageIdentity, ImageRole, Product,
-    RadioSystem,
+    Abilities, DspDefaults, DspImpl, Ev, Fact, Family, FamilyStatus, FirmwarePairing, ImageIdentity, ImageRole,
+    Product, RadioSystem,
 };
 
 #[test]
@@ -49,6 +49,7 @@ static CDMA: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::c(&[RadioSystem::CdmaIs95, RadioSystem::Amps], "ngfxe:synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[],
 };
 

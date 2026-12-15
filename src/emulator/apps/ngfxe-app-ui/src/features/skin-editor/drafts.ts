@@ -117,9 +117,10 @@ const num = (v: unknown): v is number => typeof v === "number" && Number.isFinit
 /** An axis as a block writes it, where it is one. */
 function axisIn(v: unknown): Axis | undefined {
   if (typeof v !== "object" || v === null) return undefined;
-  const { at, dir, keystone } = v as { at?: unknown; dir?: unknown; keystone?: unknown };
+  const { at, dir, keystone, skew = 0 } = v as { at?: unknown; dir?: unknown; keystone?: unknown; skew?: unknown };
   const pair = (p: unknown): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every(num);
-  return pair(at) && pair(dir) && num(keystone) ? { at, dir, keystone } : undefined;
+  // a draft kept before the skew was carried has none: its axis anchored at the keystone's centre, skew 0
+  return pair(at) && pair(dir) && num(keystone) && num(skew) ? { at, dir, keystone, skew } : undefined;
 }
 
 /** A block read where it is of this format; null otherwise (the skin then opens as it would). */

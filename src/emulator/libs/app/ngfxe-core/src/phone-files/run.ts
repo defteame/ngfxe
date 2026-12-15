@@ -87,7 +87,7 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
       case "image": {
         let tsv: string;
         try {
-          tsv = p.prebuilt_of(new Uint8Array(m.bytes));
+          tsv = p.prebuilt_of(new Uint8Array(m.bytes), m.factory === true);
         } catch (e) {
           // a trap is the module's end; an image without a file store tells nothing apart, and the listing says so
           if (e instanceof WebAssembly.RuntimeError) throw e;

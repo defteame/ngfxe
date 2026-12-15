@@ -72,3 +72,12 @@ pub static BL5C: BatteryPack = BatteryPack {
     capacity_mah: Fact::c(850, "survey:tiku-wd2: BL-5C 850 mAh"),
     r_int_mohm: Fact::Unknown("no measurement of the pack's internal resistance is read"),
 };
+
+/// BL-5C on a UPP board: the same 850 mAh pack, with the internal resistance the battery scenario assumes, which the
+/// UPP node's battery model needs (\[S\], as every other pack's). Two literals: the TIKU boards' leaves it unknown, as
+/// their node reads none, and keeps their digests.
+pub static BL5C_UPP: BatteryPack = BatteryPack {
+    name: "BL-5C",
+    capacity_mah: Fact::c(850, "survey:tiku-wd2: BL-5C 850 mAh"),
+    r_int_mohm: R_INT_150,
+};

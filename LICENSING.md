@@ -72,8 +72,8 @@ facts read from the firmware, each tagged [C:fw]. The only pictures of a firmwar
 screenshots of a Nokia 6220: the desktop app (`docs/images/desktop-6220.png`) and a phone's browser
 (`docs/images/phone-6220.png`). In both the phone's picture is Nokia's press photograph (its skin in the assets) and its
 screen the phone's own firmware's; the camera picture in the second is a photograph taken for it. The README's third
-screenshot, the desktop app's Home (`docs/images/desktop-home.png`), shows no firmware screen: only the five phones'
-pictures, Nokia's press photographs as their skins show them.
+screenshot, the desktop app's Home (`docs/images/desktop-home.png`), shows no firmware screen: only the phones'
+pictures as their skins show them, Nokia's press photographs ([below](#pictures-and-archived-content)).
 
 The pre-built flash images a registry offers, ngfxe's hosted one among them, are Nokia's firmware: never part of the
 repository or of a build. Takedown requests: [SECURITY.md](SECURITY.md#takedown-requests).
@@ -93,8 +93,11 @@ The skins' pictures, the software Nokia's covers and shells brought into the pho
 product catalog's pictures of the phones (`product-catalog/`, a folder per product type) are in
 [ngfxe-assets](https://github.com/defteame/ngfxe-assets), the submodule at `modules/ngfxe-assets`. They keep their
 rights holders' terms: the assets' `NOTICE.md` says whose they are, and its `ATTRIBUTION.tsv` lists each file with its
-source and what the project did to it. The product catalog's facts and records (`src/product-catalog/data/`) are the
-project's own, MPL-2.0; a passage they quote briefly stays its author's ([facts-only sources](#facts-only-sources)).
+source and what the project did to it. The Nokia 8310's skin has two looks: Nokia's press photograph, with the keypad's
+light taken out for the phone with its light off, and a photograph from the National Museum in Norway, CC BY 4.0.
+[NOTICE](NOTICE) has their credits and what was changed. The product catalog's facts and records
+(`src/product-catalog/data/`) are the project's own, MPL-2.0; a passage they quote briefly stays its author's
+([facts-only sources](#facts-only-sources)).
 Takedown requests: [SECURITY.md](SECURITY.md#takedown-requests).
 
 The demo's skins (`src/emulator/apps/ngfxe-app-ui/src/core/demos/`: the demo core's packages, their manifests and

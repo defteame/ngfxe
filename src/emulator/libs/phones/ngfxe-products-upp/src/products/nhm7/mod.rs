@@ -1,25 +1,60 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! NHM-7 (Nokia 8310, Nokia 6500), LA5 parts-list issue 13.2 (HW 8.01–8.02).
+//!
+//! **An early phone's software.** Its package holds a main image and language packs, and no content pack: the pictures,
+//! tones and games are in the main image, and the phone keeps no file system. The main image keeps its language packs
+//! enciphered with its own key \[C:fw\], and its permanent memory is a store older than the other modelled phones'
+//! (its pages open with `PMMCAT`), which the phone formats at its first start (`PACKAGE`).
 
 use ngfxe_desc::companion::uem::{AdcReading, HeadsetLevels, LightOutput, LightRouting, UemPin, UemSetup};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
-    Attach, Band, Board, Companion, CompanionPin, CompanionSetup, Connector, ConnectorKind, ConnectorPoint,
-    DspDefaults, DspImpl, Ev, Fact, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, Key, KeyFunction,
-    KeyWire, Keypad, LcdView, Node, Part, PartRef, PmicInput, PointAt, Product, RadioSystem, SetKey,
+    Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionPin,
+    CompanionSetup, Connector, ConnectorKind, ConnectorPoint, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
+    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyWire, Keypad,
+    LcdView, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt, ProcedureId,
+    Product, RadioSystem, SetKey, Variant, VariantBy,
 };
-use ngfxe_parts::{fm, ir, nor, panels, power, rf, uem, upp};
+use ngfxe_parts::{audio, fm, ir, nor, panels, power, rf, uem, upp};
 
 use crate::shared;
 
 pub mod content;
 
+/// Cites a cell of the 8310's product catalog folder.
+macro_rules! folder {
+    ($cell:literal) => {
+        concat!("the product catalog, its folder dct4/8310-nhm7, ", $cell)
+    };
+}
+
 const BRING_UP: &str = "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up";
 const PARTS_LIST: &str = "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS pp.26–27";
-const SIDE_KEYS: &str = "doc:NHM-7 LA5 schematics, User Interface and Audio sheet 3, S301/S302 through Z301";
+/// The side keys: both on ROW0, volume up (S301) on COL1 and volume down (S302) on COL4.
+const SIDE_KEYS: &str = "doc:nhm7/L3 L4 Issue 1 2001-10/trouble p.23 (Keypad faults 3: S301 on ROW0 and COL1, S302 on \
+                         ROW0 and COL4); NHM-7 LA5 schematics, User Interface and Audio sheet 3";
 const INFRARED: &str = "doc:NHM-7 LA5 schematics, Infrared module sheet 7, V351 and V350";
 const HEADSET: &str = "doc:NHM-7 LA5 schematics, System connector sheet 2 and User Interface and Audio sheet 3";
+/// The content types its firmware knows, read in 06.20, the newest: WAP's own, cards and calendar notes, none of a
+/// multimedia message's.
+const NO_MMS: &str = "the MCU image of 06.20: it names application/vnd.wap.wmlc, text/x-vcard and text/x-vcalendar, and \
+                      nothing of application/vnd.wap.mms-message [C:fw]; the product catalog, its folder \
+                      dct4/8310-nhm7, spec.media: picture messages, the text messages' kind [W]";
+/// Its builds name no Java platform.
+const NO_JAVA: &str = "the MCU image of 06.20: no MIDP, CLDC or MIDlet in it [C:fw]; the product catalog, its folder \
+                       dct4/8310-nhm7: no firmware.java cell, which its census writes for each build that names one";
+/// It has no file system: names, texts and notes are records of its permanent memory.
+const NO_FILES: &str = "survey:boards (06.20 asked over its cable: no request of the file service is answered, by a \
+                        file's number or by its path; its flash holds none of the stores the later models keep their \
+                        files in) [C:run]";
+
+/// Its browser is a WAP 1.2.1 one, for WML.
+const NO_HTML: &str = "the MCU image of 06.20: no XHTML type in it, and text/html in WSP's list of assigned types \
+                       alone [C:fw]; an HTML page as its site served it ends in the phone's \"File format \
+                       unknown\" [C:run]; the product catalog, its folder dct4/8310-nhm7, spec.media: a WAP \
+                       1.2.1 browser [W]";
+
 const FM_BUS: &str = "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p.26 (FM radio digital interface)";
 
 static FLASH: Part = Part {
@@ -111,6 +146,7 @@ static UEM_SETUP: UemSetup = UemSetup {
         "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS pp.19, 40–41",
     ),
     thermometer: None,
+    buzzer: Some(&audio::BUZZER_5140211),
 };
 
 const UPP: &str = "upp";
@@ -161,7 +197,7 @@ macro_rules! matrix {
 static KEYS: Keypad = Keypad {
     keys: &[
         matrix!("volup", 1, 0, Ev::r(SIDE_KEYS)),
-        matrix!("voldown", 0, 0, Ev::r(SIDE_KEYS)),
+        matrix!("voldown", 4, 0, Ev::r(SIDE_KEYS)),
         matrix!("lsk", 1, 1),
         matrix!("1", 1, 2),
         matrix!("2", 1, 3),
@@ -253,6 +289,104 @@ pub static NHM7_0801: Board = Board {
     connectors: &[shared::connectors::CHARGER_JACK, HEADSET_JACK, shared::connectors::SIM],
 };
 
+/// How an NHM-7 build's package is read: an early Data Package. Its installation set keeps the phone's files in a
+/// folder of their own; the type file names a main image and a language pack's template, and no content; a product
+/// code's `.ini` names the language pack by its letter. Laid by `dct4-ppm`: the main image, one language pack and
+/// nothing else, so that the phone formats its own permanent memory at its first start. The records are never laid from
+/// a product file: the store is older than the format the writer of the other phones' stores writes.
+static PACKAGE: PackageRule = PackageRule {
+    form: PackageForm::DataPackage,
+    variant: VariantBy::ProductFile,
+    sw_type: None,
+    pm_sources: Fact::s(
+        &[PmSourceUse {
+            source: PmSource::Bare,
+            dsp: &[DspImpl::Lle],
+        }],
+        "survey:boards (06.20 laid from its installer alone starts to the idle screen on its DSP's own code, formats \
+         its store, registers, calls both ways and sends and takes texts [C:run])",
+    ),
+    made: Fact::d(
+        &[],
+        "survey:boards: the DSP's own code asks PM record 1 for its receive tuning (subs 0 and 4) at its start, and \
+         without them keeps the gain tables in its own data; a cell at -62 dBm reads -61 with those tables and with \
+         records made from the Hagar model, and the phone registers in both cases [C:run]",
+    ),
+    procedure: ProcedureId("dct4-ppm"),
+    ev: Ev::c(
+        "survey:boards (06.20's package: the product's files in a folder of the installation set, 213 product codes, \
+         16 language packs, no content file; the containers' erase areas) [C:run]",
+    ),
+};
+
+/// Euro-C, Dark: product code 0504485, language pack `c`. The reference variant \[S\]: a Euro-C code of the package, as
+/// the 6610i's and the 3100's references are.
+pub static EURO_C_DARK: Variant = Variant {
+    code: Fact::s(
+        "0504485",
+        "survey:boards (the package's 0504485.ini: ProductType NHM-7, Euro-C Dark); chosen: a Euro-C code",
+    ),
+    group: Fact::c("Euro-C Dark", "survey:boards (0504485.ini's Description)"),
+    operator: None,
+    packs: &[(ImageRole::Ppm, Fact::c("c", "survey:boards (0504485.ini's PpmId)"))],
+    version: None,
+    ev: Ev::s("survey:boards (the variant of the reference die)"),
+};
+
+/// What 06.20's die is made of: the DP 15.0 package's members, loose.
+static PINS_0620: BuildPins = BuildPins {
+    package: FilePin {
+        name: "NHM-7_dp_v_15.0_MCUSW6_20.exe",
+        digest: Digest {
+            size: 19_262_233,
+            sha256: "9c124cdaf67c5dcb6e8e94908db71f5774a86dcd40edd63282f8e11e7ab99dfa",
+        },
+    },
+    container: None,
+    members: &[(ImageRole::Mcu, "nhm75506.200"), (ImageRole::Ppm, "nhm75506.20c")],
+    product_file: None,
+    mcu: Some(Digest {
+        size: 5_306_892,
+        sha256: "fc125c78f490dd7a20c8f032d95ef4cbd3420dee9a8e9fcfe333a367bc6ee45a",
+    }),
+    board: &NHM7_0801,
+    ev: Ev::c(
+        "survey:boards (the package as the library holds it, its members for 0504485.ini; the MCU image decrypted, its \
+         SHA-256 the catalog's key) [C:run]",
+    ),
+};
+
+/// The golden shard of the menu set `nhm7` (the one-bit screen, two soft keys, a main menu of one item a page).
+const SHARD: &str = "tests/golden/scenarios/upp/nhm7.json";
+
+/// MCU SW 06.20 (dated 16-04-03), the newest: verified on the factory's die, laid from its installer alone (`ngfxe
+/// factory build nhm7-v0620`), its DSP running its own code.
+pub static V0620: Build = Build {
+    id: "nhm7-v0620",
+    kind: BuildKind::Retail,
+    title: "8310 NHM-7, MCU 06.20",
+    identity: BuildIdentity::Images(&[ImageVersion::mcu("NHM-7", 6, 20)]),
+    variants: &[&EURO_C_DARK],
+    content: None,
+    pins: Some(&PINS_0620),
+    landmarks: None,
+    dsp: None,
+    dsp_programs: &[shared::dsp::program(
+        "3988c9bb4999e206c9a115ab0caccd3c72aeca65668a6b25ed5b5d55303eec5c",
+        327_420,
+    )],
+    accessory_ids: None,
+    status: BuildStatus::Verified {
+        die: "2f51d4c53f5bc1fedd8014e8169ccc71f1d695be8250d79cb2d14c734bd7f1ea",
+        shard: SHARD,
+        bare_die: None,
+        dsp: DspDefaults::All(DspImpl::Lle),
+    },
+    ev: Ev::c(folder!(
+        "builds.yaml: the build fc125c78f490dd7a20c8f032d95ef4cbd3420dee9a8e9fcfe333a367bc6ee45a (MCU 06.20)"
+    )),
+};
+
 /// NHM-7 (Nokia 8310, Nokia 6500).
 pub static PRODUCT: Product = Product {
     designator: "NHM-7",
@@ -270,7 +404,7 @@ pub static PRODUCT: Product = Product {
             designator: "NHM-7",
         }],
         boards: &[&NHM7_0801],
-        package: None,
+        package: Some(&PACKAGE),
         landmarks: Some(SetKey("dct4")),
         landmarks_path: None,
         dsp: DspDefaults::All(DspImpl::Lle),
@@ -280,10 +414,41 @@ pub static PRODUCT: Product = Product {
              its builds",
         ),
     }],
-    builds: &[],
-    variants: &[],
-    reference_variant: None,
-    default_skin: None,
+    builds: &[&V0620],
+    variants: &[&EURO_C_DARK],
+    reference_variant: Some(&EURO_C_DARK),
+    default_skin: Some("nhm-7/blue"),
     radio: Fact::c(&[RadioSystem::Gsm, RadioSystem::Gprs], BRING_UP),
+    abilities: Abilities {
+        multimedia: Fact::c(false, NO_MMS),
+        java: Fact::c(false, NO_JAVA),
+        html: Fact::c(false, NO_HTML),
+        files: Fact::c(false, NO_FILES),
+    },
     legality: &[],
 };
+
+#[cfg(test)]
+mod tests {
+    extern crate alloc;
+    use alloc::vec::Vec;
+
+    use super::{KEYS, KeyWire};
+
+    /// The keypad is 5 rows by 4 columns, all of it used: 06.20 scans columns 1 to 4 and rows 0 to 4 (`0x012D7E42`)
+    /// and never drives column 0, so a key there would do nothing \[C:fw\].
+    #[test]
+    fn every_position_the_firmware_scans_is_one_key_s() {
+        let mut at: Vec<(u8, u8)> = KEYS
+            .keys
+            .iter()
+            .filter_map(|k| match k.wires {
+                [(_, KeyWire::Matrix { col, row })] => Some((*col, *row)),
+                _ => None,
+            })
+            .collect();
+        at.sort_unstable();
+        let scanned: Vec<(u8, u8)> = (1..=4).flat_map(|col| (0..=4).map(move |row| (col, row))).collect();
+        assert_eq!(at, scanned);
+    }
+}

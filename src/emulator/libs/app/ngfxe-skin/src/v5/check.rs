@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use super::{
     Box4, GENERIC, Key, Kind, Look, MAX_FILE_NAME, MAX_FITS, MAX_ID, MAX_LIST, MAX_LOOK_ID, MAX_LOOK_TITLE, MAX_LOOKS,
-    MAX_SIDE_PIXELS, MAX_TITLE, MAX_VIEWS, MIN_KEY, Original, Package, Picture, README, Rights, Side, View,
+    MAX_SIDE_PIXELS, MAX_TITLE, MAX_VIEWS, MIN_KEY, Original, Package, Picture, README, Rights, Shade, Side, View,
     is_svg_name,
 };
 use crate::check::{Place, Report, ShapeKind};
@@ -30,6 +30,20 @@ pub const CAP_SLACK: f64 = 2.0;
 /// The licences a picture that is not a press picture ships and exports under, by their SPDX identifiers: each allows
 /// its redistribution.
 pub const SHIP_LICENCES: [&str; 5] = ["CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "CC-BY-3.0", "CC-BY-SA-3.0"];
+
+/// The page of a licence of [`SHIP_LICENCES`], by its SPDX identifier: a Creative Commons licence asks for its link
+/// beside the credit. None for any other.
+#[must_use]
+pub fn licence_page(licence: &str) -> Option<&'static str> {
+    Some(match licence.trim() {
+        "CC-BY-4.0" => "https://creativecommons.org/licenses/by/4.0/",
+        "CC-BY-SA-4.0" => "https://creativecommons.org/licenses/by-sa/4.0/",
+        "CC0-1.0" => "https://creativecommons.org/publicdomain/zero/1.0/",
+        "CC-BY-3.0" => "https://creativecommons.org/licenses/by/3.0/",
+        "CC-BY-SA-3.0" => "https://creativecommons.org/licenses/by-sa/3.0/",
+        _ => return None,
+    })
+}
 
 /// The longest type designator.
 pub const MAX_DESIGNATOR: usize = 32;
@@ -81,11 +95,12 @@ pub fn format_of(file: &str) -> Option<Format> {
     }
 }
 
-/// How far a box's proportions are from a display's `[columns, rows]`, as a fraction.
+/// How far a box's proportions are from those of the area a display's cells fill (`[across, down]`:
+/// [`crate::device::DeviceDisplay::area`]), as a fraction.
 #[must_use]
-pub fn aspect_off(rect: Box4, pixels: [u16; 2]) -> f64 {
+pub fn aspect_off(rect: Box4, area: [u32; 2]) -> f64 {
     let photo = f64::from(rect[2]) / f64::from(rect[3].max(1));
-    let screen = f64::from(pixels[0]) / f64::from(pixels[1].max(1));
+    let screen = f64::from(area[0]) / f64::from(area[1].max(1));
     (photo / screen - 1.0).abs()
 }
 
@@ -292,6 +307,12 @@ impl Package {
                         if let Some(o) = &v.picture.original {
                             named.push((&o.file, format!("the original of {whose}"), at.field("original")));
                         }
+                        for (i, l) in v.lights.iter().enumerate() {
+                            if let Some(lit) = &l.lit {
+                                let what = format!("the light `{}` lit, of {whose}", l.light);
+                                named.push((&lit.file, what, at.shape(ShapeKind::Light, i).field("lit")));
+                            }
+                        }
                     }
                 }
                 Kind::Model { model, .. } => {
@@ -330,9 +351,11 @@ impl Package {
             match &l.kind {
                 Kind::Picture { views, .. } => {
                     for (vi, v) in views.iter().enumerate() {
-                        let at = format!("look `{}`, view `{}`: the picture `{}`", l.id, v.name(), v.picture.file);
-                        let press = is_press(&v.picture.file, &v.picture.rights);
-                        leaves(&mut r, &at, Place::view(li, vi), &v.picture.rights, press);
+                        for pic in v.pictures() {
+                            let at = format!("look `{}`, view `{}`: the picture `{}`", l.id, v.name(), pic.file);
+                            let press = is_press(&pic.file, &pic.rights);
+                            leaves(&mut r, &at, Place::view(li, vi), &pic.rights, press);
+                        }
                     }
                 }
                 Kind::Model { model, .. } => {
@@ -561,7 +584,7 @@ fn check_view(r: &mut Report, l: &Look, v: &View, p: Place, sizes: &Sizes) {
     let screens = check_screens(r, &at, p, v);
     let keys = check_keys(r, &at, p, v, &screens);
     check_caps(r, &at, p, v, &keys);
-    check_lights(r, &at, p, v, size);
+    check_lights(r, &at, p, v, size, sizes);
     check_moves(r, &at, p, v, &screens, &keys);
     let holes = v.picture.cutout.as_ref().map_or(&[][..], |c| &c.holes[..]);
     list_ok(r, &at, p.field("cutout"), "holes", holes.len());
@@ -573,6 +596,40 @@ fn check_view(r: &mut Report, l: &Look, v: &View, p: Place, sizes: &Sizes) {
             && !geom::rect_holds([0, 0, w, h], b)
         {
             r.error_at(place, format!("{at}{what} leaves the picture"));
+        }
+    }
+    if let Some(c) = &v.picture.cutout {
+        check_shade(r, &at, p.field("cutout"), &c.shade, v.screens.is_empty());
+    }
+}
+
+/// A cutout's shade: on a view with a screen; each side's distances rising from 0 and its last cover 0.
+fn check_shade(r: &mut Report, at: &str, place: Place, shade: &Shade, no_screen: bool) {
+    if !shade.is_empty() && no_screen {
+        r.error_at(
+            place,
+            format!("{at}the cutout's shade lies on a screen's glass: the view has no screen"),
+        );
+    }
+    for (side, pairs) in shade.sides() {
+        let (Some(first), Some(last)) = (pairs.first(), pairs.last()) else {
+            continue;
+        };
+        let what = format!("{at}the cutout's shade from the {side}");
+        if first[0] != 0 {
+            r.error_at(place, format!("{what} begins at {}: its first distance is 0", first[0]));
+        }
+        if let Some(w) = pairs.windows(2).find(|w| w[0][0] >= w[1][0]) {
+            r.error_at(
+                place,
+                format!("{what} gives {} after {}: its distances rise", w[1][0], w[0][0]),
+            );
+        }
+        if last[1] != 0 {
+            r.error_at(
+                place,
+                format!("{what} ends at a cover of {}: its last cover is 0", last[1]),
+            );
         }
     }
 }
@@ -593,21 +650,7 @@ fn valid(r: &mut Report, what: &str, place: Place, o: &Ring) -> Option<Drawn> {
 fn check_picture(r: &mut Report, at: &str, p: Place, pic: &Picture, sizes: &Sizes) -> Option<[u16; 2]> {
     let place = p.field("picture");
     let svg = is_svg_name(&pic.file);
-    if !file_name_ok(&pic.file) {
-        r.error_at(
-            place,
-            format!("{at}the picture `{}` is not a plain file name of the package", pic.file),
-        );
-    } else if !svg && !matches!(format_of(&pic.file), Some(Format::Webp | Format::Png | Format::Jpeg)) {
-        r.error_at(
-            place,
-            format!(
-                "{at}the picture `{}` is a WebP, PNG or JPEG picture or an SVG drawing: `.webp`, `.png`, `.jpg` or \
-                 `.svg`",
-                pic.file
-            ),
-        );
-    }
+    check_picture_file(r, at, place, &pic.file);
     check_rights(r, &format!("{at}the picture"), place, &pic.rights);
     if svg && (pic.original.is_some() || pic.cutout.is_some()) {
         r.error_at(
@@ -633,6 +676,24 @@ fn check_picture(r: &mut Report, at: &str, p: Place, pic: &Picture, sizes: &Size
         );
     }
     size
+}
+
+/// A picture's file, by its name: a plain one, of a kind a page draws.
+fn check_picture_file(r: &mut Report, at: &str, place: Place, file: &str) {
+    if !file_name_ok(file) {
+        r.error_at(
+            place,
+            format!("{at}the picture `{file}` is not a plain file name of the package"),
+        );
+    } else if !is_svg_name(file) && !matches!(format_of(file), Some(Format::Webp | Format::Png | Format::Jpeg)) {
+        r.error_at(
+            place,
+            format!(
+                "{at}the picture `{file}` is a WebP, PNG or JPEG picture or an SVG drawing: `.webp`, `.png`, `.jpg` \
+                 or `.svg`"
+            ),
+        );
+    }
 }
 
 /// A picture's original and the cutout made from it: of the picture's size, or `reduce`'s, reduced in its proportions.
@@ -862,8 +923,9 @@ fn check_caps(r: &mut Report, at: &str, p: Place, v: &View, keys: &[(usize, &Key
     }
 }
 
-/// A view's lights: each naming a light, valid, inside the picture.
-fn check_lights(r: &mut Report, at: &str, p: Place, v: &View, size: Option<[u16; 2]>) {
+/// A view's lights: each naming a light, valid, inside the picture; its `lit` picture a picture's file with its rights,
+/// of the view's picture's size.
+fn check_lights(r: &mut Report, at: &str, p: Place, v: &View, size: Option<[u16; 2]>, sizes: &Sizes) {
     list_ok(r, at, p.field("lights"), "lights", v.lights.len());
     for (i, l) in v.lights.iter().enumerate() {
         let place = p.shape(ShapeKind::Light, i);
@@ -877,6 +939,22 @@ fn check_lights(r: &mut Report, at: &str, p: Place, v: &View, size: Option<[u16;
             && !geom::rect_holds([0, 0, w, h], b)
         {
             r.error_at(place, format!("{at}{what} leaves the picture"));
+        }
+        let Some(lit) = &l.lit else { continue };
+        let place = place.field("lit");
+        check_picture_file(r, at, place, &lit.file);
+        check_rights(r, &format!("{at}{what}'s `lit`"), place, &lit.rights);
+        if let (Some([w, h]), Some(got)) = (size, sizes.get(&lit.file))
+            && *got != [w, h]
+        {
+            r.error_at(
+                place,
+                format!(
+                    "{at}{what}'s `lit` is {} x {} pixels and the view's picture {w} x {h}: it lies over it, pixel \
+                     for pixel",
+                    got[0], got[1]
+                ),
+            );
         }
     }
 }

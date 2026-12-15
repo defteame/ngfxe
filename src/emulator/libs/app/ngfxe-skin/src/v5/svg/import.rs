@@ -556,6 +556,7 @@ fn apply(v: &mut View, n: &Named<'_>, ring: Ring, lights: &mut Vec<(String, usiz
                     Light {
                         light: l.clone(),
                         glow: DEFAULT_GLOW,
+                        lit: None,
                         outline: ring,
                     },
                 );

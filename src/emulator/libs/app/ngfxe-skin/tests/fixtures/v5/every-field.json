@@ -44,7 +44,26 @@
                   [14, 10],
                   [12, 14]
                 ]
-              ]
+              ],
+              "shade": {
+                "top": [
+                  [0, 40],
+                  [12, 25],
+                  [60, 0]
+                ],
+                "right": [
+                  [0, 10],
+                  [30, 0]
+                ],
+                "bottom": [
+                  [0, 5],
+                  [9, 0]
+                ],
+                "left": [
+                  [0, 30],
+                  [80, 0]
+                ]
+              }
             }
           },
           "frame": [0, 0, 400, 800],
@@ -119,6 +138,16 @@
             {
               "light": "keypad",
               "glow": 6,
+              "lit": {
+                "file": "photo-front-lit.webp",
+                "credit": "ngfxe, 2026",
+                "licence": "CC-BY-4.0",
+                "sources": [
+                  {
+                    "url": "https://example.org/every-field/front-lit.jpg"
+                  }
+                ]
+              },
               "outline": [
                 [100, 410],
                 [300, 410],

@@ -12,20 +12,18 @@ use ngfxe_catalogue::face::{BoardFace, board_face};
 
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_app_proto::face::{
-    DrawnLight, Face, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind, KeyFunction,
+    DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind, KeyFunction,
 };
 
-/// A key function of the descriptors as the protocol carries it; `None` for one the protocol has no word for (the
-/// descriptors' set is open: such a function reaches no command).
-const fn function_of(f: ngfxe_catalogue::face::KeyFunction) -> Option<KeyFunction> {
-    Some(match f {
+/// A key function of the descriptors as the protocol carries it: the protocol has a word for each.
+const fn function_of(f: ngfxe_catalogue::face::KeyFunction) -> KeyFunction {
+    match f {
         ngfxe_catalogue::face::KeyFunction::Power => KeyFunction::Power,
         ngfxe_catalogue::face::KeyFunction::Hook => KeyFunction::Hook,
         ngfxe_catalogue::face::KeyFunction::Charger => KeyFunction::Charger,
         ngfxe_catalogue::face::KeyFunction::Headset => KeyFunction::Headset,
         ngfxe_catalogue::face::KeyFunction::SimOut => KeyFunction::SimOut,
-        _ => return None,
-    })
+    }
 }
 
 /// The catalogue's face of the registered board `board_id` ([`board_face`]), or why it has none.
@@ -94,20 +92,45 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         functions: f
             .functions
             .iter()
-            .map(|fs| fs.iter().copied().filter_map(function_of).collect())
+            .map(|fs| fs.iter().copied().map(function_of).collect())
             .collect(),
         names,
         lcd_w: f.lcd[0],
         lcd_h: f.lcd[1],
         title,
         about,
-        displays: crate::skin::displays_of(&device),
+        displays: crate::skin::displays_of(&device, f.glass.as_ref().map(glass_of)),
         skins,
         connectors: f.connectors.iter().map(connector_of).collect(),
         lights: f.lights.iter().map(light_of).collect(),
         drawn_lights: f.drawn_lights.iter().map(drawn_light_of).collect(),
         sensors: f.sensors.iter().map(sensor_of).collect(),
+        buzzer: f.buzzer,
+        abilities: abilities_of(f.abilities),
         ..Face::default()
+    }
+}
+
+/// The main display's glass, as the app's face carries it.
+#[must_use]
+pub fn glass_of(g: &ngfxe_catalogue::face::FaceGlass) -> ngfxe_app_proto::face::FaceGlass {
+    ngfxe_app_proto::face::FaceGlass {
+        pitch: g.pitch_um,
+        round: g.round_um,
+        ground: g.unlit.ground,
+        ink: g.unlit.ink,
+        ground_lit: g.lit.ground,
+        ink_lit: g.lit.ink,
+        detail: ngfxe_app_proto::face::GlassDetail {
+            line: g.line_um,
+            shadow: g.shadow.offset_um,
+            blur: g.shadow.blur_um,
+            dark: g.shadow.dark_pct,
+            own_light: g.own_light_pct,
+            clear: g.clear_permille,
+            grain: g.grain.size_um,
+            grain_light: g.grain.permille,
+        },
     }
 }
 
@@ -121,6 +144,18 @@ fn sensor_of(s: &ngfxe_catalogue::face::SensorSetting) -> ngfxe_app_proto::face:
         max: s.max,
         step: s.step,
         default: s.default,
+    }
+}
+
+/// What the phone can do, as the app's face carries it.
+const fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
+    FaceAbilities {
+        multimedia: a.multimedia,
+        java: a.java,
+        html: a.html,
+        files: a.files,
+        content: a.content,
+        camera: a.camera,
     }
 }
 
@@ -206,7 +241,7 @@ mod tests {
             KeyFunction::Headset,
             KeyFunction::SimOut,
         ] {
-            let carried = super::function_of(f).expect("the protocol carries it");
+            let carried = super::function_of(f);
             assert_eq!(serde_json::to_value(carried).expect("a word"), f.word(), "{f:?}");
         }
     }

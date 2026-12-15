@@ -82,6 +82,15 @@ fn the_fixture_of_every_field_is_read() {
         (c.reduce, c.ground, c.tolerance, c.band, c.holes.len()),
         (Some([400, 800]), Rgb([0xf0; 3]), 12, 4, 1)
     );
+    assert_eq!(
+        c.shade,
+        Shade {
+            top: vec![[0, 40], [12, 25], [60, 0]],
+            right: vec![[0, 10], [30, 0]],
+            bottom: vec![[0, 5], [9, 0]],
+            left: vec![[0, 30], [80, 0]],
+        }
+    );
     assert!(!pic.is_svg());
     // the three points, in hundredths
     let up = &front.key("up").unwrap().outline;
@@ -114,6 +123,17 @@ fn the_fixture_of_every_field_is_read() {
     assert!(front.caps[0].pinned && front.key("2").unwrap().pinned && !front.key("1").unwrap().pinned);
     assert!(front.caps[0].hole.is_some());
     assert_eq!((front.lights[0].light.as_str(), front.lights[0].glow), ("keypad", 6));
+    // a light's lit picture: its file and its rights, no original and no cutout
+    let lit = front.lights[0].lit.as_ref().unwrap();
+    assert_eq!(
+        (
+            lit.file.as_str(),
+            lit.rights.licence.as_deref(),
+            lit.rights.sources.len()
+        ),
+        ("photo-front-lit.webp", Some("CC-BY-4.0"), 1)
+    );
+    assert!(lit.original.is_none() && lit.cutout.is_none());
     assert_eq!(front.moves[0].to, "closed");
     // the generic look's every colour, the model's rights
     let Kind::Generic { colours } = &p.looks[1].kind else {
@@ -133,12 +153,31 @@ fn the_fixture_of_every_field_is_read() {
         [
             "photo-front.webp",
             "photo-front-original.png",
+            "photo-front-lit.webp",
             "photo-back.webp",
             "phone.glb"
         ]
     );
-    assert_eq!(p.shipped(), ["photo-front.webp", "photo-back.webp", "phone.glb"]);
-    assert_eq!(p.pictures().count(), 2);
+    assert_eq!(
+        p.shipped(),
+        [
+            "photo-front.webp",
+            "photo-front-lit.webp",
+            "photo-back.webp",
+            "phone.glb"
+        ]
+    );
+    // the pictures, each with its look and its view: a view's own, then its lights'
+    assert_eq!(
+        p.pictures()
+            .map(|(l, v, p)| (l, v, p.file.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (0, 0, "photo-front.webp"),
+            (0, 0, "photo-front-lit.webp"),
+            (0, 1, "photo-back.webp")
+        ]
+    );
 }
 
 #[test]
@@ -317,7 +356,7 @@ fn the_schema_holds_each_object_to_the_readers_fields() {
     use read::*;
     let schema = schema();
     let defs = schema["$defs"].as_object().unwrap();
-    let objects: [(&str, &[&str]); 17] = [
+    let objects: [(&str, &[&str]); 18] = [
         ("package", &PACKAGE_KEYS),
         ("pictureLook", &PICTURE_LOOK_KEYS),
         ("genericLook", &GENERIC_LOOK_KEYS),
@@ -328,6 +367,7 @@ fn the_schema_holds_each_object_to_the_readers_fields() {
         ("source", &SOURCE_KEYS),
         ("original", &ORIGINAL_KEYS),
         ("cutout", &CUTOUT_KEYS),
+        ("shade", &SHADE_KEYS),
         ("screen", &SCREEN_KEYS),
         ("key", &KEY_KEYS),
         ("cap", &CAP_KEYS),
@@ -379,6 +419,7 @@ fn the_schema_holds_each_object_to_the_readers_fields() {
     );
     assert_eq!(defs["light"]["properties"]["glow"]["maximum"], MAX_GLOW);
     assert_eq!(defs["cutout"]["properties"]["band"]["maximum"], MAX_BAND);
+    assert_eq!(defs["shadeSide"]["maxItems"], MAX_SHADE_POINTS);
     assert_eq!(defs["outline"]["maxItems"], crate::ring::MAX_POINTS);
 }
 
@@ -420,6 +461,12 @@ fn a_value_out_of_the_schemas_range_is_refused_by_the_reader_too() {
     );
     assert!(e("\"band\": 4", "\"band\": 0").contains("1 to 16"));
     assert!(e("\"tolerance\": 12", "\"tolerance\": 256").contains("out of range"));
+    assert!(
+        e("[12, 25]", "[12, 101]")
+            .contains("`looks[0].views[0].picture.cutout.shade.top`: a cover of 101 is out of range: 0 to 100")
+    );
+    let many = (0..17).map(|n| format!("[{n}, 0]")).collect::<Vec<_>>().join(", ");
+    assert!(e("[12, 25]", &many).contains("`looks[0].views[0].picture.cutout.shade.top` lists 19 pairs: 2 to 16"));
 }
 
 #[test]
@@ -658,6 +705,10 @@ fn the_licence_rule_says_what_leaves_the_app() {
         words.contains("view `front@open`: the picture `photo-front.webp` has no licence"),
         "{words}"
     );
+    assert!(
+        words.contains("view `front@open`: the picture `photo-front-lit.webp` has no licence"),
+        "{words}"
+    );
     let nc = EVERY_FIELD.replace("CC-BY-4.0", "CC-BY-NC-4.0");
     assert!(errors(&Package::parse(&nc).unwrap().check_to_ship()).contains("is under `CC-BY-NC-4.0`"));
     let sourceless = EVERY_FIELD.replace(
@@ -866,6 +917,22 @@ fn the_check_says_what_is_wrong_where_it_is() {
         "a light names no light of the face",
     );
     c(
+        "\"file\": \"photo-front-lit.webp\"",
+        "\"file\": \"photo-front.webp\"",
+        "`photo-front.webp` is named twice: the picture of look `photo`, view `front@open` and the light `keypad` lit, \
+         of look `photo`, view `front@open`",
+    );
+    c(
+        "\"file\": \"photo-front-lit.webp\"",
+        "\"file\": \"photo-front-lit.gif\"",
+        "view `front@open`: the picture `photo-front-lit.gif` is a WebP, PNG or JPEG picture or an SVG drawing",
+    );
+    c(
+        "\"file\": \"photo-front-lit.webp\",\n                \"credit\": \"ngfxe, 2026\"",
+        "\"file\": \"photo-front-lit.webp\",\n                \"credit\": \" \"",
+        "view `front@open`: the light `keypad`'s `lit`: `credit` is empty",
+    );
+    c(
         "\"to\": \"closed\"",
         "\"to\": \"open\"",
         "a move leads to `open`, a pose the view shows",
@@ -879,6 +946,27 @@ fn the_check_says_what_is_wrong_where_it_is() {
         "[10, 10],\n                  [14, 10],\n                  [12, 14]",
         "[10, 10],\n                  [14, 10],\n                  [18, 10]",
         "the cutout's hole 0: ",
+    );
+    c(
+        "[0, 40],\n                  [12, 25]",
+        "[2, 40],\n                  [12, 25]",
+        "view `front@open`: the cutout's shade from the top begins at 2: its first distance is 0",
+    );
+    c(
+        "[12, 25]",
+        "[60, 25]",
+        "view `front@open`: the cutout's shade from the top gives 60 after 60: its distances rise",
+    );
+    c(
+        "[80, 0]",
+        "[80, 1]",
+        "view `front@open`: the cutout's shade from the left ends at a cover of 1: its last cover is 0",
+    );
+    c(
+        "          \"screens\": [\n            {\n              \"display\": \"main\",\n              \"rect\": [100, 100, 210, \
+         120],\n              \"rotate\": 90\n            }\n          ],\n",
+        "",
+        "view `front@open`: the cutout's shade lies on a screen's glass: the view has no screen",
     );
     c(
         "\"file\": \"phone.glb\"",
@@ -969,6 +1057,51 @@ fn the_fit_says_what_the_face_lacks() {
     assert!(words(&d).contains("has no light `keypad`"), "{}", words(&d));
 }
 
+/// A monochrome display's cells are taller than wide: its box is held to the area they fill, upright or on its side.
+#[test]
+fn a_screen_is_held_to_the_shape_of_its_cells() {
+    let mut p = Package::parse(EVERY_FIELD).unwrap();
+    let mut square = ab12();
+    square.displays[0].size = [84, 48];
+    // 84 × 48 cells of 0.32 × 0.42 mm fill 4:3
+    let tall = square.clone().with_cell([320, 420]);
+    for (rotate, rect, box_words) in [
+        (
+            0,
+            [100, 100, 200, 150],
+            "84 x 48, its cells 320 wide and 420 high, and its box 210 x 120",
+        ),
+        (
+            90,
+            [100, 100, 150, 200],
+            "48 x 84, its cells 320 wide and 420 high, and its box 120 x 210",
+        ),
+    ] {
+        let screen = |p: &mut Package, rect| {
+            p.looks[0].views_mut().unwrap()[0].screens[0] = Screen {
+                display: "main".into(),
+                rect,
+                rotate,
+            };
+        };
+        screen(&mut p, rect);
+        let words = |p: &Package, d: &crate::device::Device| errors(&p.fit(d)[0].report);
+        assert_eq!(words(&p, &tall), "", "turned {rotate}");
+        assert!(words(&p, &square).contains("off its proportions"), "turned {rotate}");
+        // a box of the square cells' proportions (7:4) is not the tall ones'
+        screen(
+            &mut p,
+            if rotate == 0 {
+                [100, 100, 210, 120]
+            } else {
+                [100, 100, 120, 210]
+            },
+        );
+        assert_eq!(words(&p, &square), "", "turned {rotate}");
+        assert!(words(&p, &tall).contains(box_words), "{}", words(&p, &tall));
+    }
+}
+
 /// A PNG's first bytes, as far as its pixel size: what a folder's check reads of a picture.
 fn png(w: u32, h: u32) -> Vec<u8> {
     let mut b = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
@@ -983,10 +1116,12 @@ fn png(w: u32, h: u32) -> Vec<u8> {
 fn every_folder() -> Vec<(String, Vec<u8>)> {
     let text = EVERY_FIELD
         .replace("photo-front.webp", "photo-front.png")
+        .replace("photo-front-lit.webp", "photo-front-lit.png")
         .replace("photo-back.webp", "photo-back.png");
     vec![
         ("every-field/skin.json".into(), text.into_bytes()),
         ("every-field/photo-front.png".into(), png(400, 800)),
+        ("every-field/photo-front-lit.png".into(), png(400, 800)),
         ("every-field/photo-back.png".into(), png(400, 800)),
         ("every-field/phone.glb".into(), b"glTF\x02\0\0\0".to_vec()),
         ("every-field/README.md".into(), b"# A note\n".to_vec()),
@@ -1014,7 +1149,7 @@ fn a_folder_is_read_and_its_files_checked() {
     assert_eq!(f.dir.as_deref(), Some("every-field"));
     assert_eq!(
         f.files.keys().collect::<Vec<_>>(),
-        ["phone.glb", "photo-back.png", "photo-front.png"]
+        ["phone.glb", "photo-back.png", "photo-front-lit.png", "photo-front.png"]
     );
     assert_eq!(f.sizes().get("photo-front.png"), Some(&[400, 800]));
     let r = f.check();
@@ -1059,6 +1194,18 @@ fn a_folders_files_are_held_to_the_manifest() {
     assert!(
         e(&folder_with("every-field/phone.glb", Some(b"OBJ".to_vec())))
             .contains("the model phone.glb is not a GLB file")
+    );
+    // a light's lit picture lies over the view's, pixel for pixel
+    let other = folder_with("every-field/photo-front-lit.png", Some(png(400, 799)));
+    assert_eq!(
+        e(&other),
+        "look `photo`, view `front@open`: the light `keypad`'s `lit` is 400 x 799 pixels and the view's picture \
+         400 x 800: it lies over it, pixel for pixel"
+    );
+    assert_eq!(other.check().errors.len(), 1);
+    assert!(
+        e(&folder_with("every-field/photo-front-lit.png", None))
+            .contains("the picture photo-front-lit.png is not in the package")
     );
     // an original not in the package gives its identity
     let mut f = Folder::from_files(every_folder()).unwrap().0;
@@ -1138,7 +1285,13 @@ fn a_folder_is_zipped_and_read_back() {
     assert!(!travels.files.contains_key("photo-front-original.png"));
     assert_eq!(
         f.shipped().iter().map(|(n, _)| *n).collect::<Vec<_>>(),
-        ["skin.json", "phone.glb", "photo-back.png", "photo-front.png"]
+        [
+            "skin.json",
+            "phone.glb",
+            "photo-back.png",
+            "photo-front-lit.png",
+            "photo-front.png"
+        ]
     );
     // a canonical folder of a package and its files
     let made = Folder::new(f.package.clone(), f.files.clone());

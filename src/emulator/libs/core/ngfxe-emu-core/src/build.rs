@@ -119,7 +119,6 @@ impl BootState {
 /// The host's executors: what a host offers a node to run faster on (a way to start a thread, where LLE mode's
 /// translator compiles blocks). Not knobs and not state: the machine runs the same with or without them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
 pub struct Accel {
     /// The host's way to start a thread; `None`: the machine's own thread does everything.
     pub spawn: Option<Spawner>,

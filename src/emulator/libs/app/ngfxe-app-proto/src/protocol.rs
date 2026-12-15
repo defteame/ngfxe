@@ -88,7 +88,7 @@ pub use self::phone_files::{
 pub use self::probe::{ProbeRequest, ProbeResult, SpeedSwitch};
 pub use self::skins::{
     PictureCredit, PictureSource, SkinAbout, SkinAboutKind, SkinChecked, SkinDraft, SkinDraftDoc, SkinDraftOp,
-    SkinEntry, SkinFaceRow, SkinFileBytes, SkinFileCopy, SkinFinding, SkinLibrary, SkinPackage, SkinRowKind,
+    SkinEntry, SkinFaceRow, SkinFileBytes, SkinFileCopy, SkinFinding, SkinGlass, SkinLibrary, SkinPackage, SkinRowKind,
     SkinRowState, SkinShapeAt, SkinShapeKind, SkinSvgExported, SkinSvgImported, SkinSvgOutcome, SkinSvgRow,
     SkinSvgUnknown, SkinViewRows,
 };

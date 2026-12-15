@@ -93,6 +93,17 @@ function lowerFirst(words: string): string {
   return words.charAt(0).toLowerCase() + words.slice(1);
 }
 
+/** A picture line's licence after its words: its page linked, where there is one. */
+function Licence({ licence }: { licence: PictureLine["licence"] }) {
+  if (licence === null) return null;
+  return (
+    <>
+      {DOT}
+      {licence.href === null ? licence.name : <Out href={licence.href}>{licence.name}</Out>}
+    </>
+  );
+}
+
 /** A picture line's sources after its words: one named "source"; several numbered, held together on one line, each
  *  number a box a finger can hit (24 px wide, its line's height and the kit's band above and below). */
 function Sources({ sources }: { sources: PictureLine["sources"] }) {
@@ -366,6 +377,7 @@ export function CreditsDialog() {
                 {g.lines.map(({ title, line }, i) => (
                   <li key={`${title}-${String(i)}`} className={ROW} data-credits-skin={title}>
                     <span className="text-foreground">{title}:</span> {line.words}
+                    <Licence licence={line.licence} />
                     <Sources sources={line.sources} />
                   </li>
                 ))}

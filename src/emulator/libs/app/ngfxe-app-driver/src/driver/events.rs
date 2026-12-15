@@ -12,7 +12,7 @@ use ngfxe_hostlink::frontend::{self};
 
 use super::host::{Host, Job, JobStore};
 use super::{PageEvent, Phone};
-use crate::dsp;
+use crate::{display, dsp};
 
 /// Whether `e` is the firmware trace transport's message-port traffic ([`super::TRACE_PORTS`]) and the host leaves it
 /// out of the log (`keep_ports` false: the browser's default).
@@ -121,7 +121,14 @@ impl<E: Opens> Phone<E> {
                 Event::Screenshot(shot) if shot.cause == ShotCause::Command => {
                     let (w, hh) = (u32::from(shot.width), u32::from(shot.height));
                     let scale = self.shot_scale.clamp(1, ngfxe_host::png::MAX_SCALE);
-                    match ngfxe_host::png::encode_rgb(&shot.rgb, w, hh, scale) {
+                    // a monochrome display's is its glass, fully lit, as a colour one's is undimmed, its cells whole
+                    let glass = self.face.glass();
+                    let cells = glass.map_or(scale, |g| g.saved_scale(scale, display::MAX_SCALE));
+                    let png = match display::lit(&self.face, &shot.rgb, shot.width, shot.height, cells) {
+                        Some((rgb, w, hh)) => ngfxe_host::png::encode_rgb(&rgb, w, hh, 1),
+                        None => ngfxe_host::png::encode_rgb(&shot.rgb, w, hh, scale),
+                    };
+                    match png {
                         Some(png) => {
                             let path = self.stamped(h, ngfxe_app_model::folder::SCREENSHOTS_DIR, "screen", ".png");
                             h.job(Job::Write {

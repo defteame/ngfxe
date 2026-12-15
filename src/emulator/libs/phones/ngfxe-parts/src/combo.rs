@@ -5,8 +5,8 @@
 
 use ngfxe_desc::{Fact, MemPackage};
 
-use crate::nor::{NOR_COMBO_4341445, NOR_K5N28168TA, NOR_K5U28818TM};
-use crate::ram::{SRAM_8MBIT, UTRAM_16MBIT};
+use crate::nor::{NOR_COMBO_4341445, NOR_COMBO_4341531, NOR_K5N28168TA, NOR_K5U28818TM};
+use crate::ram::{SRAM_4MBIT, SRAM_8MBIT, UTRAM_16MBIT};
 
 /// Combo 4341501, the "M-die": 128 Mbit NOR + 8 Mbit SRAM, TBGA48 (the schematic's symbol is annotated FLASHM 8Mx16 /
 /// SRAM 512kx16).
@@ -58,4 +58,17 @@ pub static COMBO_4347043: MemPackage = MemPackage {
     vendor_die: Fact::Unknown("no source read names the vendor part inside 4347043 (survey:dossiers)"),
     nor: Some(&NOR_K5N28168TA),
     ram: Some(&UTRAM_16MBIT),
+};
+
+/// Combo 4341531, the "M-die": 64 Mbit NOR + 4 Mbit SRAM, TBGA48 (SB-015's words; the parts list's "4Mx16 /
+/// 256kx16"). Its bulletin calls the later A-die 4347037 and 4347095 (64M NOR + 16M PSRAM) interchangeable with it, the
+/// A-die needing MCU SW 5.02 or later.
+pub static COMBO_4341531: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_341_531, "survey:boards (the parts list p.17, D450; SB-015)"),
+    desc: Fact::c("COMBO 64M NOR + 4M SRAM TBGA48", "survey:boards (SB-015's words)"),
+    vendor_die: Fact::Unknown(
+        "no source read names the vendor part; SB-015 calls it the M-die, Samsung's die letter (survey:boards)",
+    ),
+    nor: Some(&NOR_COMBO_4341531),
+    ram: Some(&SRAM_4MBIT),
 };

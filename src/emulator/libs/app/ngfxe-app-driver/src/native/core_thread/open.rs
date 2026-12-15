@@ -289,6 +289,7 @@ impl Core {
             sensors: l.sensors,
             takes,
             sounds_kept: o.sounds_kept_at(KEEP_SOUNDS_DESKTOP),
+            buzzer: o.buzzer,
             ota: kept_suites(&dir),
             ports,
         };
@@ -297,7 +298,7 @@ impl Core {
             face: Box::new(face.clone()),
             folder: dir.path.display().to_string(),
         });
-        self.display_blank(Some((face.lcd_w, face.lcd_h)));
+        self.display_blank(Some(&face));
         if o.sound {
             self.start_audio();
         }

@@ -7,7 +7,7 @@
 
 import services from "@ngfxe/core/operator-services.json" with { type: "json" };
 
-import type { PhoneOptions } from "../../core/types";
+import type { Face, PhoneOptions } from "../../core/types";
 import { pttOn } from "../options/internet";
 
 /** The network's numbers and addresses, as generated. */
@@ -75,11 +75,11 @@ function callRows(farEnd: string): ServiceRow[] {
   }
 }
 
-/** What the phone can reach, in order: calls, messages, then push to talk where the phone has it. None without the
- *  network. */
+/** What the phone can reach, in order: calls, messages of the kinds the phone has, then push to talk where the phone
+ *  has it. None without the network. */
 export function serviceRows(
   o: Pick<PhoneOptions, "network" | "poc" | "far_end">,
-  keys: readonly string[],
+  face: Pick<Face, "names" | "abilities">,
 ): ServiceRow[] {
   if (!o.network) return [];
   const rows: ServiceRow[] = [
@@ -89,10 +89,10 @@ export function serviceRows(
       verb: "Message",
       to: "any number",
       literal: false,
-      what: "Text or multimedia message: no reply",
+      what: face.abilities.multimedia ? "Text or multimedia message: no reply" : "Text message: no reply",
     },
   ];
-  if (pttOn(keys, o)) {
+  if (pttOn(face.names, o)) {
     const { domain, echo, echo_ms, talker, talker_ms } = services.ptt;
     rows.push(
       { kind: "ptt", verb: "Talk in", to: "any group", literal: false, what: "Push to talk: the echo and talker join" },

@@ -7,7 +7,7 @@ Builds a phone's die, the flash image it starts from, from Nokia's firmware file
 `ngfxe-app-factory`.
 
 - `recipe`: a die's recipe from the catalogue, with or without a product file (`<build id>-bare`).
-- `procedure`: the lay procedures (`dct4`, `dct4-image`, `dct4-areas`, `dct4-tiku`).
+- `procedure`: the lay procedures (`dct4`, `dct4-image`, `dct4-areas`, `dct4-ppm`, `dct4-tiku`).
 - `inputs`, `stages`, `make`: the package's members read through `ngfxe-fw-facade`; a stage as a session run; a build
   cached or made.
 - `stamp`: the stamp beside a die and the cache key.

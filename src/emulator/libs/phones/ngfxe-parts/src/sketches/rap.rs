@@ -545,4 +545,5 @@ pub static NHD_640X360: PanelPart = PanelPart {
          (design:displays); the buffer's chip is not named",
     ),
     ram: Fact::Unknown("the buffer's 8 Mbit display RAM is read (the folder's memory.ram), not its geometry in cells"),
+    glass: None,
 };

@@ -185,14 +185,23 @@ pub(super) fn header(
             let p = path.as_str();
             let shots = o.scripts.scenario_shots.as_ref().map_or("", |s| s.as_str());
             let pad = b.pad.unwrap_or(&ngfxe_desc::Keypad::NONE);
-            let loaded = match (a.machine.display(0).map(|(_, d)| d.size()), &inputs.scenario) {
+            // the view the script is read against: the panel's, with the firmware's frame in it (its regions' origin)
+            let view = a.machine.display(0).map(|(_, d)| {
+                let (cols, rows) = d.size();
+                scenario::ScnView {
+                    cols,
+                    rows,
+                    frame: d.frame_rect(),
+                }
+            });
+            let loaded = match (view, &inputs.scenario) {
                 (None, _) => Err(String::from("needs a panel")),
-                (Some((cols, rows)), Some(Ok(text))) => {
+                (Some(view), Some(Ok(text))) => {
                     let board = scenario::Board {
                         pad,
                         connectors: a.resolved.board.connectors,
                     };
-                    Scenario::load(p, text.as_bytes(), cols, rows, &board, shots)
+                    Scenario::load_in(p, text.as_bytes(), view, &board, shots)
                 }
                 _ => Err(format!("cannot read {p}")),
             };

@@ -601,3 +601,100 @@ fn a_content_image_is_laid_at_its_own_address() {
         "the content image c (0 bytes at 0x01A40000) does not fit its area 0x01A40000 + 0 on the NOR"
     );
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// D-3: an 8 MiB die whose header names its window
+
+/// An 8 MiB NOR at the flash base.
+const BOARD_8M: DieBoard<'static> = DieBoard {
+    id: "eight",
+    nor: Nor {
+        base: BASE,
+        size: 0x0080_0000,
+    },
+};
+
+/// The window the 3100's header names, and the permanent memory its containers put right above the window.
+const WINDOW_8M: u32 = 0x0155_0000;
+const STORE_8M: u32 = 0x0168_0000;
+
+#[test]
+fn a_header_window_of_the_default_size_over_the_store_is_refused() {
+    let (mcu, ppm, pmm) = (mcu_naming(WINDOW_8M), ppm_image(0x100, 50), pattern(PMM_SIZE, 101));
+    let spec = Spec::firmware("mcu.bin", &mcu)
+        .with_pmm("pmm.bin", &pmm)
+        .with_pmm_base(STORE_8M)
+        .with_ppm("ppm.bin", &ppm);
+    let r = lay(&BOARD_8M, &spec).unwrap_err();
+    assert_eq!(
+        r.refusal,
+        Refusal::PpmWindowOverPmm {
+            window: WINDOW_8M,
+            window_size: 0x0020_0000,
+            pmm_base: STORE_8M,
+            pmm_len: PMM_SIZE as u32,
+        }
+    );
+    assert_eq!(
+        r.refusal.to_string(),
+        "the PPM window 0x01550000 + 2097152, the default size at the image header's base, would erase the PMM laid \
+         at 0x01680000 + 6144 bytes: lay the die by its containers' areas (ngfxe-fw die lay with the language pack's \
+         container)"
+    );
+    assert!(!r.refusal.is_internal(), "an input's refusal");
+    assert_eq!(r.printed, ["pmm       pmm.bin -> 0x01680000 + 6144 bytes"]);
+    // a store clear of the window is laid, and so is a window with no store
+    let clear = Spec::firmware("mcu.bin", &mcu)
+        .with_pmm("pmm.bin", &pmm)
+        .with_pmm_base(0x0178_0000)
+        .with_ppm("ppm.bin", &ppm);
+    assert!(lay(&BOARD_8M, &clear).is_ok());
+    assert!(lay(&BOARD_8M, &Spec::firmware("mcu.bin", &mcu).with_ppm("ppm.bin", &ppm)).is_ok());
+}
+
+#[test]
+fn the_containers_layout_keeps_the_store_above_the_window() {
+    use ngfxe_fw_write::layout::{ContainerAreas, Placed};
+    let (mcu, ppm, pmm) = (mcu_naming(WINDOW_8M), ppm_image(0x100, 50), pattern(PMM_SIZE, 101));
+    // the pack's erase area is the window, the MCU container's next one the permanent memory
+    let window_areas = [(WINDOW_8M, STORE_8M - 1)];
+    let mcu_areas = [(0x0100_0000, 0x0100_FFFF), (STORE_8M, 0x017E_FFFF)];
+    let layout = DieLayout::of_image(&mcu, BOARD_8M.nor)
+        .with_areas(&ContainerAreas {
+            mcu: &mcu_areas,
+            window: Some(Placed {
+                base: WINDOW_8M,
+                len: ppm.len() as u32,
+                areas: &window_areas,
+            }),
+            content: None,
+        })
+        .unwrap();
+    assert_eq!(
+        (layout.window, layout.pmm),
+        (
+            Area {
+                base: WINDOW_8M,
+                bytes: STORE_8M - WINDOW_8M
+            },
+            Area {
+                base: STORE_8M,
+                bytes: 0x0017_0000
+            }
+        )
+    );
+    let spec = Spec::firmware("mcu.bin", &mcu)
+        .with_pmm("pmm.bin", &pmm)
+        .with_pmm_base(STORE_8M)
+        .with_ppm("ppm.bin", &ppm)
+        .with_layout(layout);
+    let laid = lay(&BOARD_8M, &spec).unwrap();
+    let (w, p) = ((WINDOW_8M - BASE) as usize, (STORE_8M - BASE) as usize);
+    assert_eq!(&laid.die[w..w + ppm.len()], &ppm[..]);
+    assert!(
+        is_erased(&laid.die, w + ppm.len(), p - w - ppm.len()),
+        "the window's rest erased"
+    );
+    assert!(is_pattern_from(&laid.die, p, PMM_SIZE, 101, 0), "the store kept");
+    assert!(laid.pmm_on_die(&laid.die).unwrap().is_some());
+}

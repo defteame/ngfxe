@@ -4,7 +4,7 @@
 //! (`src/emulator/libs/app/ngfxe-core/src/phone-files/run.ts`): one phone's files each.
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
-use ngfxe_app_files::{About, Batch, Head, Next, Reader, ZipOut};
+use ngfxe_app_files::{About, Batch, Head, MadeFrom, Next, Reader, ZipOut};
 use ngfxe_app_proto::protocol::{FileGroup, FilesSource, FilesState, PersonalData};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
@@ -68,15 +68,22 @@ impl PhoneFiles {
         self.reader.prebuilt(tsv);
     }
 
-    /// The files that came with the phone, read from the flash image it was made from: the text to keep for it.
+    /// The files that came with the phone, read from the flash image it was made from: the text to keep for it. `factory`:
+    /// the image is a die the factory made, all of whose files came with the phone; else an image brought in, whose
+    /// files in a person's own folders are that person's.
     ///
     /// # Errors
     /// Why the image's files could not be read.
-    pub fn prebuilt_of(&mut self, image: &[u8]) -> Result<String, JsError> {
-        self.reader.prebuilt_of(image).map_err(|e| JsError::new(&e))
+    pub fn prebuilt_of(&mut self, image: &[u8], factory: bool) -> Result<String, JsError> {
+        let from = if factory {
+            MadeFrom::Factory
+        } else {
+            MadeFrom::Elsewhere
+        };
+        self.reader.prebuilt_of(image, from).map_err(|e| JsError::new(&e))
     }
 
-    /// What was read is no longer the phone's: `after_snapshot`, or `after_restart`.
+    /// What was read is no longer the phone's: `after_snapshot`, or `after_restart`. Or it has no file system: `ready`.
     ///
     /// # Errors
     /// Another word.

@@ -304,9 +304,10 @@ pub fn load_dir(dir: &std::path::Path) -> Result<Defs, String> {
 }
 
 /// Reads the definitions from their texts: `builds.toml`, `scenarios.toml` and, per menu set, `(set, its text)`. A
-/// variant for a menu set or a build (`script-`, `args-` and `log-<menus|build>`, the macro `NAME-<menus|build>`) may
-/// be in `scenarios.toml` or in the set's file, under the same `[scenario.X]` and `[macros]` names. A set's file holds
-/// only variants for that set and its builds, of scenarios `scenarios.toml` defines; a key both files hold is refused.
+/// variant for a menu set or a build (`script-`, `args-` and `log-<menus|build>`, the macro or region
+/// `NAME-<menus|build>`) may be in `scenarios.toml` or in the set's file, under the same `[scenario.X]`, `[macros]` and
+/// `[regions]` names. A set's file holds only variants for that set and its builds, of scenarios `scenarios.toml`
+/// defines; a key both files hold is refused.
 /// A phase of several (`[[scenario.X.phase]]`) keeps its scripts in `scenarios.toml`.
 ///
 /// # Errors
@@ -330,20 +331,21 @@ fn load_dir_texts(builds: &str, scenarios: &str, sets: &[(&str, &str)]) -> Resul
         for (top, v) in t {
             let v = v.as_table().ok_or_else(|| format!("{what}: {top} is not a table"))?;
             match top.as_str() {
-                "macros" => {
+                "macros" | "regions" => {
+                    let one = top.trim_end_matches('s');
                     let into = doc
-                        .entry("macros")
+                        .entry(top.as_str())
                         .or_insert_with(|| toml::Value::Table(toml::Table::new()))
                         .as_table_mut()
-                        .ok_or("macros: not a table")?;
+                        .ok_or_else(|| format!("{top}: not a table"))?;
                     for (k, m) in v {
                         if !variant_of(k) {
                             return Err(format!(
-                                "{what}: the macro {k} is not a variant of '{set}' or its builds"
+                                "{what}: the {one} {k} is not a variant of '{set}' or its builds"
                             ));
                         }
                         if into.insert(k.clone(), m.clone()).is_some() {
-                            return Err(format!("{what}: the macro {k} is in scenarios.toml too"));
+                            return Err(format!("{what}: the {one} {k} is in scenarios.toml too"));
                         }
                     }
                 }
@@ -378,7 +380,11 @@ fn load_dir_texts(builds: &str, scenarios: &str, sets: &[(&str, &str)]) -> Resul
                         }
                     }
                 }
-                other => return Err(format!("{what}: [{other}] is neither [macros] nor [scenario.X]")),
+                other => {
+                    return Err(format!(
+                        "{what}: [{other}] is none of [macros], [regions] and [scenario.X]"
+                    ));
+                }
             }
         }
     }
@@ -430,6 +436,17 @@ fn load_scenarios_table(text: &str, doc: toml::Table, builds: Vec<Build>) -> Res
             Some(v) => string_list(v, &format!("scenario {name}: builds"))?,
             None => known.iter().map(|s| (*s).to_owned()).collect(),
         };
+        let without = match d.get("without") {
+            Some(_) if d.contains_key("builds") => {
+                return Err(format!("scenario {name}: `builds` and `without` together"));
+            }
+            Some(v) => string_list(v, &format!("scenario {name}: without"))?,
+            None => Vec::new(),
+        };
+        if let Some(b) = without.iter().find(|b| !known.contains(&b.as_str())) {
+            return Err(format!("scenario {name}: unknown build '{b}'"));
+        }
+        let bl: Vec<String> = bl.into_iter().filter(|b| !without.contains(b)).collect();
         let failing = string_map(d.get("failing"), &format!("scenario {name}: failing"))?;
         let pending = string_map(d.get("pending"), &format!("scenario {name}: pending"))?;
         for b in bl.iter().chain(failing.keys()).chain(pending.keys()) {
@@ -633,8 +650,9 @@ pub(crate) fn log_for<'a>(phase: &'a Phase, menus: &str, build: &str) -> &'a [St
         .unwrap_or(&phase.log)
 }
 
-/// `{name}` replaced by its rectangle; a name is a letter, then letters, digits, `_` and `-`.
-fn sub_regions(line: &str, regions: &BTreeMap<String, String>) -> Result<String, String> {
+/// `{name}` replaced by its rectangle: `name-<build>`'s, else `name-<menus>`'s, else `name`'s, as a macro's variant is
+/// found. A name is a letter, then letters, digits, `_` and `-`.
+fn sub_regions(line: &str, regions: &BTreeMap<String, String>, menus: &str, build: &str) -> Result<String, String> {
     let mut out = String::with_capacity(line.len());
     let mut rest = line;
     while let Some(open) = rest.find('{') {
@@ -654,7 +672,10 @@ fn sub_regions(line: &str, regions: &BTreeMap<String, String>) -> Result<String,
             .unwrap_or(0);
         if name_len > 0 && after[name_len..].starts_with('}') {
             let name = &after[..name_len];
-            let r = regions.get(name).ok_or_else(|| format!("unknown region {{{name}}}"))?;
+            let r = [format!("{name}-{build}"), format!("{name}-{menus}"), name.to_owned()]
+                .iter()
+                .find_map(|k| regions.get(k))
+                .ok_or_else(|| format!("unknown region {{{name}}}"))?;
             out.push_str(r);
             rest = &after[name_len + 1..];
         } else {
@@ -666,9 +687,10 @@ fn sub_regions(line: &str, regions: &BTreeMap<String, String>) -> Result<String,
     Ok(out)
 }
 
-/// The runner's conveniences, expanded before the engine reads the script: `{name}` (a rectangle from `[regions]`),
-/// `key NAME*N`, `type DIGITS`, `repeat N` … `endrepeat` (not nested), and `use NAME` (the lines of the macro
-/// `NAME-<build>`, else `NAME-<menus>`, else `NAME`). Comments (`#` …) and blank lines are dropped.
+/// The runner's conveniences, expanded before the engine reads the script: `{name}` (a rectangle from `[regions]`:
+/// `name-<build>`, else `name-<menus>`, else `name`), `key NAME*N`, `type DIGITS`, `repeat N` … `endrepeat` (not
+/// nested), and `use NAME` (the lines of the macro `NAME-<build>`, else `NAME-<menus>`, else `NAME`). Comments (`#` …)
+/// and blank lines are dropped.
 ///
 /// # Errors
 /// An unknown region or macro, a `use` without one name or nested too deep, a `repeat` without a count, nested or left
@@ -687,7 +709,7 @@ fn expand_at(
     let mut lines = Vec::new();
     for ln in split_lines(text) {
         let code = ln.split('#').next().unwrap_or("");
-        lines.push(sub_regions(code, regions)?.trim().to_owned());
+        lines.push(sub_regions(code, regions, menus, build)?.trim().to_owned());
     }
     let mut out: Vec<String> = Vec::new();
     let mut block: Option<Vec<String>> = None;
@@ -926,6 +948,48 @@ mod tests {
         ] {
             assert!(expand(bad, &r(), "", "").is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_region_has_variants_as_a_macro_has() {
+        let r: BTreeMap<String, String> = [("box", "0,0,9,9"), ("box-u", "0,0,5,5"), ("box-b2", "0,0,2,2")]
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .into();
+        let at = |menus: &str, build: &str| expand("screen s region={box}", &r, menus, build).unwrap();
+        assert_eq!(at("", ""), ["screen s region=0,0,9,9"]);
+        assert_eq!(at("v", "b3"), ["screen s region=0,0,9,9"]);
+        assert_eq!(at("u", "b1"), ["screen s region=0,0,5,5"]);
+        assert_eq!(at("u", "b2"), ["screen s region=0,0,2,2"]);
+        // a variant in the set's file reads as one written inline; another set's is refused, and one both files hold
+        let builds = "[b1]\nmenus = \"u\"\n[b3]\nmenus = \"v\"\n";
+        let main = "[regions]\nbox = \"0,0,9,9\"\n[scenario.s]\ntitle = \"t\"\nscript = \"end\"\n";
+        let set = "[regions]\nbox-u = \"0,0,5,5\"\n";
+        let inline = main.replace("[scenario.s]", "box-u = \"0,0,5,5\"\n[scenario.s]");
+        let one = load_dir_texts(builds, &inline, &[]).unwrap();
+        let two = load_dir_texts(builds, main, &[("u", set)]).unwrap();
+        assert_eq!(one.regions, two.regions);
+        let e = load_dir_texts(builds, main, &[("u", "[regions]\nbox-v = \"0,0,5,5\"\n")]).unwrap_err();
+        assert!(e.contains("the region box-v is not a variant of 'u'"), "{e}");
+        let e = load_dir_texts(builds, &inline, &[("u", set)]).unwrap_err();
+        assert!(e.contains("the region box-u is in scenarios.toml too"), "{e}");
+    }
+
+    /// `without` takes builds out of the default, every build; beside `builds` it is refused.
+    #[test]
+    fn a_scenario_leaves_out_the_phones_without_its_feature() {
+        let builds = "[b1]\nmenus = \"u\"\n[b2]\nmenus = \"v\"\n";
+        let with = |field: &str| {
+            load_scenarios(
+                &format!("[scenario.s]\ntitle = \"t\"\n{field}script = \"end\"\n"),
+                load_builds(builds).unwrap(),
+            )
+        };
+        assert_eq!(with("").unwrap().scenarios[0].builds, ["b1", "b2"]);
+        assert_eq!(with("without = [\"b1\"]\n").unwrap().scenarios[0].builds, ["b2"]);
+        let e = with("without = [\"b9\"]\n").unwrap_err();
+        assert!(e.contains("unknown build 'b9'"), "{e}");
+        let e = with("builds = [\"b2\"]\nwithout = [\"b1\"]\n").unwrap_err();
+        assert!(e.contains("`builds` and `without` together"), "{e}");
     }
 
     #[test]

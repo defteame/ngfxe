@@ -63,6 +63,7 @@ export { dropEntries, filesOfDrop, walkEntries, type DroppedFile } from "./files
 export { reportOf } from "./report.ts";
 export { Held, modifierOf, shortcutOf, targetOf } from "./keys.ts";
 export { dimFactor, exactSize } from "./display.ts";
+export { glassOf, pictureSize } from "./glass.ts";
 // what a browser must have for the web core (./needs.ts), checked before the core and each phone start
 export { NEEDS, WASM_PROBE, lacking, lackingWords } from "./needs.ts";
 export type { BrowserScope, Need, NeedAt } from "./needs.ts";

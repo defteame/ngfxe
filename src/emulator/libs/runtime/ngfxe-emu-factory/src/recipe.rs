@@ -86,7 +86,8 @@ pub struct BuildRecipe {
     /// itself and requires the image's stored checksum to close.
     pub corpus_mcu: Option<String>,
     /// The variant's content member, by name: its content pack (UCP), which the first boot extracts (`dct4`), or its
-    /// content image, laid at its own address (`dct4-image`). The key's `ucp` names either.
+    /// content image, laid at its own address (`dct4-image`). The key's `ucp` names either. Empty where the procedure
+    /// lays no content (`lays_content`: `dct4-ppm`).
     pub ucp: String,
     /// The language pack (PPM) for the variant.
     pub ppm: String,
@@ -135,7 +136,7 @@ pub struct KeyFields {
     /// `corpus-mcu`.
     #[serde(rename = "corpus-mcu")]
     pub corpus_mcu: Option<String>,
-    /// `ucp`.
+    /// `ucp` (empty for a die laid without a content).
     pub ucp: String,
     /// `ppm`.
     pub ppm: String,
@@ -303,6 +304,21 @@ pub(crate) fn content_role(procedure: ProcedureId) -> Option<ImageRole> {
     crate::procedure::procedure(procedure)?.content
 }
 
+/// Whether a die of `procedure` is laid with a content: a content pack or a content image. An early package holds none
+/// (`dct4-ppm`), and its recipes name an empty one ([`BuildRecipe::ucp`]). `true` for a procedure this factory does not
+/// lay.
+#[must_use]
+pub(crate) fn lays_content(procedure: ProcedureId) -> bool {
+    crate::procedure::procedure(procedure).is_none_or(|p| p.content.is_some())
+}
+
+/// Whether a die of `procedure` can be laid from a product file (`crate::procedure::Procedure::product_file`). `true`
+/// for a procedure this factory does not lay.
+#[must_use]
+pub(crate) fn takes_product_file(procedure: ProcedureId) -> bool {
+    crate::procedure::procedure(procedure).is_none_or(|p| p.product_file)
+}
+
 /// The pack id `product`'s reference variant gives `role`, for a build laid by `procedure`: its language pack's letter
 /// for [`ImageRole::Ppm`], its content's id for a content role ([`ImageRole::Ucp`], [`ImageRole::ContentImage`]; the
 /// role the procedure lays, [`content_role`]). `None` where the variant names no such pack, for any other role, and for
@@ -321,13 +337,15 @@ pub(crate) fn reference_pack(
 }
 
 /// `product`'s reference variant's pack ids for a build laid by `procedure` ([`reference_pack`]): its language pack's
-/// letter and its content's id (`g`, `g`); `None` unless it names both.
+/// letter and its content's id (`g`, `g`), an empty id where the procedure lays no content; `None` unless it names
+/// each pack the procedure lays.
 pub(crate) fn reference_packs(product: &Product, procedure: ProcedureId) -> Option<(&'static str, &'static str)> {
-    let procedure = Some(procedure);
-    Some((
-        reference_pack(product, procedure, ImageRole::Ppm)?,
-        reference_pack(product, procedure, ImageRole::Ucp)?,
-    ))
+    let content = if lays_content(procedure) {
+        reference_pack(product, Some(procedure), ImageRole::Ucp)?
+    } else {
+        ""
+    };
+    Some((reference_pack(product, Some(procedure), ImageRole::Ppm)?, content))
 }
 
 /// The recipe of a registered build (its pins and its pairing's package rule), its files where `lib` keeps them;
@@ -358,7 +376,10 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
         } else {
             pins.mcu.and_then(|d| located(lib, &d, Root::Corpus))
         },
-        ucp: member(content_role(rule.procedure)?)?,
+        ucp: match crate::procedure::procedure(rule.procedure)?.content {
+            Some(role) => member(role)?,
+            None => String::new(),
+        },
         ppm: member(ImageRole::Ppm)?,
         pm: pins
             .product_file
@@ -698,6 +719,11 @@ mod tests {
             Some(ImageRole::Ucp)
         );
         assert_eq!(content_role(ProcedureId("dct3")), None);
+        // a recipe names a content exactly where its procedure lays one
+        assert!(!lays_content(crate::procedure::dct4_ppm::PROCEDURE) && lays_content(ProcedureId("dct3")));
+        for r in recipes(&NoLibrary) {
+            assert_eq!(r.ucp.is_empty(), !lays_content(r.procedure), "{}", r.build);
+        }
     }
 
     /// A bare recipe differs from its build's reference recipe only in its name, title, product file, MCU source, trust

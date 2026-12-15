@@ -30,7 +30,7 @@ use crate::boundary::{Answer, Markup, Profile, Upstream, accepts, media, notice}
 use crate::doc::{Block, Doc, Inline};
 use crate::image;
 use crate::render::{self, Nav};
-use crate::{build, charset, page, url, wml, xml};
+use crate::{build, charset, fit, page, url, wml, xml};
 
 /// The largest body of another type the gateway passes (a Java app, a tone) \[S\].
 pub(crate) const OTHER_MAX: usize = 256 * 1024;
@@ -45,6 +45,9 @@ pub(crate) const HANDED_OFF: [&str; 4] = [
     "application/java",
     "application/x-java-archive",
 ];
+
+/// What a page that cannot be made short enough for the phone says \[S\].
+const TOO_LARGE: &str = "This page is too large for the phone.";
 
 /// The largest body the gateway inflates from a compressed response \[S\].
 const INFLATE_MAX: usize = 8 << 20;
@@ -100,19 +103,28 @@ fn written_for_phones(media: &str, text: &str) -> bool {
     doctype.contains("XHTML Mobile") || doctype.contains("XHTML Basic") || doctype.contains("WAPFORUM")
 }
 
-/// Page `n` of `doc` for the phone; `at` is the upstream URL.
-fn paged(p: &Profile, doc: &Doc, at: &str, n: u16, status: u16) -> Answer {
+/// Page `n` of `doc` for the phone; `at` is the upstream URL. No page is longer than the browser takes
+/// ([`Profile::room`]).
+fn paged(p: &Profile, doc: Doc, at: &str, n: u16, status: u16) -> Answer {
     let phone_url = url::for_phone(at).unwrap_or_default();
-    let pages = page::paginate(doc, p.markup, p.budget, phone_url.len() + 20);
+    let link = phone_url.len() + 20;
+    // a long address twice would take half of a short page: the link to the next page alone
+    let both = page::overhead(p.markup, "", 2 * link) <= p.room / 2;
+    let urls = if both { 2 * link } else { link };
+    let doc = fit::fit(doc, p.markup, p.room, urls);
+    let pages = page::paginate(&doc, p.markup, p.budget, urls);
     let count = pages.len().min(usize::from(u16::MAX)) as u16;
     let n = n.min(count - 1);
     let nav = Nav {
-        prev: (n > 0).then(|| url::with_page(&phone_url, n - 1)),
+        prev: (both && n > 0).then(|| url::with_page(&phone_url, n - 1)),
         next: (n + 1 < count).then(|| url::with_page(&phone_url, n + 1)),
         n: n + 1,
         of: count,
     };
     let (ct, body) = render::page(p.markup, &doc.title, &pages[usize::from(n)], &nav);
+    if body.len() > p.room {
+        return notice(p, 502, "Too large", &[TOO_LARGE], None);
+    }
     Answer::new(status, ct, body, format!("page {} of {count}", n + 1))
 }
 
@@ -187,19 +199,19 @@ pub fn for_phone(up: &Upstream<'_>, n: u16, p: &Profile) -> Answer {
             }
             // too large or not WML: rebuilt like HTML
             let text = charset::decode(&body, cs.as_deref());
-            paged(p, &build::build(&text, up.url), up.url, n, up.status)
+            paged(p, build::build(&text, up.url), up.url, n, up.status)
         }
         "application/vnd.wap.wmlc" => {
-            if p.markup == Markup::Wmlc && body.len() <= p.page_max {
+            let reads = p.markup == Markup::Wmlc;
+            if reads && body.len() <= p.page_max {
                 return Answer::new(up.status, "application/vnd.wap.wmlc", body, String::from("passed"));
             }
-            notice(
-                p,
-                415,
-                "Cannot show",
-                &["This page is compiled WML, which this browser does not read."],
-                Some(up.url),
-            )
+            let why = if reads {
+                TOO_LARGE
+            } else {
+                "This page is compiled WML, which this browser does not read."
+            };
+            notice(p, 415, "Cannot show", &[why], Some(up.url))
         }
         "application/vnd.wap.xhtml+xml" | "application/xhtml+xml" | "text/html" => {
             let text = charset::decode(&body, cs.as_deref());
@@ -213,11 +225,11 @@ pub fn for_phone(up: &Upstream<'_>, n: u16, p: &Profile) -> Answer {
                 let body = charset::utf8_xml(&text).into_bytes();
                 return Answer::new(up.status, &ct, body, String::from("passed"));
             }
-            paged(p, &build::build(&text, up.url), up.url, n, up.status)
+            paged(p, build::build(&text, up.url), up.url, n, up.status)
         }
         "text/plain" => {
             let text = charset::decode(&body, cs.as_deref());
-            paged(p, &text_doc(&text, up.url), up.url, n, up.status)
+            paged(p, text_doc(&text, up.url), up.url, n, up.status)
         }
         t if t.starts_with("image/") || image::sniff(&body).is_some() => match image::adapt(&body, &p.pictures) {
             Some(o) => {
@@ -272,6 +284,18 @@ mod tests {
         let b = Profile::of(true, WSP_ACCEPT);
         assert_eq!(b.markup, Markup::Wmlc);
         assert_eq!(Profile::of(false, "text/vnd.wap.wml").markup, Markup::Wml);
+        // a one-bit screen's browser names WBMP and no JPEG; one that names no picture type gets colours
+        let two = |accept: &str| {
+            let p = Profile::of(true, accept).pictures;
+            (p.two_tone, p.max_w)
+        };
+        assert_eq!(
+            two("application/vnd.wap.wmlc, image/vnd.wap.wbmp, image/gif"),
+            (true, 83)
+        );
+        for accept in [WSP_ACCEPT, "", "*/*", "image/gif", "application/vnd.wap.wmlc"] {
+            assert_eq!(two(accept), (false, 120), "{accept:?}");
+        }
     }
 
     /// The markup chosen from `Accept`, by `Markup::of` and `Profile::of` alike.
@@ -298,6 +322,156 @@ mod tests {
         }
         assert_eq!(Markup::Xhtml.content_type(), "application/xhtml+xml");
         assert!(Markup::Xhtml.is_xhtml() && !Markup::Wml.is_xhtml());
+    }
+
+    /// Pages with what is hard to cut: long paragraphs, many links, a link's and a picture's text longer than a page, a
+    /// long title, a form that holds a whole page, one with a list longer than a page, one with a page-long hidden
+    /// value. Each with words that a reader must still find.
+    fn hard_pages() -> Vec<(&'static str, String, Vec<String>)> {
+        let words = |p: &str, n: usize| (0..n).map(|k| format!("{p}{k}.")).collect::<Vec<_>>();
+        let own = |v: &[&str]| v.iter().map(|w| String::from(*w)).collect::<Vec<_>>();
+        let (a, b) = (words("text", 900), words("more", 700));
+        let (ta, tb) = (a.join(" "), b.join(" "));
+        let both = [&a[..], &b].concat();
+        let heads: Vec<String> = (0..120).map(|k| format!("headline{k} of")).collect();
+        let mut links = String::new();
+        for (k, h) in heads.iter().enumerate() {
+            links.push_str(&format!(
+                "<li><a href=\"/news/2026/story-{k}.html\">{h} the day</a></li>"
+            ));
+        }
+        let mut choices = String::new();
+        for k in 0..240 {
+            let chosen = if k == 200 { " selected" } else { "" };
+            choices.push_str(&format!("<option value=\"c{k}\"{chosen}>country{k}</option>"));
+        }
+        let hidden = "x".repeat(9_000);
+        let page =
+            |title: &str, body: String| format!("<html><head><title>{title}</title></head><body>{body}</body></html>");
+        alloc::vec![
+            ("paragraphs", page("T", format!("<p>{ta}</p><p>{tb}</p>")), both.clone()),
+            ("links", page("T", format!("<ul>{links}</ul>")), heads),
+            (
+                "a long link",
+                page("T", format!("<p><a href=\"/x\">{tb}</a> after</p>")),
+                [&b[..], &own(&["after"])].concat(),
+            ),
+            (
+                "a picture's text",
+                page("T", format!("<p>before <img src=\"/p.gif\" alt=\"{tb}\"> after</p>")),
+                own(&["before", "more0.", "after"]),
+            ),
+            ("a long title", page(&tb, format!("<p>{ta}</p>")), a.clone()),
+            (
+                "a page in a form",
+                page(
+                    "T",
+                    format!(
+                        "<form action=\"/s\" method=\"post\"><p>{ta}</p>Your name: <input name=\"who\"><p>{tb}</p></form>"
+                    ),
+                ),
+                [&both[..], &own(&["name:", "who", "Submit"])].concat(),
+            ),
+            (
+                "a long list",
+                page(
+                    "T",
+                    format!(
+                        "<p>Choose</p><form action=\"/s\">Country: <select name=\"c\">{choices}</select>\
+                         <input type=\"submit\" value=\"Go\"></form>"
+                    ),
+                ),
+                own(&[
+                    "Choose",
+                    "Country:",
+                    "country0",
+                    "country200",
+                    "Not all the choices fit on the phone.",
+                    "Go",
+                ]),
+            ),
+            (
+                "a long hidden value",
+                page(
+                    "T",
+                    format!(
+                        "<form action=\"/s\" method=\"post\"><input type=\"hidden\" name=\"state\" value=\"{hidden}\">\
+                         Name: <input name=\"n\"></form><p>end</p>"
+                    ),
+                ),
+                own(&["This form is too large for the phone.", "end"]),
+            ),
+        ]
+    }
+
+    /// Every page of `body` for `p`, following the next-page parameter.
+    fn all_pages(p: &Profile, at: &str, ct: &str, body: &[u8]) -> Vec<Answer> {
+        let get = |n| {
+            for_phone(
+                &Upstream {
+                    url: at,
+                    ..up(ct, body)
+                },
+                n,
+                p,
+            )
+        };
+        let first = get(0);
+        let count: u16 = first.what.rsplit(' ').next().and_then(|n| n.parse().ok()).unwrap_or(1);
+        core::iter::once(first).chain((1..count).map(get)).collect()
+    }
+
+    /// For a session that takes short replies, every page the gateway writes fits, at a short address and at the
+    /// longest, and no word is lost.
+    #[test]
+    fn every_page_fits_a_short_session() {
+        let long = format!("https://ex.org/{}", "d/".repeat(240));
+        for room in [1_396, 2_796] {
+            let p = Profile::of(true, WSP_ACCEPT).within(room);
+            for at in ["https://ex.org/a/b", &long] {
+                for (name, page, words) in hard_pages() {
+                    let pages = all_pages(&p, at, "text/html; charset=utf-8", page.as_bytes());
+                    let mut seen = String::new();
+                    for (k, a) in pages.iter().enumerate() {
+                        assert!(a.what.starts_with("page "), "{name}, {room}: {} is {}", k, a.what);
+                        assert!(a.body.len() <= room, "{name}: page {k} is {} of {room}", a.body.len());
+                        seen.push_str(&String::from_utf8_lossy(&a.body));
+                        seen.push('\n');
+                        let next = format!("ngfxe-page={}\0", k + 1);
+                        assert_eq!(seen.contains(&next), k + 1 < pages.len(), "{name}: page {k} leads on");
+                    }
+                    for w in &words {
+                        assert!(seen.contains(w.as_str()), "{name}, {room}: {w} is lost");
+                    }
+                }
+            }
+        }
+    }
+
+    /// A session that takes as much as the shipped WAP 1.x browsers' sessions do changes no page or picture: the same
+    /// octets as without a limit.
+    #[test]
+    fn a_session_that_takes_more_changes_nothing() {
+        let free = Profile::of(true, WSP_ACCEPT);
+        let p = free.clone().within(65_531);
+        for (name, page, _) in hard_pages() {
+            for ct in ["text/html; charset=utf-8", "text/plain"] {
+                let of = |p: &Profile| all_pages(p, "https://ex.org/a/b", ct, page.as_bytes());
+                assert_eq!(of(&free), of(&p), "{name}, {ct}");
+            }
+        }
+        let img = image::Image::new(400, 300);
+        let gif = image::gif::encode(
+            400,
+            300,
+            &alloc::vec![0; img.px.len()],
+            &[[0, 0, 0], [255, 255, 255]],
+            None,
+        );
+        assert_eq!(
+            for_phone(&up("image/gif", &gif), 0, &free),
+            for_phone(&up("image/gif", &gif), 0, &p)
+        );
     }
 
     #[test]

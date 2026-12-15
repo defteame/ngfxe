@@ -73,8 +73,10 @@ ngfxe-sounds = { workspace = true }
 ngfxe-host = { workspace = true }
 # host links over the web's WebSocket endpoint (`ngfxe bridge`)
 ngfxe-hostlink = { workspace = true }
-# the probe's folds: screen hash, FNV-1a, SHA-256
+# the probe's folds: screen hash, FNV-1a, SHA-256; the noise of a glass's grain
 ngfxe-digest = { workspace = true }
+# the blur of a glass's shadow and grain, the same on every host
+libm = { workspace = true }
 # `native`: the internet through this computer (the web build fetches through `ngfxe-gateway`)
 ngfxe-host-fetch = { workspace = true, optional = true }
 serde_json = { workspace = true }

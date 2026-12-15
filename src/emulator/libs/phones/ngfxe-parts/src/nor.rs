@@ -191,6 +191,85 @@ pub static NOR_COMBO_4341445: NorDie = NorDie {
     timing: &TIMING_1V8_BURST_128M,
 };
 
+/// The 64 Mbit ×16 top-boot sector map: 127 × 64 KiB main sectors, then 8 × 8 KiB parameter sectors at the top.
+///
+/// The top 1.5 MiB are measured on its product's permanent-memory page table, whose page is the erase sector: 64 KiB
+/// pages from offset `0x680000`, 8 KiB pages in the top 64 KiB (the 05.02 and 06.31 builds, `ngfxe-fw pm import`), as
+/// on [`GEOM_128M_TOP_BOOT`]'s die. The bottom is modelled uniform. The size is the baseband chapter's "64 Mbit (4M x
+/// 16) muxed burst multi-bank NOR". No source gives the bank size: it is the 128 Mbit family's 8 Mbit partition
+/// \[S\], with which the builds fetch from one bank while another programs.
+pub static GEOM_64M_TOP_BOOT: NorGeometry = NorGeometry {
+    title: "64 Mbit x16 boot-block NOR (top parameter block)",
+    regions: Fact::d(
+        &[
+            NorRegion {
+                first_off: 0x00_0000,
+                sector_bytes: 0x1_0000,
+                count: 127,
+            },
+            NorRegion {
+                first_off: 0x7F_0000,
+                sector_bytes: 0x2000,
+                count: 8,
+            },
+        ],
+        "survey:boards (0x680000..0x7FFFFF measured on the permanent-memory page table of two builds, ngfxe-fw pm \
+         import; the rest modelled uniform)",
+    ),
+    total_bytes: Fact::c(
+        0x0080_0000,
+        "survey:boards (\"64 Mbit (4Mx16) muxed burst multi-bank NOR flash\": the baseband chapter p.9; the \
+         flash table's size class 5 of every row its builds keep for the part)",
+    ),
+    bank_bytes: Fact::s(
+        0x0010_0000,
+        "survey:boards (no source gives it: the 128 Mbit family's 8 Mbit partition, K8S2815E's, taken for its 64 \
+         Mbit member; the builds fetch from one bank while another programs, as on the 128 Mbit die)",
+    ),
+};
+
+/// The NOR die of combo 4341531, the "M-die" of its bulletin SB-015 (Samsung's die letter), 64 Mbit.
+///
+/// Its triple is 00EC/22FA/0002 or 00EC/22F2/00E2 \[S\]: the combo was fitted from the first boards, so every build
+/// of its product accepts it, and those two are the only rows every build read lists in the 64 Mbit size class
+/// (03.10, 03.51, 05.02, 06.11, 06.31); in 03.10 they are also the only 64 Mbit rows with the burst parts' set-up
+/// word, which every row of the later builds carries. The later A-die combo 4347037 needs MCU SW 5.02 or later
+/// (SB-015), so its triple is among the rows 05.02 adds (22FA/701D, 22FA/7011) \[D\]. With 00EC/22F0/00E4 (a 128 Mbit
+/// row) 06.31 asserts in its hardware configuration and resets; with 00EC/22FA/0002 both 03.10 and 06.31 start
+/// \[C:run\]. A unit's id read would settle it.
+pub static NOR_COMBO_4341531: NorDie = NorDie {
+    title: "64 Mbit 1.8 V muxed-burst NOR die (combo 4341531)",
+    jedec: Fact::Candidates {
+        values: &[
+            (
+                JedecId {
+                    mfr: 0x00EC,
+                    dev: 0x22FA,
+                    ext: 0x0002,
+                },
+                Ev::s(
+                    "survey:boards (a 64 Mbit row of every build's flash table, 03.10 0x0152BED4 to 06.31 \
+                     0x01534F44; chosen: the first builds start with it)",
+                ),
+            ),
+            (
+                JedecId {
+                    mfr: 0x00EC,
+                    dev: 0x22F2,
+                    ext: 0x00E2,
+                },
+                Ev::s(
+                    "survey:boards (a 64 Mbit row of every build's flash table, 03.10 0x0152BEBC to 06.31 0x01534F2C)",
+                ),
+            ),
+        ],
+        chosen: 0,
+    },
+    geometry: &GEOM_64M_TOP_BOOT,
+    // the 128 Mbit 1.8 V muxed-burst family's times, taken for its 64 Mbit member [S]
+    timing: &TIMING_1V8_BURST_128M,
+};
+
 /// The TIKU EDGE firmware's flash-part table, which `ngfxe-part-mem`'s test replays.
 const TIKU_TABLE: &str = "ngfxe:src/emulator/libs/hardware/ngfxe-part-mem/tests/support/tiku.rs (05.50's \
                           flash-part table at 0x75247C and its identification routine, read in the image) [C:fw]";

@@ -221,7 +221,7 @@ impl Stores {
     ///
     /// [`ArenaError`]; nothing changes.
     pub fn make_arena(&mut self, owner: StoreId, members: &[StoreId]) -> Result<&Arena, ArenaError> {
-        self.arena_made(owner, members, true)
+        self.arena_made(owner, members, true, 1)
     }
 
     /// [`Stores::make_arena`] with no byte copied, for parts added by [`Stores::add_zeroed`] and never written (a debug
@@ -236,11 +236,37 @@ impl Stores {
     ///
     /// In a debug build, when a part holds a nonzero byte.
     pub fn make_arena_zeroed(&mut self, owner: StoreId, members: &[StoreId]) -> Result<&Arena, ArenaError> {
-        self.arena_made(owner, members, false)
+        self.arena_made(owner, members, false, 1)
     }
 
-    /// Both arena makers: each part copied into the box when `copy`, else asserted zero (debug builds).
-    fn arena_made(&mut self, owner: StoreId, members: &[StoreId], copy: bool) -> Result<&Arena, ArenaError> {
+    /// [`Stores::make_arena_zeroed`] spanning `least` bytes at least: for a reader of the arena that takes one span
+    /// only (the MCU's translator), whatever the parts' own layout comes to.
+    ///
+    /// # Errors
+    ///
+    /// As [`Stores::make_arena`]'s.
+    ///
+    /// # Panics
+    ///
+    /// As [`Stores::make_arena_zeroed`]'s.
+    pub fn make_arena_zeroed_spanning(
+        &mut self,
+        owner: StoreId,
+        members: &[StoreId],
+        least: usize,
+    ) -> Result<&Arena, ArenaError> {
+        self.arena_made(owner, members, false, least)
+    }
+
+    /// The arena makers: each part copied into the box when `copy`, else asserted zero (debug builds); the span the next
+    /// power of two of the layout and of `least`.
+    fn arena_made(
+        &mut self,
+        owner: StoreId,
+        members: &[StoreId],
+        copy: bool,
+        least: usize,
+    ) -> Result<&Arena, ArenaError> {
         let mut parts: Vec<(StoreId, usize, usize)> = Vec::with_capacity(members.len() + 1);
         let mut end = 0usize;
         for &id in core::iter::once(&owner).chain(members) {
@@ -256,7 +282,11 @@ impl Stores {
             end = at.checked_add(s.len).ok_or(ArenaError::TooLarge)?;
             parts.push((id, at, s.len));
         }
-        let span = end.max(1).checked_next_power_of_two().ok_or(ArenaError::TooLarge)?;
+        let span = end
+            .max(least)
+            .max(1)
+            .checked_next_power_of_two()
+            .ok_or(ArenaError::TooLarge)?;
         let mut arena = vec![0u8; span].into_boxed_slice();
         for &(id, at, len) in &parts {
             let s = &mut self.stores[usize::from(id.0)];
@@ -776,6 +806,25 @@ mod tests {
         s.watch(c, 0x1000, 0x10);
         s.bytes_mut(c)[0x1FFF] = 9;
         (s, [a, nor, c, alone])
+    }
+
+    /// An arena made to span a given size at least takes it, its parts where the layout puts them; a size below the
+    /// layout's leaves the span the layout's.
+    #[test]
+    fn an_arena_spans_the_size_asked_at_least() {
+        let mut s = Stores::new();
+        let owner = s.add_zeroed("owner", 0x1_0003);
+        let member = s.add_zeroed("member", 0x2000);
+        let ar = s
+            .make_arena_zeroed_spanning(owner, &[member], 0x10_0000)
+            .expect("an arena")
+            .clone();
+        assert_eq!(ar.parts, [(owner, 0, 0x1_0003), (member, 0x2_0000, 0x2000)]);
+        assert_eq!((ar.span, s.arena(owner).len()), (0x10_0000, 0x10_0000));
+        let mut s = Stores::new();
+        let alone = s.add_zeroed("alone", 0x1_0003);
+        let span = s.make_arena_zeroed_spanning(alone, &[], 0x1000).expect("an arena").span;
+        assert_eq!(span, 0x2_0000, "the layout's own span, the size asked smaller");
     }
 
     /// The owning store's bytes first, each member at a 64 KiB boundary in the order given, the span the next power of

@@ -58,7 +58,6 @@ pub enum PlugHow {
 /// One thing done to a phone from outside, carried by the machine's input queue to a node and applied by
 /// [`PhoneIo::input`]. Each kind names its target by a small number the board's descriptors define; a node answers
 /// [`Applied::Unsupported`] for the kinds and targets it does not model.
-#[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Input {
     /// A key's edge.
@@ -159,7 +158,6 @@ pub enum Applied {
 }
 
 /// What a light is for, which decides what a frontend does with it.
-#[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum LightKind {
     /// Behind a display: how bright its picture shows.
@@ -260,6 +258,17 @@ pub enum SimHolder {
     In,
     /// A card is out of it (taken out while the phone runs).
     Out,
+}
+
+/// How a phone's buzzer sounds to the person: the host's choice between a buzzer part's two responses
+/// ([`PhoneIo::set_buzzer_tone`]). The phone never hears it, so it isn't state: no snapshot and no replay holds it.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub enum BuzzerTone {
+    /// As it sounds behind the phone's case: the notes themselves clearly there.
+    #[default]
+    Soft,
+    /// As such buzzers are measured on their own: thinner, loudest round the resonance.
+    Bright,
 }
 
 /// The front panel: what a phone shows and holds besides its displays, lights and keys. A node gives the parts it
@@ -424,7 +433,6 @@ pub struct Network {
 }
 
 /// The pixels a frame source holds.
-#[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum PixelFormat {
     /// 12 bits a pixel, 4-4-4, in the low bits of a 16-bit cell.
@@ -443,6 +451,13 @@ pub trait FrameSource {
     fn format(&self) -> PixelFormat;
     /// The visible picture as the glass shows it, RGB888 rows into `out`; false when `out` is short.
     fn rgb888(&self, out: &mut [u8]) -> bool;
+    /// Where the firmware's frame lies in the visible picture: its first column and row there, its columns and rows.
+    /// A scenario script's regions are read in the frame's coordinates, so a script reads alike on a view that shows a
+    /// border round the frame. The whole picture by default.
+    fn frame_rect(&self) -> [u16; 4] {
+        let (cols, rows) = self.size();
+        [0, 0, cols, rows]
+    }
 }
 
 /// A node's part of the user's surface; the assembly's `AnyNode` forwards it. All of it runs between steps: the read
@@ -685,6 +700,20 @@ pub trait PhoneIo {
         false
     }
 
+    // --- the buzzer --------------------------------------------------------------------------------------------------
+
+    /// How the node's buzzer sounds; `None` for a node without one whose sound is described.
+    fn buzzer_tone(&self) -> Option<BuzzerTone> {
+        None
+    }
+
+    /// Makes the buzzer sound as `tone` says, at once, in the middle of a note too; `false` without one. The machine is
+    /// the same either way.
+    fn set_buzzer_tone(&mut self, tone: BuzzerTone) -> bool {
+        let _ = tone;
+        false
+    }
+
     // --- the speed and debug switches --------------------------------------------------------------------------------
 
     /// The node's speed switches by name: each makes the run faster without changing it, and is on by default.
@@ -833,6 +862,7 @@ mod tests {
         assert_eq!((n.rtc(), n.camera_reads(0)), (None, 0));
         assert_eq!((n.sim_card(), n.lay_sim_card(b"")), (None, Ok(false)));
         assert!(!n.set_camera_scene(0, CameraScene::Pattern));
+        assert!(n.buzzer_tone().is_none() && !n.set_buzzer_tone(BuzzerTone::Bright));
         assert!(n.speed_switches().is_empty() && !n.set_speed("anything", false));
         assert!(!n.set_switch(Switch::RewindTriggers(true)) && !n.set_switch(Switch::SwiNop));
         // a picture holds its pixels, or is no picture

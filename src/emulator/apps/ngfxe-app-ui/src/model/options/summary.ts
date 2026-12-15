@@ -3,12 +3,12 @@
 // (what a new phone's dialog shows for a closed section), and which sections differ from a new phone's defaults
 // (`DEFAULT_OPTIONS`, generated from the Rust). The words are short forms of the form's own (`ConfigForm.tsx`).
 
-import type { FaceSensor, PhoneOptions, DspMode } from "../../core/types";
+import type { Face, FaceSensor, PhoneOptions, DspMode } from "../../core/types";
 import { DEFAULT_DSP } from "./dsp";
 import { CONFIG_ITEMS, SPEECH_CODECS } from "@ngfxe/core";
 
 import { LOOK_NAMES } from "../skin/looks";
-import { codecValue, codecWords, defaultOptions } from "./options";
+import { codecValue, codecWords, defaultOptions, defaultsFor } from "./options";
 import { popPortChoiceOf } from "./plugs";
 import { soundsOn } from "./soundsKept";
 
@@ -37,10 +37,11 @@ export const SECTIONS: readonly { id: SectionId; title: string; fields: readonly
       "mic_access",
       "keep_sounds",
       "sounds_kept",
+      "buzzer",
     ],
   },
   { id: "sensors", title: "Sensors", fields: ["sensors"] },
-  { id: "looks", title: "Look and feel", fields: ["look", "skin", "views", "scale"] },
+  { id: "looks", title: "Look and feel", fields: ["look", "skin", "views", "scale", "realistic_lcd"] },
   { id: "pc", title: "PC tools", fields: ["fbus_tcp", "ir_tcp", "link_log"] },
 ];
 
@@ -58,19 +59,24 @@ export function sectionTitle(id: SectionId): string {
 }
 
 /** What the words depend on beyond the options: where the internet goes (null: the host has none), whether the host has
- *  the relay, which of the cover's and the Pop-Port's lines the phone has, the world settings its face lists, and
- *  whether it is the desktop app's window (where a phone that does not say keeps no captured sounds). */
+ *  the relay and the phone Java apps to use it, which of the cover's and the Pop-Port's lines the phone has, whether it
+ *  has a camera (it does where none says otherwise), whether its display is a monochrome glass, whether it has a
+ *  buzzer, the world settings its face lists, and whether it is the desktop app's window (where a phone that does not
+ *  say keeps no captured sounds). */
 export interface SummaryHost {
   internet: "server" | "computer" | null;
   relay: boolean;
   cover: boolean;
   popPort: boolean;
+  camera?: boolean;
+  glass: boolean;
+  buzzer?: boolean;
   sensors?: readonly FaceSensor[];
   desktop?: boolean;
 }
 
-/** A host with neither the internet nor the relay, and a phone with neither connector. */
-export const NO_HOST: SummaryHost = { internet: null, relay: false, cover: false, popPort: false };
+/** A host with neither the internet nor the relay, and a phone with neither connector and a colour display. */
+export const NO_HOST: SummaryHost = { internet: null, relay: false, cover: false, popPort: false, glass: false };
 
 /** The options as they act: a value another switches off (a PIN with none asked, the internet without the operator
  *  network, a charge with the battery pinned…) counts as its default, so it neither shows nor counts as changed. */
@@ -79,6 +85,7 @@ function acting(o: PhoneOptions, host: SummaryHost): PhoneOptions {
   const network = o.network;
   const viaHost = network && o.internet_host && host.internet !== null;
   const sounds = soundsOn(o, host.desktop === true);
+  const camera = host.camera === false ? d : o;
   return {
     ...o,
     network_name: network ? o.network_name : d.network_name,
@@ -90,7 +97,9 @@ function acting(o: PhoneOptions, host: SummaryHost): PhoneOptions {
     far_end: o.far_end === "number" ? "" : o.far_end,
     pin: o.sim === "pin" ? o.pin : d.pin,
     battery_percent: o.battery === "cell" ? o.battery_percent : d.battery_percent,
-    camera_file: o.camera === "file" ? o.camera_file : d.camera_file,
+    camera: camera.camera,
+    camera_file: camera.camera === "file" ? camera.camera_file : d.camera_file,
+    camera_access: camera.camera_access,
     link_log: (o.fbus_tcp !== "" || o.ir_tcp !== "") && o.link_log,
     cover: host.cover && o.cover,
     pop_port: host.popPort ? o.pop_port : d.pop_port,
@@ -99,6 +108,10 @@ function acting(o: PhoneOptions, host: SummaryHost): PhoneOptions {
     // captured sounds as the host keeps them where the phone does not say; how many only while it keeps any
     keep_sounds: sounds,
     sounds_kept: sounds ? o.sounds_kept : d.sounds_kept,
+    // a colour display looks the same either way
+    realistic_lcd: host.glass ? o.realistic_lcd : d.realistic_lcd,
+    // a phone without a buzzer sounds the same either way
+    buzzer: host.buzzer === true ? o.buzzer : d.buzzer,
   };
 }
 
@@ -109,9 +122,10 @@ export interface Defaults {
   dsp: DspMode;
 }
 
-/** A new phone's defaults as the host has them (`acting` drops the internet where the host has none). */
-export function newDefaults(): Defaults {
-  return { options: defaultOptions(), dsp: DEFAULT_DSP };
+/** The defaults of a new phone with `face`, as the host has them (`acting` drops the internet where the host has
+ *  none). */
+export function newDefaults(face: Pick<Face, "abilities"> | null): Defaults {
+  return { options: defaultsFor(face), dsp: DEFAULT_DSP };
 }
 
 /** The sections whose options (and the Phone section's DSP) differ from `defaults`, as they act. */
@@ -240,10 +254,11 @@ export function sectionSummary(
     case "media":
       parts.push(
         a.sound ? "Sound on" : "Sound off",
+        a.buzzer === "brighter" && "brighter buzzer",
         // the Pop-Port's one choice: the basic headset or an identified accessory
         popPortChoiceOf(a) !== "" && `${popPortChoiceOf(a).replaceAll("-", " ")} plugged in`,
         `microphone: ${micWords(a.mic_file)}`,
-        `camera: ${cameraWords(a.camera)}`,
+        host.camera !== false && `camera: ${cameraWords(a.camera)}`,
         // captured sounds where they differ from the host's way: none kept, or how many
         a.keep_sounds === true
           ? (a.sounds_kept !== defaultOptions().sounds_kept || !soundsOn({}, host.desktop === true)) &&
@@ -259,6 +274,7 @@ export function sectionSummary(
         look !== "" ? look : LOOK_NAMES[a.look],
         a.views.length > 1 && `${a.views.length} views`,
         size !== "" ? size : a.scale === 0 ? "Fit" : `${a.scale}×`,
+        !a.realistic_lcd && "flat LCD pixels",
       );
       break;
     case "pc":

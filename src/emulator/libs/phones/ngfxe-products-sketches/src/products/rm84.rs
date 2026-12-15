@@ -36,8 +36,8 @@ use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::omap1::Omap1Point;
 use ngfxe_desc::soc::rap::RapPoint;
 use ngfxe_desc::{
-    Attach, Band, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Endpoint, Ev, Fact,
-    Fitment, ImageRole, Keypad, Link, LinkKind, NetRole, Node, Part, PartRef, Product, RadioSystem,
+    Abilities, Attach, Band, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Endpoint, Ev,
+    Fact, Fitment, ImageRole, Keypad, Link, LinkKind, NetRole, Node, Part, PartRef, Product, RadioSystem,
 };
 use ngfxe_parts::sketches::{omap1, rap};
 
@@ -364,5 +364,6 @@ pub static PRODUCT: Product = Product {
              system chapter p. 8)"
         ),
     ),
+    abilities: Abilities::unread("not read for this sketch"),
     legality: &[],
 };

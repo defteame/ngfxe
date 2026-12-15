@@ -12,6 +12,7 @@ import { useState } from "react";
 import type { SkinEntry, SkinPackage } from "@ngfxe/core";
 import { cn } from "@ngfxe/ui-kit/utils";
 
+import { cssOf, groundBox } from "../../model/lights/glass";
 import { swatchColour } from "../../model/skin/library";
 import { FramedPicture } from "../../shared/picture/FramedPicture";
 import { PhoneGlyph } from "../../shared/picture/PhoneGlyph";
@@ -46,7 +47,10 @@ export function SkinTile({
   const picture = url !== null && failed !== url;
   const w = Math.round(size * 0.58);
   // the frame applies to the look's own front alone (with none, the whole picture)
-  const frame = look?.front != null && look.front === file ? (look.frame ?? null) : null;
+  const own = look?.front != null && look.front === file;
+  const frame = own ? (look.frame ?? null) : null;
+  // a monochrome phone's empty glass beneath its window
+  const glass = own ? (look.glass ?? null) : null;
   // no phone stands on it (a skin that cannot be shown, a picture not had): the stage without its floor
   const empty = !picture && look?.kind !== "generic";
   return (
@@ -68,6 +72,7 @@ export function SkinTile({
           width={w}
           height={size}
           inset={INSET}
+          {...(glass === null ? {} : { screen: groundBox(glass.screen), ground: cssOf(glass.ground) })}
           onError={() => {
             setFailed(url);
           }}

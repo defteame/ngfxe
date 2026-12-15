@@ -10,6 +10,7 @@ import {
   ACCEPT,
   BESIDE,
   isSeparate,
+  leftOut,
   looseComplete,
   looseSetOf,
   looseWords,
@@ -342,6 +343,26 @@ describe("a package's files given loose", () => {
       loose("c-y", CONTENT(undefined, undefined).members ?? []),
     ]);
     expect(two && looseComplete(two)).toBe(false);
+    // a build whose package has no content pack: the language pack is the variant, the content never asked for
+    const early: BuildSupport = { ...B, no_content: true };
+    const soft = looseSetOf(early, [MAIN]);
+    expect(soft && looseWords(soft)).toEqual({
+      words: "Still needed: a language pack, or the installer.",
+      next: "Add a language pack to build",
+    });
+    const both = looseSetOf(early, [MAIN, LANG("a", true)]);
+    expect(both && looseWords(both)).toEqual({ words: "All files here.", next: null });
+    const another = looseSetOf(early, [MAIN, LANG("e", false)]);
+    expect(another && looseWords(another)).toEqual({ words: "Builds variant e (untested variant).", next: null });
+  });
+
+  it("leaves a product file out where the phone is built from its package alone, and asks for none", () => {
+    const alone: BuildSupport = { ...BUILD, files: BUILD.files.filter((f) => f.role === "installer") };
+    const other: FirmwareFile = { ...PRODUCT, builds: ["ab12-0110"] };
+    expect(leftOut(alone, [INSTALLER, other])).toBe(other);
+    expect(nextStep(neededFiles(alone, [INSTALLER, other]))).toBeNull();
+    expect(leftOut(alone, [INSTALLER])).toBeNull();
+    expect(leftOut(BUILD, [INSTALLER, PRODUCT])).toBeNull();
   });
 
   it("stands for the installer in the build's rows: added once whole, else the next step its own", () => {

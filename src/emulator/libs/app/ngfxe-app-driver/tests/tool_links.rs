@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, PageEvent, Persist, Phone, Ports};
 use ngfxe_app_model::command::{PhoneCmd, PhoneState};
 use ngfxe_app_model::keymap::KeyMap;
+use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::links::{LinkStatus, LinksView};
 use ngfxe_emu_proto::api::{Command, ReplayEntry};
@@ -126,6 +127,7 @@ fn open(path: &str, bytes: &[u8], fbus: &str, dsp: DspChoice, h: &mut Window) ->
         sensors: Vec::new(),
         takes: Vec::new(),
         sounds_kept: 0,
+        buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
         ports,
     });
@@ -263,7 +265,7 @@ const PROFILE: [u8; 52] = [
 /// A request that makes the firmware reset the phone: the app's phone stops with its memory kept and asks to be started
 /// again, with no failure and no capture; started from that memory it answers, and goes on past the time at which a
 /// machine started warm resets again (about 100 s on the 3220, and on the 6220 with the stand-in). On every build there
-/// is a die of.
+/// is a die of but the 8310's: it runs on through this request [C:run].
 #[test]
 #[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
 fn a_firmware_reset_is_a_restart_from_the_kept_memory() {
@@ -276,6 +278,7 @@ fn a_firmware_reset_is_a_restart_from_the_kept_memory() {
         ("nhl4jx-v0541", b"NHL-4", lle()),
         ("npl5-v0317", b"NPL-5", lle()),
         ("rh37-v0622", b"RH-37", lle()),
+        ("rh19-v0631", b"RH-19", lle()),
     ] {
         let Ok(die) = ngfxe_testkit::corpus::die_or_why(build) else {
             ngfxe_testkit::trial::say(&format!("SKIP a firmware reset on {build}: no die"));
@@ -292,6 +295,13 @@ fn a_firmware_reset_is_a_restart_from_the_kept_memory() {
         };
         let got = ask(&mut p, &mut h, &addr, &IDENTIFY, product, Duration::from_secs(120));
         assert!(got.windows(5).any(|w| w == product), "{build}: it is up");
+        // in its first two seconds the 3220 answers the request below and runs on [C:run], and on a busy computer it is
+        // up that early
+        let started = |h: &Window| h.guest_ms >= 5_000;
+        assert!(
+            until(&mut p, &mut h, Duration::from_secs(120), started),
+            "{build}: five seconds of its own time"
+        );
 
         let mut tool = TcpStream::connect(&addr).expect("connects");
         let mut block = PROFILE.to_vec();

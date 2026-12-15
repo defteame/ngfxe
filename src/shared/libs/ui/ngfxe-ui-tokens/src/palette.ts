@@ -30,6 +30,7 @@ const TONES: readonly string[] = [
   "selected",
   "selected-border",
   "selected-card",
+  "selected-popover",
   "destructive",
   "destructive-tint",
   "destructive-edge",
@@ -54,6 +55,7 @@ const STEP_FILLS: readonly string[] = [
   "menu-hover",
   "menu-pressed",
   "thumb",
+  "nav-current",
 ];
 
 function scope(theme: ThemeDefinition, mode: ModeId): (name: string) => string | undefined {

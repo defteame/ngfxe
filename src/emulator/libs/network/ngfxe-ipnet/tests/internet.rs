@@ -355,6 +355,67 @@ fn a_long_page_goes_to_a_wsp_browser_in_segments() {
     assert_eq!(&out[0][3..5], &[0x04, 0x20], "Reply 200");
 }
 
+/// A browser that does not re-assemble gets a long page in parts its session takes, the Reply's head counted, each in
+/// one datagram; each part's Next asks for the one after it, up to the last, and no line of the page is lost. So does a
+/// connectionless browser, which takes the default size.
+#[test]
+fn a_long_page_goes_in_parts_the_session_takes() {
+    let mut text = String::new();
+    for k in 0..300 {
+        text.push_str(&format!("Line {k} of a long plain text page.\n\n"));
+    }
+    for (size, takes) in [(Some(2_800usize), 2_800usize), (None, 1_400)] {
+        let mut n = net();
+        // the Connect's Client-SDU-Size, as a uintvar, and Accept (compiled WML); the connectionless browser sends no
+        // Connect and names its Accept in each Get
+        if let Some(s) = size {
+            let (hi, lo) = (0x80 | (s >> 7) as u8, (s & 0x7F) as u8);
+            let connect = [0x01, 0x10, 0x04, 0x02, 0x03, 0x80, hi, lo, 0x80, 0x94];
+            n.input(
+                1,
+                &udp(9201, 49154, &[&[0x0E, 0x00, 0x01, 0x12][..], &connect].concat()),
+            );
+            let _ = datagrams(&mut n);
+            n.input(2, &udp(9201, 49154, &[0x18, 0x00, 0x01]));
+        }
+        let mut url = String::from("http://example.test/long");
+        let (mut seen, mut parts) = (String::new(), 0u8);
+        loop {
+            parts += 1;
+            let accept: &[u8] = if size.is_some() { &[] } else { &[0x80, 0x94] };
+            let get = [&[0x40, url.len() as u8][..], url.as_bytes(), accept].concat();
+            let reply = if size.is_some() {
+                let tid = parts + 1;
+                n.input(3, &udp(9201, 49154, &[&[0x0E, 0x00, tid, 0x12][..], &get].concat()));
+                assert_eq!(datagrams(&mut n), [vec![0x18, 0x80, tid]], "held on");
+                let id = n.take_requests()[0].id;
+                n.internet_answer(4, &page(id, "http://example.test/long", "text/plain", text.as_bytes()));
+                let out = datagrams(&mut n);
+                assert_eq!((out.len(), out[0][0]), (1, 0x16), "one Result, GTR and TTR");
+                n.input(5, &udp(9201, 49154, &[0x18, 0x00, tid]));
+                out[0][3..].to_vec()
+            } else {
+                n.input(3, &udp(9200, 49155, &[&[parts][..], &get].concat()));
+                let id = n.take_requests()[0].id;
+                n.internet_answer(4, &page(id, "http://example.test/long", "text/plain", text.as_bytes()));
+                let out = datagrams(&mut n);
+                assert_eq!((out.len(), out[0][0]), (1, parts), "one Reply under its transaction id");
+                out[0].clone()
+            };
+            assert!(reply.len() <= takes, "part {parts}: {} octets", reply.len());
+            let deck = String::from_utf8_lossy(&reply).into_owned();
+            seen.push_str(&deck);
+            let next = format!("example.test/long?ngfxe-page={parts}\0");
+            if !deck.contains(&next) {
+                break;
+            }
+            url = format!("http://example.test/long?ngfxe-page={parts}");
+        }
+        assert!(parts > 3, "{parts}");
+        assert!((0..300).all(|k| seen.contains(&format!("Line {k} of"))), "every line");
+    }
+}
+
 #[test]
 fn the_gateway_keeps_the_sites_cookies_and_its_page_parameter() {
     let mut n = net();

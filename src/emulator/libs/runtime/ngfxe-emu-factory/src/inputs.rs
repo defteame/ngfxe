@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | the package | one file ([`Package::One`]): the installer, the installer inside a `.zip`, or the unpacked flash files as one `.zip` or `.7z` (the three forms `tests/tests/factory.rs` tests), opened in a facade session; or a set of files ([`Package::Set`]: loose flash files, an unpacked or installed folder's) | members by name: [`ngfxe_fw_facade::package::find`], or the set's identification ([`crate::set`]) |
 //! | the MCU image | the corpus's copy when the recipe names one, else the package's MCU container decrypted (kept only when the stored checksum closes) | [`ngfxe_fw_facade::decrypt::decrypt_file`] |
-//! | the windows | the UCP and PPM containers flattened, with the language pack's base and erase areas; for `dct4-tiku`, the little-endian content and language packs, each with its base and erase areas | [`ngfxe_fw_facade::window::window`], [`ngfxe_fw_facade::window::placed`] |
+//! | the windows | the UCP and PPM containers flattened, with the language pack's base and erase areas; a language pack the MCU image's header has the phone read enciphered, deciphered with the image's own key; for `dct4-tiku`, the little-endian content and language packs, each with its base and erase areas. A lay without a content (`dct4-ppm`) reads none | [`ngfxe_fw_facade::window::window_of`], [`ngfxe_fw_facade::window::placed`] |
 //! | the content image | for `dct4-image`: its container flattened at its CPU base, with its erase areas, and the MCU container's areas | [`ngfxe_fw_facade::phoenix::FlashFile`] |
 //! | the PMM | the `.pm` imported over the MCU image as a flat PMM (SW type `auto`); without a product file, the records the factory makes for the product (`PackageRule::made`, as [`crate::recipe::made_text`]) with what its SW-type rule derives from the image, at the writer's base; with neither, no store | [`ngfxe_fw_facade::pm::import`] |
 //! | the delay | the first `*.ini` stating `BeforeExtractDelay` at the package's top level (with no installation set, beside its MCU image; for a set, among its files; for `dct4-tiku`, also beside its `.dpc`, the product's folder), else 5000 ms | [`crate::procedure::dct4::before_extract_delay`] |
@@ -16,6 +16,7 @@ use ngfxe_bytes::Memory;
 use ngfxe_desc::SwTypeRule;
 use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_core::{Limits, NodeId};
+use ngfxe_fw_facade::decrypt::DataCipher;
 use ngfxe_fw_facade::die::{ContainerAreas, DieLayout, Nor, Placed};
 use ngfxe_fw_facade::window::Pack;
 use ngfxe_fw_facade::{Config, HostServices, Session};
@@ -134,17 +135,18 @@ pub struct Inputs {
     pub mcu: Vec<u8>,
     /// How it was obtained.
     pub mcu_how: McuHow,
-    /// The MCU container's erase areas, read for `dct4-image`, `dct4-areas` and `dct4-tiku` (empty for `dct4`).
+    /// The MCU container's erase areas, read for `dct4-image`, `dct4-areas`, `dct4-ppm` and `dct4-tiku` (empty for
+    /// `dct4`).
     pub mcu_areas: Vec<(u32, u32)>,
     /// The content: the UCP window, the content image flattened (`dct4-image`), or the TIKU content pack's window
-    /// (`dct4-tiku`).
+    /// (`dct4-tiku`). Empty for a lay without one (`dct4-ppm`).
     pub ucp: Vec<u8>,
     /// Where the content image is laid and the areas it erases (`dct4-image`; `None` for a UCP window).
     pub content_image: Option<At>,
     /// The PPM (language pack) window.
     pub ppm: Vec<u8>,
     /// The language pack's and the content's flash files as the package holds them: their sizes and SHA-256s (a
-    /// variant's stamp names them).
+    /// variant's stamp names them). The content's is of no bytes for a lay without one.
     pub pack_files: (Fingerprint, Fingerprint),
     /// Where the language pack's container lays it and the areas it erases (`None` for a bare window).
     pub ppm_at: Option<At>,
@@ -334,6 +336,58 @@ fn store(r: &BuildRecipe, mcu: &[u8], pm: Option<&[u8]>) -> Result<Option<Pmm>, 
     }))
 }
 
+/// The MCU image of a recipe: its plaintext, how it was obtained, and what its build's data files are read with where
+/// it was decrypted here.
+struct Main {
+    plain: Vec<u8>,
+    how: McuHow,
+    cipher: Option<DataCipher>,
+}
+
+/// `r`'s MCU image: the corpus's copy where the recipe names one, else the package's container `file` decrypted.
+/// `from_zero`: the lay wants an image linked at flash address 0.
+fn main_image(
+    r: &BuildRecipe,
+    corpus: Option<&Vec<u8>>,
+    file: impl FnOnce() -> Result<Vec<u8>, FactoryError>,
+    limits: &Limits,
+    from_zero: bool,
+) -> Result<Main, FactoryError> {
+    if let Some(m) = corpus {
+        return Ok(Main {
+            plain: m.clone(),
+            how: McuHow::Corpus,
+            cipher: None,
+        });
+    }
+    let c =
+        ngfxe_fw_facade::phoenix::FlashFile::parse(file()?, limits).map_err(|e| fw_err(Stage::Inputs, &r.mcu, &e))?;
+    let dec = ngfxe_fw_facade::decrypt::decrypt_file(&c, &ngfxe_fw_facade::decrypt::DecryptOpts::default())
+        .map_err(|e| fw_err(Stage::Inputs, &format!("decrypting {}", r.mcu), &e))?;
+    if !ngfxe_fw_facade::decrypt::checksum_closes(&dec.report) {
+        return Err(FactoryError::failed(
+            Stage::Inputs,
+            format!("decrypted {}: the MCU checksum does not close", r.mcu),
+        ));
+    }
+    // a TIKU image is linked at flash address 0, where the bring-up lay puts it
+    if from_zero && dec.base != 0 {
+        return Err(FactoryError::failed(
+            Stage::Inputs,
+            format!("{}: its CPU space starts at 0x{:08X}, not at 0", r.mcu, dec.base),
+        ));
+    }
+    let method = match dec.report.key {
+        ngfxe_fw_core::KeyState::Recovered(m) => format!("{m:?}"),
+        _ => String::from("unknown"),
+    };
+    Ok(Main {
+        cipher: dec.data_cipher(),
+        plain: dec.plain,
+        how: McuHow::Decrypted { method },
+    })
+}
+
 /// Takes the recipe's inputs out of its files.
 ///
 /// # Errors
@@ -351,13 +405,17 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
     // the limits the containers are parsed under: the factory's sessions' (`Config::default()`'s)
     let limits = Limits::default();
     // the content: a UCP window, or (dct4-image) a content image at its container's base, or (dct4-tiku) a
-    // little-endian content pack at its container's base
+    // little-endian content pack at its container's base, or (dct4-ppm) none
     let image = r.procedure == crate::procedure::dct4_image::PROCEDURE;
-    let ucp_file = member(&r.ucp)?;
+    let ppm_only = !crate::recipe::lays_content(r.procedure);
+    let ucp_file = if ppm_only { Vec::new() } else { member(&r.ucp)? };
     let ppm_file = member(&r.ppm)?;
     let pack_files = (fingerprint(&ppm_file), fingerprint(&ucp_file));
+    let main = main_image(r, files.corpus_mcu.as_ref(), || member(&r.mcu), &limits, le_packs)?;
     let mut ucp_at = None;
-    let (ucp, content_image) = if le_packs {
+    let (ucp, content_image) = if ppm_only {
+        (Vec::new(), None)
+    } else if le_packs {
         let w = ngfxe_fw_facade::window::placed(ucp_file, &limits, Pack::Content)
             .map_err(|e| fw_err(Stage::Inputs, &r.ucp, &e))?;
         ucp_at = w.base.map(|base| At {
@@ -383,52 +441,26 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
     let ppm = if le_packs {
         ngfxe_fw_facade::window::placed(ppm_file, &limits, Pack::Language)
     } else {
-        ngfxe_fw_facade::window::window(ppm_file, &limits)
+        ngfxe_fw_facade::window::window_of(ppm_file, &limits, || main.cipher)
     }
     .map_err(|e| fw_err(Stage::Inputs, &r.ppm, &e))?;
     let ppm_at = ppm.base.map(|base| At {
         base,
         areas: ppm.erase_areas.clone(),
     });
-    // the MCU container's erase areas: the permanent memory's area among them (dct4-image's and dct4-areas' layout)
-    let mcu_areas = if image || le_packs || r.procedure == crate::procedure::dct4_areas::PROCEDURE {
+    // the MCU container's erase areas: the permanent memory's area among them (the layouts of dct4-image, dct4-areas
+    // and dct4-ppm)
+    let mcu_areas = if image || le_packs || ppm_only || r.procedure == crate::procedure::dct4_areas::PROCEDURE {
         ngfxe_fw_facade::phoenix::FlashFile::parse(member(&r.mcu)?, &limits)
             .map_err(|e| fw_err(Stage::Inputs, &r.mcu, &e))?
             .erase_areas()
     } else {
         Vec::new()
     };
-    let (mcu, mcu_how) = match &files.corpus_mcu {
-        Some(m) => (m.clone(), McuHow::Corpus),
-        None => {
-            let c = ngfxe_fw_facade::phoenix::FlashFile::parse(member(&r.mcu)?, &limits)
-                .map_err(|e| fw_err(Stage::Inputs, &r.mcu, &e))?;
-            let dec = ngfxe_fw_facade::decrypt::decrypt_file(&c, &ngfxe_fw_facade::decrypt::DecryptOpts::default())
-                .map_err(|e| fw_err(Stage::Inputs, &format!("decrypting {}", r.mcu), &e))?;
-            if !ngfxe_fw_facade::decrypt::checksum_closes(&dec.report) {
-                return Err(FactoryError::failed(
-                    Stage::Inputs,
-                    format!("decrypted {}: the MCU checksum does not close", r.mcu),
-                ));
-            }
-            // a TIKU image is linked at flash address 0, where the bring-up lay puts it
-            if le_packs && dec.base != 0 {
-                return Err(FactoryError::failed(
-                    Stage::Inputs,
-                    format!("{}: its CPU space starts at 0x{:08X}, not at 0", r.mcu, dec.base),
-                ));
-            }
-            let method = match dec.report.key {
-                ngfxe_fw_core::KeyState::Recovered(m) => format!("{m:?}"),
-                _ => String::from("unknown"),
-            };
-            (dec.plain, McuHow::Decrypted { method })
-        }
-    };
-    let pmm = store(r, &mcu, files.pm.as_deref())?;
+    let pmm = store(r, &main.plain, files.pm.as_deref())?;
     Ok(Inputs {
-        mcu,
-        mcu_how,
+        mcu: main.plain,
+        mcu_how: main.how,
         mcu_areas,
         ucp,
         content_image,

@@ -373,8 +373,61 @@
             "$ref": "#/$defs/outline"
           },
           "description": "Outlines cut through; the view's screens are always cut through."
+        },
+        "shade": {
+          "$ref": "#/$defs/shade",
+          "description": "The frame's shade on the screens' glass."
         }
       }
+    },
+    "shade": {
+      "type": "object",
+      "description": "The frame's shade on a glass that lies below it: black over each screen's window (the screen's box and the hole round it), by the distance from the window's edges.",
+      "additionalProperties": false,
+      "properties": {
+        "top": {
+          "$ref": "#/$defs/shadeSide",
+          "description": "From the window's top edge down."
+        },
+        "right": {
+          "$ref": "#/$defs/shadeSide",
+          "description": "From its right edge in."
+        },
+        "bottom": {
+          "$ref": "#/$defs/shadeSide",
+          "description": "From its bottom edge up."
+        },
+        "left": {
+          "$ref": "#/$defs/shadeSide",
+          "description": "From its left edge in."
+        }
+      }
+    },
+    "shadeSide": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/shadePoint"
+      },
+      "minItems": 2,
+      "maxItems": 16,
+      "description": "One side's shade, from the window's edge in: the distances rise from 0, the cover is even between two pairs, the last is 0."
+    },
+    "shadePoint": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/u16"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "A distance in whole pixels and the cover there in percent."
     },
     "screen": {
       "type": "object",
@@ -455,6 +508,10 @@
           "minimum": 0,
           "maximum": 64,
           "description": "How far it spreads, 0 to 64 picture pixels (8)."
+        },
+        "lit": {
+          "$ref": "#/$defs/credited",
+          "description": "The phone with this light on, where the view's picture shows it off: a picture of the view's picture's size, transparent where the light changes nothing, faded in over it by the light's level. A light with one draws no glow."
         },
         "outline": {
           "$ref": "#/$defs/outline"

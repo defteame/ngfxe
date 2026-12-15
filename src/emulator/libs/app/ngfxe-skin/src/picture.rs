@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Pictures decoded and encoded (`docs/architecture/apps.md#phone-skins`): a picture file's bytes decoded to sRGB
-//! pixels ([`Picture`]) (JPEG, PNG, WebP, or an uncompressed TIFF whose CMYK samples are converted through its embedded
-//! ICC profile), and a picture written as a PNG or a lossless WebP (a skin's cutout). Behind the feature `picture`: the
-//! skin tools (`ngfxe skin`, `cargo xtask skins`) and the desktop (a person's own TIFF skin shown as a PNG) turn it on;
-//! the web core's modules link `ngfxe-skin` for its manifests and never carry the decoders.
+//! pixels ([`Picture`]) (JPEG, PNG, WebP, or an uncompressed TIFF; CMYK samples, a JPEG's or a TIFF's, are converted
+//! through the ICC profile the file embeds), and a picture written as a PNG or a lossless WebP (a skin's cutout). Behind
+//! the feature `picture`: the skin tools (`ngfxe skin`, `cargo xtask skins`) and the desktop (a person's own TIFF skin
+//! shown as a PNG) turn it on; the web core's modules link `ngfxe-skin` for its manifests and never carry the decoders.
 //!
-//! - [`decode`]: JPEG through `zune-jpeg` (baseline and progressive, YCbCr or greyscale); PNG through `png` (any colour
-//!   type and depth: a person's own skin is most often a PNG) with its transparency kept ([`Picture::alpha`]: a skin's
-//!   picture is a cutout, its ground and its display transparent); TIFF read here (8 bits a sample, uncompressed,
-//!   chunky: greyscale, RGB with or without an extra sample, CMYK). CMYK goes through the profile's `A2B0` table
-//!   ([`icc`]); a CMYK TIFF without a profile the table can be read from takes the naive `(1 - c)(1 - k)` conversion,
-//!   its colours approximate. WebP through `image-webp`: lossless or lossy, its alpha channel kept; one
-//!   frame (an animation is refused).
+//! - [`decode`]: JPEG through `zune-jpeg` (baseline and progressive: YCbCr or greyscale, and CMYK or YCCK as Adobe's
+//!   programs write a press photo's separation, its samples inverted); PNG through `png` (any colour type and depth: a
+//!   person's own skin is most often a PNG) with its transparency kept ([`Picture::alpha`]: a skin's picture is a
+//!   cutout, its ground and its display transparent); TIFF read here (8 bits a sample, uncompressed, chunky: greyscale,
+//!   RGB with or without an extra sample, CMYK). CMYK goes through the profile's `A2B0` table ([`icc`]); a CMYK picture
+//!   without a profile the table can be read from takes the naive `(1 - c)(1 - k)` conversion, its colours
+//!   approximate. WebP through `image-webp`: lossless or lossy, its alpha channel kept; one frame (an animation is
+//!   refused).
 //! - [`encode_png`], [`encode_webp`]: a picture as a PNG, or as a lossless WebP (`image-webp`'s encoder: `VP8L`, its
 //!   alpha channel where it has transparency): `ngfxe skin cutout`'s file, in the format its manifest names. A WebP's
 //!   bytes are the same on every build, a PNG's only within one build (flate2's backend follows the build's
@@ -211,7 +212,9 @@ pub fn encode_png(p: &Picture) -> Result<Vec<u8>, PictureError> {
     Ok(out)
 }
 
-/// Decodes a JPEG (`zune-jpeg`), to RGB.
+/// Decodes a JPEG (`zune-jpeg`), to RGB. YCbCr and greyscale are the decoder's to convert. CMYK and YCCK, a press
+/// photo's separation as Adobe's programs write it, are read as their inks ([`adobe_inks`], [`ycck_inks`]) and
+/// converted through the ICC profile the JPEG embeds, as a CMYK TIFF is ([`icc`]).
 ///
 /// # Errors
 /// The decoder's words.
@@ -225,14 +228,13 @@ pub fn decode_jpeg(bytes: &[u8]) -> Result<Picture, PictureError> {
     use zune_core::colorspace::ColorSpace;
     use zune_core::options::DecoderOptions;
 
+    let words = |e: zune_jpeg::errors::DecodeErrors| PictureError(format!("not a JPEG this reader takes: {e:?}"));
     let options = DecoderOptions::default()
         .jpeg_set_out_colorspace(ColorSpace::RGB)
         .set_max_width(1 << 15)
         .set_max_height(1 << 15);
     let mut d = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(bytes), options);
-    let rgb = d
-        .decode()
-        .map_err(|e| PictureError(format!("not a JPEG this reader takes: {e:?}")))?;
+    d.decode_headers().map_err(words)?;
     let info = d
         .info()
         .ok_or_else(|| PictureError("a JPEG without a frame header".to_owned()))?;
@@ -240,7 +242,56 @@ pub fn decode_jpeg(bytes: &[u8]) -> Result<Picture, PictureError> {
     if w * h > MAX_DECODED_PIXELS {
         return Err(PictureError(format!("{w} x {h} pixels: too large")));
     }
+    // a separation's four samples as stored, to be read as inks below
+    let inks: Option<fn([u8; 4]) -> [u8; 4]> = match d.input_colorspace() {
+        Some(ColorSpace::CMYK) => Some(adobe_inks),
+        Some(ColorSpace::YCCK) => Some(ycck_inks),
+        _ => None,
+    };
+    if let Some(cs @ (ColorSpace::CMYK | ColorSpace::YCCK)) = d.input_colorspace() {
+        d.set_options(options.jpeg_set_out_colorspace(cs));
+    }
+    let samples = d.decode().map_err(words)?;
+    let rgb = match inks {
+        None => samples,
+        Some(inks) => {
+            let profile = d.icc_profile().and_then(|p| icc::CmykProfile::parse(&p).ok());
+            let mut conv = icc::CmykToSrgb::new(profile);
+            let mut rgb = Vec::with_capacity(w * h * 3);
+            for px in samples.chunks_exact(4) {
+                rgb.extend_from_slice(&conv.convert(inks([px[0], px[1], px[2], px[3]])));
+            }
+            rgb
+        }
+    };
     Picture::new(w, h, rgb).ok_or_else(|| PictureError("the JPEG decoded to the wrong number of bytes".to_owned()))
+}
+
+/// A CMYK JPEG's four samples as inks (255 = full ink, as [`icc::CmykToSrgb::convert`] takes them): Adobe's programs
+/// store each ink inverted, as `zune-jpeg`'s own conversion and libjpeg's readers take them.
+#[must_use]
+pub fn adobe_inks(stored: [u8; 4]) -> [u8; 4] {
+    stored.map(|s| 255 - s)
+}
+
+/// A YCCK JPEG's four samples (Y, Cb, Cr, K) as inks (255 = full ink): Adobe's programs encode the cyan, magenta and
+/// yellow inks as the red, green and blue of a YCbCr colour, so the JFIF conversion gives them back, and store K
+/// inverted (libjpeg's `ycck_cmyk_convert`, then the inversion its readers apply).
+#[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "each value rounded and clamped to 0..=255 first"
+)]
+pub fn ycck_inks([y, cb, cr, k]: [u8; 4]) -> [u8; 4] {
+    let (y, cb, cr) = (f32::from(y), f32::from(cb) - 128.0, f32::from(cr) - 128.0);
+    let ink = |v: f32| v.round().clamp(0.0, 255.0) as u8;
+    [
+        ink(y + 1.402 * cr),
+        ink(y - 0.344_136 * cb - 0.714_136 * cr),
+        ink(y + 1.772 * cb),
+        255 - k,
+    ]
 }
 
 #[cfg(test)]
@@ -301,6 +352,53 @@ mod tests {
         let ga = decode(&png_of(1, png::ColorType::GrayscaleAlpha, &[40, 128]), Format::Png).unwrap();
         assert_eq!((ga.rgb, ga.alpha), (vec![40, 40, 40], vec![128]));
         assert!(Picture::with_alpha(1, 1, vec![0; 3], vec![0; 2]).is_none());
+    }
+
+    /// A 16 × 8 CMYK JPEG as Adobe's convention stores one (an `APP14` marker, transform 0, the inks inverted): its left
+    /// block without ink, its right one full cyan. Written by Pillow from those inks: no photo's bytes.
+    const CMYK_JPEG: &[u8] = include_bytes!("../tests/fixtures/pictures/cmyk-16x8.jpg");
+
+    /// `jpeg` with `icc` embedded after its start marker, as one `APP2` `ICC_PROFILE` chunk.
+    fn with_icc(jpeg: &[u8], icc: &[u8]) -> Vec<u8> {
+        let mut seg = b"ICC_PROFILE\0\x01\x01".to_vec();
+        seg.extend_from_slice(icc);
+        let len = u16::try_from(seg.len() + 2).unwrap();
+        let mut out = jpeg[..2].to_vec();
+        out.extend_from_slice(&[0xFF, 0xE2]);
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend_from_slice(&seg);
+        out.extend_from_slice(&jpeg[2..]);
+        out
+    }
+
+    #[test]
+    fn a_cmyk_jpeg_is_read_as_its_inks_through_its_own_profile() {
+        let naive = decode(CMYK_JPEG, Format::Jpeg).unwrap();
+        assert_eq!((naive.width, naive.height), (16, 8));
+        assert_eq!(naive.pixel(2, 2), [255, 255, 255], "no ink: white");
+        assert_eq!(
+            naive.pixel(12, 2),
+            [0, 255, 255],
+            "full cyan, with no profile: (1 - c)(1 - k)"
+        );
+        // a profile that prints white less the inks, no colour: full cyan is a third of the way to black, grey
+        let grey = icc::synthesize(5, 256, |[c, m, y, k]| {
+            icc::lab16(100.0 * (1.0 - ((c + m + y) / 3.0 + k).min(1.0)), 0.0, 0.0)
+        });
+        let p = decode(&with_icc(CMYK_JPEG, &grey), Format::Jpeg).unwrap();
+        assert_eq!(p.pixel(2, 2), [255, 255, 255], "no ink: the profile's white");
+        let g = p.pixel(12, 2);
+        assert!(g[0] == g[1] && g[1] == g[2] && (155..=170).contains(&g[0]), "{g:?}");
+    }
+
+    #[test]
+    fn ycck_samples_are_their_inks_by_the_jfif_conversion() {
+        // Adobe's YCCK: the inks' colour as YCbCr, K inverted. Paper: no ink; all of Y, no chroma: every ink full
+        assert_eq!(ycck_inks([0, 128, 128, 255]), [0, 0, 0, 0]);
+        assert_eq!(ycck_inks([255, 128, 128, 0]), [255, 255, 255, 255]);
+        // cyan alone, its YCbCr (76, 85, 255) rounded: the JFIF conversion back within a level
+        assert_eq!(ycck_inks([76, 85, 255, 255]), [254, 0, 0, 0]);
+        assert_eq!(adobe_inks([255, 0, 128, 255]), [0, 255, 127, 0]);
     }
 
     #[test]

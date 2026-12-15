@@ -10,7 +10,7 @@ import { FAMILIES } from "@ngfxe/core";
 
 import type { ImageCard, Library, PhoneCard } from "../../core/types";
 import { familyHeld, familyModel, familyOfPhone, familyOfferedFor, isEarly } from "./families";
-import { modelChip, modelsOf, modelSummary } from "./models";
+import { modelChip, modelsOf, modelSummary, offers } from "./models";
 
 const FAMILY = FAMILIES[0]?.name ?? "";
 const TABLE = FAMILIES[0]?.table ?? { models: [], forms: [] };
@@ -45,6 +45,15 @@ describe("the families of models still being brought up", () => {
     expect(familyOfPhone(unknown, "phone:p", [])).toBeNull();
     expect(familyOfPhone(lib([], [phone("phone:q", PRODUCT, null)]), "phone:q", [FAMILY])).toBe(FAMILY);
     expect(familyOfPhone(lib([], [phone("phone:r", "RH-20", null)]), "phone:r", [FAMILY])).toBeNull();
+  });
+
+  it("are offered where the core's table lists their models, and not before it is known", () => {
+    const today = { ...TABLE, models: TABLE.models.map((m) => ({ ...m, product: "RH-20" })) };
+    expect(offers(TABLE, PRODUCT)).toBe(true);
+    expect(offers(today, PRODUCT)).toBe(false);
+    expect(offers(today, "RH-20")).toBe(true);
+    expect(offers(null, PRODUCT)).toBe(false);
+    expect(offers(null, "RH-20")).toBe(true);
   });
 
   it("word the family by its model's name", () => {

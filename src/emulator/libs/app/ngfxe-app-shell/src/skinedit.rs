@@ -13,8 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ngfxe_app_model::store::layout::{SKIN_DRAFT_FILE, SKIN_DRAFTS, SKINS};
 use ngfxe_app_proto::face::{Skin as FaceSkin, SkinKind};
 use ngfxe_app_proto::protocol::{
-    PictureCredit, PictureSource, SkinDraft, SkinDraftDoc, SkinEntry, SkinFileBytes, SkinFileCopy, SkinLibrary,
-    SkinPackage,
+    PictureCredit, PictureSource, SkinDraft, SkinDraftDoc, SkinEntry, SkinFileBytes, SkinFileCopy, SkinGlass,
+    SkinLibrary, SkinPackage,
 };
 use ngfxe_skin::v5::{Folder, Kind, MANIFEST, MAX_ID, Package, Rights, Side, file_name_ok, name_ok};
 use serde_json::{Value, json};
@@ -760,9 +760,22 @@ fn front_of(look: &ngfxe_skin::v5::Look) -> Option<&ngfxe_skin::v5::View> {
     look.views().iter().find(|v| v.side == Side::Front)
 }
 
+/// The colour a package's phone's glass has with its light off, on the first phone the package names whose main display
+/// is monochrome; `None` for colour displays and for a package that names no phone.
+fn unlit_ground(p: &Package) -> Option<[u8; 3]> {
+    ngfxe_catalogue::CATALOGUE
+        .products()
+        .filter(|product| p.fits.iter().any(|d| d == product.designator))
+        .find_map(|product| {
+            let face = crate::face::catalogue_face(product.boards.first()?.id).ok()?;
+            face.glass.map(|glass| glass.unlit.ground)
+        })
+}
+
 /// A package as the library lists it: a listed package checks, so its findings are none.
 fn package_of(l: &Listed, built_in: bool) -> SkinPackage {
     let p = &l.package;
+    let ground = unlit_ground(p);
     SkinPackage {
         id: p.id.clone(),
         title: p.title.clone(),
@@ -781,6 +794,10 @@ fn package_of(l: &Listed, built_in: bool) -> SkinPackage {
                 swatch: look.swatch.map(|c| c.0),
                 front: front_of(look).map(|v| v.picture.file.clone()),
                 frame: front_of(look).map(|v| v.frame),
+                glass: front_of(look)
+                    .and_then(|v| v.screens.iter().find(|s| s.display == "main"))
+                    .zip(ground)
+                    .map(|(s, ground)| SkinGlass { screen: s.rect, ground }),
             })
             .collect(),
         fits: p.fits.clone(),
@@ -797,9 +814,10 @@ fn package_of(l: &Listed, built_in: bool) -> SkinPackage {
     }
 }
 
-/// A package's pictures' credits, each once, in its order: its picture looks' views', then its models'.
+/// A package's pictures' credits, each once, in its order: its picture looks' views' (a view's own, then its lights'),
+/// then its models'.
 fn pictures_of(p: &Package) -> Vec<PictureCredit> {
-    let views = p.looks.iter().flat_map(|look| look.views()).map(|v| &v.picture.rights);
+    let views = p.pictures().map(|(_, _, pic)| &pic.rights);
     let models = p.looks.iter().filter_map(|look| match &look.kind {
         Kind::Model { model, .. } => Some(&model.rights),
         Kind::Picture { .. } | Kind::Generic { .. } => None,
@@ -1889,6 +1907,30 @@ pub(crate) mod tests {
         );
         assert!(old.skins.is_empty() && old.files.is_empty());
         assert_eq!((l.drafts.len(), l.used), (1, 42));
+    }
+
+    /// A picture look's card has a monochrome phone's empty glass: the screen's place in the picture, in the display's
+    /// unlit colour. A colour phone's card has none, nor has a package that names no phone.
+    #[test]
+    fn a_looks_card_has_a_monochrome_phones_empty_glass() {
+        let mut l = listed(&my_copy("my-copy"));
+        let screen = front_of(&l.package.looks[0]).unwrap().screens[0].rect;
+        let mut seen = [0, 0];
+        for product in ngfxe_catalogue::CATALOGUE.products() {
+            let Some(board) = product.boards.first() else { continue };
+            let face = crate::face::catalogue_face(board.id).unwrap();
+            l.package.fits = vec![product.designator.to_owned()];
+            let card = package_of(&l, false).skins[0].glass;
+            let unlit = face.glass.map(|glass| SkinGlass {
+                screen,
+                ground: glass.unlit.ground,
+            });
+            assert_eq!(card, unlit, "{}", product.designator);
+            seen[usize::from(card.is_some())] += 1;
+        }
+        assert!(seen.iter().all(|&n| n > 0), "both kinds are registered: {seen:?}");
+        l.package.fits.clear();
+        assert_eq!(package_of(&l, false).skins[0].glass, None);
     }
 
     #[test]

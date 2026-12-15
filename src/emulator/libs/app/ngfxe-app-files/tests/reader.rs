@@ -4,7 +4,7 @@
 
 mod support;
 
-use ngfxe_app_files::reader::{BEGUN_US, BLOCK, Head, QUIET_US, Reader};
+use ngfxe_app_files::reader::{BEGUN_US, BLOCK, Head, MadeFrom, QUIET_US, Reader};
 use ngfxe_app_proto::protocol::{AppKind, FileFrom, FileGroup, FileMark, FilesSource, FilesState, PhoneApp, PhoneFile};
 use ngfxe_media::Kind;
 use support::{PNG, amr, block_of_page, die, file, gif, jar, jpeg, mms};
@@ -99,7 +99,7 @@ fn a_multimedia_message_is_a_message_with_its_parts_and_never_its_files_name() {
     ]);
     let mut r = Reader::new("");
     // of a phone made from an image that holds them: they are still a person's
-    r.prebuilt_of(&d).expect("the image's files");
+    r.prebuilt_of(&d, MadeFrom::Factory).expect("the image's files");
     r.flash(at_rest(), d);
     let v = r.view();
     assert!(v.files.is_empty() && v.messages.iter().all(|m| m.marks.is_empty()));
@@ -342,6 +342,21 @@ fn a_snapshot_drops_what_was_read_until_the_flash_comes_again() {
     assert_eq!((r.state(), r.rows().len()), (FilesState::Ready, 1));
 }
 
+/// A phone without a file system: its listing is ready with nothing in it, what came with it as a file is known (nothing),
+/// and so again after a restart.
+#[test]
+fn a_phone_without_a_file_system_has_an_empty_listing() {
+    let mut r = Reader::new("");
+    r.dropped(FilesState::Ready);
+    let v = r.news().expect("the listing");
+    assert_eq!((v.state, v.prebuilt, v.error), (FilesState::Ready, true, None));
+    assert!(v.files.is_empty() && v.messages.is_empty() && v.apps.is_empty() && v.folders.is_empty());
+    r.dropped(FilesState::AfterRestart);
+    assert_eq!(r.news().map(|v| v.state), Some(FilesState::AfterRestart));
+    r.dropped(FilesState::Ready);
+    assert_eq!(r.news().map(|v| v.state), Some(FilesState::Ready));
+}
+
 #[test]
 fn a_flash_that_is_none_fails_in_words() {
     for bytes in [Vec::new(), vec![0xFF; 1 << 20], vec![0; 12]] {
@@ -365,7 +380,7 @@ fn the_files_a_phone_came_with_are_marked_while_they_are_as_they_were() {
     ]);
     let mut r = Reader::new("");
     r.flash(at_rest(), now.clone());
-    let tsv = r.prebuilt_of(&image).expect("the image's files");
+    let tsv = r.prebuilt_of(&image, MadeFrom::Factory).expect("the image's files");
     let marked = |r: &Reader| {
         let v = r.view();
         assert!(v.prebuilt);
@@ -430,14 +445,41 @@ fn the_gallery_s_files_and_folders_can_be_named_to_the_phone() {
     assert!(r.view().files.iter().all(|f| f.held.is_none()));
 }
 
+/// A phone made from the factory's die came with every file of it, at its path with its bytes, a person's own folder's
+/// too (the 3100's factory pictures are in Gallery › Images); a file replaced at its path is the person's. From an image
+/// brought in, the same folder's files are not.
 #[test]
-fn a_photo_in_the_image_a_phone_was_made_from_is_its_owner_s() {
+fn a_factory_die_s_files_came_with_the_phone_wherever_they_are() {
+    let made = die(&[
+        file("Gallery/Images", "Build.gif", 0x20005, &gif()),
+        file("Gallery/Images", "Control.jpg", 0x20001, &jpeg(1)),
+    ]);
+    let replaced = die(&[
+        file("Gallery/Images", "Build.gif", 0x20005, &gif()),
+        file("Gallery/Images", "Control.jpg", 0x20001, &jpeg(2)),
+    ]);
+    for (from, now, want) in [
+        (MadeFrom::Factory, made.clone(), [true, true]),
+        (MadeFrom::Factory, replaced, [true, false]),
+        (MadeFrom::Elsewhere, made.clone(), [false, false]),
+    ] {
+        let mut r = Reader::new("");
+        r.prebuilt_of(&made, from).expect("the image's files");
+        r.flash(at_rest(), now);
+        let v = r.view();
+        let pre = ["Build.gif", "Control.jpg"].map(|n| one(&v.files, n).view.marks.contains(&FileMark::Prebuilt));
+        assert_eq!(pre, want, "{from:?}");
+    }
+}
+
+#[test]
+fn a_photo_in_an_image_brought_in_is_its_user_s() {
     let image = die(&[
         file("Gallery/Graphics", "Sky.jpg", 0x20001, &jpeg(1)),
         file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(2)),
     ]);
     let mut r = Reader::new("");
-    r.prebuilt_of(&image).expect("the image's files");
+    r.prebuilt_of(&image, MadeFrom::Elsewhere).expect("the image's files");
     r.flash(at_rest(), image);
     let v = r.view();
     assert_eq!(one(&v.files, "Sky.jpg").view.marks, [FileMark::Prebuilt]);
@@ -656,7 +698,7 @@ fn an_app_that_came_with_the_phone_still_did_after_it_was_played() {
     let mut played = game(manifest, "Used: yes\n");
     played.push(file("java/games/g", "rms", 1, b"midp-rms\0\x01"));
     let mut r = Reader::new("");
-    r.prebuilt_of(&image).expect("the image's files");
+    r.prebuilt_of(&image, MadeFrom::Factory).expect("the image's files");
     r.flash(at_rest(), die(&played));
     let marked = |r: &Reader| {
         let v = r.view();

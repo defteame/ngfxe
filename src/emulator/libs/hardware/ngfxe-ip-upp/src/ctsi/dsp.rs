@@ -16,12 +16,16 @@
 //!
 //! Interrupts are per destination. Each group has one pending latch, which `CTSIIIDR1..7` read and acknowledge (write 1
 //! to clear) from either side \[D: the DSP's handlers read and acknowledge the same IIDRs the MCU's do, writing 1 to
-//! clear and polling until the bit reads 0; a latch would keep each poll to its bound\]. The MCU's masks are
-//! `CTSIMCUIM*`; the DSP's are `CTSIDSPIMSR/IMCR1..7`, a set/clear pair over one mask word per group, 1 = masked. A
-//! source pending and unmasked in the DSP's set is a DSP request ([`Ctsi::dsp_requests`]), which the node routes to the
-//! Lead3's interrupt lines. The mask-clear register reads the enable mask, as on the MCU's half \[D: each DSP handler
-//! ANDs the IIDR it read with the IMCR it read to find its active sources, and restores its masks by writing that IMCR
-//! value back, on all six builds (04.08's v9 at `0x01E172..0x01E1B6`)\].
+//! clear and polling until the bit reads 0; a latch would keep each poll to its bound\]. A DSP's write leaves a source
+//! the MCU has unmasked and the DSP never has \[D: the DSP's start clears groups 2, 5, 6 and 7 whole (`0x0FFF`,
+//! `0xFFFF`, `0x3FFF`, `0x3FFF` \[C:run\]) about when the MCU sends its first FBUS frame, an interrupt a word; one
+//! taken there leaves the MCU's driver waiting, the cable silent until the next start\].
+//!
+//! The MCU's masks are `CTSIMCUIM*`; the DSP's are `CTSIDSPIMSR/IMCR1..7`, a set/clear pair over one mask word per
+//! group, 1 = masked. A source pending and unmasked in the DSP's set is a DSP request ([`Ctsi::dsp_requests`]), which
+//! the node routes to the Lead3's interrupt lines. The mask-clear register reads the enable mask, as on the MCU's half
+//! \[D: each DSP handler ANDs the IIDR it read with the IMCR it read to find its active sources, and restores its masks
+//! by writing that IMCR value back, on all six builds (04.08's v9 at `0x01E172..0x01E1B6`)\].
 //!
 //! The DSP half ([`SECTION`], LLE mode only) holds:
 //! - the DSP's masks and their source audit;
@@ -381,10 +385,15 @@ pub struct DspHalf {
     /// The DSP agent's bus master (wiring, from the node's master table); its accesses are the DSP's side.
     #[skip(wiring)]
     pub dsp: MasterId,
+    /// Whether that DSP's masks are the half's, `mask` and `ever_unmasked` (wiring). They are on the UPP. On TIKU both
+    /// DSPs' masks are in TIKU's own part and these two stay at reset ([`Ctsi::attach_timing_half`]).
+    #[skip(wiring)]
+    pub holds_masks: bool,
     /// `CTSIDSPIMSR/IMCR<g+1>`: the DSP's masks, 1 = masked.
     #[state]
     pub mask: [u16; GROUPS],
-    /// Every bit a DSP mask-clear write has named (the source audit, as the MCU's `ever_unmasked`).
+    /// Every bit a DSP mask-clear write has named since the reset: the source audit, as the MCU's `ever_unmasked`. It
+    /// also decides whether a source is the MCU's alone, which the DSP's write to an IIDR then leaves pending.
     #[state]
     pub ever_unmasked: [u16; GROUPS],
     /// `CTSIDSPCCSR1/CCCR1`'s word.
@@ -422,6 +431,7 @@ pub struct DspHalf {
 impl DspHalf {
     const ZEROED: DspHalf = DspHalf {
         dsp: MasterId(0),
+        holds_masks: true,
         mask: [0; GROUPS],
         ever_unmasked: [0; GROUPS],
         cc1: 0,
@@ -445,10 +455,11 @@ impl DspHalf {
     }
 
     /// The CTSI's reset, the same for every kind (as [`Ctsi::reset_at`]): every register to its [`ROWS`] reset, the
-    /// counters and audits cleared, the master kept.
+    /// counters and audits cleared, the wiring kept.
     pub fn reset(&mut self) {
         *self = DspHalf {
             dsp: self.dsp,
+            holds_masks: self.holds_masks,
             ..DspHalf::ZEROED
         };
         for row in &ROWS {
@@ -582,6 +593,17 @@ impl Ctsi {
     /// The side of `a`: the DSP's for the half's DSP master, the MCU's otherwise and for every access without the half.
     fn side_of(&self, a: &Access) -> Side {
         self.half().map_or(Side::Mcu, |h| Side::of(a, h.dsp))
+    }
+
+    /// The sources of group `g` that the acknowledgement `a` leaves pending: for a DSP's write, the MCU's alone (it has
+    /// unmasked them and the DSP never has); for an MCU's, none. None either where the half doesn't hold the DSP's
+    /// masks ([`DspHalf::holds_masks`]): nothing on TIKU records what its two DSPs have unmasked, so a DSP's write
+    /// there clears all it names, and TIKU may lose an interrupt of the MCU's the same way (not measured).
+    pub(super) fn mcu_alone(&self, a: &Access, g: usize) -> u16 {
+        match self.half() {
+            Some(h) if h.holds_masks && Side::of(a, h.dsp) == Side::Dsp => !self.mask[g] & !h.ever_unmasked[g],
+            _ => 0,
+        }
     }
 
     /// LLE mode's bookkeeping before an access dispatches. It counts the DSP side's accesses, and counts an access to a

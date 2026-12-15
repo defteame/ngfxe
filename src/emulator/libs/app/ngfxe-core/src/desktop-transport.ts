@@ -4,13 +4,15 @@
 // `ngfxe-desktop` shell), with what is the emulator's own:
 //
 // - **The blob messages' framing** (an event with its bytes alongside: an imported skin's picture, `skin_file`) and
-//   **the LCD's pictures** (`ngfxe_app_proto::protocol::envelope::desktop`): a frame message is `'F'`, 0, the width and
-//   height (u16, little-endian), 0, 0, then the pixels, RGBA at 1×.
+//   **the LCD's pictures** (`ngfxe_app_proto::protocol::envelope::desktop`): a frame message is `'F'`, 1 or 0 (below),
+//   the width and height (u16, little-endian), 0, 0, then the pixels, RGBA.
 // - **What travels with a command on the web**: the display's canvas (an `OffscreenCanvas` the page's own thread draws
-//   into, as a worker would), each picture drawn at the display's integer scale, nearest neighbour, matching the web
-//   core's blocks exactly; an audio worklet's port is closed (the host plays the sound: `host_audio`).
-// - **A message lost on the channel** (host-web's `Inbox`): mostly the LCD's pictures (64 KB each; the next covers
-//   it), a skin's picture (the app asks again, then shows the Generic look: `SKIN_FILE_MS`), or a large event (the
+//   into, as a worker would). A colour display's picture comes at 1× (0) and is drawn at the display's integer scale,
+//   nearest neighbour, matching the web core's blocks exactly; a monochrome display's comes whole (1), drawn by the
+//   core at the canvas's own size, and is put as it is. An audio worklet's port is closed (the host plays the sound:
+//   `host_audio`).
+// - **A message lost on the channel** (host-web's `Inbox`): mostly the LCD's pictures (64 KB each at 1×; the next
+//   covers it), a skin's picture (the app asks again, then shows the Generic look: `SKIN_FILE_MS`), or a large event (the
 //   library's listing, the opened phone's face, the firmware table, the core's stats; and as they grow, the images'
 //   offer, the firmware's files and variants, a phone's snapshots, an import's report). The library is asked for again
 //   at once (`refresh`); the stats come with the next; a lost face leaves the phone unshown until it is started again
@@ -27,7 +29,8 @@ export class LcdPainter {
   private canvas: OffscreenCanvas | null = null;
   private scratch: OffscreenCanvas | null = null;
   private scale = 1;
-  private picture: { width: number; height: number; rgba: Uint8ClampedArray<ArrayBuffer> } | null = null;
+  private picture: { width: number; height: number; whole: boolean; rgba: Uint8ClampedArray<ArrayBuffer> } | null =
+    null;
 
   /** What travels with a command: the display's canvas and scale; an audio worklet's port is closed. */
   beside(env: Envelope): void {
@@ -51,17 +54,18 @@ export class LcdPainter {
     if (w === 0 || h === 0 || b.length < FRAME_HEADER + w * h * 4) return false;
     const rgba = new Uint8ClampedArray(w * h * 4);
     rgba.set(b.subarray(FRAME_HEADER, FRAME_HEADER + w * h * 4));
-    this.picture = { width: w, height: h, rgba };
+    this.picture = { width: w, height: h, whole: b[1] === 1, rgba };
     this.paint();
     return true;
   }
 
-  /** The picture drawn into the display's canvas at its scale (each LCD pixel a `scale × scale` block). */
+  /** The picture drawn into the display's canvas at its scale (each LCD pixel a `scale × scale` block), or put as it
+   *  is where the core drew it whole. */
   private paint(): void {
     const c = this.canvas;
     const p = this.picture;
     if (!c || !p) return;
-    const s = this.scale;
+    const s = p.whole ? 1 : this.scale;
     if (c.width !== p.width * s || c.height !== p.height * s) {
       c.width = p.width * s;
       c.height = p.height * s;

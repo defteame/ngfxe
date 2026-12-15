@@ -6,7 +6,8 @@
 //! - A class 2 Invoke gets a Result carrying the WSP reply, which acknowledges the Invoke; it is sent again (RID set)
 //!   until the initiator's Ack. Class 1 is acknowledged, class 0 taken.
 //! - A reply over `SEG` octets goes in groups of `GROUP` packets (§7.14), each group after the previous group's Ack,
-//!   to an initiator that re-assembles; otherwise, or over `RESULT_MAX`, the transaction aborts as too large.
+//!   to an initiator that re-assembles; to another it goes in one datagram, which IP takes apart and joins (§4.6).
+//!   A reply over what the browser's session takes (`Wap::takes`) aborts the transaction.
 //! - A segmented Invoke (§7.14.2; the 6610i and the 7250i send an MMS this way, first packet GTR 0 TTR 0 \[C:run\]) is
 //!   re-assembled: each group acknowledged with its PSN (§7.14.3), a gap answered with a Nack (§7.14.4).
 //!
@@ -15,7 +16,7 @@
 use alloc::vec::Vec;
 
 use crate::gate;
-use crate::wire::Ends;
+use crate::wire::{self, Ends};
 use crate::wsp::{Did, Wap};
 
 /// Transactions kept at once \[S\].
@@ -26,7 +27,11 @@ const RESULT_RETRY_MS: u64 = 4_000;
 const RESULT_TRIES: u8 = 4;
 /// Largest reply \[S\]: the Client-SDU-Size the handsets propose (65,535, measured) plus the Result's 3-octet header.
 pub(crate) const RESULT_MAX: usize = 65_535 + 3;
-/// Segment size (WAP-224 §7.14) \[S\]: under the 1,520-octet N-PDU, over which `ngfxe-vnet`'s SNDCP drops a datagram.
+/// The largest reply in one datagram, less the Result's 3-octet header.
+const DATAGRAM_MAX: usize = wire::UDP_DATA_MAX - 3;
+/// The Client-SDU-Size of a browser that proposed none (WAP-230 §8.3.3).
+pub(crate) const SDU_DEFAULT: usize = 1_400;
+/// Segment size (WAP-224 §7.14) \[S\]: under the 1,520-octet N-PDU, over which `ngfxe-vnet`'s SNDCP drops a packet.
 const SEG: usize = 1_400;
 /// Packets in a group \[S\] (WAP-224 §7.14.3: "SHOULD not be too large").
 const GROUP: u8 = 3;
@@ -472,9 +477,22 @@ impl Wap {
         }
     }
 
+    /// The largest WSP reply, in octets, the browser at `remote:rport` takes: the Client-SDU-Size its session proposed
+    /// (WAP-230 §8.3.2.1), up to what one transaction carries. Where the session proposed none (or 0, no limit), that
+    /// much for an initiator that re-assembles (`sar`), [`SDU_DEFAULT`] for another.
+    #[must_use]
+    pub(crate) fn takes(&self, remote: [u8; 4], rport: u16, sar: bool) -> usize {
+        let most = if sar { RESULT_MAX - 3 } else { DATAGRAM_MAX };
+        match self.session(remote, rport).map_or(0, |s| s.client_sdu as usize) {
+            0 if sar => most,
+            0 => SDU_DEFAULT,
+            n => n.min(most),
+        }
+    }
+
     /// Keeps WSP PDU `pdu` as the Result of class 2 transaction `tid` and returns the datagrams to send: the Result,
-    /// or its first group when `pdu` is over [`SEG`] and the initiator re-assembles (`sar`, §7.14). Over
-    /// [`RESULT_MAX`], or over [`SEG`] without `sar`, aborts instead (PROVIDER, `MESSAGETOOLARGE`, WAP-224 table 19).
+    /// or its first group when `pdu` is over [`SEG`] and the initiator re-assembles (`sar`, §7.14). A reply over what
+    /// the browser takes ([`Wap::takes`]) aborts instead (PROVIDER, `MESSAGETOOLARGE`, WAP-224 table 19).
     pub(crate) fn result(
         &mut self,
         now: u64,
@@ -484,7 +502,7 @@ impl Wap {
         sar: bool,
         pdu: Vec<u8>,
     ) -> Vec<Vec<u8>> {
-        if pdu.len() + 3 > RESULT_MAX || (!sar && pdu.len() > SEG) {
+        if pdu.len() > self.takes(remote, rport, sar) {
             return alloc::vec![abort(tid, ABORT_PROVIDER, MESSAGE_TOO_LARGE)];
         }
         let i = self.slot();
@@ -644,8 +662,8 @@ mod tests {
     #[test]
     fn a_result_too_large_aborts_its_transaction() {
         let mut w = Wap::default();
-        // over SEG to an initiator without segmentation: MESSAGETOOLARGE
-        let out = w.result(0, [10, 64, 1, 5], 49152, 7, false, alloc::vec![0u8; SEG + 1]);
+        // over the default to an initiator without segmentation or session: MESSAGETOOLARGE
+        let out = w.result(0, [10, 64, 1, 5], 49152, 7, false, alloc::vec![0u8; SDU_DEFAULT + 1]);
         assert_eq!(out, [alloc::vec![ABORT << 3, 0x80, 0x07, 0x09]]);
         // over RESULT_MAX, even with segmentation
         let out = w.result(0, [10, 64, 1, 5], 49152, 8, true, alloc::vec![0u8; RESULT_MAX]);
@@ -655,6 +673,41 @@ mod tests {
         let out = w.result(0, [10, 64, 1, 5], 49152, 9, true, alloc::vec![0x04, 0x20, 0x00]);
         assert_eq!(out, [alloc::vec![(RESULT << 3) | 0x06, 0x80, 0x09, 0x04, 0x20, 0x00]]);
         assert!(w.trans[0].active);
+    }
+
+    /// A reply is no longer than the Client-SDU-Size its session proposed, whether or not the browser re-assembles. To
+    /// one that does not it goes whole in one Result, however long.
+    #[test]
+    fn a_reply_is_as_long_as_its_session_takes() {
+        let (remote, rport) = (ends().dst, ends().dst_port);
+        let mut w = Wap::default();
+        let both = |w: &Wap| [false, true].map(|sar| w.takes(remote, rport, sar));
+        assert_eq!(
+            both(&w),
+            [1_400, 65_535],
+            "no session: the default, or the most a transaction carries"
+        );
+        // a Connect that proposes 2,800, then Gets of test pages one octet under, at and over it with the Reply's head
+        let connect = [0x0E, 0x00, 0x01, 0x12, 0x01, 0x10, 0x04, 0x00, 0x03, 0x80, 0x95, 0x70];
+        w.wtp(0, &ends(), &connect, &mut ctx());
+        assert_eq!(both(&w), [2_800, 2_800]);
+        let mut get = |tid: u8, n: usize| {
+            let uri = alloc::format!("http://home.operator/t/s/{n}");
+            let mut d = alloc::vec![0x0E, 0x00, tid, 0x12, 0x40, uri.len() as u8];
+            d.extend_from_slice(uri.as_bytes());
+            w.wtp(0, &ends(), &d, &mut ctx()).0
+        };
+        for (tid, n) in [(2, 2_795), (3, 2_796)] {
+            let out = get(tid, n);
+            assert_eq!(out.len(), 1, "one datagram");
+            assert_eq!((out[0][0], out[0].len()), ((RESULT << 3) | 0x06, 3 + 4 + n));
+        }
+        assert_eq!(get(4, 2_797), [abort(4, ABORT_PROVIDER, MESSAGE_TOO_LARGE)]);
+        // proposals past what a transaction carries, and 0, no limit
+        w.sessions[0].client_sdu = 1 << 20;
+        assert_eq!(both(&w), [65_504, 65_535]);
+        w.sessions[0].client_sdu = 0;
+        assert_eq!(both(&w), [1_400, 65_535]);
     }
 
     /// A WSP Post (WAP-230 §8.2.3.2) of `n` form octets to the echo test page, cut into [`SEG`]-octet chunks.

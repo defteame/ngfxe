@@ -28,6 +28,8 @@ On this page:
 - [Nokia 3220 (RH-37)](#nokia-3220-rh-37)
 - [Nokia 5140 (NPL-5)](#nokia-5140-npl-5)
 - [Nokia 7250i (NHL-4JX)](#nokia-7250i-nhl-4jx)
+- [Nokia 3100 (RH-19)](#nokia-3100-rh-19)
+- [Nokia 8310 (NHM-7)](#nokia-8310-nhm-7)
 
 ## On every phone
 
@@ -274,3 +276,90 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | `https://` | not on this phone | |
 
 <!-- java-connections end: Nokia 7250i -->
+
+## Nokia 3100 (RH-19)
+
+- Builds tested: 03.10 and 06.31.
+- Sold as the Nokia 3120 too: the same type, RH-19, and the same builds. ngfxe shows the 3100's picture for both.
+- The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
+- Java: MIDP 1.0 and CLDC 1.0, as the firmware's User-Agent names them. On 03.10 a Java app's Connect via starts at
+  Default, which names no settings: set it to the operator's set (Options › Connect via › Application) before the
+  app goes online, or its connections fail at once.
+- The two apps: nothing of its own beyond what every phone has.
+
+| Feature | On the 3100 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept, an alarm that switches the phone on; the main menu's items one by one; a picture opened from Gallery |
+| Lights | works | the display's and the keypad's, lit together |
+| Vibra | works | the vibrating alert through an incoming call, in pulses with the ringing tone |
+| Tones and ringtones | works | the phone's own synthesiser; a melody played and stopped |
+| Calls with voice | works | in and out, cleared at either end; the echo test and music on hold ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received and read; written and sent |
+| Multimedia messages | works | a picture message received and shown; one written with a picture from Gallery, sent, and its echo received |
+| The browser and GPRS | works | the operator's settings over the air, saved and read back; the operator's home page, and a page of today's web through its gateway; pages from the web with page conversion on and off |
+| Java apps | works | the built-in games; over the air, from the operator and from a site with page conversion on and off; a game installed over the cable |
+| Camera | not on this phone | the Nokia Fun Camera plugs into its Pop-Port and is not emulated ([Pop-Port camera and radio](known-limitations.md#by-feature)) |
+| FM radio | not on this phone | an FM radio headset plugs into its Pop-Port and is not emulated ([Pop-Port camera and radio](known-limitations.md#by-feature)) |
+| Infrared | not on this phone | |
+| The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed: a Java game, a picture and a tone ([FBUS cable](known-limitations.md#by-feature)) |
+| Phone content | works | its files read from its flash memory, its contacts, messages, calendar and calls over the cable, all saved and exported; files put into its Gallery and deleted ([phone content](../guide/phone-content.md)) |
+| SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | works | a basic headset plugged in while the phone runs: its icon, and its settings under Enhancement settings ([Accessories](known-limitations.md#by-feature)) |
+| Snapshots | works | restored exactly in a new process, mid-call and mid-erase too ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | works | the capture after a failure reaches the same failure again ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| The phone's own extras | not on this phone | |
+
+<!-- java-connections begin: Nokia 3100 -->
+
+| Java's own connection | On the 3100 | Notes |
+|---|---|---|
+| `http://` | works | by WSP, through the operator's gateway |
+| `socket://` | not on this phone | the firmware refuses it |
+| `datagram://` | not on this phone | |
+| `https://` | not on this phone | the firmware refuses it |
+
+<!-- java-connections end: Nokia 3100 -->
+
+## Nokia 8310 (NHM-7)
+
+- Build tested: 06.20, with its Euro-C languages: English, German, French, Italian, Dutch, Spanish, Turkish and
+  Portuguese. The installer's other 15 language packs can be built too, as *untested variants*.
+- The installer of the older 06.04 builds too, as an *untested version*: it reaches its standby screen and its menus.
+- Sold as the Nokia 6500 too: the same type, NHM-7, shown as the Nokia 8310.
+- The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
+- The screen: 84 × 48 dots, black and white, each dot taller than wide. It looks as the real one does: pale blue with
+  dark blue dots while its light is on, a light grey-green with near-black dots while it is off, and empty when the
+  phone is switched off. The two apps draw the grid between the dots, their shadow and the grain of the glass too,
+  unless [*Realistic LCD*](../guide/running-ngfxe.md#skins) is off. Their *Screenshot* shows the screen lit and flat. A
+  screenshot from the command line is the plain 84 × 48 dots.
+- The browser is a WAP one: it opens WML pages of up to 2,800 octets. So that most sites open, a new 8310 in the two
+  apps starts with *Convert pages to be viewable on the phone* on (*Configuration*, *Network*). A long page comes in
+  parts, each ending in a link to the next, and pictures come in black and white, no wider than the screen. With it
+  off the phone answers most sites with *File format unknown* or *File too large to be loaded*.
+- The headset has a socket of its own beside the charger's.
+- The two apps leave out what it cannot do: multimedia messages, Java apps, *Install content…* and the camera.
+- It has no file system. While it runs, *Phone content* has its contacts, messages, calendar, to-do list and calls.
+
+| Feature | On the 8310 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept, an alarm; the main menus and their lists; the side keys for the volume |
+| Lights | works | the display's and the keypad's, lit together and fading in and out |
+| Vibra | works | with an incoming call, a text message and an alarm |
+| Tones and ringtones | works | the buzzer; the phone's own ringing tones played and stopped, at each of the five volumes. New ones cannot be sent to it yet ([Text messages](known-limitations.md#by-feature)) |
+| Calls with voice | works | in and out; the echo test ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received, read and written, of up to 160 characters; no picture messages ([Text messages](known-limitations.md#by-feature)) |
+| Multimedia messages | not on this phone | |
+| The browser and GPRS | works | the operator's settings over the air; the operator's home page, a typed address and pages from the web, with page conversion on and off. It asks for the time and the date the first time |
+| Java apps | not on this phone | |
+| Camera | not on this phone | |
+| FM radio | works | stations found by search, heard with a headset plugged in; one saved and called up by its digit; its volume by the side keys, in ten steps ([FM radio](known-limitations.md#by-feature)) |
+| Infrared | works | a card received and a card sent ([Infrared](known-limitations.md#by-feature)) |
+| The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages ([FBUS cable](known-limitations.md#by-feature)) |
+| Phone content | works | its contacts, messages, calendar, to-do list and calls over the cable, all saved and exported; the phone has no files ([phone content](../guide/phone-content.md)) |
+| SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | works | a basic headset plugged in while the phone runs; its button answers and ends a call |
+| Snapshots | works | restored exactly in a new process ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | works | the capture after a failure reaches the same failure again ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| The phone's own extras | works | the voice recorder; a saved voice tag dials its number, and a voice command switches the profile |

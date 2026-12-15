@@ -939,6 +939,7 @@ rows = [
   { twin = "src/emulator/libs/app/ngfxe-core/src/images/rules.ts", rust = "src/emulator/libs/host/ngfxe-images", cases = "src/emulator/libs/app/ngfxe-core/src/generated/images-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/images-rules.test.ts" },
   { twin = "src/emulator/libs/app/ngfxe-core/src/images/registry.ts", rust = "src/emulator/libs/host/ngfxe-registry", cases = "src/emulator/libs/app/ngfxe-core/src/generated/images-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/images-rules.test.ts" },
   { twin = "src/emulator/libs/app/ngfxe-core/src/keys.ts", rust = "src/emulator/libs/app/ngfxe-app-model/src/tap.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/tap-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/keys.test.ts" },
+  { twin = "src/emulator/libs/app/ngfxe-core/src/glass.ts", rust = "src/emulator/libs/app/ngfxe-app-proto/src/glass.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/glass-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/glass.test.ts" },
   { twin = "src/emulator/apps/ngfxe-app-ui/src/model/options/options.ts", rust = "src/emulator/libs/app/ngfxe-app-model/src/options.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/options-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/options/options.test.ts" },
   { twin = "src/emulator/apps/ngfxe-app-ui/src/model/skin/ring.ts", rust = "src/emulator/libs/app/ngfxe-skin/src/ring.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/ring-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/skin/ring.test.ts" },
   { twin = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/pictures.ts", rust = "src/emulator/libs/app/ngfxe-skin/src/v5", cases = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/pictures.test.ts" },
@@ -1065,6 +1066,8 @@ allow = [
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/tests/surface.rs", hits = 7, until = "kept: the first board's machine paths" },
   # the die id's build-fact note as a snapshot saves it (`the UPP's id`), and the refusal that quotes it
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/tests/die_ids.rs", hits = 7, until = "kept: the die id's build-fact note a snapshot saves" },
+  # the same note, in the snapshots of the colour phones saved before the glass
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/tests/earlier_views.rs", hits = 1, until = "kept: the die id's build-fact note a snapshot saves" },
   # the end report's kept section name (`upp8m`) and the CLI's reader of it
   { path = "src/emulator/libs/host/ngfxe-scenarios/src/report.rs", hits = 13, until = "a typed diagnostic-line kind", kept = 3 },
   # a typed diagnostic-line kind in place of prefixes and the companion-register probe: the trace transport's event and

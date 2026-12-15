@@ -249,6 +249,7 @@
   --tint-hover: color-mix(in oklab, var(--foreground) 12%, transparent);
   --tint-pressed: color-mix(in oklab, var(--foreground) 17%, transparent);
   --thumb: var(--card);
+  --nav-current: color-mix(in oklab, var(--foreground) 12%, transparent);
   --glass: color-mix(in oklab, var(--card) 90%, transparent);
   --knob: oklch(1 0 0);
   --switch-hover: color-mix(in oklab, var(--input), var(--foreground) 8%);
@@ -270,6 +271,7 @@
   --selected-border: color-mix(in oklab, var(--primary) 75%, transparent);
   --selection: color-mix(in oklab, var(--edit-point) 28%, transparent);
   --selected-card: color-mix(in oklab, var(--primary) 7%, var(--card));
+  --selected-popover: color-mix(in oklab, var(--primary) 7%, var(--popover));
   --primary-hover: color-mix(in oklab, var(--primary), var(--primary-foreground) 5.5%);
   --primary-pressed: color-mix(in oklab, var(--primary), var(--primary-foreground) 9.5%);
   --primary-tint: color-mix(in oklab, var(--primary) 12%, transparent);
@@ -361,6 +363,7 @@
   --focus-glow: color-mix(in oklab, var(--ring) 78%, transparent);
   --hl-colour: color-mix(in oklab, var(--ring) 62%, white);
   --selected-card: color-mix(in oklab, var(--primary) 7%, var(--card));
+  --selected-popover: color-mix(in oklab, var(--primary) 7%, var(--popover));
   --primary-tint: color-mix(in oklab, var(--primary) 12%, transparent);
   --primary-edge: color-mix(in oklab, var(--primary) 30%, transparent);
   --drawn-focus: var(--ring);
@@ -392,6 +395,7 @@
   --tint-hover: color-mix(in oklab, var(--foreground) 12.5%, transparent);
   --tint-pressed: color-mix(in oklab, var(--foreground) 16%, transparent);
   --thumb: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --nav-current: color-mix(in oklab, var(--foreground) 16%, transparent);
   --glass: color-mix(in oklab, var(--card) 90%, transparent);
   --knob: oklch(0.95 0 0);
   --switch-hover: color-mix(in oklab, var(--input), var(--foreground) 8%);
@@ -413,6 +417,7 @@
   --selected-border: color-mix(in oklab, var(--primary) 70%, transparent);
   --selection: color-mix(in oklab, var(--edit-point) 28%, transparent);
   --selected-card: color-mix(in oklab, var(--primary) 15%, var(--card));
+  --selected-popover: color-mix(in oklab, var(--primary) 10%, var(--popover));
   --primary-hover: color-mix(in oklab, var(--primary), var(--primary-foreground) 6%);
   --primary-pressed: color-mix(in oklab, var(--primary), var(--primary-foreground) 11%);
   --primary-tint: color-mix(in oklab, var(--primary) 12%, transparent);
@@ -508,6 +513,7 @@
   --drawn-focus: var(--ring);
   --selected: color-mix(in oklab, var(--primary) 15%, transparent);
   --selected-card: color-mix(in oklab, var(--primary) 15%, var(--card));
+  --selected-popover: color-mix(in oklab, var(--primary) 10%, var(--popover));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -536,6 +542,7 @@
     --tint-hover: color-mix(in oklab, var(--foreground) 12.5%, transparent);
     --tint-pressed: color-mix(in oklab, var(--foreground) 16%, transparent);
     --thumb: color-mix(in oklab, var(--foreground) 12%, transparent);
+    --nav-current: color-mix(in oklab, var(--foreground) 16%, transparent);
     --glass: color-mix(in oklab, var(--card) 90%, transparent);
     --knob: oklch(0.95 0 0);
     --switch-hover: color-mix(in oklab, var(--input), var(--foreground) 8%);
@@ -557,6 +564,7 @@
     --selected-border: color-mix(in oklab, var(--primary) 70%, transparent);
     --selection: color-mix(in oklab, var(--edit-point) 28%, transparent);
     --selected-card: color-mix(in oklab, var(--primary) 15%, var(--card));
+    --selected-popover: color-mix(in oklab, var(--primary) 10%, var(--popover));
     --primary-hover: color-mix(in oklab, var(--primary), var(--primary-foreground) 6%);
     --primary-pressed: color-mix(in oklab, var(--primary), var(--primary-foreground) 11%);
     --primary-tint: color-mix(in oklab, var(--primary) 12%, transparent);
@@ -651,6 +659,7 @@
     --drawn-focus: var(--ring);
     --selected: color-mix(in oklab, var(--primary) 15%, transparent);
     --selected-card: color-mix(in oklab, var(--primary) 15%, var(--card));
+    --selected-popover: color-mix(in oklab, var(--primary) 10%, var(--popover));
   }
 }
 

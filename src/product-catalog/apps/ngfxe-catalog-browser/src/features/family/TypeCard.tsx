@@ -115,7 +115,7 @@ export function TypeCard({
       data-type={row.id}
       data-current={current}
       aria-current={current ? "page" : undefined}
-      className="flex min-w-0 gap-3 rounded-lg border bg-card p-3 data-[current=true]:border-selected-border data-[current=true]:bg-selected"
+      className="flex min-w-0 gap-3 rounded-lg border bg-card p-3 data-[current=true]:border-selected-border data-[current=true]:bg-selected-card"
     >
       <Photo row={row} className="h-row-page w-14 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-body">

@@ -194,10 +194,18 @@ impl FlashSet {
             .chain(self.adsp.iter())
     }
 
-    /// Whether every flashed target is in the folder.
+    /// Whether the package flashes a content for the variant: its product-type file has a template for one, or the
+    /// product code names one. An early package has neither; its phone keeps no files.
+    #[must_use]
+    pub fn flashes_content(&self) -> bool {
+        self.content.outcome != TargetOutcome::Missing(MissingReason::TemplateAbsent)
+    }
+
+    /// Whether every flashed target is in the folder (a package that flashes no content lacks none).
     #[must_use]
     pub fn complete(&self) -> bool {
-        self.targets().all(Target::satisfied)
+        self.targets()
+            .all(|t| t.satisfied() || (t.role == Role::Content && !self.flashes_content()))
     }
 }
 
@@ -335,9 +343,10 @@ pub fn resolve(t: &ProductTypeIni, v: Option<&ProductCodeIni>, sel: &VariantSele
         }
         VariantSelector::Code(_) => v,
     };
+    // a letter picks a pack of the type's own package, whatever the type's file says of the type
     let for_type = match (v.and_then(|v| v.product_type.as_deref()), t.product_type.as_deref()) {
         (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
-        (None, _) => false,
+        (None, _) => matches!(sel, VariantSelector::Letter(_)),
         (Some(_), None) => true,
     };
     if !for_type {
@@ -378,7 +387,7 @@ pub fn resolve(t: &ProductTypeIni, v: Option<&ProductCodeIni>, sel: &VariantSele
     let ppm_id = v.ppm_id.as_deref().or(t.default_ppm_id.as_deref());
     let ppm = match &v.ppm_file {
         Some(f) => find(folder, Role::Ppm, f.clone(), None, false, subdir),
-        None => templated(folder, Role::Ppm, t.ppm_file.as_deref(), ppm_id, subdir),
+        None => templated(folder, Role::Ppm, t.pack_template().as_deref(), ppm_id, subdir),
     };
     let content = match v.content_package_file.as_ref().or(v.content_file.as_ref()) {
         Some(f) => find(folder, Role::Content, f.clone(), None, false, subdir),
@@ -446,6 +455,24 @@ mod tests {
         assert_eq!(s.ppm.file.as_deref(), Some("xx0000_01.00g"));
         assert_eq!(s.content.outcome, TargetOutcome::Pattern);
         assert!(s.complete());
+        // a type file with no content template: the package flashes none and lacks none
+        let early =
+            pt("[ProductInfo]\nProductType=XX-00\n[Flashing]\nImageFile=xx0000pra01.000\nPPMFile=xx0000_01.00?\n");
+        let v = pc("[ProductInfo]\nProductType=XX-00\nPpmId=g\n");
+        let e = resolve(&early, Some(&v), &VariantSelector::Code("0510966".into()), &f);
+        assert_eq!(e.content.outcome, TargetOutcome::Missing(MissingReason::TemplateAbsent));
+        assert!(e.complete() && !e.flashes_content() && s.flashes_content());
+        // an early type file may state no product type, or the main image's name where the packs' template belongs
+        let early = pt("[Flashing]\nImageFile=xx0000_01.000\nPPMFile=xx0000_01.000\n");
+        let of = Folder::new(vec!["xx0000_01.000", "xx0000_01.00g"]);
+        for (v, sel) in [
+            (Some(&v), VariantSelector::Code("0510966".into())),
+            (None, VariantSelector::Letter("g".into())),
+        ] {
+            let e = resolve(&early, v, &sel, &of);
+            assert_eq!(e.mcu.file.as_deref(), Some("xx0000_01.000"), "{sel:?}");
+            assert_eq!(e.ppm.file.as_deref(), Some("xx0000_01.00g"), "{sel:?}");
+        }
         // a multi-character id, the letter selector
         let s = resolve(&t, None, &VariantSelector::Letter("vod_a".into()), &f);
         assert_eq!(s.content.file.as_deref(), Some("xx0000_01.00.ucp_vod_a"));

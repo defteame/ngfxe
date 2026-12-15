@@ -2,7 +2,8 @@
 # build and point, the sections, the rows that are not naming rows, and the first 16 hex digits of the SHA-256 of their
 # layout (ngfxe_emu_state::schema::Schema::layout). First recorded equal, point for point, to the layout of the
 # reference implementation's schema recorder at the same points. Hash-only: counts and hashes, never a firmware byte.
-# Re-record with NGFXE_TRIAL_RECORD; a phone added is recorded by ngfxe alone (the 7250i's 5.41 at the same 16 points).
+# Re-record with NGFXE_TRIAL_RECORD; a phone added is recorded by ngfxe alone (the 7250i's 5.41 at the same 16 points;
+# the 3100's 06.31 and 03.10 and the 8310's 06.20, the same).
 # Moved since by golden moves, each re-recorded with NGFXE_TRIAL_RECORD and the other sections' rows compared row for
 # row: the `dsp` section's version 6 (2026-09-28: the HLE's MIDI synthesiser is the DSP's own, its state's rows where
 # version 5 had the note scheduler's), version 8 (2026-09-29: the sound after the synthesiser, the audio server's
@@ -53,6 +54,22 @@ nhl4jx-v0541	s-350000000	sections 39 rows 6138 layout 1034939f4e5aa1a1
 nhl4jx-v0541	s-375000000	sections 39 rows 6143 layout d040bd6f21270826
 rh20-0408	s-250000000	sections 39 rows 6169 layout c4ab0d7d505b1b33
 nhl4jx-v0541	s-400000000	sections 39 rows 6143 layout d040bd6f21270826
+nhm7-v0620	s-25000000	sections 37 rows 6035 layout 5eb32aaa9db5c409
+nhm7-v0620	s-50000000	sections 37 rows 6035 layout 5eb32aaa9db5c409
+nhm7-v0620	s-75000000	sections 37 rows 6059 layout f1a34e77e0bb73e7
+nhm7-v0620	s-100000000	sections 37 rows 6064 layout 220197465a301a63
+nhm7-v0620	s-125000000	sections 37 rows 6064 layout 220197465a301a63
+nhm7-v0620	s-150000000	sections 37 rows 6064 layout 220197465a301a63
+nhm7-v0620	s-175000000	sections 37 rows 6059 layout f1a34e77e0bb73e7
+nhm7-v0620	s-200000000	sections 37 rows 6064 layout 220197465a301a63
+nhm7-v0620	s-225000000	sections 37 rows 6064 layout 220197465a301a63
+nhm7-v0620	s-250000000	sections 37 rows 6064 layout 220197465a301a63
+nhm7-v0620	s-275000000	sections 37 rows 6069 layout ba0dfc9c587b1331
+nhm7-v0620	s-300000000	sections 37 rows 6069 layout ba0dfc9c587b1331
+nhm7-v0620	s-325000000	sections 37 rows 6069 layout ba0dfc9c587b1331
+nhm7-v0620	s-350000000	sections 37 rows 6069 layout ba0dfc9c587b1331
+nhm7-v0620	s-375000000	sections 37 rows 6074 layout 934dc11c58d3f4c9
+nhm7-v0620	s-400000000	sections 37 rows 6074 layout 934dc11c58d3f4c9
 rh20-0408	s-275000000	sections 39 rows 6174 layout 2a6699686cfe96a6
 rh20-0408	s-300000000	sections 39 rows 6174 layout 2a6699686cfe96a6
 rh20-0408	s-325000000	sections 39 rows 6174 layout 2a6699686cfe96a6
@@ -139,3 +156,35 @@ rm37-0440	s-325000000	sections 39 rows 6138 layout 1034939f4e5aa1a1
 rm37-0440	s-350000000	sections 39 rows 6138 layout 1034939f4e5aa1a1
 rm37-0440	s-375000000	sections 39 rows 6143 layout d040bd6f21270826
 rm37-0440	s-400000000	sections 39 rows 6143 layout d040bd6f21270826
+rh19-v0310	s-25000000	sections 37 rows 6035 layout f651621270ea3a59
+rh19-v0310	s-50000000	sections 37 rows 6035 layout f651621270ea3a59
+rh19-v0310	s-75000000	sections 37 rows 6045 layout 90d0908da3910277
+rh19-v0310	s-100000000	sections 37 rows 6040 layout 5679a54eed9ded88
+rh19-v0310	s-125000000	sections 37 rows 6040 layout 5679a54eed9ded88
+rh19-v0310	s-150000000	sections 37 rows 6040 layout 5679a54eed9ded88
+rh19-v0310	s-175000000	sections 37 rows 6035 layout 25c13b1dad759d1d
+rh19-v0310	s-200000000	sections 37 rows 6040 layout 5679a54eed9ded88
+rh19-v0310	s-225000000	sections 37 rows 6040 layout 5679a54eed9ded88
+rh19-v0310	s-250000000	sections 37 rows 6040 layout 5679a54eed9ded88
+rh19-v0310	s-275000000	sections 37 rows 6045 layout 0c71494bbbf34fcd
+rh19-v0310	s-300000000	sections 37 rows 6045 layout 0c71494bbbf34fcd
+rh19-v0310	s-325000000	sections 37 rows 6045 layout 0c71494bbbf34fcd
+rh19-v0310	s-350000000	sections 37 rows 6045 layout 0c71494bbbf34fcd
+rh19-v0310	s-375000000	sections 37 rows 6050 layout dda0fbb0e387e456
+rh19-v0310	s-400000000	sections 37 rows 6050 layout dda0fbb0e387e456
+rh19-v0631	s-25000000	sections 37 rows 6039 layout 97b21536d31237c2
+rh19-v0631	s-50000000	sections 37 rows 6039 layout 97b21536d31237c2
+rh19-v0631	s-75000000	sections 37 rows 6051 layout a8c20f114db42128
+rh19-v0631	s-100000000	sections 37 rows 6048 layout 332fd55d648b2c1a
+rh19-v0631	s-125000000	sections 37 rows 6048 layout 332fd55d648b2c1a
+rh19-v0631	s-150000000	sections 37 rows 6043 layout d73a3be5ae7314c9
+rh19-v0631	s-175000000	sections 37 rows 6043 layout d73a3be5ae7314c9
+rh19-v0631	s-200000000	sections 37 rows 6098 layout 7e745bc5a85c061f
+rh19-v0631	s-225000000	sections 37 rows 6098 layout 7e745bc5a85c061f
+rh19-v0631	s-250000000	sections 37 rows 6098 layout 7e745bc5a85c061f
+rh19-v0631	s-275000000	sections 37 rows 6103 layout b473c4f4c62d4a8e
+rh19-v0631	s-300000000	sections 37 rows 6103 layout b473c4f4c62d4a8e
+rh19-v0631	s-325000000	sections 37 rows 6103 layout b473c4f4c62d4a8e
+rh19-v0631	s-350000000	sections 37 rows 6103 layout b473c4f4c62d4a8e
+rh19-v0631	s-375000000	sections 37 rows 6108 layout 6db70e7fd00c13f0
+rh19-v0631	s-400000000	sections 37 rows 6108 layout 6db70e7fd00c13f0

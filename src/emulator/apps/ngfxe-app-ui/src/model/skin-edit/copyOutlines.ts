@@ -93,8 +93,13 @@ function mappedItem(kind: OutlineKind, item: unknown, m: FrameMap): unknown {
         ...(c.hole === undefined ? {} : { hole: mappedRing(c.hole, m) }),
       };
     }
+    case "light": {
+      // a light's own picture lies over the picture it was made for: it stays with that one
+      const { lit: _lit, ...l } = item as Skin5Light;
+      return { ...structuredClone(l), outline: mappedRing(l.outline, m) };
+    }
     default: {
-      const k = item as Skin5Key | Skin5Light | Skin5Move;
+      const k = item as Skin5Key | Skin5Move;
       return { ...structuredClone(k), outline: mappedRing(k.outline, m) };
     }
   }

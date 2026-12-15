@@ -453,11 +453,12 @@ pub(in crate::web) fn phone_dir(key: &str) -> Option<PhoneDir> {
     RowKey::parse(key).folder().map(PhoneDir::of)
 }
 
-/// The key of the flash image the phone in `dir` was made from, where this browser has it.
-pub(in crate::web) async fn image_key(w: &Shared, store: &Store, dir: &PhoneDir) -> Option<String> {
+/// The key of the flash image the phone in `dir` was made from, where this browser has it, and whether it is a die the
+/// factory made (one of the die cache's): then every file on it came with the phone.
+pub(in crate::web) async fn image_key(w: &Shared, store: &Store, dir: &PhoneDir) -> Option<(String, bool)> {
     let s = Box::pin(scan(w, store)).await;
     let f = s.folders.iter().find(|f| f.slug == dir.slug())?;
-    f.image(&s.facts).map(|i| i.key.clone())
+    f.image(&s.facts).map(|i| (i.key.clone(), i.img.from_cache))
 }
 
 /// The image and folder of a row.

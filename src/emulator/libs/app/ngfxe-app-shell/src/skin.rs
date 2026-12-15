@@ -23,8 +23,8 @@ use ngfxe_skin::ring::Ring;
 use ngfxe_skin::v5::{self, Colours, Folder, Kind, Look, Package, Side, View};
 
 use ngfxe_app_proto::face::{
-    Face, FaceDisplay, Skin, SkinCap, SkinColour, SkinFormat, SkinKey, SkinKind, SkinLight, SkinMove, SkinOutline,
-    SkinScreen, SkinSide, SkinView,
+    Face, FaceDisplay, FaceGlass, Skin, SkinCap, SkinColour, SkinFormat, SkinKey, SkinKind, SkinLight, SkinMove,
+    SkinOutline, SkinPicture, SkinScreen, SkinSide, SkinView,
 };
 
 /// A built-in skin package: its id, its manifest's canonical text, and each picture a page loads as its file was when
@@ -319,7 +319,7 @@ pub fn generic() -> Skin {
 /// build of the check that reports it.)
 #[must_use]
 pub fn device_of(f: &BoardFace) -> Device {
-    Device::face(
+    let device = Device::face(
         f.id,
         f.product,
         f.keys
@@ -333,19 +333,26 @@ pub fn device_of(f: &BoardFace) -> Device {
         f.drawn_lights.iter().map(|l| (l.id, l.group, l.part)),
         // the parts it can wear: the accessories its functional cover's contacts take
         f.parts(),
-    )
+    );
+    // a monochrome module's cells are taller than wide; a colour panel's pixels are square
+    match f.glass {
+        Some(glass) => device.with_cell(glass.pitch_um),
+        None => device,
+    }
 }
 
-/// The face's displays of a device: each its id and visible size, the main one first.
+/// The face's displays of a device: each its id and visible size, the main one first, which `glass` is of.
 #[must_use]
-pub fn displays_of(device: &Device) -> Vec<FaceDisplay> {
+pub fn displays_of(device: &Device, glass: Option<FaceGlass>) -> Vec<FaceDisplay> {
     device
         .displays
         .iter()
-        .map(|d| FaceDisplay {
+        .enumerate()
+        .map(|(i, d)| FaceDisplay {
             id: d.id.clone(),
             w: d.size[0],
             h: d.size[1],
+            glass: glass.filter(|_| i == 0),
         })
         .collect()
 }
@@ -458,6 +465,14 @@ fn view_of(l: &Listed, v: &View, device: &Device) -> Option<SkinView> {
                 light: x.light.clone(),
                 outline: outline(&x.outline),
                 glow: x.glow,
+                lit: x.lit.as_ref().and_then(|p| {
+                    let p = l.picture(&p.file)?;
+                    Some(SkinPicture {
+                        file: p.file.clone(),
+                        sha256: p.sha256.clone(),
+                        format: format(&p.file)?,
+                    })
+                }),
             })
             .collect(),
         // the caps of several keys: each whose keys the device has, all placed in the view
@@ -636,7 +651,8 @@ mod tests {
                 [FaceDisplay {
                     id: "main".into(),
                     w: face.lcd_w,
-                    h: face.lcd_h
+                    h: face.lcd_h,
+                    glass: face.displays[0].glass,
                 }],
                 "{}: one display, the screen",
                 b.id

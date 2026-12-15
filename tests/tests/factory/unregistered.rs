@@ -2,7 +2,8 @@
 
 //! A build no product lists, an untested version (`ngfxe_emu_factory::unlisted`): RH-20's MCU 05.15 package
 //! identified; its recipe, variants and table row derived; its die built from the installer and from the loose flash
-//! files, with and without a product file.
+//! files, with and without a product file. Two early packages of the 8310 ([`EARLY`]): one identified, its recipe,
+//! variants and row derived; one of a version known not to start, named and refused.
 
 use super::*;
 
@@ -14,6 +15,14 @@ pub(super) const UNREGISTERED: &str = "6220 RH-20/RH-20_DP_ver_10_0_mcusw_05_15.
 /// The product file it may be laid with (the registered RH-20 builds').
 pub(super) const UNREGISTERED_PM: &str = "4-pm-files/6220.pm";
 const ID: &str = "rh20-v0515";
+
+/// The archive of the firmwares root that holds the 8310's packages as they came.
+pub(super) const EARLY: &str = "8310 NHM-7.zip";
+/// The last of them before the registered one, with the build it is. Their product-type file states no version, so each
+/// is known by its main image's.
+const EARLY_LAST: (&str, &str) = ("nhm-7_v6.04.exe", "nhm7-v0604");
+/// The first of them, with the id its build would have and its main image's flash file: its phone does not start here.
+const EARLY_FIRST: (&str, &str, &str) = ("NHM-7_v4.04.exe", "nhm7-v0404", "nhm75504.040");
 
 /// The package of [`UNREGISTERED`], from the firmwares root; and the product file, where the corpus holds it.
 fn unregistered_package() -> Result<(Vec<u8>, Option<Vec<u8>>), Failed> {
@@ -31,7 +40,7 @@ fn reference_recipe(installer: &[u8], pm: Option<&[u8]>) -> Result<BuildRecipe, 
 
 /// The main image, content and language pack of `r`'s variant, given loose.
 fn loose(r: &BuildRecipe, installer: &[u8]) -> Result<Vec<(String, Vec<u8>)>, Failed> {
-    ngfxe_tests::loose::three(r, installer).map_err(fail)
+    ngfxe_tests::loose::flash_files(r, installer).map_err(fail)
 }
 
 /// The package (firmware tier) is identified as `rh20-v0515`, an untested version, with its recipes, offers, table row
@@ -198,6 +207,103 @@ fn loose_of(c: &mut Checks, installer: &[u8]) -> Result<(), Failed> {
         "the loose files' one variant, by its letter, the reference",
         offers.iter().map(|o| (o.slug.clone(), o.reference)).collect::<Vec<_>>(),
         vec![(Some(String::from("pack-g")), true)],
+    )?;
+    Ok(())
+}
+
+/// The early packages (firmware tier) are identified: the last an untested version, the first a version that is named
+/// and not built.
+pub(super) fn early_identified(c: &mut Checks) -> Result<(), Failed> {
+    let packages = roots_host(PathBuf::from("unused"))?
+        .firmware(EARLY)
+        .map_err(|e| fail(format!("{e:?}")))?;
+    let one = |name: &str| -> Result<Vec<u8>, Failed> {
+        let mut m = ngfxe_tests::loose::members(&packages, None, &[name]).map_err(fail)?;
+        m.pop().map(|(_, b)| b).ok_or_else(|| fail(name))
+    };
+    refused(c, one(EARLY_FIRST.0)?)?;
+    early(c, EARLY_LAST.0, one(EARLY_LAST.0)?, EARLY_LAST.1)
+}
+
+/// The package of a version known not to start here ([`EARLY_FIRST`]) is named, with the words a person reads in place
+/// of its build, and serves none; so is its main image given loose. Asked for by its id, it is refused with them.
+fn refused(c: &mut Checks, installer: Vec<u8>) -> Result<(), Failed> {
+    let (name, id, main) = EARLY_FIRST;
+    let words = "Version 04.04 doesn't start in ngfxe yet. Use 06.20 or 06.04.";
+    let none = |i: personal::Identified| (i.role, i.builds, i.what);
+    c.eq(
+        &format!("{name}: named, not built"),
+        none(personal::identify(name, &installer)),
+        (
+            None,
+            Vec::new(),
+            format!("a data package installer (NHM-7 MCU 04.04). {words}"),
+        ),
+    )?;
+    let loose = ngfxe_tests::loose::members(&installer, None, &[main]).map_err(fail)?;
+    let (_, image) = loose.first().ok_or_else(|| fail(main))?;
+    c.eq(
+        &format!("{main}: named, not built"),
+        none(personal::identify(main, image)),
+        (
+            None,
+            Vec::new(),
+            format!("the phone's software of the NHM-7 V 04.04 (its main image, a flash file). {words}"),
+        ),
+    )?;
+    let files = vec![(name.to_owned(), installer)];
+    c.eq(
+        &format!("{id}: its variants"),
+        personal::offers(id, &files).err(),
+        Some(words.to_owned()),
+    )?;
+    let tmp = TempDir::new("refused").map_err(fail)?;
+    let cache = roots_host(tmp.path().to_path_buf())?;
+    let why = personal::build_given(id, files, &cache).err().map(|e| e.to_string());
+    c.ok(
+        &format!("{id}: refused ({why:?})"),
+        why.is_some_and(|w| w.contains(words)),
+    )
+}
+
+/// The early package `name` is the build `id`. Its recipe is of one form, without a content or a product file, under
+/// the build's own id; each of its language packs is a whole variant; its row asks for the installer alone.
+fn early(c: &mut Checks, name: &str, installer: Vec<u8>, id: &str) -> Result<(), Failed> {
+    let i = personal::identify(name, &installer);
+    c.eq(&format!("{name}: its role"), i.role, Some(FileRole::Installer))?;
+    c.eq(
+        &format!("{name}: the build it is"),
+        i.builds.clone(),
+        vec![id.to_owned()],
+    )?;
+    c.ok(
+        &format!("{name}: untested ({})", i.what),
+        i.what.contains("untested version"),
+    )?;
+    let r = unlisted::from_installer(name, &installer, id, None, None).map_err(fail)?;
+    c.eq(
+        &format!("{name}: its recipe, the build's id, no content, no product file"),
+        (r.build.as_str(), r.ucp.as_str(), r.pm.clone()),
+        (id, "", None),
+    )?;
+    let offers = personal::offers(id, &[(name.to_owned(), installer)]).map_err(fail)?;
+    c.ok(
+        &format!("{name}: its {} variants, each whole", offers.len()),
+        offers.len() > 1 && offers.iter().all(|o| o.complete),
+    )?;
+    let row = Unlisted::by_id(id)
+        .and_then(|u| u.support(name))
+        .ok_or_else(|| fail("its row"))?;
+    let b = row.builds.first().ok_or_else(|| fail("its build"))?;
+    c.eq(
+        &format!("{name}: its row, the installer alone, no content"),
+        (b.files.iter().map(|f| f.role).collect::<Vec<_>>(), b.no_content),
+        (vec![FileRole::Installer], true),
+    )?;
+    c.eq(
+        &format!("{name}: its image's id"),
+        b.dies.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(),
+        vec![id],
     )?;
     Ok(())
 }

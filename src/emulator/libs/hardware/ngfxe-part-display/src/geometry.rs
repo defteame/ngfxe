@@ -4,14 +4,20 @@
 //!
 //! | layer | size | evidence |
 //! |---|---|---|
-//! | glass | 130 × 130 | the service manual and spare part 4850291 \[C\] ×2; no drawing path uses it |
+//! | glass | 130 × 130 at +1/+1 | the service manual, spare part 4850291 \[C\] ×2; its edge written apart \[C:run\] |
 //! | controller RAM | 132 × 132 | the init clear writes 0x2208 × 3 bytes = 17,424 px = 132²; VSCRDEF {00,84,00} \[C\] ×2 |
 //! | painted window | 128 × 128 at +2/+2 | the refresh's window literals 2..0x81 \[C\] ×2 |
 //! | firmware raster | 128 × 128 | `LCD_WIDTH == LCD_HEIGHT == 0x80` \[C\] ×2 |
 //!
-//! 2 + 128 = 130 ≤ 132 closes the arithmetic. The parallel port's panels have the same four layers \[C:fw: the 6230's
-//! display drivers (05.50, 04.44) open windows to cell 130 on both axes, write the glass's cells 1–130 and paint the
-//! frame on 2–129\]. Their controller RAM is never read; it is 132 × 132 like the serial panels' \[S\].
+//! 2 + 128 = 130 ≤ 132 closes the arithmetic: the frame sits in the middle of the glass, cells 1–130, and the glass's
+//! edge rows and columns (1 and 130) are a one-pixel border the frame never paints. The firmware writes the border
+//! itself, so a UPP board shows the whole glass ([`LcdView::GLASS`]): the 12-bit panels' power-on clear writes every
+//! cell white and the border stays white, but on the 6220's 04.08 and the 6610i the camera's photo screen paints it
+//! black and the screens after keep it; the 3220's Amazon clears all 132 × 132 cells in each screen's background
+//! colour, so its border is black at the idle screen and white on light screens \[C:run\]. The parallel port's panels
+//! have the same four layers \[C:fw: the 6230's display drivers (05.50, 04.44) open windows to cell 130 on both axes,
+//! write the glass's cells 1–130 and paint the frame on 2–129\]. Their controller RAM is never read; it is 132 × 132
+//! like the serial panels' \[S\].
 
 /// Controller RAM columns.
 pub const RAM_W: u16 = 132;
@@ -64,8 +70,8 @@ pub struct LcdView {
 }
 
 impl LcdView {
-    /// The centred window, cells 2..129 on both axes: every registered UPP board's \[C\] ×2 and the 6230's frame
-    /// \[C:fw\].
+    /// The centred window, cells 2..129 on both axes: the firmware's frame \[C\] ×2 and the 6230's \[C:fw\], without
+    /// the glass's edge.
     pub const CENTRED: LcdView = LcdView {
         org_row: ORG_ROW,
         org_col: ORG_COL,
@@ -73,9 +79,35 @@ impl LcdView {
         cols: FB_W,
     };
 
+    /// The whole glass, cells 1..130 on both axes: the frame and the one-pixel border round it, every registered UPP
+    /// board's view \[C:run\].
+    pub const GLASS: LcdView = LcdView {
+        org_row: ORG_ROW - 1,
+        org_col: ORG_COL - 1,
+        rows: FB_H + 2,
+        cols: FB_W + 2,
+    };
+
     /// Visible cells.
     #[must_use]
     pub const fn cells(&self) -> usize {
         self.rows as usize * self.cols as usize
+    }
+
+    /// Where the firmware's frame ([`LcdView::CENTRED`], cells 2..129) lies in this view: its first column and row in
+    /// the view, its columns and rows; the whole view where the view does not hold the frame whole. On the glass the
+    /// frame is at (1, 1); on the frame window it is the view.
+    #[must_use]
+    pub const fn frame_rect(&self) -> [u16; 4] {
+        let f = LcdView::CENTRED;
+        let holds = self.org_row <= f.org_row
+            && self.org_col <= f.org_col
+            && f.org_row + f.rows <= self.org_row + self.rows
+            && f.org_col + f.cols <= self.org_col + self.cols;
+        if holds {
+            [f.org_col - self.org_col, f.org_row - self.org_row, f.cols, f.rows]
+        } else {
+            [0, 0, self.cols, self.rows]
+        }
     }
 }

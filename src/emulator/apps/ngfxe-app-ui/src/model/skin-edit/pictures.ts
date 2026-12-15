@@ -47,6 +47,19 @@ export function licenceAllowed(licence: string): boolean {
   return EXPORT_LICENCES.includes(licence.trim());
 }
 
+/** A view's pictures: its own, then its lights' (`docs/formats/skin.md#lights`, `lit`), each with the light it is. */
+function picturesOf(
+  v: Skin5View,
+): { readonly picture: Omit<Skin5Picture, "original" | "cutout">; readonly light?: string }[] {
+  const lit = (v.lights ?? []).flatMap((l) => (l.lit === undefined ? [] : [{ picture: l.lit, light: l.light }]));
+  return [{ picture: v.picture }, ...lit];
+}
+
+/** The files a view's pictures are: its own, then its lights'. */
+export function pictureFiles(v: Skin5View): string[] {
+  return picturesOf(v).map((p) => p.picture.file);
+}
+
 /** Why a picture may not be exported: the view, file, field and words (`rule` without the view; `name` the view's
  *  key; `of` its look's id where the skin has several picture looks). */
 export interface ExportFinding {
@@ -71,31 +84,35 @@ export function exportFindings(doc: SkinDoc): ExportFinding[] {
   looks.forEach((l, look) => {
     if (l.kind !== "picture") return;
     l.views.forEach((v, view) => {
-      const p = v.picture;
       const name = viewKey(v);
       const of = several ? l.id : null;
       const at = of === null ? `view \`${name}\`: ` : `view \`${name}\` of \`${of}\`: `;
-      const find = (field: ExportFinding["field"], rule: string) =>
-        out.push({ view: { look, view }, file: p.file, field, words: at + rule, name, of, rule });
-      if (!said(p.credit)) find("credit", "`credit` is empty: say whose it is, with its year");
-      const licence = p.licence?.trim();
-      if (licence === undefined) {
-        // a built-in skin's picture, as a duplicate brought it, is exported as its bytes on its publisher's terms
-        if (doc.builtin.has(p.file)) return;
-        find(
-          "licence",
-          isPress(p)
-            ? `a press picture is exported only in a built-in skin: give it a licence that allows redistribution, one of ${list}`
-            : `no licence: give it one that allows redistribution, one of ${list}`,
-        );
-        return;
-      }
-      if (!licenceAllowed(licence)) {
-        find("licence", `\`${licence}\` is not one of the licences a picture is exported under: use one of ${list}`);
-        return;
-      }
-      if ((p.sources ?? []).length === 0) {
-        find("sources", `under ${licence}: give at least one of its \`sources\`, where it was published`);
+      for (const { picture: p, light } of picturesOf(v)) {
+        const whose = light === undefined ? "" : `the light \`${light}\`'s picture: `;
+        const find = (field: ExportFinding["field"], why: string) => {
+          const rule = whose + why;
+          out.push({ view: { look, view }, file: p.file, field, words: at + rule, name, of, rule });
+        };
+        if (!said(p.credit)) find("credit", "`credit` is empty: say whose it is, with its year");
+        const licence = p.licence?.trim();
+        if (licence === undefined) {
+          // a built-in skin's picture, as a duplicate brought it, is exported as its bytes on its publisher's terms
+          if (doc.builtin.has(p.file)) continue;
+          find(
+            "licence",
+            isPress(p)
+              ? `a press picture is exported only in a built-in skin: give it a licence that allows redistribution, one of ${list}`
+              : `no licence: give it one that allows redistribution, one of ${list}`,
+          );
+          continue;
+        }
+        if (!licenceAllowed(licence)) {
+          find("licence", `\`${licence}\` is not one of the licences a picture is exported under: use one of ${list}`);
+          continue;
+        }
+        if ((p.sources ?? []).length === 0) {
+          find("sources", `under ${licence}: give at least one of its \`sources\`, where it was published`);
+        }
       }
     });
   });
@@ -117,13 +134,13 @@ export function exportLines(findings: readonly ExportFinding[]): string[] {
   });
 }
 
-/** Every file the package's views and models name: each view's picture and its original, each model look's model. */
+/** Every file the package's views and models name: each view's pictures and its original, each model look's model. */
 export function filesNamed(manifest: Pick<Skin5Package, "looks">): Set<string> {
   const used = new Set<string>();
   for (const l of manifest.looks) {
     if (l.kind === "picture") {
       for (const v of l.views) {
-        used.add(v.picture.file);
+        for (const f of pictureFiles(v)) used.add(f);
         if (v.picture.original !== undefined) used.add(v.picture.original.file);
       }
     } else if (l.kind === "model") {
@@ -278,7 +295,8 @@ export interface Rights {
 }
 
 /** The view `view`'s picture replaced by `file` with the rights given: the old picture's credit, terms, licence,
- *  sources, original and cutout are removed, so nothing of a press picture's is inherited. The shapes stay. */
+ *  sources, original and cutout are removed, so nothing of a press picture's is inherited. The shapes stay; a light's
+ *  own picture, which lay over the old one, goes with it. */
 export function replacePicture(
   doc: SkinDoc,
   view: ViewRef,
@@ -299,8 +317,12 @@ export function replacePicture(
       ? {}
       : { sources: rights.sources.map((s) => ({ ...s })) }),
   };
-  const changed = setField(doc, ["looks", view.look, "views", view.view, "picture"], next);
-  const gone = [v.picture.file, v.picture.original?.file].filter((f): f is string => f !== undefined && f !== file);
+  const at = ["looks", view.look, "views", view.view];
+  let changed = setField(doc, [...at, "picture"], next);
+  (v.lights ?? []).forEach((l, i) => {
+    if (l.lit !== undefined) changed = setField(changed, [...at, "lights", i, "lit"], undefined);
+  });
+  const gone = [...pictureFiles(v), v.picture.original?.file].filter((f): f is string => f !== undefined && f !== file);
   const pictures = new Map(doc.pictures);
   for (const f of gone) pictures.delete(f);
   pictures.set(file, picture);

@@ -456,7 +456,8 @@ impl Port {
         v
     }
 
-    /// Every answer outstanding, waiting at most `limit` for them (a headless run's slice boundary).
+    /// Every answer outstanding, waiting at most `limit` for them (a headless run's slice boundary), by their requests'
+    /// ids: the order asked, whichever thread was done first.
     pub fn wait_all(&mut self, limit: Duration) -> Vec<NetAnswer> {
         let end = Instant::now() + limit;
         let mut v = Vec::new();
@@ -470,6 +471,7 @@ impl Port {
                 Err(_) => break,
             }
         }
+        v.sort_by_key(|a| a.id);
         v
     }
 
@@ -569,6 +571,29 @@ mod tests {
         let got = p.wait_all(Duration::from_secs(5));
         assert_eq!((got.len(), p.outstanding()), (1, 0));
         assert!(matches!(&got[0].outcome, NetOutcome::Page { body, .. } if body == b"b"));
+    }
+
+    /// Two requests of one slice are answered in the order asked, though the first takes longer.
+    #[test]
+    fn waited_answers_come_in_the_order_asked() {
+        struct FirstIsSlow;
+        impl Internet for FirstIsSlow {
+            fn answer(&self, r: &NetRequest) -> NetAnswer {
+                if r.id == 1 {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                failed(r.id, NetFailure::NoSuchName, "")
+            }
+        }
+        let mut p = Port::new(Arc::new(FirstIsSlow), 2);
+        for id in [1, 2] {
+            p.ask(NetRequest {
+                id,
+                ask: NetAsk::Resolve { name: String::new() },
+            });
+        }
+        let got: Vec<u32> = p.wait_all(Duration::from_secs(5)).iter().map(|a| a.id).collect();
+        assert_eq!(got, [1, 2]);
     }
 
     /// A `*.relay.test` name exists, and its web server answers a GET with the echo's text and a POST with its body.

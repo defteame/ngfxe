@@ -12,6 +12,9 @@
 //!   phone's serial number (IMEI) or the SIM card's numbers.
 //! - A picture put in the Gallery is deleted by its [`FileRef`]. The next file made there has its number, and the same
 //!   reference leaves it alone.
+//! - On the 8310, which has no file system, an older calendar and a to-do list of its own (`ngfxe_phonet::cal::older`):
+//!   contacts, a meeting, a call and a memo over its services, a to-do with its keys, a text from the network and three
+//!   calls, read back twice.
 //!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip.
 //! `NGFXE_PERSONAL_KEEP=DIR` keeps each build's exported files in `DIR/<build>`, for another program to open.
@@ -197,8 +200,19 @@ fn write_entry(p: &mut Phone, icon: u8, e: &Entry<'_>) -> u8 {
     a[4]
 }
 
-/// Puts everything on the phone; whether it took a note.
-fn write(p: &mut Phone, build: &str) -> bool {
+/// The builds with no to-do list, each with the icon its calendar's entries take, as measured: on the 3100's 06.31 a
+/// meeting is refused with each icon from 0 to 94 and taken with 95, and a to-do is refused with 1 and with 95 \[C:run\].
+const NO_TODOS: &[(&str, u8)] = &[("rh19-v0631", 95)];
+
+/// What of the calendar a phone keeps beyond its events: notes, and a to-do list (the 3100 has neither).
+#[derive(Clone, Copy)]
+struct Took {
+    notes: bool,
+    todos: bool,
+}
+
+/// Puts everything on the phone; what of the calendar it took.
+fn write(p: &mut Phone, build: &str) -> Took {
     set_clock(p);
     write_contact(
         p,
@@ -219,16 +233,16 @@ fn write(p: &mut Phone, build: &str) -> bool {
     );
     write_contact(p, 5, 41, &[(0x07, words("Zoë Żak")), (0x0B, number(3, "+15550131"))]);
     write_contact(p, 6, 3, &[(0x07, words("Bob Sample")), (0x0B, number(0x0A, "5550199"))]);
-    // a to-do is taken whatever its icon, and says which icon the build's meetings have
+    // a to-do is taken whatever its icon, and says which icon the build's meetings have; a phone with no to-do list
+    // (`NO_TODOS`) refuses it, and its meetings take the icon measured there alone
     let stamps = Entry {
         kind: cal::Kind::Todo,
         priority: 0x30,
         text: "Buy stamps",
         ..PLAIN
     };
-    assert_eq!(write_entry(p, 1, &stamps), 0, "{}", p.test);
-    let ids = cal::list_answer(&p.ask(cal::PN_CALENDAR, cal::list(cal::Kind::Todo, 0))).expect("a list");
-    let icon = p.ask(cal::PN_CALENDAR, cal::read(ids[0]))[21];
+    let todo = write_entry(p, 1, &stamps);
+    let todos = todo == 0;
     let meeting = Entry {
         start: [7, 0xEA, 12, 8, 10, 0],
         end: [7, 0xEA, 12, 8, 11, 0],
@@ -272,8 +286,36 @@ fn write(p: &mut Phone, build: &str) -> bool {
         text: "Return the book",
         ..PLAIN
     };
-    for e in [meeting, call, birthday, memo, reminder, book] {
+    let measured = NO_TODOS.iter().find(|(b, _)| *b == build).map(|(_, icon)| *icon);
+    assert_eq!(
+        todos,
+        measured.is_none(),
+        "{}: a to-do refused ({todo}) or taken",
+        p.test
+    );
+    let icon = if let Some(icon) = measured {
+        // what was measured, whole: a to-do refused, with the meetings' icon too; a meeting refused with each icon below
+        // its own, then taken with it (below)
+        assert_eq!(todo, 4, "{}: a to-do", p.test);
+        assert_eq!(write_entry(p, icon, &stamps), 4, "{}: a to-do with icon {icon}", p.test);
+        for other in 0..icon {
+            assert_eq!(
+                write_entry(p, other, &meeting),
+                4,
+                "{}: a meeting with icon {other}",
+                p.test
+            );
+        }
+        icon
+    } else {
+        let ids = cal::list_answer(&p.ask(cal::PN_CALENDAR, cal::list(cal::Kind::Todo, 0))).expect("a list");
+        p.ask(cal::PN_CALENDAR, cal::read(ids[0]))[21]
+    };
+    for e in [meeting, call, birthday, memo, reminder] {
         assert_eq!(write_entry(p, icon, &e), 0, "{}: {}", p.test, e.text);
+    }
+    if todos {
+        assert_eq!(write_entry(p, icon, &book), 0, "{}: {}", p.test, book.text);
     }
     let note = Entry {
         kind: cal::Kind::Note,
@@ -302,7 +344,12 @@ fn write(p: &mut Phone, build: &str) -> bool {
         });
         p.rest(12);
     }
-    // a call nobody answers, one that is answered, one that is made
+    calls(p);
+    Took { notes, todos }
+}
+
+/// A call nobody answers, one that is answered, one that is made.
+fn calls(p: &mut Phone) {
     p.d.command(Command::CallIn {
         from: String::from("+15550111"),
     });
@@ -321,22 +368,27 @@ fn write(p: &mut Phone, build: &str) -> bool {
     p.rest(8);
     p.press("end");
     p.rest(4);
-    notes
 }
 
 fn when(day: u8, hour: u8, minute: u8) -> Option<When> {
     When::new(2026, 12, day, hour, minute, 0)
 }
 
-/// Reads every list and holds it to what was written.
-fn read(p: &mut Phone, notes: bool) -> Personal {
-    let test = p.test.clone();
+/// Every list read, none of it missing.
+fn lists(p: &mut Phone) -> Personal {
     let mut all = Personal::default();
     for list in List::ALL {
         let r = p.read(list);
-        assert!(r.no_sim.is_none() && r.lost == 0, "{test}: {r:?}");
+        assert!(r.no_sim.is_none() && r.lost == 0, "{}: {r:?}", p.test);
         all.take(r.found);
     }
+    all
+}
+
+/// Reads every list and holds it to what was written.
+fn read(p: &mut Phone, took: Took) -> Personal {
+    let test = p.test.clone();
+    let all = lists(p);
     let c = all.contacts.as_deref().expect("contacts");
     let who: Vec<_> = c.iter().map(|c| (c.name.as_str(), c.keeper, c.location)).collect();
     let want = [
@@ -445,18 +497,19 @@ fn read(p: &mut Phone, notes: bool) -> Personal {
         .iter()
         .map(|t| (t.text.as_str(), t.priority, t.done))
         .collect();
-    assert_eq!(
-        todos,
-        [
+    let want: &[(&str, Priority, bool)] = if took.todos {
+        &[
             ("Buy stamps", Priority::High, false),
-            ("Return the book", Priority::Low, true)
-        ],
-        "{test}"
-    );
+            ("Return the book", Priority::Low, true),
+        ]
+    } else {
+        &[]
+    };
+    assert_eq!(todos, want, "{test}");
     let said: Vec<_> = cal.notes.iter().map(|n| n.text.as_str()).collect();
     assert_eq!(
         said,
-        if notes {
+        if took.notes {
             &["Shopping: milk, <b>eggs</b>"][..]
         } else {
             &[]
@@ -464,6 +517,12 @@ fn read(p: &mut Phone, notes: bool) -> Personal {
         "{test}"
     );
 
+    called(&test, &all);
+    all
+}
+
+/// [`calls`], each in its list, with its day.
+fn called(test: &str, all: &Personal) {
     let calls = all.calls.as_deref().expect("the calls");
     let list: Vec<_> = calls.iter().map(|c| (c.list, c.number.as_str())).collect();
     assert_eq!(
@@ -481,14 +540,13 @@ fn read(p: &mut Phone, notes: bool) -> Personal {
             .all(|c| c.time.is_some_and(|t| (t.year, t.month, t.day) == (2026, 12, 7))),
         "{test}: {calls:?}"
     );
-    all
 }
 
 /// The SIM card's numbers (`ngfxe-part-sim`): the subscriber's and the card's.
 const CARD: [&str; 2] = ["001010123456789", "8901010000000000000"];
 
 /// The exported files, each by its format's rules, and none with the phone's number `imei` or the card's.
-fn exported(test: &str, all: &Personal, notes: bool, imei: &str, keep: Option<&std::path::Path>) {
+fn exported(test: &str, all: &Personal, took: Took, imei: &str, keep: Option<&std::path::Path>) {
     let files = package(all, When::new(2026, 12, 7, 9, 0, 0).expect("a time"), false);
     assert_eq!(imei.len(), 15, "{test}: {imei}");
     for (f, id) in files
@@ -520,12 +578,12 @@ fn exported(test: &str, all: &Personal, notes: bool, imei: &str, keep: Option<&s
     let ics = text("Calendar.ics");
     for (line, n) in [
         ("BEGIN:VEVENT", 5),
-        ("BEGIN:VTODO", 2),
+        ("BEGIN:VTODO", if took.todos { 2 } else { 0 }),
         ("DTSTART:20261208T100000", 1),
         ("DTEND;VALUE=DATE:20261227", 1),
         ("RRULE:FREQ=WEEKLY", 1),
         ("DTSTART;VALUE=DATE:19900517", 1),
-        ("STATUS:COMPLETED", 1),
+        ("STATUS:COMPLETED", usize::from(took.todos)),
     ] {
         assert_eq!(
             ics.split("\r\n").filter(|l| *l == line).count(),
@@ -546,7 +604,7 @@ fn exported(test: &str, all: &Personal, notes: bool, imei: &str, keep: Option<&s
     );
     let calls = text("Calls/Calls.csv");
     assert!(calls.contains("Dialled,Bob Sample,5550199"), "{test}: {calls}");
-    assert_eq!(files.iter().any(|f| f.path.starts_with("Notes/")), notes, "{test}");
+    assert_eq!(files.iter().any(|f| f.path.starts_with("Notes/")), took.notes, "{test}");
 }
 
 /// A picture of one pixel, as long as a whole piece of a read ([`fs::PIECE`]): its end is found by asking past it.
@@ -670,28 +728,150 @@ fn trial(build: &str) {
     let scratch = TempDir::in_or_fresh("NGFXE_PERSONAL_KEEP", build, &format!("personal-{build}"))
         .unwrap_or_else(|e| panic!("{test}: a scratch directory: {e}"));
     let mut p = Phone::open(&test, build, &die);
-    let notes = write(&mut p, build);
-    let first = read(&mut p, notes);
+    let took = write(&mut p, build);
+    let first = read(&mut p, took);
     // read again: nothing was marked, cleared or moved by the first
-    assert_eq!(read(&mut p, notes), first, "{test}");
+    assert_eq!(read(&mut p, took), first, "{test}");
     let Outcome::GnokiiIdentity(who) = p.job(Job::Identify {
         dialect: Dialect::Gnokii,
         boot_timeout: Duration::ZERO,
     }) else {
         panic!("{test}: no identity")
     };
-    exported(
-        &test,
-        &first,
-        notes,
-        &who.imei,
-        scratch.kept().then_some(scratch.path()),
-    );
+    exported(&test, &first, took, &who.imei, scratch.kept().then_some(scratch.path()));
     let again = files(&mut p);
     say(&format!(
-        "{test}: PASS ({} its notes; {again})",
-        if notes { "with" } else { "without" }
+        "{test}: PASS ({} its notes, {} its to-dos; {again})",
+        if took.notes { "with" } else { "without" },
+        if took.todos { "with" } else { "without" }
     ));
+}
+
+/// An entry of an older phone's calendar, written at the next free place in the form it is read in (`cal::older`): `body`
+/// is the entry from its kind on.
+fn write_older_entry(p: &mut Phone, message: u8, body: &[u8]) {
+    let place = p.ask(cal::PN_CALENDAR, isi::request(0x31, &[]));
+    let a = p.ask(cal::PN_CALENDAR, isi::request(message, &[&place[4..6], body].concat()));
+    assert_eq!((a[3], a[6]), (message + 1, 0), "{}: {a:02X?}", p.test);
+}
+
+/// Puts on an older phone what each of its lists is read for.
+fn write_older(p: &mut Phone) {
+    set_clock(p);
+    write_contact(
+        p,
+        5,
+        1,
+        &[
+            (0x07, words("Ada Example")),
+            (0x0B, number(3, "+15550123")),
+            (0x0B, number(2, "+15550124")),
+            (0x08, words("ada@example.com")),
+        ],
+    );
+    write_contact(p, 6, 3, &[(0x07, words("Bob Sample")), (0x0B, number(0x0A, "5550199"))]);
+    let day = |kind: u8, day: u8| vec![kind, 0, 7, 0xEA, 12, day];
+    // 10:00, an alarm 15 minutes before; 12:00, no alarm, every week, with a number; a day's
+    let meeting = [day(1, 8), vec![10, 0, 0, 15, 0, 0, 7, 0], ucs2("Project")].concat();
+    let call = [
+        day(2, 20),
+        vec![12, 0, 0xFF, 0xFF, 0, 168, 8, 7],
+        ucs2("Call Bob5550199"),
+    ]
+    .concat();
+    let memo = [day(8, 24), vec![0, 0, 7, 0], ucs2("At home")].concat();
+    for (message, body) in [(0x01, meeting), (0x03, call), (0x07, memo)] {
+        write_older_entry(p, message, &body);
+    }
+    // a to-do over the service is refused in each form that was tried: the menu's *To-do list*, *Options*, *Add*, "Gm",
+    // *Options*, *Save*, and the priority it offers, medium
+    p.press("lsk 7 lsk lsk lsk 4 6 lsk lsk lsk");
+    p.rest(4);
+    p.press("end end");
+    p.rest(2);
+    p.d.command(Command::SmsIn {
+        from: String::from("+15550123"),
+        text: String::from("Hello there"),
+    });
+    p.rest(12);
+    calls(p);
+}
+
+/// Reads an older phone's lists and holds them to [`write_older`].
+fn read_older(p: &mut Phone) -> Personal {
+    let test = p.test.clone();
+    let all = lists(p);
+    let c = all.contacts.as_deref().expect("contacts");
+    let who: Vec<_> = c.iter().map(|c| (c.name.as_str(), c.keeper, c.location)).collect();
+    assert_eq!(
+        who,
+        [("Ada Example", Keeper::Phone, 1), ("Bob Sample", Keeper::Sim, 3)],
+        "{test}"
+    );
+    let numbers: Vec<_> = c[0].numbers.iter().map(|n| (n.kind, n.number.as_str())).collect();
+    assert_eq!(
+        (numbers.as_slice(), c[0].emails.as_slice()),
+        (
+            &[(NumberKind::Mobile, "+15550123"), (NumberKind::Home, "+15550124")][..],
+            &[String::from("ada@example.com")][..]
+        ),
+        "{test}"
+    );
+    let m = all.messages.as_deref().expect("messages");
+    let said: Vec<_> = m
+        .iter()
+        .filter(|m| !m.prebuilt)
+        .map(|m| (m.number.as_str(), m.text.as_str(), m.unread))
+        .collect();
+    assert_eq!(said, [("+15550123", "Hello there", true)], "{test}");
+
+    let cal = all.calendar.as_ref().expect("the calendar");
+    let event = |text: &str| cal.events.iter().find(|e| e.text == text).expect("an entry");
+    assert_eq!((cal.events.len(), cal.notes.len()), (3, 0), "{test}");
+    let e = event("Project");
+    assert_eq!(
+        (e.kind, e.start, e.alarm, e.repeat),
+        (EventKind::Meeting, when(8, 10, 0), Some(15), None),
+        "{test}"
+    );
+    let e = event("Call Bob");
+    assert_eq!(
+        (e.kind, e.detail.as_str(), e.start, e.alarm, e.repeat),
+        (
+            EventKind::Call,
+            "5550199",
+            when(20, 12, 0),
+            None,
+            Some(Repeat::Hours(168))
+        ),
+        "{test}"
+    );
+    let e = event("At home");
+    assert_eq!((e.kind, e.start), (EventKind::Memo, when(24, 0, 0)), "{test}");
+    let todos: Vec<_> = cal.todos.iter().map(|t| (t.text.as_str(), t.priority)).collect();
+    assert_eq!(todos, [("Gm", Priority::Medium)], "{test}");
+    called(&test, &all);
+    all
+}
+
+/// An older phone's lists, twice the same.
+fn older_trial(build: &str) {
+    let test = format!("personal_data::{build}");
+    let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
+        return;
+    };
+    let mut p = Phone::open(&test, build, &die);
+    write_older(&mut p);
+    let first = read_older(&mut p);
+    assert_eq!(read_older(&mut p), first, "{test}");
+    say(&format!("{test}: PASS (an older calendar and to-do list)"));
+}
+
+/// Personal data on the 8310's die.
+#[test]
+#[ignore = "a firmware trial: the default tier's personal-data step (cargo xtask validate --tier default)"]
+fn personal_data_on_nhm7_v0620() {
+    older_trial("nhm7-v0620");
 }
 
 macro_rules! trials {
@@ -713,4 +893,5 @@ trials! {
     personal_data_on_nhl4jx_v0541 => "nhl4jx-v0541";
     personal_data_on_rh37_v0622 => "rh37-v0622";
     personal_data_on_npl5_v0317 => "npl5-v0317";
+    personal_data_on_rh19_v0631 => "rh19-v0631";
 }

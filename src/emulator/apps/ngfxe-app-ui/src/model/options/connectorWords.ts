@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// A connector's words for the configuration and the status: a plug's row (the SIM card holder, the charger), its state,
-// and the Pop-Port's one choice (none, the basic headset, an identified accessory).
+// A connector's words for the configuration and the status: a plug's row (the SIM card holder, the charger, a headset
+// socket's headset), its state, and the Pop-Port's one choice (none, the basic headset, an identified accessory).
 
 /** A plug's state in words: a SIM card's, a charger's (with its charging), a headset's. */
 export const PLUG_STATE = {
@@ -11,11 +11,12 @@ export const PLUG_STATE = {
 
 export const SIM_NONE_REASON = "Choose a SIM card above first";
 
-/** A plug's row by its connector's kind, the SIM card holder's or the charger jack's: its configuration item and label
- *  (`SIM card inserted`, `Charger plugged in`). The Pop-Port's is its one choice (`popPortChoices`). */
+/** A plug's row by its connector's kind, the SIM card holder's, the charger jack's or the headset socket's: its
+ *  configuration item and label (`SIM card inserted`, `Charger plugged in`). The Pop-Port's is its one choice
+ *  (`popPortChoices`). */
 export function plugRow(kind: string, title: string): { id: string; label: string } {
   if (kind === "sim-holder") return { id: "sim_holder", label: "SIM card inserted" };
-  return { id: "charger", label: `${title} plugged in` };
+  return { id: kind === "headset-jack" ? "headset" : "charger", label: `${title} plugged in` };
 }
 
 /** What each identified accessory is, by id. The build's table says which a phone offers. */

@@ -92,7 +92,7 @@ pub struct MachineInfo {
     pub silicon: String,
     /// The companion, id and title.
     pub companion: String,
-    /// What is fitted (`screen 128 x 128, 23 keys, a camera`; a board with signalling lights adds
+    /// What is fitted (`screen 130 x 130, 23 keys, a camera`; a board with signalling lights adds
     /// `…, 4 signal lights`).
     pub fitted: String,
     /// The machine configuration and its hash (`ngfxe identify`'s).

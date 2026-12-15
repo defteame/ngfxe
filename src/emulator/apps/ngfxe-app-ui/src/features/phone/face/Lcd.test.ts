@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // The screen's canvas in a box its view turns (a phone photographed on its side): laid in the box turned about its
-// corner, a quarter turn its height across, each corner of the canvas on a corner of the box. And a screen drawn
-// smaller than its pixels.
+// corner, a quarter turn its height across, each corner of the canvas on a corner of the box. A monochrome display's
+// canvas, larger than the box by its glass on every side. And a screen drawn smaller than its pixels.
 
 import { describe, expect, it } from "vitest";
 
-import { shownSmaller, turned } from "./Lcd";
+import { barFace, GLASS, monoFace } from "../../../test/skins";
+import { placed, roundInPicture, roundOf, roundStyle, shownSmaller, turned } from "./Lcd";
 
 /** Where a point `(x, y)` of the canvas lands in the box under a `translate(tx, ty) rotate(deg)` transform. */
 function land(t: Record<string, string>, x: number, y: number): [number, number] {
@@ -36,6 +37,48 @@ describe("a turned screen", () => {
       // turned clockwise: the canvas's top left corner goes to the box's top right at a quarter turn
       if (rotate === 90) expect(key(corners[0] ?? [0, 0])).toBe(`${String(w)},0`);
     }
+  });
+});
+
+describe("a monochrome display's glass round its cells", () => {
+  it("lies past the box on every side, turned or not; without one the canvas fills the box", () => {
+    expect(placed(0, 160, 128, 0)).toBeNull();
+    expect(placed(90, 160, 128, 0)).toEqual(turned(90, 160, 128));
+    expect(placed(0, 252, 192, 25)).toEqual({
+      position: "absolute",
+      left: "-25px",
+      top: "-25px",
+      width: "302px",
+      height: "242px",
+    });
+    // on its side: turned about the corner of its larger box, which starts as far before the screen's
+    expect(placed(90, 192, 252, 25)).toEqual({ ...turned(90, 242, 302), left: "-25px", top: "-25px" });
+  });
+
+  it("is a tenth of the cells' width, as far as asked on each side, in its unlit colour until it is drawn", () => {
+    const ground = `rgb(${GLASS.ground.join(" ")} / 1)`;
+    expect(roundOf(monoFace(), 3)).toEqual({ margin: 25, shown: [25, 25, 25, 25], radius: 0, ground });
+    const some = roundOf(monoFace(), 3, [12, 18, 8, 5], 4);
+    expect(some).toEqual({ margin: 25, shown: [12, 18, 8, 5], radius: 4, ground });
+    expect(roundOf(barFace(), 3)).toBeNull();
+    if (some === null) throw new Error("no glass");
+    // each side by its own length, the display's left first on the page's top as a quarter turn puts it there
+    expect(roundStyle(some, 2)).toEqual({
+      overflow: "visible",
+      clipPath: "inset(-9px -4px -2.5px -6px round 2px)",
+      backgroundColor: ground,
+      boxShadow: `0 0 0 12.5px ${ground}`,
+    });
+    expect(roundStyle(some, 1, 90).clipPath).toBe("inset(-12px -18px -8px -5px round 4px)");
+    expect(roundStyle({ ...some, radius: 0 }, 1).clipPath).toBe("inset(-18px -8px -5px -12px)");
+  });
+
+  it("is all there beneath a picture cut through, and as far as in the phone's own window over another", () => {
+    expect(roundInPicture(monoFace(), 3, true)).toEqual(roundOf(monoFace(), 3));
+    expect(roundInPicture(monoFace(), 3, false)).toMatchObject({ margin: 25, shown: [12, 18, 8, 5], radius: 3 });
+    // a copy of the screen at a size between two scales
+    expect(roundInPicture(monoFace(), 1.5, false)).toMatchObject({ margin: 13, shown: [6, 9, 4, 2] });
+    expect(roundInPicture(barFace(), 3, false)).toBeNull();
   });
 });
 

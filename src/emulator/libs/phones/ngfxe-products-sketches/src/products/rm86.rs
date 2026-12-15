@@ -19,8 +19,8 @@
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::rap::RapPoint;
 use ngfxe_desc::{
-    Attach, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Ev, Fact, Fitment, ImageRole,
-    Node, Part, PartRef, Product,
+    Abilities, Attach, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Ev, Fact, Fitment,
+    ImageRole, Node, Part, PartRef, Product,
 };
 use ngfxe_parts::sketches::rap;
 
@@ -148,5 +148,6 @@ pub static PRODUCT: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("not read for this sketch"),
+    abilities: Abilities::unread("not read for this sketch"),
     legality: &[],
 };

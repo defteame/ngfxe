@@ -60,7 +60,7 @@ impl UemPorts for Buzzer<'_> {
                 freq_mhz: [b.freq_mhz, 0],
                 level: BUZZER_LEVEL,
                 wave: Wave::Pulse as u8,
-                duty: b.pwm * 4,
+                duty: b.pwm * 2,
             };
             self.audio.tone(self.src, 0, cx.now, &t)
         } else {
@@ -161,6 +161,6 @@ fn the_mixer_plays_the_uems_buzzer() {
     assert!((999_700..=1_000_100).contains(&tone.freq_mhz[0]), "{tone:?}");
     assert_eq!(
         (tone.wave, tone.duty, tone.level),
-        (Wave::Pulse as u8, 36, BUZZER_LEVEL)
+        (Wave::Pulse as u8, 18, BUZZER_LEVEL)
     );
 }

@@ -2,14 +2,16 @@
 // A copy of the phone's screen: its canvas drawn again where another view shows the screen, 25 times a second while the
 // machine runs. At a size that is no whole multiple of the screen's pixels it is drawn at the multiple above first,
 // each pixel nearest to nearest, then fitted: as sharp as that size allows, every pixel alike (a filter alone blurred
-// every edge; nearest alone made some pixels a device pixel wider than others). Its box is its canvas's size, so the
-// canvas is shown pixel for pixel.
+// every edge; nearest alone made some pixels a device pixel wider than others). A monochrome display's canvas, its
+// cells higher than wide and its glass round them, is fitted as it is, as much larger than the box as the screen's is.
+// Its box is its canvas's size, so the canvas is shown pixel for pixel.
 
 import { useEffect, useRef } from "react";
 
 import { useApp } from "../../../store/context";
 import { usePhoneUi } from "../PhoneUi";
 import styles from "./Face.module.css";
+import { placed, roundStyle, type Round } from "./Lcd";
 
 interface ScreenCopyProps {
   /** Where it is drawn in its parent, CSS pixels. */
@@ -23,6 +25,10 @@ interface ScreenCopyProps {
   paused: boolean;
   /** The display's own size, pixels (unturned). */
   size: { w: number; h: number };
+  /** A monochrome display's glass round its cells at the copy's own scale, and whether the copy lies beneath the
+   *  phone's picture (`Lcd`'s). */
+  round?: Round | null;
+  beneath?: boolean;
 }
 
 /** How often a copy is drawn while the machine runs, ms: 25 a second. Not an animation-frame loop: the page is not told
@@ -39,12 +45,15 @@ export function fittedMultiple(sw: number, sh: number, dw: number, dh: number): 
 
 /** A copy of the screen's canvas: one draw every COPY_MS (what the stage's pace counts), none while the page is hidden,
  *  once while paused. */
-export function ScreenCopy({ box, rotate, dpr, dim, paused, size }: ScreenCopyProps) {
+export function ScreenCopy({ box, rotate, dpr, dim, paused, size, round = null, beneath = false }: ScreenCopyProps) {
   const { canvas } = usePhoneUi();
   const coreDims = useApp((s) => s.info?.dims === true);
   const own = useRef<HTMLCanvasElement>(null);
   const w = Math.max(1, Math.round(box.w * dpr));
   const h = Math.max(1, Math.round(box.h * dpr));
+  const glass = round !== null;
+  // the glass round the copy's cells, device pixels: the same share of their width as round the screen's
+  const m = round?.margin ?? 0;
   useEffect(() => {
     const c = own.current;
     const g = c?.getContext("2d") ?? null;
@@ -58,7 +67,7 @@ export function ScreenCopy({ box, rotate, dpr, dim, paused, size }: ScreenCopyPr
         const quarter = rotate === 90 || rotate === 270;
         const [dw, dh] = quarter ? [c.height, c.width] : [c.width, c.height];
         // the display's own pixels (the core's canvas may hold them at its own whole multiple)
-        const k = fittedMultiple(size.w, size.h, dw, dh);
+        const k = glass ? 1 : fittedMultiple(size.w, size.h, dw, dh);
         let from: HTMLCanvasElement = canvas;
         if (k > 1 && bg !== null) {
           if (big.width !== size.w * k || big.height !== size.h * k) {
@@ -89,16 +98,29 @@ export function ScreenCopy({ box, rotate, dpr, dim, paused, size }: ScreenCopyPr
     return () => {
       clearTimeout(timer);
     };
-  }, [canvas, rotate, paused, w, h, size.w, size.h]);
+  }, [canvas, rotate, paused, w, h, m, glass, size.w, size.h]);
   const veil = coreDims ? 0 : (100 - dim) / 100;
   return (
     <div
       className={styles.lcdPlaced}
-      style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${w / dpr}px`, height: `${h / dpr}px` }}
+      style={{
+        left: `${box.x}px`,
+        top: `${box.y}px`,
+        width: `${w / dpr}px`,
+        height: `${h / dpr}px`,
+        ...(round === null ? {} : roundStyle(round, dpr, rotate)),
+        ...(beneath ? { zIndex: 0 } : {}),
+      }}
       aria-hidden="true"
       data-screen-copy=""
     >
-      <canvas ref={own} className={styles.copy} width={w} height={h} />
+      <canvas
+        ref={own}
+        className={styles.copy}
+        width={w + 2 * m}
+        height={h + 2 * m}
+        style={{ ...placed(0, w / dpr, h / dpr, m / dpr) }}
+      />
       <div className={styles.veil} style={{ opacity: veil }} />
     </div>
   );

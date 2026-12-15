@@ -17,10 +17,10 @@ mod power;
 mod rf;
 mod role;
 
-pub use audio::{AmplifierPart, CodecPart};
+pub use audio::{AmplifierPart, BuzzerPart, BuzzerPoint, CodecPart};
 pub use camera::{CameraHwaPart, CameraModulePart};
 pub use companion::{CompanionFacts, CompanionLineage, CompanionPart};
-pub use display::{CellSize, LcdView, PanelPart};
+pub use display::{CellSize, GlassColours, GlassDetail, GlassGrain, GlassLook, GlassShadow, LcdView, PanelPart};
 pub use eeprom::EepromPart;
 pub use mem::{JedecId, MemPackage, NorDie, NorGeometry, NorRegion, NorTiming, RamDie, RamKind};
 pub use nand::{NandKind, NandPart};

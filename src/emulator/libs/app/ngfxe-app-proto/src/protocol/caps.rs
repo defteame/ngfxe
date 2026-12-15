@@ -8,8 +8,8 @@ use super::{Command, Event};
 use serde::{Deserialize, Serialize};
 
 /// What a core's host can do beyond the protocol every core speaks, announced in [`Event::Ready`]
-/// (`docs/architecture/apps.md#one-ui-two-hosts`). The app shows what the host has; no page code asks which host it
-/// runs on.
+/// (`docs/architecture/apps.md#one-ui-two-hosts`). The page shows what the host can do by these. It asks which host it
+/// runs on (`inDesktop()`) only for the shell's look, its words and links, the core's wiring and two defaults.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]

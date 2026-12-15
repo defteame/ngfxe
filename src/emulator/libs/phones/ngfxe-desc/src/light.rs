@@ -41,7 +41,6 @@ use crate::node::Node;
 
 /// A power-chip output that lights LEDs, in its lineage's vocabulary (the UEM's on every registered board).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[non_exhaustive]
 pub enum PmicLight {
     /// A UEM-lineage light output.
     Uem(LightOutput),
@@ -94,7 +93,6 @@ impl LightPin {
 
 /// What drives a light.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[non_exhaustive]
 pub enum LightSource {
     /// A power-chip output; the light's level is the output's.
     Output(PmicLight),

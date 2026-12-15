@@ -8,7 +8,7 @@
 //! - gnokii's `--writephonebook` of `Alice;+15550001` into ME 1 reads back with `--getphonebook ME 1 1`;
 //! - gnokii's `--getsms IN 1 1` gives the network's text message (`--sms-in`);
 //! - Gammu writes a file of 30,000 bytes into the phone and reads it ten times over in one session, each whole: its debug
-//!   log names no missed part, so the phone never sent a part twice.
+//!   log names no missed part, so the phone never sent a part twice. Not on a phone without files (the 8310).
 //!
 //! Why the reset. Once Gammu's identify subscribes the PC to indications, the phone sends `0x14` sub-type `0x1B`
 //! 12–13 ms of guest time before its answer (`0x14/0x03`) to gnokii's read of the unread message, and gnokii 0.6.31
@@ -41,8 +41,10 @@ const SMS_FROM: &str = "+15551234";
 const SMS_TEXT: &str = "Hello from the network";
 /// The runner's line: the phone took the network's message in.
 const AT_REST: &str = "NET  sms delivered to the phone";
-/// The turns on the phone, in order: `run.sh HOST PORT <turn>`. [`READ`] comes after them.
-const TURNS: [&str; 3] = ["gammu", "gnokii", "gammu-write"];
+/// The turns on every phone, in order: `run.sh HOST PORT <turn>`. [`WRITE`] and [`READ`] follow on a phone with files.
+const TURNS: [&str; 2] = ["gammu", "gnokii"];
+/// Gammu writes a file.
+const WRITE: &str = "gammu-write";
 /// The last turn, given the file's id that Gammu printed when it wrote it.
 const READ: &str = "gammu-read";
 /// How often [`READ`] reads the file.
@@ -121,9 +123,14 @@ fn image(exe: &Exe) -> Result<(), String> {
         .clone()
 }
 
-/// The turns on one phone of `die` at rest, in `work` (the tree's `run.sh` mounted over the image's copy): their
-/// transcript, or what stopped them first.
-fn session(exe: &Exe, die: &Path, work: &Path) -> Result<String, String> {
+/// Whether the build's phone has files, which Gammu writes and reads (`Abilities::files`).
+fn has_files(b: &Build) -> bool {
+    ngfxe_tests::builds().files().get(&b.name).is_some()
+}
+
+/// The turns on one phone of `die` at rest, in `work` (the tree's `run.sh` mounted over the image's copy), the ones on
+/// its files if it has `files`: their transcript, or what stopped them first.
+fn session(exe: &Exe, die: &Path, work: &Path, files: bool) -> Result<String, String> {
     let mut emu = Emulator::start(
         exe,
         work,
@@ -150,9 +157,12 @@ fn session(exe: &Exe, die: &Path, work: &Path) -> Result<String, String> {
     for t in TURNS {
         text.push_str(&turn(&addr, &[t], work)?);
     }
-    match written(&text) {
-        Some(id) => text.push_str(&turn(&addr, &[READ, &id], work)?),
-        None => text.push_str("=== gammu read\nGammu named no file it wrote\n"),
+    if files {
+        text.push_str(&turn(&addr, &[WRITE], work)?);
+        match written(&text) {
+            Some(id) => text.push_str(&turn(&addr, &[READ, &id], work)?),
+            None => text.push_str("=== gammu read\nGammu named no file it wrote\n"),
+        }
     }
     Ok(text)
 }
@@ -219,8 +229,8 @@ fn sections(text: &str) -> Vec<(String, String, Option<i32>)> {
     out
 }
 
-/// The checks over one build's transcript.
-fn judge(b: &Build, text: &str) -> Vec<Check> {
+/// The checks over one build's transcript, the one on its files if it has `files`.
+fn judge(b: &Build, files: bool, text: &str) -> Vec<Check> {
     let version = hostlink::shown(b.mcu);
     let secs = sections(text);
     let body = |what: &str| secs.iter().find(|s| s.0 == what).map_or("", |s| s.1.as_str());
@@ -249,14 +259,16 @@ fn judge(b: &Build, text: &str) -> Vec<Check> {
         s.contains(SMS_TEXT) && s.contains(SMS_FROM),
         excerpt(s),
     ));
-    let s = body("gammu read");
-    out.push((
-        format!("Gammu's {READS} reads of a file of 30,000 bytes: each whole, no part sent twice"),
-        s.lines().filter(|l| l.contains("Saving to")).count() == READS
-            && s.lines().any(|l| l == "missed parts: 0")
-            && s.lines().any(|l| l == "the file: the same"),
-        excerpt(&format!("{}{s}", body("gammu write"))),
-    ));
+    if files {
+        let s = body("gammu read");
+        out.push((
+            format!("Gammu's {READS} reads of a file of 30,000 bytes: each whole, no part sent twice"),
+            s.lines().filter(|l| l.contains("Saving to")).count() == READS
+                && s.lines().any(|l| l == "missed parts: 0")
+                && s.lines().any(|l| l == "the file: the same"),
+            excerpt(&format!("{}{s}", body("gammu write"))),
+        ));
+    }
     out
 }
 
@@ -266,10 +278,11 @@ fn run_build(b: &Build, exe: &Exe, die: &Path) -> Result<(), Failed> {
     image(exe).map_err(Failed::from)?;
     let t0 = Instant::now();
     let dir = hostlink::work_dir(exe, &b.name).map_err(Failed::from)?;
-    let verdict = match session(exe, die, dir.path()) {
+    let files = has_files(b);
+    let verdict = match session(exe, die, dir.path(), files) {
         Err(e) => Err(Failed::from(format!("{}: {e}", b.name))),
         Ok(text) => {
-            let checks = judge(b, &text);
+            let checks = judge(b, files, &text);
             let bad = checks.iter().filter(|c| !c.1).count();
             let mut out = vec![format!(
                 "{}: {} ({}/{})  ({:.0} s)",
@@ -303,9 +316,10 @@ fn run_build(b: &Build, exe: &Exe, die: &Path) -> Result<(), Failed> {
 
 fn trial(b: Build, exe: Exe) -> Trial {
     let name = format!(
-        "hostlink_tools: {} on {} (gnokii and Gammu, 5 checks)",
+        "hostlink_tools: {} on {} (gnokii and Gammu, {} checks)",
         b.name,
-        exe.label()
+        exe.label(),
+        if has_files(&b) { 5 } else { 4 }
     );
     let Some(die) = ngfxe_tests::die(&b.name) else {
         return trial::absent(
@@ -341,15 +355,23 @@ fn judged() -> Result<(), Failed> {
     if written(&text).as_deref() != Some("c:/108") || written("ID of new file is \"\"").is_some() {
         return Err(Failed::from("the id of the file Gammu wrote"));
     }
-    let j = judge(&b, &text);
+    let j = judge(&b, true, &text);
     if j.len() != 5 || !j.iter().all(|c| c.1) {
         return Err(Failed::from(format!("a passing session: {j:?}")));
     }
-    let j = judge(&b, &text.replace("missed parts: 0", "missed parts: 2"));
+    let j = judge(&b, false, &text);
+    if j.len() != 4 || !j.iter().all(|c| c.1) {
+        return Err(Failed::from(format!("a phone without files: {j:?}")));
+    }
+    let j = judge(&b, true, &text.replace("missed parts: 0", "missed parts: 2"));
     if j.iter().filter(|c| !c.1).count() != 1 {
         return Err(Failed::from(format!("a part sent twice: {j:?}")));
     }
-    let j = judge(&b, "=== gammu identify\nModel : XX-9\nFirmware : 3.10\n=== exit 0\n");
+    let j = judge(
+        &b,
+        true,
+        "=== gammu identify\nModel : XX-9\nFirmware : 3.10\n=== exit 0\n",
+    );
     if j.iter().any(|c| c.1) {
         return Err(Failed::from(format!("a failing session: {j:?}")));
     }

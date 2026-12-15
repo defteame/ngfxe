@@ -159,6 +159,7 @@ const COLOURS = [
 /** The states' and the tones' fills and lines (`docs/architecture/ui.md#the-palette`), each over a card as drawn. */
 const STATES = [
   ["card-hover", "a hovered card"],
+  ["nav-current", "the section or page shown"],
   ["selected", "chosen"],
   ["selected-card", "a chosen card"],
   ["selected-border", "a chosen line"],

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! One cap carrying several keys (a rocker, a navigation key's directions, a soft key and a call key on one piece):
-//! the cap's own outline (and the hole a centre key sits in) is what the picture shows and what is fitted; each key's
-//! outline is its part of the cap, cut from it along the gaps between the keys as they are ([`cut_between`]): two
-//! keys along one line, three or more round a centre along rays, each cut a gap wide ([`parts`]). [`union`] finds a
-//! cap's first outline from its keys' outlines (their union, the gaps closed).
+//! One cap carrying several keys (a rocker, a navigation key's directions, a soft key and a call key on one piece, a
+//! row of digits on one bar): the cap's own outline (and the hole a centre key sits in) is what the picture shows and
+//! what is fitted; each key's outline is its part of the cap, cut from it along the gaps between the keys as they are
+//! ([`cut_between`]): two keys along one line, three or more in a row each from its neighbours, three or more round a
+//! centre along rays, each cut a gap wide ([`parts`]). [`union`] finds a cap's first outline from its keys' outlines
+//! (their union, the gaps closed).
 
 use super::centroid;
 use super::curve::{Curve, P, Piece, Place};
@@ -91,10 +92,101 @@ fn closed(start: P, pieces: Vec<Piece>) -> Curve {
     Curve::of_pieces(start, pieces)
 }
 
+/// The keys' middles along one line: their order along it, where every middle lies within a quarter of the least
+/// spacing between neighbours of the line through the two farthest apart; `None` where they lie round a centre.
+fn in_a_row(centres: &[P]) -> Option<Vec<usize>> {
+    let n = centres.len();
+    let (mut a, mut b, mut far) = (0, 0, 0.0);
+    for i in 0..n {
+        for j in i + 1..n {
+            let d = norm(sub(centres[j], centres[i]));
+            if d > far {
+                (a, b, far) = (i, j, d);
+            }
+        }
+    }
+    if far <= 0.0 {
+        return None;
+    }
+    let dir = mul(sub(centres[b], centres[a]), 1.0 / far);
+    let along = |p: P| dot(sub(p, centres[a]), dir);
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|x, y| along(centres[*x]).total_cmp(&along(centres[*y])));
+    let least = order
+        .windows(2)
+        .map(|w| along(centres[w[1]]) - along(centres[w[0]]))
+        .fold(f64::INFINITY, f64::min);
+    let off = centres
+        .iter()
+        .map(|p| cross(dir, sub(*p, centres[a])).abs())
+        .fold(0.0, f64::max);
+    (off <= least / 4.0).then_some(order)
+}
+
+/// The parts of a cap whose keys lie in a row (`order` along it): each key cut from each neighbour along the gap
+/// between them, a gap wide; an end key's part is the cap's beyond its one cut, a middle key's the cap's between its
+/// two ([`part_between`]).
+fn row(cap: &Curve, keys: &[Curve], centres: &[P], order: &[usize]) -> Option<Vec<Curve>> {
+    let cuts = order
+        .windows(2)
+        .map(|w| cut_between(&keys[w[0]], &keys[w[1]], 14.0))
+        .collect::<Option<Vec<Cut>>>()?;
+    let mut out = vec![Curve::default(); keys.len()];
+    for (w, &k) in order.iter().enumerate() {
+        let kc = centres[k];
+        let lines: Vec<(P, P)> = [w.checked_sub(1).and_then(|i| cuts.get(i)), cuts.get(w)]
+            .into_iter()
+            .flatten()
+            .map(|c| offset(c, kc))
+            .collect();
+        out[k] = part_between(cap, &lines, kc)?;
+    }
+    Some(out)
+}
+
+/// The part of `cap` on `kc`'s side of every line of `lines` (each `(point, direction)`, crossing the cap twice): the
+/// cap's runs on that side, in its order, joined along the lines. `None` where a line does not cross it twice.
+fn part_between(cap: &Curve, lines: &[(P, P)], kc: P) -> Option<Curve> {
+    let ours = |p: P| {
+        lines
+            .iter()
+            .all(|&(a, d)| side(a, d, p).signum() == side(a, d, kc).signum())
+    };
+    let mut xs: Vec<Place> = Vec::new();
+    for &(a, d) in lines {
+        let c = cap.crossings(a, d);
+        if c.len() != 2 {
+            return None;
+        }
+        xs.extend(c);
+    }
+    xs.sort_by(|x, y| x.0.cmp(&y.0).then(x.1.total_cmp(&y.1)));
+    let m = xs.len();
+    // between two crossings in a row the cap crosses no line: a run is on one side of each, its first piece's chord
+    // too
+    let mut runs: Vec<(Place, Vec<Piece>)> = Vec::new();
+    for i in 0..m {
+        let (x, y) = (xs[i], xs[(i + 1) % m]);
+        let run = cap.run(x, y);
+        let from = cap.place(x);
+        if run.first().is_some_and(|p| ours(mul(add(from, p.end()), 0.5))) {
+            runs.push((x, run));
+        }
+    }
+    let mut runs = runs.into_iter();
+    let (start, mut pieces) = runs.next()?;
+    for (x, run) in runs {
+        pieces.push(Piece::Line(cap.place(x)));
+        pieces.extend(run);
+    }
+    Some(closed(cap.place(start), pieces))
+}
+
 /// The keys' parts of a cap: `keys` the keys' outlines as they are (they set the cuts), `cap` the cap's
-/// outline, `hole` the hole a centre key sits in. Two keys: cut along the gap between them; three or more: round a
-/// centre (the hole's, else where the cuts meet), each cut a ray from it. `None` where the cuts cannot be found or
-/// do not cross the cap where they should.
+/// outline, `hole` the hole a centre key sits in. Two keys: cut along the gap between them; three or more in a row
+/// (no hole, their middles along one line: `in_a_row`): each cut from its neighbours along the gaps between them
+/// (`row`); three or more otherwise: round a centre (the hole's, else where the cuts meet), each cut a ray from it.
+/// `None` where the cuts cannot be found or do not cross the cap where they should.
 #[must_use]
 pub fn parts(cap: &Curve, hole: Option<&Curve>, keys: &[Curve]) -> Option<Vec<Curve>> {
     match keys.len() {
@@ -144,6 +236,11 @@ pub fn parts(cap: &Curve, hole: Option<&Curve>, keys: &[Curve]) -> Option<Vec<Cu
         }
         n if n >= 3 => {
             let centres: Vec<P> = keys.iter().map(centroid).collect();
+            if hole.is_none()
+                && let Some(order) = in_a_row(&centres)
+            {
+                return row(cap, keys, &centres, &order);
+            }
             // the centre: the hole's, else the mean of the keys' centres
             let c0 = hole.map_or_else(
                 || {
@@ -481,6 +578,39 @@ mod tests {
         };
         let (l, r) = (bx(&p[0]), bx(&p[1]));
         assert!((l[1] - 48.0).abs() < 0.05 && (r[0] - 52.0).abs() < 0.05, "{l:?} {r:?}");
+    }
+
+    #[test]
+    fn three_keys_in_a_row_are_cut_from_their_neighbours() {
+        // a bar of three keys, 2 px gaps along two creases slanting in from its top edge
+        let one = curve("[[0, 0], [39, 0], [44, 30], [0, 30]]");
+        let two = curve("[[41, 0], [79, 0], [74, 30], [46, 30]]");
+        let three = curve("[[81, 0], [120, 0], [120, 30], [76, 30]]");
+        let cap = curve("[[0, 0], [120, 0], [120, 30], [0, 30]]");
+        assert_eq!(
+            in_a_row(&[one.clone(), two.clone(), three.clone()].map(|c| centroid(&c))),
+            Some(vec![0, 1, 2])
+        );
+        let p = parts(&cap, None, &[two.clone(), one, three]).expect("three parts");
+        let near = |c: &Curve, q: P| {
+            c.fine(1.0)
+                .iter()
+                .map(|a| norm(sub(a.p, q)))
+                .fold(f64::INFINITY, f64::min)
+        };
+        // the middle key between the creases, each end key out to the cap's end
+        for q in [[41.0, 0.0], [79.0, 0.0], [74.0, 30.0], [46.0, 30.0]] {
+            assert!(near(&p[0], q) < 0.6, "two {q:?}");
+        }
+        for q in [[0.0, 0.0], [39.0, 0.0], [44.0, 30.0], [0.0, 30.0]] {
+            assert!(near(&p[1], q) < 0.6, "one {q:?}");
+        }
+        for q in [[81.0, 0.0], [120.0, 0.0], [120.0, 30.0], [76.0, 30.0]] {
+            assert!(near(&p[2], q) < 0.6, "three {q:?}");
+        }
+        // four keys round a middle are no row
+        let diamond = [[50.0, 10.0], [90.0, 50.0], [50.0, 90.0], [10.0, 50.0]];
+        assert_eq!(in_a_row(&diamond), None);
     }
 
     #[test]

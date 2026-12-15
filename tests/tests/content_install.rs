@@ -366,6 +366,7 @@ fn open_first_game(build: &str) -> Vec<&'static str> {
     match menus_of(build) {
         "rm37" => k.extend(["down"; 9]),
         "rh20" => k.extend(["down"; 7]),
+        "rh19" => k.extend(["down"; 8]),
         other => panic!("{build}: the menu set `{other}` has no path to Games here: add its arm"),
     }
     k.extend(["lsk", "lsk"]);
@@ -469,6 +470,7 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
         .next()
         .expect("a suite's route")
         .lands;
+    let pic_lands = caps.routes_of(ContentKind::Gif).next().expect("a GIF's route").lands;
     let jobs_before = d.ups.len();
     let items = d.install(
         vec![
@@ -499,7 +501,7 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
     assert_eq!(
         words[1].1,
         &Stage::Installed {
-            words: String::from("NgPic.gif: in Gallery › Graphics")
+            words: format!("NgPic.gif: in {pic_lands}")
         },
         "{test}: {}",
         stage_words(&items)
@@ -890,4 +892,6 @@ trials! {
     content_on_rm37_0440 => "rm37-0440";
     content_on_rh37_v0622 => "rh37-v0622";
     content_on_npl5_v0317 => "npl5-v0317";
+    content_on_rh19_v0631 => "rh19-v0631";
+    content_on_rh19_v0310 => "rh19-v0310";
 }

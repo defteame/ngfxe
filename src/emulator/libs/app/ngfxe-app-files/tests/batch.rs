@@ -4,9 +4,9 @@
 
 mod support;
 
-use ngfxe_app_files::reader::{Head, QUIET_US, Reader};
+use ngfxe_app_files::reader::{Head, MadeFrom, QUIET_US, Reader};
 use ngfxe_app_files::{About, Batch, Next};
-use ngfxe_app_proto::protocol::{FileGroup, PersonalData};
+use ngfxe_app_proto::protocol::{FileGroup, FilesState, PersonalData};
 use ngfxe_media::personal::{Calendar, Call, CallList, Contact, NoSim, Note, Number, Personal, TextMessage};
 use support::{File, block_of_page, die, file, gif, jar, jpeg, mms};
 
@@ -199,8 +199,11 @@ fn an_export_keeps_the_phones_folders_and_says_what_is_not_in_it() {
 
     // some kinds only, without what came with the phone
     let mut r = r;
-    r.prebuilt_of(&die(&[file("Gallery/Graphics", "Dot.gif", 0x20005, &gif())]))
-        .expect("the image's files");
+    r.prebuilt_of(
+        &die(&[file("Gallery/Graphics", "Dot.gif", 0x20005, &gif())]),
+        MadeFrom::Factory,
+    )
+    .expect("the image's files");
     let mut b = Batch::export(
         &r,
         "k",
@@ -402,6 +405,30 @@ fn an_export_holds_the_personal_data_the_page_read() {
     b.not_made(&f, "the disk is full");
     let s = b.saved("x.zip", None, false);
     assert_eq!((s.files, s.bytes, s.left_out[0].name.as_str()), (0, 0, "Contacts.vcf"));
+}
+
+/// A phone without a file system is saved and exported by its lists.
+#[test]
+fn a_phone_without_files_is_exported_by_its_lists() {
+    let data = PersonalData {
+        found: Personal {
+            contacts: Some(vec![Contact {
+                name: "Ada Example".into(),
+                ..Contact::default()
+            }]),
+            ..Personal::default()
+        },
+        ..PersonalData::default()
+    };
+    let mut r = Reader::new("k");
+    r.dropped(FilesState::Ready);
+    let (got, end) = take(&mut Batch::save(&r, "k", &[], Some(&data), &about()), &r);
+    assert_eq!((paths(&got), end), (vec!["Contacts.vcf", "Contacts.csv"], "done"));
+    let (got, end) = take(&mut Batch::export(&r, "k", &ALL, true, Some(&data), &about()), &r);
+    assert_eq!(
+        (paths(&got), end),
+        (vec!["Contacts.vcf", "Contacts.csv", "README.txt"], "done")
+    );
 }
 
 #[test]

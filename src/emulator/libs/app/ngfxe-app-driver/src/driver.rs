@@ -95,6 +95,7 @@ use self::takes::Takes;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
 use ngfxe_app_model::input::{Input, KeyEdge, KeyKind};
 use ngfxe_app_model::keymap::KeyMap;
+use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::protocol::CoreStats;
 /// What a phone posts its page ([`Host::post`]): the typed protocol's event, named here for a host outside the core.
@@ -104,6 +105,7 @@ use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{PlugAction, PlugAt};
 use ngfxe_emu_proto::options::{DspChoice, Rewind, SessionOptions};
 use ngfxe_emu_proto::payload::RunEnd;
+use ngfxe_emu_session::surface::BuzzerTone;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_host::pace::{PaceRule, Pacer};
 use ngfxe_hostlink::frontend::guest_of;
@@ -224,6 +226,9 @@ pub struct Launch {
     /// How many of them the phone keeps (its options' `sounds_kept`, within its range; 0: none, none taken: *Keep
     /// captured sounds* off).
     pub sounds_kept: usize,
+    /// How the phone's buzzer sounds (its options' `buzzer`): given to the session before its first slice, whatever it
+    /// starts from, since no snapshot holds it.
+    pub buzzer: BuzzerChoice,
     /// The Java apps offered over the air the folder keeps (`ngfxe_app_model::folder::OTA_DIR`), in name order: offered
     /// again to the operator's server before the first slice, whether or not the phone restores a snapshot, since the
     /// server's suites are in none.
@@ -248,6 +253,14 @@ fn edge_command(face: &Face, e: KeyEdge) -> Option<Command> {
         key: Face::key_id(e.key),
         down: e.down,
     })
+}
+
+/// The session's tone of a buzzer for the person's choice.
+const fn tone_of(choice: BuzzerChoice) -> BuzzerTone {
+    match choice {
+        BuzzerChoice::Softer => BuzzerTone::Soft,
+        BuzzerChoice::Brighter => BuzzerTone::Bright,
+    }
 }
 
 /// A running phone, its host links' far ends a tool's endpoint `E` and the PC's side.
@@ -364,6 +377,7 @@ impl<E: Opens> Phone<E> {
             sensors,
             takes: folder_takes,
             sounds_kept,
+            buzzer,
             ota: kept,
             ports: wanted,
         } = launch;
@@ -386,6 +400,8 @@ impl<E: Opens> Phone<E> {
                 return Err(lines);
             }
         };
+        // the host's own setting, in no snapshot: a phone without a buzzer leaves it
+        s.set_buzzer_tone(tone_of(buzzer));
         // the plugs and world settings the phone was left with, given at its first step; a restored snapshot holds its
         // own
         if options.snapshots.restore.is_none() {
@@ -666,6 +682,10 @@ impl<E: Opens> Phone<E> {
                 for path in self.folder_takes.keep(count) {
                     h.job(Job::Remove { path });
                 }
+            }
+            // heard from the next sample on, also in the middle of a tone
+            PhoneCmd::Buzzer(choice) => {
+                self.s.set_buzzer_tone(tone_of(choice));
             }
             // the network reaches the phone in either mode the web runs (LLE mode's radio is the DSP's own code)
             PhoneCmd::Sms { from, text } => {

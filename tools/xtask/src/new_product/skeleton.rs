@@ -89,6 +89,7 @@ impl Skeleton<'_> {
         }
         s.push('\n');
         let mut uses = vec![
+            "Abilities",
             "DspDefaults",
             "DspImpl",
             "Ev",
@@ -181,6 +182,7 @@ impl Skeleton<'_> {
                 ),
             ));
         }
+        s.push_str("    abilities: Abilities::unread(\"not read yet\"),\n");
         s.push_str("    legality: &[],\n};\n");
         s
     }

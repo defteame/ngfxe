@@ -12,9 +12,14 @@ use ngfxe_emu_factory::variant::{self, Variant};
 /// The build whose variant the acceptance case builds, and the variant: Euro E's lowest product code, its pack letter.
 const ACCEPTANCE: (&str, &str, &str) = ("rh20-0634", "0510960", "E");
 
+/// The builds whose package holds no product-type file, so no table of variants: the 3220's 06.22 and both of the
+/// 3100's (their `no-type-file` rows in `tests/golden/package-variants.tsv`, \[C:run\]).
+const NO_TYPE_FILE: &[&str] = &["rh37-v0622", "rh19-v0631", "rh19-v0310"];
+
 /// Every registered package's table: the reference entry holds the product's reference code, and its recipe, with and
 /// without the product file, is the build's own, field for field. Another complete entry's recipe is
-/// `<build>-<lowest code>` and differs in its packs alone. A package with no product-type file (RH-37's) has no table.
+/// `<build>-<lowest code>` and differs in its packs alone. A package with no product-type file ([`NO_TYPE_FILE`]) has
+/// no table.
 pub(super) fn variants_of_packages(c: &mut Checks) -> Result<(), Failed> {
     let lib = ngfxe_cli::library::this_computer();
     for r in all() {
@@ -28,7 +33,7 @@ pub(super) fn variants_of_packages(c: &mut Checks) -> Result<(), Failed> {
         let Some(o) = offered.into_iter().find(|o| o.build == b) else {
             c.ok(
                 &format!("{b}: no table of variants (its package has no product-type file)"),
-                b.starts_with("rh37"),
+                NO_TYPE_FILE.contains(&b),
             )?;
             continue;
         };
@@ -111,7 +116,7 @@ pub(super) fn variants_of_packages(c: &mut Checks) -> Result<(), Failed> {
 }
 
 /// The list a host's picker shows for every registered package. From the installer: the table's entries, the reference
-/// variant's die the build's own, every other `<build>-<slug>` (none for RH-37's). From the three loose flash files:
+/// variant's die the build's own, every other `<build>-<slug>` (none for RH-37's). From the loose flash files:
 /// one complete entry, the reference variant's, named by its pack's letter.
 pub(super) fn offers_of_packages(c: &mut Checks) -> Result<(), Failed> {
     for r in all() {
@@ -147,11 +152,11 @@ pub(super) fn offers_of_packages(c: &mut Checks) -> Result<(), Failed> {
             Ok(o) => c.eq(&format!("{b}: no table, no entry from its installer"), o.len(), 0)?,
             Err(why) => c.ok(&format!("{b}: no table, no entry from its installer ({why})"), !tabled)?,
         }
-        let loose = ngfxe_tests::loose::three(r, &installer).map_err(fail)?;
+        let loose = ngfxe_tests::loose::flash_files(r, &installer).map_err(fail)?;
         let o = personal::offers(b, &loose).map_err(fail)?;
         let letter = o.first().and_then(|x| x.letter.clone()).unwrap_or_default();
         c.eq(
-            &format!("{b}: its three loose files, one entry: the reference variant's, pack {letter}"),
+            &format!("{b}: its loose files, one entry: the reference variant's, pack {letter}"),
             o.iter()
                 .map(|x| (x.reference, x.die.as_str(), x.complete, x.slug.clone()))
                 .collect::<Vec<_>>(),

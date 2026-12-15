@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A basic headset plugged in and out, and the FM radio heard, on each tested UPP build made as the apps make a phone
-//! (LLE, `--fit pop-port=empty`). On the one-wire accessory line the phone reads the basic headset's pull to 0 V.
-//! Boards without an FM receiver (the 3220) take the headset alone.
+//! (LLE, `--fit pop-port=empty` where the board has a Pop-Port). On the one-wire accessory line the phone reads the
+//! basic headset's pull to 0 V. Boards without an FM receiver (the 3220) take the headset alone.
 //!
 //! Firmware trials (`--ignored`, the default tier's `headset` step) on dies from `ngfxe factory`, each build skipped
 //! without its die.
@@ -21,9 +21,9 @@ const RATE: usize = 16_000;
 /// The run's last seconds, measured for the station: all after the search stopped (the script waits 120 M steps,
 /// about 4.6 s, after the tuner shows the station).
 const TAIL_S: usize = 3;
-/// The least level of those seconds, RMS of full scale: −40 dBFS. The programme plays at its files' level (peaks near
-/// −6 dBFS); silence is 0.
-const FLOOR_RMS: f64 = 0.01;
+/// The least level of those seconds, RMS of full scale: −50 dBFS. The programme plays at its files' level (peaks near
+/// −6 dBFS), on the 8310 16 dB lower, since its radio opens at the sixth of ten volumes; silence is 0.
+const FLOOR_RMS: f64 = 0.003;
 
 /// The headset in, out and in again at the idle screen, each change a new screen.
 const HEADSET: &str = "\
@@ -37,7 +37,7 @@ screen idle-again timeout=1500M new
 ";
 
 /// Keys from the idle screen to the tuner for each menu set (as in the scenario `radio-search`): the 6220's Media ›
-/// Radio, the 6610i's and 7250i's Radio, the 5140's Media › Radio behind its centre key.
+/// Radio, the 6610i's and 7250i's Radio, the 5140's Media › Radio behind its centre key, the 8310's Radio.
 fn to_radio(menus: &str) -> Option<&'static str> {
     Some(match menus {
         "rh20" => {
@@ -51,6 +51,10 @@ fn to_radio(menus: &str) -> Option<&'static str> {
         "npl5" => {
             "key select\nscreen menu new\nkey down\nkey down\nkey down\nkey down\nkey down\n\
                    screen media-item new\nkey select\nscreen media new\nkey down\nscreen media-radio new\nkey select\n"
+        }
+        "nhm7" => {
+            "key lsk\nscreen menu new\nkey down\nkey down\nkey down\nkey down\nkey down\nkey down\nkey down\n\
+                   key down\nkey down\nscreen radio-item new\nkey lsk\n"
         }
         _ => return None,
     })
@@ -129,14 +133,12 @@ fn the_headset_is_taken_and_the_radio_heard_on_every_build() {
         let scn = dir.join(format!("{id}.scn"));
         let wav = dir.join(format!("{id}.wav"));
         std::fs::write(&scn, &script).expect("the script written");
-        let args: Vec<String> = [
+        let mut args: Vec<String> = [
             "run",
             "--flash",
             &die.display().to_string(),
             "--dsp",
             "lle",
-            "--fit",
-            "pop-port=empty",
             "--steps",
             STEPS,
             "--scenario",
@@ -147,6 +149,11 @@ fn the_headset_is_taken_and_the_radio_heard_on_every_build() {
         .iter()
         .map(|s| (*s).to_owned())
         .collect();
+        // the accessory line, as the apps make it where the board has a Pop-Port (the 8310 has a jack for its headset)
+        let has = |b: &ngfxe_desc::Board| ngfxe_desc::connector::find(b.connectors, "pop-port").is_some();
+        if b.board().is_some_and(has) {
+            args.extend(["--fit", "pop-port=empty"].map(String::from));
+        }
         let (rc, out, err) = in_process(&args);
         let scn_lines = || lines(&out, "SCN").collect::<Vec<_>>().join("\n");
         assert_eq!(

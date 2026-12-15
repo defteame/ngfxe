@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-13): the 3100's receive chain (the Mjoelner, RH-19's N601) at its unit's level. The model's
+# gain in each band is lowered to the corpus's 3100.PM calibration (EGSM900 7 dB, DCS1800 10 dB, PCS1900 8 dB, to the
+# dB), and the receive tuning the factory makes for a die laid without a product file follows it, so 03.10's die
+# (laid without one) is new; 06.31's die (laid with 3100.PM) is the same. Only the 3100's runs move: its DSP's AGC
+# takes other steps, and 06.31 reads the cell at -63 dBm for -62 where it read -56. Every other build is unchanged.
+
+# 06.31 camped: the receiver's gain in its start snapshots.
+expect scenarios/starts/rh19-v0631/**
+
+# The rest of the 3100's runs, which move with its receiver.
+allow boot/rh19-*/**
+allow dsp/rh19-*/**
+allow dr4t/rh19-*/**
+allow scenarios/*/rh19-*/**
+allow scenarios/starts/rh19-*/**

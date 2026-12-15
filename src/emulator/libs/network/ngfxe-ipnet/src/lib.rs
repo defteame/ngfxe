@@ -256,6 +256,7 @@ impl Network {
             name: &self.name[..usize::from(self.name_len)],
             jar: &mut self.jar,
             content: self.content,
+            room: usize::MAX,
             mms: self.mms.as_deref_mut(),
             apps: &self.apps,
         };
@@ -305,11 +306,12 @@ impl Network {
         }
     }
 
-    /// Sends `data` in a UDP datagram between `e`'s ends, under the next IP identification.
+    /// Sends `data` in a UDP datagram between `e`'s ends, under the next IP identification; a datagram over the MTU
+    /// goes in fragments.
     fn send_udp(&mut self, e: &Ends, data: &[u8]) {
         self.ip_id = self.ip_id.wrapping_add(1);
         let pk = wire::udp_packet(e, self.ip_id, data);
-        self.emit(pk);
+        self.emit_all(wire::fragments(pk, wire::MTU));
     }
 
     /// Sends what TCP may send at `now`.

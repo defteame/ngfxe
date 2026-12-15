@@ -318,6 +318,7 @@ impl Page {
             sensors: Vec::new(),
             takes: Vec::new(),
             sounds_kept: 20,
+            buzzer: ngfxe_app_model::options::BuzzerChoice::default(),
             ota: Vec::new(),
             ports: ngfxe_app_driver::driver::Ports::default(),
         };
@@ -581,8 +582,8 @@ fn both_links(page: &mut Page, build: &str) {
         assert!(page.now() - from < Duration::from_secs(30), "{test}: {s:?}");
     }
     let waits = |s: &Stage| matches!(s, Stage::WaitingLink { .. });
-    // the 3220 has no infrared, and its cards go over the cable too
-    let infrared = build != "rh37-v0622";
+    // the 3220 and the 3100 have no infrared, and their cards go over the cable too
+    let infrared = !matches!(build, "rh37-v0622" | "rh19-v0631");
     let behind = waits(&s[0].1) && s[1].1 == Stage::Checked;
     assert_eq!(
         behind, infrared,
@@ -716,6 +717,7 @@ macro_rules! asked {
 asked! {
     what_is_asked_of_the_cable_on_nhl4jx_v0541 => "nhl4jx-v0541";
     what_is_asked_of_the_cable_on_npl5_v0317 => "npl5-v0317";
+    what_is_asked_of_the_cable_on_rh19_v0631 => "rh19-v0631";
     what_is_asked_of_the_cable_on_rh20_0634 => "rh20-0634";
     what_is_asked_of_the_cable_on_rh37_v0622 => "rh37-v0622";
     what_is_asked_of_the_cable_on_rm37_0440 => "rm37-0440";
@@ -735,6 +737,7 @@ macro_rules! trials {
 }
 
 trials! {
+    the_virtual_pc_on_nhm7_v0620 => "nhm7-v0620";
     the_virtual_pc_on_rh20_0408 => "rh20-0408";
     the_virtual_pc_on_rh20_0634 => "rh20-0634";
     the_virtual_pc_on_rm37_0310 => "rm37-0310";

@@ -347,6 +347,7 @@ mod tests {
             name: b"Net",
             jar: &mut jar,
             content: ngfxe_emu_core::net_options::Content::Adapted,
+            room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
         };
@@ -384,6 +385,7 @@ mod tests {
             name: b"Net",
             jar: &mut jar,
             content: ngfxe_emu_core::net_options::Content::Adapted,
+            room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
         };

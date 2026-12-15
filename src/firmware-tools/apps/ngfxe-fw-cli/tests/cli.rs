@@ -14,6 +14,8 @@
 //! - The chain: `decrypt` of the anchors' containers gives `tests/golden/dct4-chain.tsv`'s plaintext, `pm import` the
 //!   factory's flat PMMs, and `die lay` and `die assemble` the recorded laid dies (`ngfxe-fw-write`'s
 //!   `tests/golden/laid-dies-ref.tsv`).
+//! - An 8 MiB die (the 3100's 06.31): `die lay` with the language pack's container keeps the store laid right above
+//!   the pack's window, and with the pack flattened, whose window takes the default 2 MiB over the store, refuses.
 //! - The NFP key (secret), on a CDMA NFP package of the DCT-3 collection (`tests/golden/dct3-nfp.tsv`): the package
 //!   identifies without a key; a wrong key is refused, said and never printed; an unreadable key file is a usage
 //!   error; the user's key (`NGFXE_NFP_KEY_FILE`, where present) extracts every member.
@@ -382,6 +384,39 @@ fn unscramble_verb() -> Result<(), Failed> {
     c.finish()
 }
 
+/// `decrypt --mcu`: a pack its build keeps enciphered, in plaintext from its own base under the key of the build's MCU
+/// image; refused without the image, with another file in its place and over an existing file.
+fn decrypt_data_verb() -> Result<(), Failed> {
+    use ngfxe_testkit::synth::die::{ENCIPHERED_BASE, enciphered, ppm};
+    let mut c = Checks::new("decrypt --mcu");
+    let (main, pack) = enciphered(&ppm(), 0x2B67, false);
+    let t = TempDir::new("fw-cli-decrypt-data").map_err(fail)?;
+    let at = |name: &str| t.path().join(name).display().to_string();
+    let (m, p, o) = (at("main.fls"), at("pack.fls"), at("pack.bin"));
+    std::fs::write(&m, &main).map_err(fail)?;
+    std::fs::write(&p, &pack).map_err(fail)?;
+    c.eq("a pack alone is refused", run(&["decrypt", &p, "-o", &o]).0, 2)?;
+    c.eq(
+        "a pack for an image is refused",
+        run(&["decrypt", &p, "--mcu", &p, "-o", &o]).0,
+        2,
+    )?;
+    let (code, v) = run_json(&["decrypt", &p, "--mcu", &m, "-o", &o])?;
+    c.eq("exit", code, 0)?;
+    c.ok("the plaintext", std::fs::read(&o).map_err(fail)? == ppm())?;
+    let base = format!("0x{ENCIPHERED_BASE:08X}");
+    c.eq("its base", v["image"]["base"].as_str(), Some(base.as_str()))?;
+    c.eq("its window", v["window"].as_str(), Some(base.as_str()))?;
+    c.ok(
+        "the key's report is its method alone",
+        v["key"].as_object().is_some_and(|k| k.len() == 1),
+    )?;
+    let (code, out, _) = run(&["decrypt", &p, "--mcu", &m, "-o", &o]);
+    c.eq("not over an existing file", code, 1)?;
+    c.ok("nor the key printed", !out.to_lowercase().contains("2b67"))?;
+    c.finish()
+}
+
 fn identify_golden() -> Result<(), Failed> {
     let mut c = Checks::new("identify");
     let printed = identify_printed()?;
@@ -529,6 +564,24 @@ fn member_path(path: &Path, via: Option<&str>, name: &str) -> Result<String, Fai
     };
     let n = ngfxe_fw_facade::package::find(&s, from, name, &ctx).map_err(fail)?;
     Ok(s.path_of(n).map_err(fail)?.as_str().to_owned())
+}
+
+/// The bytes of the member `name` of the installer at `path` (inside `via` when given).
+fn member_bytes(path: &Path, via: Option<&str>, name: &str) -> Result<Vec<u8>, Failed> {
+    let s = ngfxe_fw_facade::Session::new(
+        ngfxe_fw_facade::Config::default(),
+        ngfxe_fw_facade::HostServices::default(),
+    )
+    .map_err(fail)?;
+    let d = ngfxe_fw_core::ctx::DefaultCtx::default();
+    let ctx = d.ctx();
+    let root = ngfxe_fw_host::open_path(&s, path, &ctx).map_err(fail)?;
+    let from = match via {
+        Some(v) => ngfxe_fw_facade::package::find(&s, root, v, &ctx).map_err(fail)?,
+        None => root,
+    };
+    let n = ngfxe_fw_facade::package::find(&s, from, name, &ctx).map_err(fail)?;
+    ngfxe_fw_facade::package::bytes(&s, n).map_err(fail)
 }
 
 fn root_path(input: &str) -> Option<PathBuf> {
@@ -706,6 +759,65 @@ fn pm_and_dies(corpus: &Corpus, fw: &Corpus, c: &mut Checks) -> Result<(), Faile
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// an 8 MiB die
+
+/// The 3100's 06.31 on its 8 MiB die: its MCU image decrypted, its store imported from the product file, then laid with
+/// the language pack's container (the window its erase area, `0x01550000..=0x0167FFFF`) and with the pack flattened.
+fn eight_mib_lay(corpus: &Corpus, fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    const STORE: usize = 0x0068_0000;
+    let inst = fw.path("3100-3120 RH-19/RH-19dp_v_10.00__mcu06.31.exe");
+    let t = TempDir::new("fw-8mib").map_err(fail)?;
+    let at = |name: &str| t.path().join(name).display().to_string();
+    let (img, flat, kept, flat_ppm, refused) =
+        (at("mcu.img"), at("store.pmm"), at("kept.nor"), at("c.ppm"), at("x.nor"));
+    let mcu = member_path(&inst, Some("archive.dpc"), "rh19__06.310")?;
+    let ppm = member_path(&inst, Some("archive.dpc"), "rh19__06.31c")?;
+    c.eq("06.31: decrypt", run(&["decrypt", &mcu, "-o", &img]).0, 0)?;
+    let pm = corpus.path("4-pm-files/3100.PM").display().to_string();
+    let (code, v) = run_json(&["pm", "import", "--pm", &pm, "--image", &img, "-o", &flat])?;
+    c.eq("06.31: pm import", code, 0)?;
+    c.eq("06.31: the store's base", v["base"].as_str(), Some("0x01680000"))?;
+    // with the pack's container: the store stays
+    let lay = |ppm: &str, out: &str| {
+        run(&[
+            "die",
+            "lay",
+            "--firmware",
+            &img,
+            "--ppm",
+            ppm,
+            "--pmm",
+            &flat,
+            "--pmm-base",
+            "0x01680000",
+            "--nor-size",
+            "0x800000",
+            "-o",
+            out,
+        ])
+    };
+    c.eq("06.31: die lay with the pack's container", lay(&ppm, &kept).0, 0)?;
+    let die = std::fs::read(&kept).map_err(fail)?;
+    let store = std::fs::read(&flat).map_err(fail)?;
+    c.eq("06.31: the die's size", die.len(), 0x0080_0000)?;
+    c.ok(
+        "06.31: the store laid above the window stays",
+        die.get(STORE..STORE + store.len()) == Some(&store[..]),
+    )?;
+    // with the pack flattened: the header's window at the default size would cover the store, refused in words
+    let pack = member_bytes(&inst, Some("archive.dpc"), "rh19__06.31c")?;
+    let window = ngfxe_fw_facade::window::window(pack, &ngfxe_fw_core::Limits::default()).map_err(fail)?;
+    std::fs::write(&flat_ppm, &window.bytes).map_err(fail)?;
+    let (code, _, err) = lay(&flat_ppm, &refused);
+    c.ok("06.31: die lay with the pack flattened is refused", code != 0)?;
+    c.ok(
+        "06.31: the refusal says why",
+        err.contains("the PPM window 0x01550000 + 2097152, the default size at the image header's base, would erase"),
+    )?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // the NFP key (secret)
 
 /// The first NFP package of `tests/golden/dct3-nfp.tsv` whose members are all encrypted: its file under the DCT-3
@@ -809,6 +921,10 @@ fn main() {
             "ngfxe-fw: die unscramble and identify on a made phone's NOR as the chip stores it",
             unscramble_verb,
         ),
+        Trial::test(
+            "ngfxe-fw: decrypt --mcu on a synthesised build's enciphered pack",
+            decrypt_data_verb,
+        ),
     ];
     trials.push(trial::root_trial(
         "ngfxe-fw: the MCU facts, the tools' half (identify, mcu landmarks) against the recorded values",
@@ -831,6 +947,17 @@ fn main() {
                 .map_err(fail)?
                 .ok_or_else(|| fail("no corpus"))?;
             pm_and_dies(&corpus, fw, c)
+        },
+    ));
+    trials.push(trial::root_trial(
+        "ngfxe-fw: die lay on an 8 MiB die keeps the store with the pack's container, refuses with it flattened",
+        Root::Firmwares,
+        &["3100-3120 RH-19/RH-19dp_v_10.00__mcu06.31.exe"],
+        |fw, c| {
+            let corpus = Corpus::open(Root::Corpus)
+                .map_err(fail)?
+                .ok_or_else(|| fail("no corpus"))?;
+            eight_mib_lay(&corpus, fw, c)
         },
     ));
     trials.push(trial::root_trial(

@@ -470,3 +470,45 @@ fn a_function_table_is_filled_from_its_initialisation_record() {
         assert!(!reach.sites.contains_key(&fns[0]));
     }
 }
+
+#[test]
+fn a_function_table_s_empty_slots_are_skipped() {
+    // MOV #92C4h, T0 (a base past 7FFFh, printed signed); MOV dbl(*AR3(T0)), AC0; CALL AC0: a table of two functions
+    // and two empty slots, the zeros a C table of function pointers leaves for slots nothing fills (the 3100's builds'
+    // tables at 92C4h and 92CAh end in two)
+    let start = PROG + 0x5600;
+    let fns = [PROG + 0x5700, PROG + 0x5710];
+    let init = PROG + 0x6400;
+    let code = cat(&[
+        e(MOV_K16_D, &[(b'K', 0x92C4), (b'D', 4)], false, None, &[]),
+        e(MOV_DBL_AC, &[(b'M', 0x6B), (b'c', 0)], false, None, &[]),
+        e(CALL_AC, &[(b's', 0)], false, None, &[]),
+        e(RET, &[], false, None, &[]),
+    ]);
+    let ret = e(RET, &[], false, None, &[]);
+    let img = image(
+        start,
+        &[
+            (start, code),
+            (init, dwords(&[fns[0], fns[1], 0, 0])),
+            (fns[0], ret.clone()),
+            (fns[1], ret),
+        ],
+    );
+    let program = Program::new(Flash::of(&img).unwrap(), &[]);
+    let cinit = Cinit {
+        table: 0,
+        records: vec![CinitRecord {
+            src: word_of(init),
+            dst: 0x92C4,
+            words: 8,
+            io: false,
+        }],
+    };
+    let (reach, ind) = descend_with_tables(&program, &[start], &Options::LEAD3, Some(&cinit));
+    assert_eq!(ind.tables.len(), 1, "{ind:?}");
+    assert_eq!((ind.tables[0].kind, ind.tables[0].base), (TableKind::Functions, 0x92C4));
+    assert_eq!(ind.tables[0].entries, fns, "the zeros are no entries");
+    assert!(ind.open.is_empty());
+    assert!(fns.iter().all(|f| reach.sites.contains_key(f)));
+}

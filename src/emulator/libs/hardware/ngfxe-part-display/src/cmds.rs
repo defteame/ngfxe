@@ -100,6 +100,11 @@ pub mod op {
     pub const MONO_INVOFF: u8 = 0xA6;
     /// Monochrome inverse display mode.
     pub const MONO_INVON: u8 = 0xA7;
+    /// The monochrome controller's contrast, coarse: `MONO_RATIO..MONO_RATIO + 7` set its voltage regulator's resistor
+    /// ratio.
+    pub const MONO_RATIO: u8 = 0x20;
+    /// The monochrome controller's contrast, fine: `MONO_VOLUME..MONO_VOLUME + 0x1F` set its electronic volume.
+    pub const MONO_VOLUME: u8 = 0x80;
 }
 
 /// The operand count of a command that streams until the next command word. Only a D/C = 0 word ends a parameter run,
@@ -270,9 +275,9 @@ const PARALLEL_ENTRIES: &[CmdSpec] = &[
     inert(op::VND_32, "VND_32", 4), // 01 01 82 82 [C:fw]
 ];
 
-/// The page-addressed monochrome table. The column and page commands are ranges, so one entry represents each range and
-/// the handler reads the original opcode from `Lcd::cur_op`. A selected page/column leaves the controller accepting the
-/// following D/C=1 bytes as packed display data.
+/// The page-addressed monochrome table. The column, page and contrast commands are ranges, so one entry represents each
+/// range and the handler reads the original opcode from `Lcd::cur_op`. A selected page/column leaves the controller
+/// accepting the following D/C=1 bytes as packed display data.
 const MONO_ENTRIES: &[CmdSpec] = &[
     l1(
         op::MONO_COL_LO,
@@ -299,6 +304,19 @@ const MONO_ENTRIES: &[CmdSpec] = &[
     l1(op::MONO_DISPON, "MONO_DISPON", 0, Some(lcd::h_mono_command), None),
     l1(op::MONO_INVOFF, "MONO_INVOFF", 0, Some(lcd::h_mono_command), None),
     l1(op::MONO_INVON, "MONO_INVON", 0, Some(lcd::h_mono_command), None),
+    // The rest of the set-up the firmware sends at power-on and every four seconds, always the same bytes [C:run]:
+    // `AF A6 A4 40 C0 EE 2F 21 92 A3`. The names are the public command set's of the controllers with these codes [R].
+    // Each here is the setting the picture is drawn by already; another value of the same command (all points on, a
+    // start line, the reversed scan) stays absent, and is counted.
+    inert(0xA4, "MONO_ALLPOFF", 0),
+    inert(0x40, "MONO_LINE0", 0),
+    inert(0xC0, "MONO_SCAN", 0),
+    inert(0xEE, "MONO_RMWEND", 0),
+    inert(0x2F, "MONO_PWRON", 0),
+    // the contrast, which no value of these moves here
+    inert(op::MONO_RATIO, "MONO_RATIO", 0),
+    inert(op::MONO_VOLUME, "MONO_VOLUME", 0),
+    inert(0xA3, "MONO_BIAS", 0),
 ];
 
 /// Each opcode's entry as `1 + index` into `entries` (0: absent). Checks at compile time that no opcode appears twice
@@ -335,6 +353,11 @@ pub fn cmd_spec_in(set: CmdSet, op: u8) -> Option<&'static CmdSpec> {
         } else if (op::MONO_PAGE..=0xB7).contains(&op) {
             Some(2)
         } else {
+            let op = match op {
+                op::MONO_RATIO..=0x27 => op::MONO_RATIO,
+                op::MONO_VOLUME..=0x9F => op::MONO_VOLUME,
+                _ => op,
+            };
             MONO_ENTRIES.iter().position(|e| e.op == op)
         }?;
         return MONO_ENTRIES.get(i);

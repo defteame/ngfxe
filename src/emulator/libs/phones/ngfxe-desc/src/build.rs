@@ -169,6 +169,9 @@ pub enum BuildStatus {
     Bringup {
         /// The SHA-256 of the die its goldens were recorded on, where the factory's trial pins one.
         die: Option<&'static str>,
+        /// The SHA-256 of its die laid without a product file ([`PmSource::Bare`]), where the factory's trial pins one
+        /// beside a reference die laid with one.
+        bare_die: Option<&'static str>,
     },
     /// Resolvable and laid by the factory, never verified: a person's own package of a modelled product.
     Unverified,
@@ -520,7 +523,7 @@ impl Build {
     pub fn reference_die(&self) -> Option<&'static str> {
         match self.status {
             BuildStatus::Verified { die, .. } => Some(die),
-            BuildStatus::Bringup { die } => die,
+            BuildStatus::Bringup { die, .. } => die,
             BuildStatus::Unverified => None,
         }
     }
@@ -534,11 +537,12 @@ impl Build {
         }
     }
 
-    /// The SHA-256 of its second die, laid without a product file (`<build id>-bare`), where a verified build pins one.
+    /// The SHA-256 of its second die, laid without a product file (`<build id>-bare`), where a verified build, or one
+    /// being brought up, pins one.
     pub fn bare_die(&self) -> Option<&'static str> {
         match self.status {
-            BuildStatus::Verified { bare_die, .. } => bare_die,
-            BuildStatus::Bringup { .. } | BuildStatus::Unverified => None,
+            BuildStatus::Verified { bare_die, .. } | BuildStatus::Bringup { bare_die, .. } => bare_die,
+            BuildStatus::Unverified => None,
         }
     }
 

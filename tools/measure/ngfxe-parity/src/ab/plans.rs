@@ -45,6 +45,14 @@ impl Which {
             Which::Rewind(r) => r.name,
         }
     }
+
+    /// Its scenario script, or none.
+    pub(crate) fn scenario(self) -> &'static str {
+        match self {
+            Which::Plan(p) => p.scenario,
+            Which::Rewind(r) => r.scenario,
+        }
+    }
 }
 
 /// Every plan and rewind case, in the trial's order.
@@ -102,14 +110,22 @@ fn base(die: &Path, args: &[&str], scenario: &str, recorded: &[String], dir: &Pa
     base_args(die, args, scenario, recorded, dir).map_err(|e| Error::Run(e.to_string()))
 }
 
-/// A plan's runs (the trial's `check_plan`, its command lines only) into `dir`.
+/// A plan's runs (the trial's `check_plan`, its command lines only) into `dir`, its script `scenario`
+/// ([`table::script_on`]).
 ///
 /// # Errors
 ///
 /// A run that cannot be started, a file that cannot be written.
-pub(crate) fn run_plan(exe: Prog<'_>, die: &Path, recorded: &[String], plan: &Plan, dir: &Path) -> Result<(), Error> {
+pub(crate) fn run_plan(
+    exe: Prog<'_>,
+    die: &Path,
+    recorded: &[String],
+    plan: &Plan,
+    scenario: &str,
+    dir: &Path,
+) -> Result<(), Error> {
     mkdir(dir)?;
-    let base = base(die, plan.args, plan.scenario, recorded, dir)?;
+    let base = base(die, plan.args, scenario, recorded, dir)?;
     // run A: the whole way, with a rewind ring the restored runs lack
     let da = mkdir(&dir.join("A"))?;
     let ran = run_logged(exe, &run_a_args(plan, &base, &da), dir, "A")?;
@@ -126,7 +142,8 @@ pub(crate) fn run_plan(exe: Prog<'_>, die: &Path, recorded: &[String], plan: &Pl
     Ok(())
 }
 
-/// A rewind case's runs (the trial's `check_rewind`, its command lines only) into `dir`.
+/// A rewind case's runs (the trial's `check_rewind`, its command lines only) into `dir`, its script `scenario`
+/// ([`table::script_on`]).
 ///
 /// # Errors
 ///
@@ -136,10 +153,11 @@ pub(crate) fn run_rewind(
     die: &Path,
     recorded: &[String],
     case: &RewindCase,
+    scenario: &str,
     dir: &Path,
 ) -> Result<(), Error> {
     mkdir(dir)?;
-    let base = base(die, case.args, case.scenario, recorded, dir)?;
+    let base = base(die, case.args, scenario, recorded, dir)?;
     let (da, dc) = (mkdir(&dir.join("A"))?, mkdir(&dir.join("C"))?);
     // A: with the ring, to the failure
     let ran = run_logged(exe, &rewind_args(case, &base, RewindRun::A, &da), dir, "A")?;
@@ -190,7 +208,7 @@ mod tests {
     #[test]
     fn the_table_is_the_trials() {
         assert_eq!(all().len(), 5);
-        assert_eq!(builds().len(), 6, "thirty plans: five on six builds");
+        assert_eq!(builds().len(), 9, "forty-five plans: five on nine builds");
         assert!(all().iter().all(|w| !w.name().is_empty()));
     }
 }

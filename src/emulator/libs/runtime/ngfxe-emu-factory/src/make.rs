@@ -14,8 +14,8 @@
 //!                             warm start of the phones made from the die; not the die's, never in its key or stamp)
 //! <die id>/r<N>/work/         the stages' media and logs: mcu.bin (when decrypted), ucp.win, ppm.win, pmm.flat (when
 //!                             a store is laid), stageA.nor, laid.nor, stageA.log, final.log, stageC.log — for the
-//!                             image lay content.img in place of ucp.win, and no stage A; for the areas' lay laidA.nor
-//!                             beside them
+//!                             image lay content.img in place of ucp.win, and no stage A; for the lay without a
+//!                             content neither; for the areas' lay laidA.nor beside them
 //! ```
 //!
 //! The directory is the recipe's die id (`BuildRecipe::build`): a build's reference die under its build id, its die
@@ -181,11 +181,17 @@ pub(crate) fn keep_mcu(host: &dyn Host, b: &str, inp: &Inputs) -> Result<(), Fac
     Ok(())
 }
 
-/// Keeps what a lay laid of `inp` among `b`'s work files: the MCU image ([`keep_mcu`]), the content under the name
-/// `content`, the language pack, and the store where one is laid.
+/// Keeps what a lay laid of `inp` among `b`'s work files: the content under the name `content`, and what
+/// [`keep_packs`] keeps.
 pub(crate) fn keep_inputs(host: &dyn Host, b: &str, inp: &Inputs, content: &str) -> Result<(), FactoryError> {
-    keep_mcu(host, b, inp)?;
     write(host, &work(b, content), &inp.ucp)?;
+    keep_packs(host, b, inp)
+}
+
+/// Keeps what a lay without a content laid of `inp` among `b`'s work files: the MCU image ([`keep_mcu`]), the language
+/// pack, and the store where one is laid.
+pub(crate) fn keep_packs(host: &dyn Host, b: &str, inp: &Inputs) -> Result<(), FactoryError> {
+    keep_mcu(host, b, inp)?;
     write(host, &work(b, names::PPM), &inp.ppm)?;
     if let Some(pmm) = &inp.pmm {
         write(host, &work(b, names::PMM), &pmm.flat)?;
@@ -217,6 +223,16 @@ pub(crate) fn check_store_base(r: &BuildRecipe, inp: &Inputs, base: u32) -> Resu
 /// An area as a lay's stamp writes it: `0x01820000 + 2228224`.
 pub(crate) fn area_text(a: ngfxe_fw_facade::die::Area) -> String {
     format!("0x{:08X} + {}", a.base, a.bytes)
+}
+
+/// A layout's part as a lay's stamp writes it, its area and where it was read: `0x01820000 + 2228224 (containers)`.
+pub(crate) fn placed_text(a: ngfxe_fw_facade::die::Area, read: ngfxe_fw_facade::die::LayoutBasis) -> String {
+    let basis = match read {
+        ngfxe_fw_facade::die::LayoutBasis::Record => "record",
+        ngfxe_fw_facade::die::LayoutBasis::Header => "header",
+        ngfxe_fw_facade::die::LayoutBasis::Containers => "containers",
+    };
+    format!("{} ({basis})", area_text(a))
 }
 
 /// A lay's procedure as its stamp names it: its id and revision (`dct4-image r1`).

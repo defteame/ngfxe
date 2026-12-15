@@ -7,6 +7,8 @@
 //! - [`TAP_CASES`]: key edges and the tap rule's verdict on each ([`crate::protocol::verdict`]), which `@ngfxe/core`'s
 //!   `keyboard` must reproduce in its tests;
 //! - [`OPTIONS_CASES`]: options and their check's verdict ([`PhoneOptions::check`]), which the web app's `checkOptions`
+//!   must reproduce in its tests;
+//! - [`GLASS_CASES`]: a monochrome display's height at each scale ([`FaceGlass::rows`]), which `@ngfxe/core`'s `glass.ts`
 //!   must reproduce in its tests.
 //!
 //! Whatever a page needs of the Rust before the core answers is a constant of [`PROTOCOL_TS`], never a second copy in
@@ -23,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 use ts_rs::{Config, TS, TypeVisitor};
 
+use crate::glass::FaceGlass;
 use crate::protocol::{Command, Event, KeyBindings, KeyVerdict, PhoneCommand, verdict};
 use ngfxe_app_model::options::{
     BatteryChoice, CameraChoice, MAX_SCALE, PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN, SimChoice,
@@ -36,6 +39,8 @@ pub const PROTOCOL_TS: &str = "src/emulator/libs/app/ngfxe-core/src/generated/pr
 pub const TAP_CASES: &str = "src/emulator/libs/app/ngfxe-core/src/generated/tap-cases.json";
 /// Where [`options_cases`] goes, from the repository's root.
 pub const OPTIONS_CASES: &str = "src/emulator/libs/app/ngfxe-core/src/generated/options-cases.json";
+/// Where [`glass_cases`] goes, from the repository's root.
+pub const GLASS_CASES: &str = "src/emulator/libs/app/ngfxe-core/src/generated/glass-cases.json";
 /// Where the feature flags' register goes, from the repository's root (`ngfxe_app_model::flags::register_markdown`).
 pub const FLAGS_REGISTER: &str = ngfxe_app_model::flags::REGISTER;
 
@@ -571,6 +576,55 @@ struct OptionsCase {
 struct OptionsCases {
     note: &'static str,
     cases: Vec<OptionsCase>,
+}
+
+/// One glass of [`glass_cases`]: its picture's height at each scale from 1, with the height of a cell where it is whole.
+#[derive(Serialize)]
+struct GlassCase {
+    name: &'static str,
+    pitch: [u16; 2],
+    size: [u16; 2],
+    high: Vec<(Option<u32>, u32)>,
+}
+
+#[derive(Serialize)]
+struct GlassCases {
+    note: &'static str,
+    cases: Vec<GlassCase>,
+}
+
+/// The file [`GLASS_CASES`] names.
+///
+/// # Panics
+/// Never: the cases are plain data.
+#[must_use]
+pub fn glass_cases() -> String {
+    let case = |name, size: [u16; 2], pitch: [u16; 2]| {
+        let glass = FaceGlass {
+            pitch,
+            ..FaceGlass::default()
+        };
+        GlassCase {
+            name,
+            pitch,
+            size,
+            high: (1..=MAX_SCALE)
+                .map(|n| (glass.cell_rows(n), glass.rows(size[1], n)))
+                .collect(),
+        }
+    };
+    let cases = GlassCases {
+        note: "cargo xtask gen ts: a monochrome display's height at each scale",
+        cases: vec![
+            case("cells taller than wide", [84, 48], [320, 420]),
+            case("cells a little taller than wide", [96, 65], [300, 330]),
+            case("square cells", [96, 65], [300, 300]),
+            case("a glass without a shape", [96, 65], [0, 0]),
+        ],
+    };
+    let mut json = serde_json::to_string_pretty(&cases).expect("plain data");
+    json.push('\n');
+    json
 }
 
 /// A change made to the defaults (a case of [`options_cases`]), boxed so the table holds no option sets: each case's

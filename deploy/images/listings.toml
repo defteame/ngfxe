@@ -55,3 +55,17 @@ prod = true
 [builds.npl5-v0317]
 dev = true
 prod = true
+
+# the 3100 (RH-19)
+[builds.rh19-v0310]
+dev = true
+prod = true
+
+[builds.rh19-v0631]
+dev = true
+prod = true
+
+# the 8310 (NHM-7)
+[builds.nhm7-v0620]
+dev = true
+prod = true

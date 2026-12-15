@@ -134,16 +134,16 @@ How much of the schema the documents and the images fill, cell by cell:
 | Section | Cells | With a statement | of which partly unknown | Unknown |
 |---|---:|---:|---:|---:|
 | The account | 3171 | 440 | 1 | 2731 |
-| The specification | 8124 | 970 | 1 | 7154 |
+| The specification | 8125 | 971 | 1 | 7154 |
 | Identity | 4680 | 4342 | 226 | 338 |
 | Silicon | 3804 | 3591 | 669 | 213 |
 | Memory and media | 2375 | 2090 | 163 | 285 |
-| Parts | 6538 | 5899 | 302 | 639 |
+| Parts | 6538 | 5900 | 302 | 638 |
 | Boards and hardware-id variants | 1007 | 637 | 53 | 370 |
 | Firmware | 5008 | 4988 | 0 | 20 |
-| **all** | 34707 | 22957 | 1415 | 11750 |
+| **all** | 34708 | 22959 | 1415 | 11749 |
 
-46840 statements in all. A cell is unknown when it holds nothing but `[U]` statements. The firmware section's cells beyond the census's and the record's are there only for the product types whose builds the census read.
+46844 statements in all. A cell is unknown when it holds nothing but `[U]` statements. The firmware section's cells beyond the census's and the record's are there only for the product types whose builds the census read.
 <!-- @generated end products-coverage -->
 
 ## Corrections to the record

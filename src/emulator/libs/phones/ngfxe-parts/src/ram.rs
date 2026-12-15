@@ -13,6 +13,17 @@ pub static SRAM_8MBIT: RamDie = RamDie {
     kind: Fact::c(RamKind::Sram, "survey:boards (the parts lists' \"8M SRAM\")"),
 };
 
+/// A 4 Mbit (256K × 16) SRAM die, as combo 4341531's parts list and bulletin name it ("COMBO 64M NOR + 4M SRAM").
+pub static SRAM_4MBIT: RamDie = RamDie {
+    title: "4 Mbit SRAM die (256K x 16)",
+    bytes: Fact::c(
+        0x0008_0000,
+        "survey:boards (\"4 Mbit muxed SRAM\": the baseband chapter p.9; the parts list's \"64M NOR + 4M SRAM, 4Mx16 / \
+         256kx16\")",
+    ),
+    kind: Fact::c(RamKind::Sram, "survey:boards (the parts list's \"4M SRAM\")"),
+};
+
 /// A 16 Mbit Samsung UtRAM die (a pseudo-SRAM), as bulletin SB-017 names it ("128M NOR + 16M UTRAM").
 pub static UTRAM_16MBIT: RamDie = RamDie {
     title: "16 Mbit UtRAM die",

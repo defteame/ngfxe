@@ -67,16 +67,19 @@ static COMBO: Part = Part {
     ev: Ev::c("survey:dossiers"),
 };
 
-/// The view: the 128 × 128 of a 130 × 130 glass that 06.22 paints \[C:run\].
+/// The view: the whole 130 × 130 glass, controller cells 1..130 on both axes. 06.22 clears all 132 × 132 cells in each
+/// screen's background colour and paints its 128 × 128 frame on cells 2..129, so the glass's edge is a one-pixel border
+/// in that colour: white on the start-up screens and in the menus, black under the idle screen's wallpaper \[C:run\].
 const VIEW: Fact<LcdView> = Fact::c(
     LcdView {
-        org_row: 2,
-        org_col: 2,
-        rows: 128,
-        cols: 128,
+        org_row: 1,
+        org_col: 1,
+        rows: 130,
+        cols: 130,
     },
-    "survey:dossiers: 06.22's idle screen over the controller's whole RAM paints rows and columns 2..129 [C:run]; \
-     survey:dossiers (128 x 128 of a 130 x 130 glass)",
+    "survey:dossiers (a 130 x 130 glass); 06.22 over the controller's whole RAM: each screen clears all 132 x 132 cells \
+     in its background colour and paints its frame on rows and columns 2..129, the edge rows and columns 1 and 130 white \
+     on the start-up screens and in the main menu, black at the idle screen [C:run]",
 );
 
 /// I008, the Amazon module on the UIF's 9-bit link. Its reset line is the 6220's GenIO 4: on that wiring the builds'
@@ -139,6 +142,7 @@ static UEM_SETUP: UemSetup = UemSetup {
          the keypad's switched by GenIO 19 and lit only with the display's light)",
     ),
     thermometer: None,
+    buzzer: None,
 };
 
 /// The red grip LEDs: about 630 nm (`survey:dossiers`: the part types \[C:fw\], their colours \[W\]); that CIE 1931
@@ -562,6 +566,10 @@ pub static PRODUCT: Product = Product {
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         folder!("identity.radio: GPRS class 10, EGPRS (EDGE) class 6, HSCSD/CSD (the general chapter p.5, p.7)"),
+    ),
+    abilities: shared::content::all_abilities(
+        "the product catalog, its folder dct4/3220-rh37, firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]",
+        "the product catalog, its folder dct4/3220-rh37, spec.media: an XHTML browser [W]",
     ),
     legality: &[],
 };

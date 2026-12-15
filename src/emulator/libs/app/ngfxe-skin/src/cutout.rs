@@ -25,11 +25,15 @@
 //! 4. The holes: each screen's rectangle (where a display is drawn: the frontends draw it beneath the picture)
 //!    and each other shape cut through — transparent; a shape's edge pixels keep the share of them the shape does not
 //!    cover (a 4 × 4 grid of samples).
+//! 5. The shade, where the recipe gives one: what the frame throws on a glass that lies below it, black over each
+//!    screen's window by the distance from the window's own edges (`shade_window`). An edge pixel keeps its share of
+//!    the photo; the window's share of it takes the shade.
 //!
 //! A transparent pixel is `(0, 0, 0, 0)`: a PNG compresses the ground to almost nothing.
 
 use crate::geom::Rect;
 use crate::image::Picture;
+use crate::v5::Shade;
 
 /// An original's RGB pixels (`width × height × 3` bytes) reduced to `nw × nh` (module docs, 0): each new pixel the mean
 /// of the old pixels it covers, each weighted by the area of it covered — in integers, rounded once: exact on every
@@ -114,6 +118,8 @@ pub(crate) struct Recipe<'a> {
     pub(crate) band: u8,
     /// Other shapes cut through.
     pub(crate) holes: Vec<Hole<'a>>,
+    /// The frame's shade on the screens' glass.
+    pub(crate) shade: &'a Shade,
 }
 
 /// The recipe applied to the original's `rgb` (`width × height × 3` bytes, sRGB), the view's screens' rectangles given
@@ -196,39 +202,222 @@ pub(crate) fn cut_with(
             }
         }
     }
-    for h in &recipe.holes {
-        let b = h.bounds;
-        let (x1, y1) = (
-            (usize::from(b[0]) + usize::from(b[2])).min(width),
-            (usize::from(b[1]) + usize::from(b[3])).min(height),
-        );
-        for y in usize::from(b[1])..y1 {
-            for x in usize::from(b[0])..x1 {
-                let mut cover = 0u16;
-                for sy in 0..4 {
-                    for sx in 0..4 {
-                        let (fx, fy) = (
-                            x as f64 + f64::from(2 * sx + 1) / 8.0,
-                            y as f64 + f64::from(2 * sy + 1) / 8.0,
-                        );
-                        cover += u16::from((h.contains)(fx, fy));
-                    }
-                }
-                let i = (y * width + x) * 4;
-                if cover == 16 {
+    let masks: Vec<Mask> = recipe.holes.iter().map(|h| Mask::of(h, width, height)).collect();
+    for m in &masks {
+        for (n, samples) in m.bits.iter().enumerate() {
+            let i = ((m.y + n / m.w) * width + m.x + n % m.w) * 4;
+            let cover = samples.count_ones();
+            if cover == 16 {
+                out[i..i + 4].fill(0);
+            } else if cover > 0 {
+                let a = (u32::from(out[i + 3]) * (16 - cover) + 8) / 16;
+                if a == 0 {
                     out[i..i + 4].fill(0);
-                } else if cover > 0 {
-                    let a = (u16::from(out[i + 3]) * (16 - cover) + 8) / 16;
-                    if a == 0 {
-                        out[i..i + 4].fill(0);
-                    } else {
-                        out[i + 3] = u8::try_from(a).unwrap_or(u8::MAX);
-                    }
+                } else {
+                    out[i + 3] = u8::try_from(a).unwrap_or(u8::MAX);
                 }
             }
         }
     }
+    if !recipe.shade.is_empty() {
+        for (window, middle) in windows(screens, &recipe.holes, &masks, width, height) {
+            shade_window(&mut out, width, &window, middle, recipe.shade);
+        }
+    }
     Picture::from_rgba(width, height, &out).ok_or_else(|| format!("the cutout's pixels are not {width} x {height}"))
+}
+
+/// The samples a shape holds of each pixel of a box: 4 × 4 a pixel, a bit each, in rows, the first the lowest.
+struct Mask {
+    /// The box's first pixel, its column and its row.
+    x: usize,
+    y: usize,
+    /// Its pixels across and down.
+    w: usize,
+    h: usize,
+    /// Each pixel's samples, in rows.
+    bits: Vec<u16>,
+}
+
+impl Mask {
+    /// A hole's, over its bounds within a picture of `width × height`.
+    fn of(hole: &Hole<'_>, width: usize, height: usize) -> Mask {
+        let [x, y, w, h] = within(hole.bounds, width, height);
+        let mut bits = Vec::with_capacity(w * h);
+        for py in y..y + h {
+            for px in x..x + w {
+                let mut samples = 0u16;
+                for sy in 0..4u8 {
+                    for sx in 0..4u8 {
+                        let (fx, fy) = (
+                            px as f64 + f64::from(2 * sx + 1) / 8.0,
+                            py as f64 + f64::from(2 * sy + 1) / 8.0,
+                        );
+                        samples |= u16::from((hole.contains)(fx, fy)) << (4 * sy + sx);
+                    }
+                }
+                bits.push(samples);
+            }
+        }
+        Mask { x, y, w, h, bits }
+    }
+
+    /// Whether the shape holds the sample `(sx, sy)`, counted four a pixel from the box's corner.
+    fn holds(&self, sx: usize, sy: usize) -> bool {
+        (self.bits[sy / 4 * self.w + sx / 4] >> (4 * (sy % 4) + sx % 4)) & 1 != 0
+    }
+}
+
+/// A box's part within a picture of `width × height`: `[x, y, width, height]`.
+fn within(b: Rect, width: usize, height: usize) -> [usize; 4] {
+    let [x, y, w, h] = b.map(usize::from);
+    let (x0, y0) = (x.min(width), y.min(height));
+    [x0, y0, (x + w).min(width) - x0, (y + h).min(height) - y0]
+}
+
+/// Each screen's window, the glass to be seen there: its box and the holes its middle lies in (screens in the same
+/// holes are in one window), with the pixel of the first one's middle, counted from the window's corner.
+fn windows(
+    screens: &[Rect],
+    holes: &[Hole<'_>],
+    masks: &[Mask],
+    width: usize,
+    height: usize,
+) -> Vec<(Mask, (usize, usize))> {
+    let mut groups: Vec<(Vec<usize>, Vec<[usize; 4]>)> = Vec::new();
+    for s in screens {
+        let part = within(*s, width, height);
+        if part[2] == 0 || part[3] == 0 {
+            continue;
+        }
+        let middle = (
+            f64::from(s[0]) + f64::from(s[2]) / 2.0,
+            f64::from(s[1]) + f64::from(s[3]) / 2.0,
+        );
+        let of: Vec<usize> = (0..holes.len())
+            .filter(|&i| (holes[i].contains)(middle.0, middle.1))
+            .collect();
+        match groups.iter_mut().find(|(g, _)| !g.is_empty() && *g == of) {
+            Some((_, boxes)) => boxes.push(part),
+            None => groups.push((of, vec![part])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(of, boxes)| {
+            let first = boxes[0];
+            let mut round = [first[0], first[1], first[0] + first[2], first[1] + first[3]];
+            for [x, y, w, h] in boxes.iter().copied().chain(of.iter().map(|&i| {
+                let m = &masks[i];
+                [m.x, m.y, m.w, m.h]
+            })) {
+                round = [
+                    round[0].min(x),
+                    round[1].min(y),
+                    round[2].max(x + w),
+                    round[3].max(y + h),
+                ];
+            }
+            let [x, y, x1, y1] = round;
+            let (w, h) = (x1 - x, y1 - y);
+            let mut bits = vec![0u16; w * h];
+            for b in &boxes {
+                for py in b[1]..b[1] + b[3] {
+                    let row = (py - y) * w + b[0] - x;
+                    bits[row..row + b[2]].fill(u16::MAX);
+                }
+            }
+            for &i in &of {
+                let m = &masks[i];
+                for (n, samples) in m.bits.iter().enumerate() {
+                    bits[(m.y + n / m.w - y) * w + m.x + n % m.w - x] |= samples;
+                }
+            }
+            (
+                Mask { x, y, w, h, bits },
+                (first[0] + first[2] / 2 - x, first[1] + first[3] / 2 - y),
+            )
+        })
+        .collect()
+}
+
+/// A whole cover in the shade's arithmetic.
+const WHOLE: i64 = 1 << 16;
+
+/// The frame's shade on a window's glass (module docs, 5), black, in integers: a pixel's distance from each side is
+/// measured straight in from the window's edge there ([`edge`]), each side's cover keeps its share of the light the
+/// others leave, and the pixel's share of the window takes what is kept. The photo's share of an edge pixel stays.
+fn shade_window(out: &mut [u8], width: usize, window: &Mask, middle: (usize, usize), shade: &Shade) {
+    let (w, h) = (window.w, window.h);
+    let top = edge(w, 4 * h, middle.0, |along, deep| window.holds(along, deep));
+    let right = edge(h, 4 * w, middle.1, |along, deep| window.holds(4 * w - 1 - deep, along));
+    let bottom = edge(w, 4 * h, middle.0, |along, deep| window.holds(along, 4 * h - 1 - deep));
+    let left = edge(h, 4 * w, middle.1, |along, deep| window.holds(deep, along));
+    for y in 0..h {
+        for x in 0..w {
+            let share = i64::from(window.bits[y * w + x].count_ones());
+            let light = [
+                cover(&shade.top, y, top[x]),
+                cover(&shade.right, w - 1 - x, right[y]),
+                cover(&shade.bottom, h - 1 - y, bottom[x]),
+                cover(&shade.left, x, left[y]),
+            ]
+            .into_iter()
+            .fold(WHOLE, |light, c| (light * (WHOLE - c) + WHOLE / 2) / WHOLE);
+            let dark = (255 * (WHOLE - light) * share + 8 * WHOLE) / (16 * WHOLE);
+            if dark == 0 {
+                continue;
+            }
+            let i = ((window.y + y) * width + window.x + x) * 4;
+            let photo = i64::from(out[i + 3]);
+            let a = (photo + dark).min(255);
+            for c in &mut out[i..i + 3] {
+                *c = u8::try_from((2 * i64::from(*c) * photo + a) / (2 * a)).unwrap_or(u8::MAX);
+            }
+            out[i + 3] = u8::try_from(a).unwrap_or(u8::MAX);
+        }
+    }
+}
+
+/// A window's edge on one side: for each of the `n` pixels along it how deep the window begins there, in sixteenths of
+/// a pixel, the mean of the pixel's four lines of samples (`held(along, deep)`: whether the window holds a sample, of
+/// `depth`). It is followed from the pixel `middle` both ways while it steps by a pixel at most for a pixel along; from
+/// there on (round a corner, along a side that bulges) it goes on level.
+fn edge(n: usize, depth: usize, middle: usize, held: impl Fn(usize, usize) -> bool) -> Vec<i64> {
+    let begins = |i: usize| -> Option<i64> {
+        (4 * i..4 * i + 4)
+            .map(|along| (0..depth).find(|&deep| held(along, deep)).map(|deep| deep as i64))
+            .sum()
+    };
+    let start = begins(middle).unwrap_or(0);
+    let mut out = vec![start; n];
+    let ways: [Vec<usize>; 2] = [(middle + 1..n).collect(), (0..middle).rev().collect()];
+    for way in ways {
+        let (mut last, mut on) = (start, true);
+        for i in way {
+            match begins(i).filter(|d| on && d.abs_diff(last) <= 16) {
+                Some(d) => last = d,
+                None => on = false,
+            }
+            out[i] = last;
+        }
+    }
+    out
+}
+
+/// A side's cover, in parts of [`WHOLE`], on a pixel `px` pixels in from the box's side whose window begins at `edge`
+/// (in sixteenths of a pixel): at the pixel's middle, even between two pairs, none past the last.
+fn cover(pairs: &[[u16; 2]], px: usize, edge: i64) -> i64 {
+    let d = (16 * px as i64 + 8 - edge).max(0);
+    let at = |p: [u16; 2]| (16 * i64::from(p[0]), i64::from(p[1].min(100)));
+    pairs
+        .windows(2)
+        .map(|w| (at(w[0]), at(w[1])))
+        .find(|((d0, _), (d1, _))| (*d0..*d1).contains(&d))
+        .map_or(0, |((d0, c0), (d1, c1))| {
+            let n = 100 * (d1 - d0);
+            (2 * (c0 * (d1 - d) + c1 * (d - d0)) * WHOLE + n) / (2 * n)
+        })
 }
 
 /// The ground (module docs, 1): the ground's colour joined to the border.
@@ -408,6 +597,14 @@ pub fn same(want: &Picture, got: &Picture) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// No shade.
+    static NONE: Shade = Shade {
+        top: Vec::new(),
+        right: Vec::new(),
+        bottom: Vec::new(),
+        left: Vec::new(),
+    };
+
     /// A recipe of a white ground, its tolerance and band the defaults, cutting `holes`.
     fn recipe(holes: Vec<Hole<'static>>) -> Recipe<'static> {
         Recipe {
@@ -415,6 +612,22 @@ mod tests {
             tolerance: 8,
             band: 3,
             holes,
+            shade: &NONE,
+        }
+    }
+
+    /// [`recipe`] with a shade.
+    fn shaded<'a>(holes: Vec<Hole<'static>>, shade: &'a Shade) -> Recipe<'a> {
+        Recipe { shade, ..recipe(holes) }
+    }
+
+    /// The box `x0..x1`, `y0..y1` as a hole.
+    fn boxed(x0: f64, y0: f64, x1: f64, y1: f64) -> Hole<'static> {
+        let px = |v: f64| v as u16;
+        let (l, t) = (px(x0.floor()), px(y0.floor()));
+        Hole {
+            bounds: [l, t, px(x1.ceil()) - l, px(y1.ceil()) - t],
+            contains: Box::new(move |x, y| (x0..x1).contains(&x) && (y0..y1).contains(&y)),
         }
     }
 
@@ -467,6 +680,106 @@ mod tests {
         assert_eq!(at(&p, 13, 25), [0, 0, 0, 0], "inside the circle");
         let e = at(&p, 12, 24);
         assert!(e[3] > 0 && e[3] < 255, "the circle's edge partly covered: {e:?}");
+    }
+
+    #[test]
+    fn a_shade_lies_on_the_screens_window_by_the_distance_from_its_edges() {
+        let rgb = square(60, 60, 5, 55, 5, 55);
+        let screen = [20, 20, 20, 20];
+        let clear = cut_with(&rgb, 60, 60, &recipe(Vec::new()), &[screen]).unwrap();
+        let shade = Shade {
+            top: vec![[0, 50], [10, 0]],
+            left: vec![[0, 20], [4, 20], [5, 0]],
+            ..Shade::default()
+        };
+        let p = cut_with(&rgb, 60, 60, &shaded(Vec::new(), &shade), &[screen]).unwrap();
+        // past the left edge's reach, down from the top: half a pixel in 47.5 % of 255, then 22.5 %, 2.5 % and nothing
+        let down = [20, 25, 29, 30, 39].map(|y| at(&p, 30, y));
+        assert_eq!(down, [[0, 0, 0, 121], [0, 0, 0, 57], [0, 0, 0, 6], [0; 4], [0; 4]]);
+        // past the top's, in from the left: 20 %, and halfway from there to nothing
+        let across = [20, 23, 24, 25].map(|x| at(&p, x, 35));
+        assert_eq!(across, [[0, 0, 0, 51], [0, 0, 0, 51], [0, 0, 0, 26], [0; 4]]);
+        // in the corner each takes its share of the light the other leaves: 1 - 0.525 * 0.8
+        assert_eq!(at(&p, 20, 20), [0, 0, 0, 148]);
+        // the photo round the window is as it was
+        for (x, y) in (0..60).flat_map(|y| (0..60).map(move |x| (x, y))) {
+            if !((20..40).contains(&x) && (20..40).contains(&y)) {
+                assert_eq!(at(&p, x, y), at(&clear, x, y), "({x}, {y})");
+            }
+        }
+        // from the right and the bottom the same, the other way round
+        let turned = Shade {
+            bottom: shade.top.clone(),
+            right: shade.left.clone(),
+            ..Shade::default()
+        };
+        let q = cut_with(&rgb, 60, 60, &shaded(Vec::new(), &turned), &[screen]).unwrap();
+        for (x, y) in (20..40).flat_map(|y| (20..40).map(move |x| (x, y))) {
+            assert_eq!(at(&q, 59 - x, 59 - y), at(&p, x, y), "({x}, {y})");
+        }
+    }
+
+    #[test]
+    fn an_edge_pixel_keeps_its_share_of_the_photo_under_a_shade() {
+        let rgb = square(60, 60, 5, 55, 5, 55);
+        let screen = [24, 24, 12, 12];
+        // the window covers half of each pixel of its first column
+        let hole = || vec![boxed(20.5, 20.0, 40.0, 40.0)];
+        let clear = cut_with(&rgb, 60, 60, &recipe(hole()), &[screen]).unwrap();
+        assert_eq!(at(&clear, 20, 30), [40, 40, 40, 128]);
+        let shade = Shade {
+            left: vec![[0, 50], [1, 50], [2, 0]],
+            ..Shade::default()
+        };
+        let p = cut_with(&rgb, 60, 60, &shaded(hole(), &shade), &[screen]).unwrap();
+        // the other half takes half the shade's black: 128 + 64 of 255, the photo's light its 128 as before
+        assert_eq!(at(&p, 20, 30), [27, 27, 27, 192]);
+        assert_eq!(at(&p, 21, 30), [0, 0, 0, 128], "half a pixel in: the whole cover");
+        assert_eq!(at(&p, 19, 30), at(&clear, 19, 30));
+    }
+
+    #[test]
+    fn a_shades_edge_is_followed_where_it_is_flat_and_goes_on_level_past_that() {
+        let rgb = square(60, 60, 5, 55, 5, 55);
+        let shade = Shade {
+            top: vec![[0, 40], [20, 0]],
+            ..Shade::default()
+        };
+        // a side that bulges: two columns whose window begins eight pixels lower are shaded as their neighbours are
+        let bulging = Hole {
+            bounds: [18, 20, 22, 20],
+            contains: Box::new(|x: f64, y: f64| {
+                (20.0..40.0).contains(&y) && (20.0..40.0).contains(&x)
+                    || (28.0..34.0).contains(&y) && (18.0..20.0).contains(&x)
+            }),
+        };
+        let p = cut_with(&rgb, 60, 60, &shaded(vec![bulging], &shade), &[[24, 24, 12, 12]]).unwrap();
+        assert!(at(&p, 20, 28)[3] > 0);
+        assert_eq!(at(&p, 19, 28), at(&p, 20, 28));
+        // a top that falls a pixel in four is followed: the same distance under it, the same cover
+        let sloping = Hole {
+            bounds: [20, 20, 20, 20],
+            contains: Box::new(|x: f64, y: f64| (20.0..40.0).contains(&x) && y < 40.0 && y >= 20.0 + (x - 20.0) / 4.0),
+        };
+        let p = cut_with(&rgb, 60, 60, &shaded(vec![sloping], &shade), &[[24, 26, 12, 12]]).unwrap();
+        assert!(at(&p, 20, 21)[3] > at(&p, 20, 25)[3]);
+        assert_eq!(at(&p, 36, 25), at(&p, 20, 21));
+        assert_eq!(at(&p, 36, 39), at(&p, 20, 35));
+    }
+
+    #[test]
+    fn two_screens_of_one_hole_are_one_window_and_a_hole_of_none_stays_clear() {
+        let rgb = square(60, 60, 5, 55, 5, 55);
+        let shade = Shade {
+            top: vec![[0, 50], [4, 50], [5, 0]],
+            ..Shade::default()
+        };
+        let holes = vec![boxed(10.0, 10.0, 50.0, 30.0), boxed(10.0, 40.0, 20.0, 50.0)];
+        let screens = [[12, 12, 10, 10], [30, 12, 10, 10]];
+        let p = cut_with(&rgb, 60, 60, &shaded(holes, &shade), &screens).unwrap();
+        assert_eq!(at(&p, 15, 10), [0, 0, 0, 128], "half the light, once");
+        assert_eq!(at(&p, 35, 10), [0, 0, 0, 128]);
+        assert_eq!(at(&p, 15, 40), [0; 4]);
     }
 
     #[test]

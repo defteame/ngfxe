@@ -35,6 +35,9 @@ const VERSION: (u8, &[u8]) = (0x1B, &[0x00, 0x01, 0x00, 0x07, 0x01, 0x00]);
 const TO_SERIAL: (u8, &[u8]) = (0xD7, &[0x00, 0x00, 0x05, 0x12, 0x04, 0x00]);
 /// The bytes of a file a read asks for.
 const PIECE: usize = 4_000;
+/// The builds whose phone has no serial port on its cable: the 8310, which speaks FBUS alone there and leaves the
+/// request for one without even an acknowledgement \[C:run\].
+const FBUS_ALONE: &[&str] = &["nhm7-v0620"];
 
 /// A phone with a PC's end of its cable in the trial's hands.
 struct Cable {
@@ -267,6 +270,7 @@ fn main() {
     let trials = builds
         .ids()
         .into_iter()
+        .filter(|b| !FBUS_ALONE.contains(b))
         .map(|b| {
             trial::on_die(&format!("the cable as a serial port {b}"), b, true, move |c| {
                 cable_serial(b, c)

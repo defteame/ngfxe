@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the browser opens on: the kinds of things the phone holds, each with how many and how much; its contacts, messages,
 // calendar and calls, each with how many once they were read from the phone; then *All files* by the phone's own folders.
-// A phone that does not run has its multimedia messages alone of those. Under them, the filter of what came with the phone,
-// which every figure follows, and where the listing stands where that is to be known.
+// A phone that does not run has its multimedia messages alone of those; one without a file system has those alone, and
+// what else saves what is on it is said under them. Under them too, the filter of what came with the phone, which every
+// figure follows, and where the listing stands where that is to be known.
 
 import {
   BlocksIcon,
@@ -28,7 +29,7 @@ import { formatSize } from "@ngfxe/ui-kit/format";
 import type { FileGroup, PersonalList } from "../../core/types";
 import { ALL_FILES, ALL_FILES_WORDS, groupName, listName, LISTS, tally, type Tally } from "../../model/files/listing";
 import { heldOf } from "../../model/files/personal";
-import { listingWords, START_FOR_LISTS } from "../../model/files/words";
+import { listingWords, NO_FILE_SYSTEM, START_FOR_LISTS } from "../../model/files/words";
 import { ShowPrebuilt } from "./ShowPrebuilt";
 import type { Files } from "./useFiles";
 
@@ -96,7 +97,7 @@ export function KindList({ f }: { f: Files }) {
   return (
     <div className="flex flex-col gap-3">
       <List role="group" aria-label="Kinds" aria-busy={!known}>
-        {f.groups.map((r) => (
+        {(f.keeps ? f.groups : []).map((r) => (
           <Row
             key={r.group}
             id={r.group}
@@ -120,18 +121,25 @@ export function KindList({ f }: { f: Files }) {
             }}
           />
         ))}
-        <Row
-          id="all"
-          icon={FolderIcon}
-          name={ALL_FILES_WORDS}
-          end={known ? held(tally(f.files)) : null}
-          onOpen={() => {
-            f.go(ALL_FILES);
-          }}
-        />
+        {f.keeps ? (
+          <Row
+            id="all"
+            icon={FolderIcon}
+            name={ALL_FILES_WORDS}
+            end={known ? held(tally(f.files)) : null}
+            onOpen={() => {
+              f.go(ALL_FILES);
+            }}
+          />
+        ) : null}
       </List>
       <ShowPrebuilt f={f} />
       {f.lists === null ? <p className="text-note text-muted-foreground">{START_FOR_LISTS}</p> : null}
+      {f.keeps ? null : (
+        <p className="text-note text-muted-foreground" data-no-files="">
+          {NO_FILE_SYSTEM}
+        </p>
+      )}
       {said === null ? null : (
         <p className={plain ? "sr-only" : "text-note text-muted-foreground"} role="status" data-files-said="">
           {said}

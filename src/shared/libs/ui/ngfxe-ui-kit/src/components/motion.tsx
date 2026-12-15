@@ -7,8 +7,8 @@
 //   back at once and slides away over it. Clipped at its slot's edge; inert as it leaves.
 // - `Reveal`: a panel's content fading in when what it shows changes (`id`), not on first show or re-render.
 // - `SlideMark`: the mark under the current button of a row or column (`aria-current`), moving to the next one rather
-//   than jumping; placed at once where it first shows, its place read without forcing a layout. Drawn as a chosen value
-//   is (the hue's tint and its line), as the kit's pressed buttons and a link to the page shown are.
+//   than jumping; placed at once where it first shows, its place read without forcing a layout. A neutral fill with no
+//   line (`--nav-current`): navigation takes no hue, here as on a link to the page shown.
 // - `Stow`: a part that slides away towards an edge inside its own box, which keeps its size (nothing around it
 //   moves), inert while away (a bar hidden to its tab).
 // - `Turn`: an icon turned half round (a chevron showing which way its control goes).
@@ -276,7 +276,7 @@ export function SlideMark({ className }: { className?: string }) {
       aria-hidden="true"
       data-slot="slide-mark"
       className={cn(
-        "pointer-events-none absolute top-0 left-0 rounded-md bg-selected shadow-[inset_0_0_0_1px_var(--selected-border)] data-placed:transition-transform data-placed:duration-(--dur) data-placed:ease-(--ease-out)",
+        "pointer-events-none absolute top-0 left-0 rounded-md bg-nav-current data-placed:transition-transform data-placed:duration-(--dur) data-placed:ease-(--ease-out)",
         className,
       )}
     />

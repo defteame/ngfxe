@@ -61,6 +61,11 @@ capabilities. It asks which host it runs on (`inDesktop()`) only for the shell's
 core's wiring and two defaults: whether the families still being brought up are offered, and whether a phone keeps
 its sounds.
 
+What a phone can do comes with its face (`FaceAbilities`): multimedia messages, Java, files and a browser for HTML
+from its product's facts, content from a computer from its builds' content caps, a camera from its board. The page
+leaves out the actions a phone can never use. The 8310 has none of these. An action it cannot use at the moment stays,
+and says why. Where the browser reads only WAP pages, a new phone starts with page conversion on (`defaultsFor`).
+
 ### The app's crates
 
 The Rust side of the app is in `src/emulator/libs/app/`:
@@ -340,6 +345,9 @@ open formats with a README, with the running phone's [contacts, messages, calend
 over its cable. Both read the files from the flash as the app keeps it, never over the phone's cable, so the files
 cost the phone nothing.
 
+A phone without a file system (`Abilities::files`), such as the 8310, has those lists alone, while it runs. Its
+reader is told that there are no files (`FilesFeed::NoFiles`), and no flash is handed over.
+
 Everything listed can be previewed and saved. *Pre-built* is information. The page's filter leaves what came with the
 phone out of its lists, and an export has its own switch.
 
@@ -448,6 +456,8 @@ it holds, so no reader of its own records in the flash is needed, and the SIM ca
 | the export | `ngfxe-app-files` | those files beside the phone's own, and the README |
 
 - Nothing on the phone changes: a text not opened yet stays so, and a missed call stays missed.
+- An older phone, such as the 8310, has a calendar and a to-do list with messages of their own
+  (`ngfxe_phonet::cal::older`), and leaves the newer ones unanswered. Which a phone has is found out by asking it.
 - A template is what lies in the phone's folder of templates, told by its number, which is the same in every language
   (`TextMessage.template`). One the phone came with is its text or its picture alone. One a person kept or changed
   has a message's numbers round it, and a time where the phone's clock was set. Templates are no messages. The page,
@@ -557,9 +567,9 @@ The firmware tools read Nokia's firmware packages and images. The dependency bet
 ([the two tracks](overview.md#the-two-tracks)).
 
 `ngfxe-fw` (the crate `ngfxe-fw-cli`) is their command line: verbs over the facade `ngfxe-fw-facade` and the tools'
-host services `ngfxe-fw-host`. It identifies a file, extracts a container, decrypts an MCU image, reads an image's
-tables, a product file or a die's file system, assembles a die, and runs the library census. It writes inside a git
-work tree or over a file only when told to, and never prints a key.
+host services `ngfxe-fw-host`. It identifies a file, extracts a container, decrypts an MCU image (and, under its key,
+an early phone's language pack), reads an image's tables, a product file or a die's file system, assembles a die, and
+runs the library census. It writes inside a git work tree or over a file only when told to, and never prints a key.
 
 The RAR reader's decoders and its RAR 4 headers are ports of libarchive's, and it reads the RAR 5 container as
 RARLAB's technical note describes it ([code from other projects](../../LICENSING.md#code-from-other-projects)).

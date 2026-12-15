@@ -71,13 +71,14 @@ fn fm_station(d: &Devs) -> Option<(usize, SourceId)> {
     Some((fm.playing()?, src))
 }
 
-/// Streams the FM station onto the buzzer's source. Its programme is a function of the guest's time alone, played at
-/// the files' level (the route's gains are not modelled). A piece the host has not given is quiet and asked for, as is
-/// the next once the playing one has [`FM_PREFETCH_S`] left.
+/// Streams the FM station onto the buzzer's source. Its programme is a function of the guest's time alone, as loud as
+/// the power chip lets it through ([`ngfxe_pmic_uem::Uem::fm_gain`]). A piece the host has not given is quiet and asked
+/// for, as is the next once the playing one has [`FM_PREFETCH_S`] left.
 fn fm_air(d: &mut Devs, now: u64) {
     let Some((i, src)) = fm_station(d) else {
         return;
     };
+    let gain = d.uem.fm_gain();
     let a = &mut *d.audio;
     let Some((from, to)) = window(a, src, now) else {
         return;
@@ -94,10 +95,15 @@ fn fm_air(d: &mut Devs, now: u64) {
                     let p = pcm.iter().find(|(id, _)| *id == piece.id)?.1.as_ref()?;
                     p.get(usize::try_from(at).ok()?).copied()
                 })
-                .unwrap_or(0)
+                .map_or(0, |sample| at_gain(sample, gain))
         })
         .collect();
     post(a, src, from, &samples);
+}
+
+/// `sample` at `gain`, Q16 and at most 1 (65,536), which leaves it as it is.
+fn at_gain(sample: i16, gain: u32) -> i16 {
+    ((i64::from(sample) * i64::from(gain) + 0x8000) >> 16) as i16
 }
 
 /// Asks the store for the pieces [`fm_air`] would ask for now, posting nothing.
@@ -315,6 +321,17 @@ mod tests {
         assert_eq!(AHEAD, 320);
         assert_eq!(ECHO_SAMPLES, 1280);
         assert!(mic_sample().is_some());
+    }
+
+    /// At 1 every sample is itself, so a phone whose radio has one loudness plays the files bit for bit.
+    #[test]
+    fn a_gain_of_one_changes_no_sample() {
+        for s in [i16::MIN, -20_000, -1, 0, 1, 20_000, i16::MAX] {
+            assert_eq!(at_gain(s, 1 << 16), s);
+            assert_eq!(at_gain(s, 0), 0);
+        }
+        assert_eq!(at_gain(20_000, 1 << 15), 10_000);
+        assert_eq!(at_gain(-20_000, 1 << 15), -10_000);
     }
 
     /// The echo's window heard once (no period): half-way values round toward zero, and past its end is quiet.

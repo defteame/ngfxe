@@ -11,9 +11,11 @@
 
 use core::fmt;
 
+use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 
-use crate::helgo::{Band, arfcn, divider};
+use crate::band::{Band, arfcn};
+use crate::helgo::{divider, lna_db};
 
 /// The board model key. Other HAGAR revisions can use their own key and describe their register differences here.
 pub const MODEL_KEY: &str = "hagar5";
@@ -60,6 +62,15 @@ pub struct Hagar {
 }
 
 impl Hagar {
+    /// Its known-limitations row (`ngfxe-part-rf::hagar`): the PLL, the band and the receiver's gain steps are read
+    /// from the DSP's own writes. A read goes unanswered, the gain's absolute level and its split across the control
+    /// words are provisional, a transfer takes no time, and nothing analogue is modelled.
+    pub const FIDELITY: Fidelity = Fidelity {
+        device: "hagar",
+        rung: Rung::L1,
+        target: Rung::L2,
+    };
+
     /// Drives the reset input. Asserting it clears the register file \[S\].
     pub fn set_reset(&mut self, asserted: bool) {
         if asserted && !self.in_reset {
@@ -174,6 +185,6 @@ pub const fn gain_db(band: Band, word: u16) -> Option<i32> {
         0x8018 => 40,
         _ => return None,
     };
-    let lna = if word & 0x8000 != 0 { band.lna_db() } else { 0 };
+    let lna = if word & 0x8000 != 0 { lna_db(band) } else { 0 };
     Some(bb + lna)
 }

@@ -18,13 +18,14 @@
 use ngfxe_catalogue::{
     CATALOGUE, Catalogue, FirmwareIdentity, is_reference, machine_config_id, machine_digest, pinned_digest,
 };
+use ngfxe_desc::companion::uem::UemSetup;
 use ngfxe_desc::digest::{DigestRecord, DigestWriter, FORMAT, Sink, encode};
 use ngfxe_desc::media::MediaSlot;
 use ngfxe_desc::soc::tiku::TikuRevFacts;
 use ngfxe_desc::soc::upp::UppRevFacts;
 use ngfxe_desc::{
-    Board, Companion, CompanionPart, Ev, Fact, FactValue, Family, Fitment, Link, MemPackage, Node, Part, PartRef,
-    SiliconRev, SocFacts, Tag,
+    Board, Companion, CompanionPart, CompanionSetup, Ev, Fact, FactValue, Family, Fitment, Link, MemPackage, Node,
+    Part, PartRef, SiliconRev, SocFacts, Tag,
 };
 use ngfxe_digest::fnv::fnv1a64_of;
 
@@ -115,7 +116,7 @@ fn a_phone_added_pins_its_boards_beside_it() {
     // a row left behind, and a board with no row, are findings
     static STALE: Family = Family {
         machine_digests: &[ngfxe_desc::DigestPins::recorded(
-            "xx4jx-1040\t60d02e40041154b5\nxx4jx-9999\t0000000000000000\n",
+            "xx4jx-1040\t45596a3f696bf4a3\nxx4jx-9999\t0000000000000000\n",
         )],
         ..phone::FAMILY
     };
@@ -451,6 +452,37 @@ fn a_node_s_lights_move_no_digest() {
                 b.id,
                 lights.len()
             );
+            assert_eq!(machine_config_id(&c), machine_config_id(b), "{}", b.id);
+        }
+    }
+}
+
+/// A buzzer is how a phone's pulses sound to a person (`ngfxe_desc::BuzzerPart`): every registered board keeps its
+/// digest without one and with one, so describing a board's buzzer makes none of its dies or snapshots out of date.
+#[test]
+fn a_board_s_buzzer_moves_no_digest() {
+    let with = |c: &Companion, buzzer| match c.setup {
+        CompanionSetup::Uem(s) => Companion {
+            setup: CompanionSetup::Uem(leak(UemSetup { buzzer, ..*s })),
+            ..*c
+        },
+        CompanionSetup::Unrecorded(_) => *c,
+    };
+    for b in CATALOGUE.boards() {
+        for buzzer in [None, Some(&ngfxe_parts::audio::BUZZER_5140211)] {
+            let n = b.step_node;
+            let node: &'static Node = leak(Node {
+                companions: leak_all(n.companions.iter().map(|c| with(c, buzzer)).collect()),
+                ..*n
+            });
+            let same = |of: &'static Node| if core::ptr::eq(of, n) { node } else { of };
+            let c = Board {
+                step_node: node,
+                ui_node: same(b.ui_node),
+                nodes: leak_all(b.nodes.iter().map(|&of| same(of)).collect()),
+                ..*b
+            };
+            assert_eq!(machine_digest(&c), machine_digest(b), "{}: {}", b.id, buzzer.is_some());
             assert_eq!(machine_config_id(&c), machine_config_id(b), "{}", b.id);
         }
     }

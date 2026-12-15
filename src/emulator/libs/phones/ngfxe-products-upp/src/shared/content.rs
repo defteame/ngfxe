@@ -11,7 +11,26 @@
 //! phone parses the content (vCard, vCalendar).
 
 use ngfxe_desc::content::{ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport, UserStep};
-use ngfxe_desc::{Ev, Fact, SwVersion};
+use ngfxe_desc::{Abilities, Ev, Fact, SwVersion};
+
+/// A model that can do all of it: multimedia messages and files, as run on its builds, Java apps and a browser for HTML.
+/// `java` is where its builds name their Java platform, `html` where its browser is named.
+pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abilities {
+    Abilities {
+        multimedia: Fact::c(
+            true,
+            "ngfxe:tests/scenarios/scenarios.toml (mms-in and mms-out on the model's builds: a message from the network \
+             fetched and shown, one from the phone sent) [C:run]",
+        ),
+        java: Fact::c(true, java),
+        html: Fact::c(true, html),
+        files: Fact::c(
+            true,
+            "ngfxe:tests/tests/phone_files.rs (on the model's builds: the files read from the flash are those the phone \
+             gives over its cable, byte for byte) [C:run]",
+        ),
+    }
+}
 
 // --- evidence --------------------------------------------------------------------------------------------------------
 

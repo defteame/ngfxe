@@ -73,15 +73,21 @@ static COMBO_A_DIE: Part = Part {
     ev: Ev::c("survey:boards (SB-017: HWID 0913)"),
 };
 
-/// The centred view: the 128 × 128 raster the firmware paints.
-const VIEW_CENTRED: Fact<LcdView> = Fact::c(
+/// The view: the whole 130 × 130 glass, controller cells 1..130 on both axes. The firmware's 128 × 128 frame is on
+/// cells 2..129; its power-on clear writes every cell white and the frame never reaches the glass's edge, so the glass
+/// shows a one-pixel white border round the frame \[C:run\]. One screen does reach it: on 04.08 the camera's photo
+/// screen paints the border black, and the screens after keep it; 06.34 keeps it white \[C:run: the camera scenario's
+/// frames\].
+const VIEW_GLASS: Fact<LcdView> = Fact::c(
     LcdView {
-        org_row: 2,
-        org_col: 2,
-        rows: 128,
-        cols: 128,
+        org_row: 1,
+        org_col: 1,
+        rows: 130,
+        cols: 130,
     },
-    "survey:boards (the refresh sends dirty+2 / 2 / 0x81)",
+    "survey:boards (a 130 x 130 glass; the refresh sends dirty+2 / 2 / 0x81: the frame on cells 2..129); the controller's \
+     whole RAM over 04.08's and 06.34's start-up screens, idle screens and main menus: the edge rows and columns 1 and \
+     130 white from the power-on clear on [C:run]",
 );
 
 /// The display module: three field-interchangeable modules, none tied to a HWID (SB-029: the new Samsung module
@@ -108,7 +114,7 @@ static PANELS: Part = Part {
     },
     attach: &[Attach::Upp(UppPoint::Lcd {
         reset_genio: Fact::c(4, "survey:boards (the pin table at 0x016BB180)"),
-        view: VIEW_CENTRED,
+        view: VIEW_GLASS,
     })],
     ev: Ev::c("survey:boards"),
 };
@@ -178,6 +184,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     backup: shared::uem::BACKUP_CHARGED,
     lights: Fact::c(shared::uem::DLIGHT_LIGHTS_BOTH, "survey:boards (N300)"),
     thermometer: None,
+    buzzer: None,
 };
 
 /// The pack every RH-20 board is sold with: the BLD-3, 780 mAh.
@@ -511,6 +518,10 @@ pub static PRODUCT: Product = Product {
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         "survey:boards (the board profiles' band-set row: RH-20 EGSM900/1800/1900 + EDGE, its service manual \
          p.10)",
+    ),
+    abilities: shared::content::all_abilities(
+        "the product catalog, its folder dct4/6220-rh20, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
+        "the product catalog, its folder dct4/6220-rh20, spec.media: an XHTML browser [W]",
     ),
     legality: &[],
 };

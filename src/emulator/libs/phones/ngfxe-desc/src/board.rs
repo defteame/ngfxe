@@ -13,7 +13,7 @@ use crate::fact::{Ev, Fact, FactValue};
 use crate::keys::Keypad;
 use crate::link::Link;
 use crate::node::Node;
-use crate::part::BatteryPack;
+use crate::part::{BatteryPack, BuzzerPart};
 use crate::product::Legality;
 use crate::radio::Band;
 
@@ -105,6 +105,15 @@ impl Board {
     /// A node by its id.
     pub fn node(&self, id: &str) -> Option<&'static Node> {
         self.nodes.iter().copied().find(|n| n.id == id)
+    }
+
+    /// The phone's buzzer: the first a node's power companion drives; `None` where the board has none described. A
+    /// phone with one has two sounds of it to choose from ([`BuzzerPart::soft`], [`BuzzerPart::bright`]).
+    pub fn buzzer(&self) -> Option<&'static BuzzerPart> {
+        self.nodes
+            .iter()
+            .flat_map(|n| n.companions)
+            .find_map(|c| c.setup.buzzer())
     }
 }
 

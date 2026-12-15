@@ -236,8 +236,17 @@ impl Ctsi {
         if out.scsb() {
             self.pending[tdma::SCSB_GROUP] |= tdma::SCSB_BIT;
             self.ever_raised[tdma::SCSB_GROUP] |= tdma::SCSB_BIT;
+            self.scsb_owed = self.scsb_owed.saturating_add(1);
             fx.touch();
         }
+    }
+
+    /// The `SCSBFTCR` matches since the last call (LLE mode), each owing the SCU's scheduled frame
+    /// (`crate::scu::Scu::scheduled`). The UPP node takes them in the step of the match, before the DSP's handler of
+    /// IIDR6 bit 1 can load the next frame \[D: the handler runs at the DSP's next instruction at the earliest, the
+    /// node's device phase ending the step\]: the touch above makes that phase run.
+    pub fn take_scsb_matches(&mut self) -> u32 {
+        core::mem::take(&mut self.scsb_owed)
     }
 
     /// The sync a register handler makes: its arrivals kept for the access to deliver (the handler cannot take the

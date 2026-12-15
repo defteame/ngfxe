@@ -89,7 +89,13 @@ pub fn too_large(name: &str, size: u64) -> Option<LeftOut> {
 fn why(models: &Models, img: &PhoneImage, name: &str, bytes: &[u8]) -> String {
     match identity_of(name, bytes) {
         Some(Ok(id)) if models.runs(&id.product) => return format!("{}: {}", firmware_of(&id.product), img.why),
-        Some(Ok(id)) => return format!("{}: ngfxe does not run this phone", firmware_of(&id.product)),
+        Some(Ok(id)) => {
+            // a model of a family this build leaves out (being brought up): ngfxe runs it where the family is offered
+            return match ngfxe_catalogue::held::held_back(&id.product) {
+                Some(h) => held_back_words(h),
+                None => format!("{}: ngfxe does not run this phone", firmware_of(&id.product)),
+            };
+        }
         Some(Err(IdentError::TwoProducts { first, second })) => {
             return format!("a flash image naming two phones ({first} and {second}): no phone can run it");
         }
@@ -110,6 +116,18 @@ fn firmware_of(product: &str) -> String {
     } else {
         format!("the {name}'s firmware ({product})")
     }
+}
+
+/// Why an import leaves out an image of a model this build leaves out (`ngfxe_catalogue::held`): what the image is, and
+/// that the model is not in this version. True wherever the family is not offered: in a version that holds it back,
+/// and on a page where its Release flag is off.
+#[must_use]
+pub fn held_back_words(h: ngfxe_catalogue::held::HeldBack) -> String {
+    let short = h.model.strip_prefix("Nokia ").unwrap_or(h.model);
+    format!(
+        "This is the {}'s flash image ({}). The {short} isn't available in this version of ngfxe yet.",
+        h.model, h.product
+    )
 }
 
 /// Why an import leaves out a file that is none of the others.

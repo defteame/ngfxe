@@ -20,11 +20,12 @@
 //! corpus, and fails on a name not here or an id other than its row's. The tools show a name the table lacks by its
 //! pack name alone.
 //!
-//! Not in the table \[C:run\] (a walk of the whole DCT-4 library, 2,337 packages): 222 names and ids, 119 names more
-//! than here: the later languages (ids from `0x33`: Amharic to Yoruba), further editions (`EN03` … `EN20`, `ES1C`), a
-//! bilingual edition's pair of names (`ENFR`, `DEHR`, `NLFR`: the first language's id) and `SPA_`. The later
-//! languages' ids are a product's own (`TA00` is `0x3B` in some products and `0x3C` in others, where `0x3C` is `TE00`
-//! elsewhere), so the name is the key and the id its check.
+//! Not in the table \[C:run\] (a walk of the whole DCT-4 library, 2,337 packages, made before the rows `EN20` and
+//! `ZH40` were added): 222 names and ids, 119 names more than the table then held: the later languages (ids from
+//! `0x33`: Amharic to Yoruba), further editions (`EN03` … `EN20`, `ES1C`), a bilingual edition's pair of names (`ENFR`,
+//! `DEHR`, `NLFR`: the first language's id) and `SPA_`. The later languages' ids are a product's own (`TA00` is `0x3B`
+//! in some products and `0x3C` in others, where `0x3C` is `TE00` elsewhere), so the name is the key and the id its
+//! check.
 
 /// One name a language pack gives a language.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -76,6 +77,7 @@ pub const PACK_LANGUAGES: &[PackLanguage] = &[
     PackLanguage { name: "EN05", id: 0x01, tag: "en", english: "English", own: "English", src: "[C:fw] an edition of English (the 3220's pack R2); what sets it apart not read [U]; prior:work (its table of Nokia's language ids)" },
     PackLanguage { name: "EN10", id: 0x23, tag: "en-US", english: "English (US)", own: "English", src: FW },
     PackLanguage { name: "EN1F", id: 0x23, tag: "en-US", english: "English (US)", own: "English", src: "[C:fw] an edition of US English (the 3220's pack I2); what sets it apart not read [U]; prior:work (its table of Nokia's language ids)" },
+    PackLanguage { name: "EN20", id: 0x01, tag: "en", english: "English", own: "English", src: "[C:fw] an edition of English (the 3100's 06.31 pack R2, the China pack: its product codes' variant `APAC-R STROKE`, content package `cmcc`); what sets it apart not read [U]; the own name inferred [D] from the id, as the 3220's R2 edition (`EN05`); prior:work (its table of Nokia's language ids)" },
     PackLanguage { name: "ENGL", id: 0x01, tag: "en", english: "English", own: "English", src: FW },
     PackLanguage { name: "ENGO", id: 0x01, tag: "en", english: "English", own: "English", src: "[C:fw] a customer's edition of English (pack O); prior:work (its table of Nokia's language ids)" },
     PackLanguage { name: "ES00", id: 0x05, tag: "es", english: "Spanish", own: "Español", src: FW },
@@ -152,6 +154,7 @@ pub const PACK_LANGUAGES: &[PackLanguage] = &[
     PackLanguage { name: "ZH05", id: 0x16, tag: "zh-Hans-CN", english: "Chinese (Simplified, China)", own: "简体中文", src: "[C:fw] the second China pack's (R2) simplified edition; prior:work (its table of Nokia's language ids)" },
     PackLanguage { name: "ZH10", id: 0x17, tag: "zh-Hant", english: "Chinese (Traditional)", own: "繁體中文", src: FW },
     PackLanguage { name: "ZH20", id: 0x17, tag: "zh-Hant-HK", english: "Chinese (Traditional, Hong Kong)", own: "繁體中文", src: "[C:fw] the Hong Kong pack's (Q) traditional edition; prior:work (its table of Nokia's language ids)" },
+    PackLanguage { name: "ZH40", id: 0x16, tag: "zh-Hans-CN", english: "Chinese (Simplified, China)", own: "简体中文", src: "[C:fw] the 3100's 06.31 second China pack's (R2: its product codes' variant `APAC-R STROKE`, content package `cmcc`) Chinese edition; the script (simplified) and the own name inferred [D] from the id (`0x16`, simplified Chinese's: `ZH00`, `ZH03`), as the 3220's R2 edition (`ZH05`); prior:work (its table of Nokia's language ids)" },
     PackLanguage { name: "ZU00", id: 0x31, tag: "zu", english: "Zulu", own: "IsiZulu", src: FW },
 ];
 

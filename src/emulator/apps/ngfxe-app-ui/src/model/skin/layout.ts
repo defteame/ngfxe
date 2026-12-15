@@ -5,7 +5,7 @@
 // lacks stays empty, so a new board needs no change here. The drawing is `./drawn.ts`'s; the picture face's layout is
 // `photoGeometry`.
 
-import { MAX_SCALE } from "@ngfxe/core";
+import { MAX_SCALE, glassOf, pictureSize } from "@ngfxe/core";
 
 import type { Face, KeyKind, SkinRect, SkinView } from "../../core/types";
 import type { Room } from "../../shared/layout/room";
@@ -13,6 +13,9 @@ import { CONNECTORS, DIGITS, NAV } from "./keys";
 
 /** The largest scale "as large as fits" tries: the options' (`ngfxe_app_model::options::MAX_SCALE`, generated). */
 export { MAX_SCALE };
+
+/** How a monochrome display's glass looks; null for a colour one. */
+export { glassOf };
 
 /** The stage's measures round the phone, CSS pixels. */
 export const L = {
@@ -131,16 +134,26 @@ export function onItsSide(rotate: number | undefined): boolean {
   return rotate === 90 || rotate === 270;
 }
 
-/** Lays out the photo so its display's area lands on exactly the screen's device pixels. */
-export function photoGeometry(face: Pick<Face, "lcd_w" | "lcd_h">, photo: PhotoPlace, scale: number): PhotoGeometry {
+/** What the picture's layout reads of a face: its main display's size, and its glass where it has a monochrome one. */
+export type LaidDisplay = Pick<Face, "lcd_w" | "lcd_h"> & Partial<Pick<Face, "displays">>;
+
+/** Lays out the photo so its display's area lands on exactly the screen's device pixels. A monochrome glass's cells are
+ *  drawn at times a pixel off their shape (whole pixels high where they nearly are): the photo then keeps the size
+ *  their width gives it, never stretched, with the screen in the middle of its place. */
+export function photoGeometry(face: LaidDisplay, photo: PhotoPlace, scale: number): PhotoGeometry {
   const n = Math.max(1, Math.trunc(scale));
   const side = onItsSide(photo.rotate);
-  const lw = (side ? face.lcd_h : face.lcd_w) * n;
-  const lh = (side ? face.lcd_w : face.lcd_h) * n;
-  const [dx, dy, dw, dh] = photo.screen;
+  const glass = glassOf(face);
+  const [pw, ph] = pictureSize(face.lcd_w, face.lcd_h, n, glass);
+  const [lw, lh] = side ? [ph, pw] : [pw, ph];
+  const [px, py, dw, dh] = photo.screen;
   const [fx, fy, fw, fh] = photo.view.frame;
-  const sx = lw / Math.max(dw, 1);
-  const sy = lh / Math.max(dh, 1);
+  const across = lw / Math.max(dw, 1);
+  const down = lh / Math.max(dh, 1);
+  const cells = side ? down : across;
+  const [sx, sy] = glass === null ? [across, down] : [cells, cells];
+  // the screen's corner in the photo: its place's, or its place's less half of what the screen is larger by
+  const [dx, dy] = glass === null ? [px, py] : [px + (dw - lw / sx) / 2, py + (dh - lh / sy) / 2];
   const photoW = Math.round(fw * sx);
   const photoH = Math.round(fh * sy);
   const lcdX = Math.round((dx - fx) * sx);
@@ -148,6 +161,43 @@ export function photoGeometry(face: Pick<Face, "lcd_w" | "lcd_h">, photo: PhotoP
   const x0 = dx - lcdX / sx;
   const y0 = dy - lcdY / sy;
   return { photoW, photoH, lcdX, lcdY, lcdW: lw, lcdH: lh, src: [x0, y0, x0 + photoW / sx, y0 + photoH / sy] };
+}
+
+/** Lengths on the sides of a box: left, top, right and bottom. */
+export type Sides = readonly [number, number, number, number];
+
+/** The lengths on the sides of a box turned clockwise by `rotate` degrees, each gone along with its side. */
+export function turnedSides([left, top, right, bottom]: Sides, rotate: number | undefined): Sides {
+  if (rotate === 90) return [bottom, left, top, right];
+  if (rotate === 180) return [right, bottom, left, top];
+  if (rotate === 270) return [top, right, bottom, left];
+  return [left, top, right, bottom];
+}
+
+/** How far a monochrome display's glass goes on round its cells in the phone's own window (`FaceGlass.round`), device
+ *  pixels at `scale`; none for a colour display. What shows of it where no picture has that window. */
+export function glassRound(face: LaidDisplay, scale: number): Sides {
+  const glass = glassOf(face);
+  if (glass === null) return [0, 0, 0, 0];
+  const px = (um: number) => Math.round((um * scale) / Math.max(glass.pitch[0], 1));
+  const [left, top, right, bottom] = glass.round;
+  return [px(left), px(top), px(right), px(bottom)];
+}
+
+/** How far a monochrome display's glass is drawn round its cells at `scale`, device pixels on every side: a tenth of
+ *  the cells' width, which reaches under the casing all round a picture's window, and as far as the phone's own goes
+ *  (`glassRound`); none for a colour display. */
+export function glassMargin(face: LaidDisplay, scale: number): number {
+  return glassOf(face) === null ? 0 : Math.max(Math.round((face.lcd_w * scale) / 10), ...glassRound(face, scale));
+}
+
+/** How many device pixels a photo's pixel is at scale 1: its display's, the mean of both ways; a monochrome glass's
+ *  cells' across, which alone size its photo (`photoGeometry`). */
+export function photoScale(face: LaidDisplay, { screen, rotate }: Pick<PhotoPlace, "screen" | "rotate">): number {
+  const [across, down] = onItsSide(rotate) ? [face.lcd_h, face.lcd_w] : [face.lcd_w, face.lcd_h];
+  const [w, h] = [across / Math.max(screen[2], 1), down / Math.max(screen[3], 1)];
+  if (glassOf(face) !== null) return onItsSide(rotate) ? h : w;
+  return (w + h) / 2;
 }
 
 /** The stage's room (`../../shared/layout/room.ts`'s: the window's, less the shell's bars and the menu). */

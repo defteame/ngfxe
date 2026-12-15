@@ -14,6 +14,12 @@
 //! `mark NAME [region=…]` · `off [timeout=S]` · `end`. Steps take `K`/`M`/`G`; the `*` and `#` keys are `star` and
 //! `hash`.
 //!
+//! Regions: `region=` and `still=` are in the coordinates of the firmware's frame ([`ScnView`]), the picture the phone
+//! draws. Where the view shows more than the frame (the colour phones' glass, a one-pixel border round it), a region is
+//! offset into the view, so it hashes the same pixels as on a view that is the frame, and the `SCN` lines name it as
+//! the script wrote it. A region must fit the frame. A checkpoint without a region takes the whole view, border and
+//! all.
+//!
 //! Sensors: `sensor 256 900` sets a part of the phone at once; the id is decimal or `0x…`, the value signed. The 5140's
 //! compass takes 256 (the heading, tenths of a degree), 257 (the field, milligauss) and 258 (a turn, tenths of a degree
 //! a second); its thermometer takes 259 (tenths of a degree Celsius). A phone with no part taking the id fails the run
@@ -238,6 +244,31 @@ impl ScenarioIo for Board<'_> {
     }
 }
 
+/// The picture a script is read against: the view's columns and rows, and where the firmware's frame lies in it (its
+/// first column and row in the view, its columns and rows: the panel's `FrameSource::frame_rect`). A script's regions
+/// are in the frame's coordinates.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ScnView {
+    /// The view's columns.
+    pub cols: u16,
+    /// The view's rows.
+    pub rows: u16,
+    /// The frame in the view: x, y, columns, rows.
+    pub frame: [u16; 4],
+}
+
+impl ScnView {
+    /// A view that is the frame.
+    #[must_use]
+    pub const fn whole(cols: u16, rows: u16) -> ScnView {
+        ScnView {
+            cols,
+            rows,
+            frame: [0, 0, cols, rows],
+        }
+    }
+}
+
 /// A rectangle.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 struct Rect {
@@ -259,6 +290,8 @@ fn region_hash(rgb: &[u8], cols: u16, r: Rect) -> u64 {
 pub struct Scenario {
     cols: u16,
     rows: u16,
+    /// The firmware's frame in the view (x, y, columns, rows): where a region's coordinates start.
+    frame: [u16; 4],
     shots: String,
     cmd: Vec<ScnCmd>,
     /// The command it is on.
@@ -421,18 +454,29 @@ fn tokens(line: &[u8]) -> Vec<&[u8]> {
 }
 
 impl Scenario {
-    /// Parses a script for a view of `cols × rows` with `io` checking key names; `shots` is `--scenario-shots`
-    /// (empty: none). The text ends at its first NUL, as a C string does.
+    /// Parses a script for a view of `cols × rows` that is the frame ([`ScnView::whole`]), as [`Scenario::parse_in`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Scenario::parse_in`].
+    pub fn parse(text: &[u8], cols: u16, rows: u16, io: &dyn ScenarioIo, shots: &str) -> Result<Scenario, String> {
+        Scenario::parse_in(text, ScnView::whole(cols, rows), io, shots)
+    }
+
+    /// Parses a script for `view` with `io` checking key names; `shots` is `--scenario-shots` (empty: none). The text
+    /// ends at its first NUL, as a C string does.
     ///
     /// # Errors
     ///
     /// The message, naming the line (`scenario line N: …`), exactly as the run prints it after `--scenario FILE: `;
-    /// `ErrInval` without a message for a view of zero size.
-    pub fn parse(text: &[u8], cols: u16, rows: u16, io: &dyn ScenarioIo, shots: &str) -> Result<Scenario, String> {
+    /// `ErrInval` without a message for a view of zero size, or a frame that is empty or not inside the view.
+    pub fn parse_in(text: &[u8], view: ScnView, io: &dyn ScenarioIo, shots: &str) -> Result<Scenario, String> {
+        let ScnView { cols, rows, frame } = view;
         let text = &text[..text.iter().position(|&c| c == 0).unwrap_or(text.len())];
         let mut s = Scenario {
             cols,
             rows,
+            frame,
             shots: String::from(cut(shots, SHOTS_CAP - 1)),
             cmd: Vec::new(),
             pc: 0,
@@ -454,7 +498,14 @@ impl Scenario {
             rendered_gen: 0,
             have_frame: false,
         };
-        if cols == 0 || rows == 0 {
+        let [fx, fy, fw, fh] = frame;
+        if cols == 0
+            || rows == 0
+            || fw == 0
+            || fh == 0
+            || u32::from(fx) + u32::from(fw) > u32::from(cols)
+            || u32::from(fy) + u32::from(fh) > u32::from(rows)
+        {
             return Err(String::new());
         }
         let mut line = 0u32;
@@ -485,7 +536,7 @@ impl Scenario {
         Ok(s)
     }
 
-    /// Parses a script file's bytes (at most 65,535, else `PATH: longer than 64 KiB`).
+    /// Parses a script file's bytes (at most 65,535, else `PATH: longer than 64 KiB`) for a view that is the frame.
     ///
     /// # Errors
     ///
@@ -498,10 +549,25 @@ impl Scenario {
         io: &dyn ScenarioIo,
         shots: &str,
     ) -> Result<Scenario, String> {
+        Scenario::load_in(path, file, ScnView::whole(cols, rows), io, shots)
+    }
+
+    /// Parses a script file's bytes (at most 65,535, else `PATH: longer than 64 KiB`) for `view`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Scenario::parse_in`], and the size refusal.
+    pub fn load_in(
+        path: &str,
+        file: &[u8],
+        view: ScnView,
+        io: &dyn ScenarioIo,
+        shots: &str,
+    ) -> Result<Scenario, String> {
         if file.len() > FILE_MAX {
             return Err(format!("{path}: longer than 64 KiB"));
         }
-        Scenario::parse(file, cols, rows, io, shots)
+        Scenario::parse_in(file, view, io, shots)
     }
 
     fn parse_cmd(&mut self, tok: &[&[u8]], line: u32, io: &dyn ScenarioIo) -> Result<(), String> {
@@ -658,18 +724,14 @@ impl Scenario {
                 return Err(errf(line, "option does not apply", Some(t)));
             }
         }
+        // a region is in the frame's coordinates, and must fit it
+        let [_, _, fw, fh] = self.frame;
         let [x, y, w, h] = c.region;
-        if w != 0
-            && (u32::from(x) + u32::from(w) > u32::from(self.cols)
-                || u32::from(y) + u32::from(h) > u32::from(self.rows))
-        {
+        if w != 0 && (u32::from(x) + u32::from(w) > u32::from(fw) || u32::from(y) + u32::from(h) > u32::from(fh)) {
             return Err(errf(line, "region outside the view", None));
         }
         let [sx, sy, sw, sh] = c.still;
-        if sw != 0
-            && (u32::from(sx) + u32::from(sw) > u32::from(self.cols)
-                || u32::from(sy) + u32::from(sh) > u32::from(self.rows))
-        {
+        if sw != 0 && (u32::from(sx) + u32::from(sw) > u32::from(fw) || u32::from(sy) + u32::from(sh) > u32::from(fh)) {
             return Err(errf(line, "still outside the view", None));
         }
         if matches!(c.op, ScnOp::Screen | ScnOp::Mark) {
@@ -699,6 +761,8 @@ impl Scenario {
         self.status == ScnStatus::Running
     }
 
+    /// The view's rectangle a region names: a region (in the frame's coordinates) offset by the frame's place in the
+    /// view; no region, the whole view.
     fn rect_of(&self, r: [u16; 4]) -> Rect {
         if r[2] == 0 {
             Rect {
@@ -709,12 +773,17 @@ impl Scenario {
             }
         } else {
             Rect {
-                x: r[0],
-                y: r[1],
+                x: self.frame[0] + r[0],
+                y: self.frame[1] + r[1],
                 w: r[2],
                 h: r[3],
             }
         }
+    }
+
+    /// A region as the `SCN` lines name it: as the script wrote it; no region, the whole view.
+    fn named(&self, r: [u16; 4]) -> [u16; 4] {
+        if r[2] == 0 { [0, 0, self.cols, self.rows] } else { r }
     }
 
     fn current_hash(&mut self, io: &mut dyn ScenarioIo, r: Rect, fb_gen: u64) -> u64 {
@@ -884,11 +953,12 @@ impl Scenario {
                 ScnOp::Mark => {
                     let r = self.rect_of(self.cmd[pc].region);
                     let h = self.current_hash(io, r, fb_gen);
+                    let [x, y, w, hh] = self.named(self.cmd[pc].region);
                     say(
                         out,
                         format!(
-                            "SCN mark   {} step={step} hash={h:016X} region={},{},{},{}",
-                            self.cmd[pc].name, r.x, r.y, r.w, r.h
+                            "SCN mark   {} step={step} hash={h:016X} region={x},{y},{w},{hh}",
+                            self.cmd[pc].name
                         ),
                     );
                     self.remember_view();
@@ -915,18 +985,15 @@ impl Scenario {
                     if c.is_new && self.have_prev_view && region_hash(&self.prev_rgb, self.cols, r) == h {
                         matches = false;
                     }
+                    let [nx, ny, nw, nh] = self.named(c.region);
                     if settled && matches {
                         self.remember_view();
                         self.n_checkpoints += 1;
                         say(
                             out,
                             format!(
-                                "SCN ok     {} step={step} hash={h:016X} region={},{},{},{} waited={}",
+                                "SCN ok     {} step={step} hash={h:016X} region={nx},{ny},{nw},{nh} waited={}",
                                 c.name,
-                                r.x,
-                                r.y,
-                                r.w,
-                                r.h,
                                 step.wrapping_sub(self.t0)
                             ),
                         );
@@ -938,12 +1005,8 @@ impl Scenario {
                         say(
                             out,
                             format!(
-                                "SCN FAIL   {} step={step} hash={h:016X} region={},{},{},{} {}",
+                                "SCN FAIL   {} step={step} hash={h:016X} region={nx},{ny},{nw},{nh} {}",
                                 c.name,
-                                r.x,
-                                r.y,
-                                r.w,
-                                r.h,
                                 if !c.expect.is_empty() {
                                     "timeout: the screen never settled on an expected hash"
                                 } else if c.is_new {

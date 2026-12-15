@@ -3,13 +3,19 @@
 // (its kill switch; the editor's doors, on by default: `../skin-editor/SkinEditor.test.tsx`) and exported; a duplicate
 // saved as one of mine, exported, renamed and deleted after asking; long titles; drafts listed, discarded and resumed;
 // and the library as a person's may be (`skins=library`): its sections, the cards in Home's order of phones, looks
-// switched on a card and in its Preview, a package this version cannot use, and the ways to import in My skins' head.
+// switched on a card and in its Preview, a package this version cannot use, and the ways to import in My skins' head;
+// and the skins of a phone still being brought up, where Home offers it and where it does not.
 
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FAMILIES, withFamilies, type SkinPackage } from "@ngfxe/core";
+
 import { App } from "../../app/App";
+import { offeredFamilies } from "../../core/family";
 import { resolveFlags, setPage } from "../../core/flags";
+import { createMockCore } from "../../core/mock";
+import type { Core, CoreEventName, CoreEvents } from "../../core/types";
 import { loadSkinEditor } from "../skin-editor";
 import { freeze, onTestsClock, person } from "../../test/clock";
 import { renderIn, started } from "../../test/harness";
@@ -206,6 +212,61 @@ describe("Home › Skins", () => {
     const { h, user } = await library();
     await user.click(screen.getByRole("button", { name: "Home" }));
     expect(h.store.getState().route).toBe("home");
+  });
+});
+
+describe("Home › Skins of a phone still being brought up", () => {
+  /** The page where the Release flag `models.early` is `flag`, over a library that holds a built-in skin of such a
+   *  phone and a person's own for it: the skins listed under My skins and under Built in. */
+  async function listed(flag: "off" | "on") {
+    const product = FAMILIES[0]?.table.models[0]?.product ?? "";
+    const skin = (id: string, built_in: boolean): SkinPackage => ({
+      id,
+      title: id,
+      built_in,
+      skins: [],
+      fits: [product],
+      findings: [],
+      files: [],
+      front: null,
+    });
+    const core = createMockCore({ tickMs: 20 });
+    // the models the core lists: today's, and those of the families the flag offers
+    const families = offeredFamilies(resolveFlags(`?flag.models.early=${flag}`, null, null), false);
+    const firmware = core.firmware.bind(core);
+    core.firmware = async () => withFamilies(await firmware(), families);
+    const on = core.on.bind(core) as (event: CoreEventName, cb: (payload: unknown) => void) => () => void;
+    core.on = ((event: CoreEventName, cb: (payload: unknown) => void) =>
+      on(event, (payload) => {
+        if (event !== "skins") {
+          cb(payload);
+          return;
+        }
+        const lib = payload as CoreEvents["skins"];
+        cb({ ...lib, packages: [...lib.packages, skin("early-phone", true), skin("early-phone-mine", false)] });
+      })) as Core["on"];
+    const h = await started({ tickMs: 20 }, core);
+    renderIn(h, <App />);
+    freeze();
+    await screen.findByRole("list", { name: "Phone instances" });
+    await person().click(screen.getByRole("button", { name: "Skin editor" }));
+    await screen.findByRole("article", { name: "Demo Phone" });
+    await waitFor(() => {
+      expect(h.store.getState().support).not.toBeNull();
+    });
+    const ids = (section: string) =>
+      [...document.querySelectorAll<HTMLElement>(`[aria-labelledby="${section}"] [data-skin-package]`)].map(
+        (e) => e.dataset.skinPackage,
+      );
+    return { mine: ids("ngfxe-skins-mine"), builtIn: ids("ngfxe-skins-built-in") };
+  }
+
+  it("lists no built-in skin of it where Home does not offer it; a person's own stays", async () => {
+    expect(await listed("off")).toEqual({ mine: ["early-phone-mine"], builtIn: ["demo-phone"] });
+  });
+
+  it("lists its built-in skin where Home offers it", async () => {
+    expect(await listed("on")).toEqual({ mine: ["early-phone-mine"], builtIn: ["demo-phone", "early-phone"] });
   });
 });
 

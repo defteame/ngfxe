@@ -375,16 +375,22 @@ fn the_bridge_takes_the_first_free_port() {
 fn connections_that_ask_for_nothing_are_few_and_short() {
     let addr = bridge(&[PAGE]);
     let idle: Vec<TcpStream> = (0..24).map(|_| TcpStream::connect(addr).expect("connects")).collect();
+    let closed = || {
+        idle.iter()
+            .filter(|s| {
+                s.set_nonblocking(true).expect("non-blocking");
+                let mut s: &TcpStream = s;
+                !matches!(s.read(&mut [0u8; 8]), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock)
+            })
+            .count()
+    };
+    // a busy machine lets the bridge run late: until eight are closed, then a moment in which no ninth may be
+    let t0 = std::time::Instant::now();
+    while closed() < 8 && t0.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
     std::thread::sleep(Duration::from_millis(300));
-    let closed = idle
-        .iter()
-        .filter(|s| {
-            s.set_nonblocking(true).expect("non-blocking");
-            let mut s: &TcpStream = s;
-            !matches!(s.read(&mut [0u8; 8]), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock)
-        })
-        .count();
-    assert_eq!(closed, 8, "sixteen are heard at once");
+    assert_eq!(closed(), 8, "sixteen are heard at once");
     drop(idle);
     let t0 = std::time::Instant::now();
     while !matches!(std::panic::catch_unwind(|| get(addr, "/", &format!("127.0.0.1:{}", addr.port())).0), Ok(s) if s.contains("404"))

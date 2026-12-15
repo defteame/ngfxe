@@ -33,6 +33,7 @@ pub fn model(m: table::ModelSupport) -> ModelSupport {
     ModelSupport {
         product: m.product,
         model: m.model,
+        also: m.also,
         skin: m.skin,
         revisions: m.revisions.into_iter().map(revision).collect(),
         builds: m.builds.into_iter().map(build).collect(),
@@ -74,6 +75,7 @@ fn build(b: table::BuildSupport) -> BuildSupport {
         firmware: b.firmware,
         boards: b.boards,
         files: b.files.into_iter().map(file).collect(),
+        no_content: b.no_content,
         die: b.die,
         dies: b.dies.into_iter().map(die).collect(),
         dsp: b.dsp,

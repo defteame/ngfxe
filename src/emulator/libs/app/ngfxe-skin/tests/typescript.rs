@@ -235,7 +235,14 @@ fn strings<'a>(items: impl IntoIterator<Item = &'a str>) -> String {
 
 /// The format's limits and names as one constant, `SKIN5`: what a page checks before the core does.
 fn limits() -> String {
-    let fields: [(&str, String); 13] = [
+    let pages: Vec<String> = v5::SHIP_LICENCES
+        .iter()
+        .map(|l| {
+            let page = v5::licence_page(l).expect("a licence a picture ships under has a page");
+            format!("{}: {}", Value::from(*l), Value::from(page))
+        })
+        .collect();
+    let fields: [(&str, String); 14] = [
         ("schema", Value::from(v5::SCHEMA).to_string()),
         ("generic", Value::from(v5::GENERIC).to_string()),
         ("maxId", v5::MAX_ID.to_string()),
@@ -249,6 +256,7 @@ fn limits() -> String {
         ("sides", strings(v5::Side::ALL.map(v5::Side::name))),
         ("colours", strings(v5::Colours::NAMES.iter().copied())),
         ("shipLicences", strings(v5::SHIP_LICENCES)),
+        ("licencePages", format!("{{ {} }}", pages.join(", "))),
     ];
     let mut out = String::new();
     doc(
@@ -257,7 +265,7 @@ fn limits() -> String {
         "The format's limits and names (`ngfxe_skin::v5`, `ngfxe_skin::ring`): the schema, the Generic look's id, the \
          longest package id, look id and look title, the most looks and views, an outline's fewest and most points, a \
          picture's largest side in pixels, the sides in a scene's order, a generic look's colours, and the licences a \
-         non-press picture ships under.",
+         non-press picture ships under, each with its page.",
     );
     out.push_str("export const SKIN5 = {\n");
     for (k, v) in fields {

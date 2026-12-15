@@ -135,11 +135,12 @@ impl UppNode {
             if l.cell.is_some() {
                 t.add(Sec::MfiCell, &crate::lle::air::CELL_SECTION);
             }
-            use crate::lle::rf::RfDie;
-            match &l.rf.die {
-                Some(RfDie::Helgo(_)) => t.add(Sec::RfHelgo, &ngfxe_part_rf::helgo::SECTION),
-                Some(RfDie::Hagar(_)) => t.add(Sec::RfHagar, &ngfxe_part_rf::hagar::SECTION),
-                None => {}
+            // a board whose RF die names a receive delay; the Helgo boards' sections stay as they are
+            if l.rx_delay.is_some() {
+                t.add(Sec::MfiDelay, &crate::lle::air::DELAY_SECTION);
+            }
+            if let Some(d) = l.rf.die.as_deref() {
+                t.add(Sec::RfDie, &d.section());
             }
             t.add(Sec::UemDbus, &ngfxe_pmic_uem::dbus::SECTION);
             t.add(Sec::RfNet, &crate::lle::rf::NET_SECTION);

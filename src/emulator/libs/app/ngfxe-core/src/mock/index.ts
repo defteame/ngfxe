@@ -146,7 +146,7 @@ export class MockCore implements NgfxeCore {
   private started = 0;
   private dead = false;
   private canvas: HTMLCanvasElement | null = null;
-  private display: Required<DisplayOptions> = { scale: 1, dim: true };
+  private display: Required<DisplayOptions> = { scale: 1, dim: true, margin: 0, plain: false };
   private picture: Picture | null = null;
   private audio: AudioWorkletNode | null = null;
   private pcmFirst = 0;
@@ -894,6 +894,9 @@ export class MockCore implements NgfxeCore {
     this.display = {
       scale: Math.min(MAX_SCALE, Math.max(1, Math.trunc(options.scale ?? this.display.scale))),
       dim: options.dim ?? this.display.dim,
+      // the mock's phones have colour displays, with no glass to draw round them or to show from near
+      margin: 0,
+      plain: false,
     };
     this.picture = null;
     this.draw();

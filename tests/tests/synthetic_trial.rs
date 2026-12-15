@@ -135,9 +135,9 @@ fn the_trial_gives_the_recorded_answers() {
     assert_eq!(
         got,
         [
-            "239bfb92b0ab05a6075731d51b8492a3a5e36ccf8808d056155bb7a219064c7b",
-            "312dc395ce0bc7d3cbb0dce27cddd6815166cf7efb4c4cf974548dc1877df0b0",
-            "a2dee74663cd5530b522bfc54782fd671cae9be8ded57a399b056502fc89df5b"
+            "3314356cfc6efd232bfbec6dd6388dbf7d581dde670ce2297540a1bc33832d29",
+            "5b8f71b801f3d38589471815f5792c54ef55fd525d5704f8b4e555ad05927d40",
+            "420096051b1b704811ece49e3ddd8c588c4d809cf540dfa307f6f3fff4b856d3"
         ],
         "the snapshots at 250 K, 1 M and the end"
     );
@@ -192,7 +192,7 @@ fn the_lst1_window_is_the_recorded_one() {
     );
     assert_eq!(
         sha256_hex(snaps.last().expect("the end's snapshot")).as_str(),
-        "a2dee74663cd5530b522bfc54782fd671cae9be8ded57a399b056502fc89df5b",
+        "420096051b1b704811ece49e3ddd8c588c4d809cf540dfa307f6f3fff4b856d3",
         "the end's snapshot, as without the window"
     );
 }

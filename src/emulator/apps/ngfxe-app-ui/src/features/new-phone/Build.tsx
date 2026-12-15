@@ -62,6 +62,7 @@ import {
   ACCEPT,
   BESIDE,
   isSeparate,
+  leftOut,
   neededFiles,
   nextStep,
   offeredFor,
@@ -237,6 +238,7 @@ function BuildCard({
   // the variant list is asked for once the card has its files
   const ready = offered.some((f) => f.builds.includes(b.build) && f.role !== "product_file" && f.role != null);
   const files = neededFiles(b, offered);
+  const unused = leftOut(b, offered);
   const next = nextStep(files);
   const running = progress?.kind === "running";
   const pick = usePickFiles();
@@ -357,6 +359,13 @@ function BuildCard({
             </li>
           ))}
         </ul>
+        {/* a product file given where the phone is built without one */}
+        {unused !== null ? (
+          <p className="text-body text-muted-foreground" data-left-out={unused.name}>
+            <span className="font-mono wrap-anywhere">{unused.name}</span> isn&apos;t used: this phone is built without
+            a product file.
+          </p>
+        ) : null}
       </div>
       <VariantChoice b={b} ready={ready} can={can} />
       {progress ? (

@@ -8,7 +8,7 @@
 //! rules and pins its own.
 
 use ngfxe_desc::content::{ContentCaps, ContentKind, FsFolder, InstallRecipe, SettingsOta, Transport};
-use ngfxe_desc::{Ev, Fact, FactValue, SwVersion, Tag};
+use ngfxe_desc::{Ev, Fact, FactValue, PartRef, Role, SwVersion, Tag};
 use ngfxe_products_upp::content::CAPS;
 
 /// The caps of the build with product `designator` and MCU software `sw`, by the descriptors' lookup.
@@ -80,12 +80,32 @@ fn every_content_fact_cites_its_source() {
     assert!(bad.is_empty(), "facts without a namespaced citation: {bad:#?}");
 }
 
+/// Whether the product of `c`'s build has a camera: a board of it with a camera accelerator fitted at its camera host,
+/// as the catalogue's card reads one (`ngfxe_catalogue::card`).
+fn has_camera(c: &ContentCaps) -> bool {
+    ngfxe_products_upp::PRODUCTS
+        .iter()
+        .filter(|p| p.designator == c.designator)
+        .flat_map(|p| p.boards.iter())
+        .flat_map(|b| b.nodes.iter())
+        .any(|n| {
+            n.roles().any(|(part, role)| {
+                matches!(role, Role::CameraHost)
+                    && part
+                        .fit
+                        .default_part()
+                        .is_some_and(|r| matches!(r, PartRef::CameraHwa(_)))
+            })
+        })
+}
+
 fn check(c: &ContentCaps) {
     // the build's product and version, found both ways
     let sw = c.sw.value().unwrap();
     assert!(std::ptr::eq(for_build(c.designator, sw).unwrap(), c));
     assert!(std::ptr::eq(by_id(c.id).unwrap(), c));
-    // the five folders, each reached by an id on drive 1 or a path of two aliases (under the Gallery or Java)
+    // the five folders (Photos where the phone has a camera), each reached by an id on drive 1 or a path of two aliases
+    // (under the Gallery or Java)
     for role in [
         FsFolder::Games,
         FsFolder::Applications,
@@ -93,6 +113,10 @@ fn check(c: &ContentCaps) {
         FsFolder::Photos,
         FsFolder::Tones,
     ] {
+        if role == FsFolder::Photos && !has_camera(c) {
+            assert!(c.folder(role).is_none(), "{}: a Photos folder without a camera", c.id);
+            continue;
+        }
         let f = c.folder(role).unwrap_or_else(|| panic!("{} has no {role:?}", c.id));
         if let Some(id) = f.id {
             assert_eq!(id >> 16, 1, "{} {role:?}", c.id);

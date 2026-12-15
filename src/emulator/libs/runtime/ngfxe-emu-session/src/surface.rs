@@ -11,8 +11,8 @@ use alloc::vec::Vec;
 
 pub use ngfxe_emu_core::inspect::{Inspection, InspectorInfo, InspectorKind, Register, names};
 pub use ngfxe_emu_core::surface::{
-    Call, Camera, Headset, IoError, Light, LightKind, MediaHandle, MediaView, MicStats, Microphone, Network, Panel,
-    ReadAt, SimHolder, SoundStream, Supply, Tone, Vibra, read_whole,
+    BuzzerTone, Call, Camera, Headset, IoError, Light, LightKind, MediaHandle, MediaView, MicStats, Microphone,
+    Network, Panel, ReadAt, SimHolder, SoundStream, Supply, Tone, Vibra, read_whole,
 };
 
 use ngfxe_assembly::AnyNode;

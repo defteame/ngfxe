@@ -146,7 +146,8 @@ pub fn unscramble(nor: &[u8]) -> Result<Unscrambled, Error> {
         base: DCT4_LINK_BASE,
         role: RegionRole::Mcu,
     };
-    let (mut die, report) = decrypt_region(&region, &disp, &DecryptOpts::default())?;
+    let d = decrypt_region(&region, &disp, &DecryptOpts::default())?;
+    let (mut die, report) = (d.plain, d.report);
     if !checksum_closes(&report) {
         return Err(refused(String::from("decrypted, the MCU's checksum does not close")));
     }

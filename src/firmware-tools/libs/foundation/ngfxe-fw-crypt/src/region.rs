@@ -8,10 +8,11 @@
 //! between an MCU's end and a PPM window above it lies inside the encrypted range.
 //!
 //! Which bytes are ciphertext: an MCU image: `[flash_base + crypt_start, end)` of its profile; a TIKU/WD2 image:
-//! the window its descriptor names. Data files (PPM, UCP, content image, NAI) are not decrypted here. Measured for
-//! them: a data file is encrypted whole iff the same build's MCU header marks its base so: plaintext iff
-//! `+0x8C ≤ base < +0x90` of that header, a `+0x90` ending in `FFFF` read inclusively, `+0x8C = FFFFFFFF` meaning "no
-//! plaintext range" (6,336 of 6,336 data files of 93 products).
+//! the window its descriptor names. A data file (PPM, UCP, content image, NAI) is no region of a ladder: it has no key
+//! of its own ([`crate::data`] deciphers it under its build's). Measured for them: a data file is encrypted whole iff
+//! the same build's MCU header marks its base so: plaintext iff `+0x8C ≤ base < +0x90` of that header, a `+0x90`
+//! ending in `FFFF` read inclusively, `+0x8C = FFFFFFFF` meaning "no plaintext range" (6,336 of 6,336 data files of 93
+//! products; `ngfxe_fw_mcu::header::McuHeader::reads_clear`).
 
 use alloc::vec::Vec;
 use core::ops::Range;

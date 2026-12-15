@@ -26,6 +26,7 @@
   --color-tint-hover: var(--tint-hover);
   --color-tint-pressed: var(--tint-pressed);
   --color-thumb: var(--thumb);
+  --color-nav-current: var(--nav-current);
   --color-glass: var(--glass);
   --color-knob: var(--knob);
   --color-switch-hover: var(--switch-hover);
@@ -46,6 +47,7 @@
   --color-selected-border: var(--selected-border);
   --color-selection: var(--selection);
   --color-selected-card: var(--selected-card);
+  --color-selected-popover: var(--selected-popover);
   --color-primary-hover: var(--primary-hover);
   --color-primary-pressed: var(--primary-pressed);
   --color-primary-tint: var(--primary-tint);

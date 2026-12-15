@@ -152,7 +152,15 @@ fn a_logged_session_replays_exactly() {
 }
 
 /// One build of each shipped model, as the SIM card's trial has them (`sim_kept`).
-const KEPT_RTC: [&str; 5] = ["rh20-0634", "rm37-0440", "nhl4jx-v0541", "rh37-v0622", "npl5-v0317"];
+const KEPT_RTC: [&str; 7] = [
+    "rh20-0634",
+    "rm37-0440",
+    "nhl4jx-v0541",
+    "rh37-v0622",
+    "npl5-v0317",
+    "rh19-v0631",
+    "nhm7-v0620",
+];
 
 /// The kept-RTC session's length.
 const RTC_STEPS: &str = "20000000";

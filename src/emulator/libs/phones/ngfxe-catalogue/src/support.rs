@@ -68,6 +68,10 @@ pub struct BuildSupport {
     pub boards: Vec<String>,
     /// The files it is built from.
     pub files: Vec<PackageFile>,
+    /// Its package has no content pack (omitted when false): an early phone's, whose loose files are the main image and
+    /// a language pack.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub no_content: bool,
     /// The SHA-256 of the die its golden tests run.
     pub die: String,
     /// The images it makes: the reference image first, then the one without a product file where the package rule lays
@@ -281,6 +285,9 @@ pub struct ModelSupport {
     pub product: String,
     /// The marketing name.
     pub model: String,
+    /// The other names its type was sold under, in the catalogue's order (left out of the JSON where it has none).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
     /// Its default look (`package/look`, a built-in picture look), empty where it has none.
     pub skin: String,
     /// Its hardware revisions.
@@ -347,12 +354,20 @@ fn files(pins: &BuildPins, rule: Option<&PackageRule>) -> Vec<PackageFile> {
     core::iter::once(installer).chain(product_file).collect()
 }
 
-/// `p`'s row of the table: its designator, first marketing name, default look, `revisions` and the `builds` the
-/// factory makes of it.
+/// Whether a package read by `pins` has a content member: a content pack, or a content image.
+fn names_content(pins: &BuildPins) -> bool {
+    [ImageRole::Ucp, ImageRole::ContentImage]
+        .iter()
+        .any(|role| pins.member(*role).is_some())
+}
+
+/// `p`'s row of the table: its designator, first marketing name, the other names, default look, `revisions` and the
+/// `builds` the factory makes of it.
 fn model_row(p: &Product, revisions: Vec<RevisionSupport>, builds: Vec<BuildSupport>) -> ModelSupport {
     ModelSupport {
         product: p.designator.to_owned(),
         model: p.model_name().to_owned(),
+        also: p.names.iter().skip(1).map(|&n| n.to_owned()).collect(),
         skin: p.default_skin.unwrap_or_default().to_owned(),
         revisions,
         builds,
@@ -369,6 +384,7 @@ fn factory_build(catalogue: &Catalogue, p: &Product, b: &Build, runs_on: &[Strin
         firmware: format!("V {firmware}"),
         boards: runs_on.to_vec(),
         files: files(pins, rule),
+        no_content: !names_content(pins),
         die: b.reference_die().unwrap_or_default().to_owned(),
         dies: dies(b, rule),
         dsp: dsp_offer(catalogue, Some(b), p.pairing_of(b), pins.board),
@@ -536,7 +552,8 @@ fn runs_on(p: &Product, revisions: &[RevisionSupport]) -> Vec<String> {
 
 /// The package rule by which `product`'s version `version`, which **no build registers**, is read through `pairing`:
 /// where no build `product` shares ([`Product::shared_builds`]) has that version, the pairing reads a package and
-/// accepts an MCU image, and `catalogue` models a board of `product`. The factory builds such a package by this rule
+/// accepts an MCU image, `catalogue` models a board of `product`, and the version is not known not to start here
+/// (`crate::held::NOT_STARTING`). The factory builds such a package by this rule
 /// (`ngfxe_emu_factory::unlisted::Unlisted`); its table row is [`unlisted_model`].
 #[must_use]
 pub fn unlisted_rule(
@@ -547,7 +564,9 @@ pub fn unlisted_rule(
 ) -> Option<&'static PackageRule> {
     let rule = pairing.package?;
     pairing.designator(ImageRole::Mcu)?;
-    if product.shared_builds().any(|b| b.mcu_version() == Some(version)) {
+    if product.shared_builds().any(|b| b.mcu_version() == Some(version))
+        || crate::held::not_starting(&crate::ids::build_id(product.designator, version)).is_some()
+    {
         return None;
     }
     product
@@ -612,6 +631,8 @@ pub fn unlisted_model(
         firmware: format!("V {firmware}"),
         boards: runs_on,
         files,
+        // as its product's registered packages: none of them has a content
+        no_content: !product.shared_builds().filter_map(|b| b.pins).any(names_content),
         die: String::new(),
         dies,
         dsp: dsp_offer(catalogue, None, Some(pairing), board),
@@ -624,13 +645,39 @@ pub fn unlisted_model(
 mod tests {
     use super::*;
 
-    /// Every registered build with pins is a firmware of a listed model, titled by its product and version; each listed
-    /// model runs on at least one revision.
+    /// A type sold under two names is listed under the first and names the other; one with a single name writes none.
+    #[test]
+    fn a_type_sold_under_two_names_says_both() {
+        let t = table();
+        let of = |product: &str| t.models.iter().find(|m| m.product == product).expect("listed");
+        assert_eq!(of("RH-19").model, "Nokia 3100");
+        assert_eq!(of("RH-19").also, ["Nokia 3120"]);
+        assert!(of("RH-20").also.is_empty());
+        assert!(!serde_json::to_string(of("RH-20")).unwrap().contains("also"));
+    }
+
+    /// Every registered build with pins of a family that is offered (not one being brought up) is a firmware of a listed
+    /// model, titled by its product and version; each listed model runs on at least one revision. A family being brought
+    /// up has no model listed, nor has a model the apps hold back (`crate::held`).
     #[test]
     fn the_registered_builds_are_the_tables_builds() {
         let t = table();
+        let offered = |p: &Product| {
+            crate::CATALOGUE
+                .families
+                .iter()
+                .any(|f| f.status != FamilyStatus::Bringup && f.products.iter().any(|q| core::ptr::eq(*q, p)))
+        };
         for (p, b) in crate::CATALOGUE.builds() {
+            if !offered(p) {
+                assert!(t.models.iter().all(|m| m.product != p.designator), "{}", b.id);
+                continue;
+            }
             let Some(pins) = b.pins else { continue };
+            if crate::held::held_from_apps(p.designator) {
+                assert!(!t.models.iter().any(|m| m.product == p.designator), "{}", b.id);
+                continue;
+            }
             let firmware = version_text(b.mcu_version().unwrap());
             assert!(
                 b.title.contains(p.designator) && b.title.contains(&firmware),

@@ -108,7 +108,8 @@ pub mod desktop {
 
     /// A frame message's first byte.
     pub const FRAME_TAG: u8 = b'F';
-    /// A frame message's header, bytes: the tag, 0, the width and the height (u16, little-endian), 0, 0.
+    /// A frame message's header, bytes: the tag, whether the picture is whole (1: drawn at the canvas's own size; 0: at
+    /// 1 ×, for the page to enlarge), the width and the height (u16, little-endian), 0, 0.
     pub const FRAME_HEADER: usize = 8;
     /// A blob message's first byte.
     pub const BLOB_TAG: u8 = b'B';
@@ -142,16 +143,17 @@ pub mod desktop {
         Some((envelope, &m[BLOB_HEADER + n..]))
     }
 
-    /// A frame message: [`FRAME_HEADER`] bytes, then `width × height` RGBA pixels, row after row.
+    /// A frame message: [`FRAME_HEADER`] bytes, then `width × height` RGBA pixels, row after row; `whole`: drawn at the
+    /// canvas's own size, as a monochrome display's is.
     ///
     /// # Panics
     /// Never: a picture larger than 65,535 pixels a side is not an LCD (the size saturates).
     #[must_use]
-    pub fn frame_message(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
+    pub fn frame_message(width: u32, height: u32, whole: bool, rgba: &[u8]) -> Vec<u8> {
         let w = u16::try_from(width).unwrap_or(u16::MAX).to_le_bytes();
         let h = u16::try_from(height).unwrap_or(u16::MAX).to_le_bytes();
         let mut m = Vec::with_capacity(FRAME_HEADER + rgba.len());
-        m.extend_from_slice(&[FRAME_TAG, 0, w[0], w[1], h[0], h[1], 0, 0]);
+        m.extend_from_slice(&[FRAME_TAG, u8::from(whole), w[0], w[1], h[0], h[1], 0, 0]);
         m.extend_from_slice(rgba);
         m
     }
@@ -246,10 +248,10 @@ mod tests {
 
     #[test]
     fn a_frame_message_is_its_header_then_its_pixels() {
-        let m = frame_message(2, 1, &[1, 2, 3, 4, 5, 6, 7, 8]);
+        let m = frame_message(2, 1, false, &[1, 2, 3, 4, 5, 6, 7, 8]);
         assert_eq!(&m[..FRAME_HEADER], &[b'F', 0, 2, 0, 1, 0, 0, 0]);
         assert_eq!(&m[FRAME_HEADER..], &[1, 2, 3, 4, 5, 6, 7, 8]);
-        assert_eq!(frame_message(128, 160, &[])[2..6], [128, 0, 160, 0]);
+        assert_eq!(frame_message(128, 160, true, &[])[..6], [b'F', 1, 128, 0, 160, 0]);
     }
 
     #[test]

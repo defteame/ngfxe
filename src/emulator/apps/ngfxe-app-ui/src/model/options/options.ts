@@ -8,13 +8,20 @@
 import { samePort } from "./links";
 import { DEFAULT_OPTIONS, MAX_SCALE, SPEECH_CODECS } from "@ngfxe/core";
 
-import type { PhoneOptions } from "../../core/types";
+import type { Face, PhoneOptions } from "../../core/types";
 
 /** The defaults (`PhoneOptions::default`): memory kept, operator network with the internet, the test SIM (PIN 1234 if
  *  asked), a pinned battery (80 % for a cell), this device's camera and microphone asked for when used, sound on, as
  *  large as fits, the phone's photo where it has one. */
 export function defaultOptions(): PhoneOptions {
   return { ...DEFAULT_OPTIONS };
+}
+
+/** What a new phone with `face` starts with: the defaults, with pages converted where its browser reads WML alone (the
+ *  face's `abilities`), as hardly a site of today's web opens on it as served. */
+export function defaultsFor(face: Pick<Face, "abilities"> | null): PhoneOptions {
+  const o = defaultOptions();
+  return face?.abilities.html === false ? { ...o, internet_content: "adapted" } : o;
 }
 
 /** A speech codec's words by its options name (`--net codec=`): an AMR mode by its rate, others in capitals (FR, EFR).

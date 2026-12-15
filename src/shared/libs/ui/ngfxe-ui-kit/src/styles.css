@@ -206,7 +206,7 @@
    declared again here is declared again too. */
 @layer base {
   /* a floating surface's cards stand on its own fill (the popover's), set apart by their line, as in the light: a
-     card's fill under the popover's would read as a hole in the dark */
+     card's fill under the popover's would read as a hole in the dark. A chosen one's tint is mixed into that fill */
   [data-slot="dialog-content"],
   [data-slot="alert-dialog-content"],
   [data-slot="sheet-content"],
@@ -214,6 +214,7 @@
   [data-slot="menu-sheet"],
   [data-slot="popover-content"] {
     --card: var(--popover);
+    --selected-card: var(--selected-popover);
   }
 
   [data-surface="well"] {

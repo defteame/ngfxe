@@ -27,6 +27,15 @@ describe("the surfaces", () => {
     for (const [surface, s] of Object.entries(SURFACES)) expect(declared(surface), surface).toEqual(s.tokens);
   });
 
+  it("a floating surface stands its cards on its own fill, a chosen one's tint mixed into it", () => {
+    const sheet = readFileSync(join(import.meta.dirname, "styles.css"), "utf8");
+    const rule = /\[data-slot="popover-content"\] \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
+    expect(rule.trim().split(/\n\s*/)).toEqual([
+      "--card: var(--popover);",
+      "--selected-card: var(--selected-popover);",
+    ]);
+  });
+
   it("the well draws its own ground", () => {
     const sheet = readFileSync(join(import.meta.dirname, "styles.css"), "utf8");
     expect(sheet).toMatch(/\[data-surface="well"\] \{\n\s+background-color: var\(--menu-well\);/);

@@ -214,7 +214,7 @@ pub enum Event {
     },
     /// The display's canvas as the core sized it.
     Display {
-        /// Pixels across (the LCD's × `scale`).
+        /// Pixels across (the LCD's × `scale`, with a monochrome display's margin).
         width: u32,
         /// Pixels down.
         height: u32,

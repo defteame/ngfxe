@@ -15,7 +15,7 @@ use std::time::Instant;
 use clap::{Args as ClapArgs, Subcommand, ValueEnum};
 use ngfxe_app_files::native::disk::{self, Meanwhile, To};
 use ngfxe_app_files::native::listed;
-use ngfxe_app_files::reader::{FLASH_MAX, Row, time_text};
+use ngfxe_app_files::reader::{FLASH_MAX, MadeFrom, Row, time_text};
 use ngfxe_app_files::{About, Batch, Head, Reader};
 use ngfxe_app_model::folder::{MEDIA_DIR, NOR_FILE, PREBUILT_FILE, PhoneRecord, RECORD_FILE};
 use ngfxe_app_proto::protocol::{FileGroup, FilesSaved};
@@ -68,7 +68,9 @@ pub(crate) struct Source {
     /// A flash image, a phone instance's folder, or the zip Export phone instance makes
     #[arg(value_name = "SOURCE")]
     source: PathBuf,
-    /// The flash image the phone was made from, to tell the files it came with (a phone instance keeps their list)
+    /// The flash image the phone was made from, to tell the files it came with (a phone instance keeps their list): a
+    /// die the factory made (its stamp.json beside it) gives all of its files, another image all but those in a
+    /// person's own folders
     #[arg(long, value_name = "IMAGE")]
     made_from: Option<PathBuf>,
     /// Leave out the files that came with the phone
@@ -137,6 +139,20 @@ struct Held {
     flash: Vec<u8>,
     prebuilt: Option<String>,
     record: Option<PhoneRecord>,
+}
+
+/// What `image` is, for the files it gives a phone made from it: a die the factory made when its stamp sits beside it
+/// (`stamp.json`, which names what the factory laid), else an image brought in.
+fn made_from(image: &Path) -> MadeFrom {
+    let stamped = std::fs::read_to_string(image.with_file_name("stamp.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .is_some_and(|v| v.get("laid").is_some());
+    if stamped {
+        MadeFrom::Factory
+    } else {
+        MadeFrom::Elsewhere
+    }
 }
 
 fn read_bounded(p: &Path) -> Result<Vec<u8>, String> {
@@ -222,7 +238,7 @@ fn open(s: &Source) -> Result<Phone, String> {
         (Some(image), _) => {
             let b = read_bounded(image)?;
             reader
-                .prebuilt_of(&b)
+                .prebuilt_of(&b, made_from(image))
                 .map_err(|e| format!("{}: {e}", image.display()))?;
         }
         (None, Some(tsv)) => reader.prebuilt(tsv),

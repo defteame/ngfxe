@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! PPM-area windows: a language pack or a content package (UCP) as the image `ngfxe run --ppm` lays (its Phoenix
-//! container's CPU space flattened, or the bytes themselves when they start `PPM\0` or `PPMV`), a TIKU language pack's
-//! and content pack's little-endian windows as the factory lays them ([`placed`], [`tiku_window`]), and what a window
-//! says of itself as a pack ([`pack_facts`]).
+//! container's CPU space flattened, or the bytes themselves when they start `PPM\0` or `PPMV`), a pack its build keeps
+//! enciphered ([`window_of`]), a TIKU language pack's and content pack's little-endian windows as the factory lays them
+//! ([`placed`], [`tiku_window`]), and what a window says of itself as a pack ([`pack_facts`]).
 
 use ngfxe_fmt_phoenix::FlashContent;
 use ngfxe_fmt_ppm::fman;
@@ -14,6 +14,7 @@ use ngfxe_fw_core::{Error, Limits};
 pub use ngfxe_fw_kb::languages::pack_language;
 use ngfxe_fw_proto::identify::{LanguageFacts, PackFacts};
 
+use crate::decrypt::DataCipher;
 use crate::phoenix::FlashFile;
 
 /// A window image and where its container placed it.
@@ -21,7 +22,8 @@ use crate::phoenix::FlashFile;
 pub struct Window {
     /// The window image (starting `PPM\0` or `PPMV`).
     pub bytes: Vec<u8>,
-    /// The flash address the container's CPU space starts at (`None` when the input already was a window).
+    /// The flash address it lies at: where the container's CPU space starts, or past what it repeats of the main image
+    /// ([`window_of`]). `None` when the input already was a window.
     pub base: Option<u32>,
     /// The container's `C8` erase areas, inclusive (empty for a bare window).
     pub erase_areas: Vec<(u32, u32)>,
@@ -43,6 +45,20 @@ pub fn is_window(b: &[u8]) -> bool {
 /// What parsing the container fails with; [`Error::Mismatch`] naming the base when the flattened space does not start
 /// `PPM\0` (not a PPM or UCP container).
 pub fn window(bytes: Vec<u8>, limits: &Limits) -> Result<Window, Error> {
+    window_of(bytes, limits, || None)
+}
+
+/// The window of `bytes`, a pack of the build whose data files `cipher` reads: as [`window`] reads it, or, where the
+/// build has the phone read it enciphered, deciphered under the build's key. `cipher` is asked for only when the pack
+/// is not plaintext as it stands.
+///
+/// # Errors
+/// As [`window`]; [`Error::Mismatch`] too for a file that is no pack of the build.
+pub fn window_of(
+    bytes: Vec<u8>,
+    limits: &Limits,
+    cipher: impl FnOnce() -> Option<DataCipher>,
+) -> Result<Window, Error> {
     if is_window(&bytes) {
         return Ok(Window {
             bytes,
@@ -53,18 +69,53 @@ pub fn window(bytes: Vec<u8>, limits: &Limits) -> Result<Window, Error> {
     }
     let c = FlashFile::parse(bytes, limits)?;
     let (base, flat) = c.flash_cpu_bytes()?;
-    if !is_window(&flat) {
-        return Err(Error::Mismatch {
-            node: None,
-            what: format!("flattens to 0x{base:08X} but does not start \"PPM\\0\" -- not a PPM/UCP container").into(),
-        });
+    if is_window(&flat) {
+        return Ok(of_container(&c, base, flat));
     }
-    Ok(Window {
-        bytes: flat,
+    let build = (c.model.role == FlashContent::DataFile).then(cipher).flatten();
+    if let Some(w) = build.as_ref().map(|k| deciphered(&c, k)).transpose()?.flatten() {
+        return Ok(w);
+    }
+    let why = match build {
+        Some(_) => {
+            "does not start \"PPM\\0\", deciphered under its build's key neither -- another build's pack, or no pack"
+        }
+        None => "does not start \"PPM\\0\" -- not a PPM/UCP container",
+    };
+    Err(Error::Mismatch {
+        node: None,
+        what: format!("flattens to 0x{base:08X} but {why}").into(),
+    })
+}
+
+/// The window the data file `c` holds under its build's key; `None` where the build has the phone read the file's base
+/// in the clear, and where the file holds no window (another build's pack, or no pack).
+///
+/// Such a file starts with its window (the 8310's), or with the main image's last bytes once more, where the two share
+/// an erase block: the window then follows the image's end \[C: the 2300's\].
+pub(crate) fn deciphered(c: &FlashFile, k: &DataCipher) -> Result<Option<Window>, Error> {
+    let (base, src) = c.flash_cpu()?;
+    for at in [base, k.image_end()] {
+        let left = src.len().saturating_sub(u64::from(at.saturating_sub(base)));
+        if at < base || at % 2 != 0 || left < 4 {
+            continue;
+        }
+        let starts = k.read(&src, base, at, 4)?.is_some_and(|head| is_window(&head));
+        if starts && let Some(w) = k.read(&src, base, at, left)? {
+            return Ok(Some(of_container(c, at, w)));
+        }
+    }
+    Ok(None)
+}
+
+/// The window `bytes` of the container `c`, at flash address `base`.
+fn of_container(c: &FlashFile, base: u32, bytes: Vec<u8>) -> Window {
+    Window {
+        bytes,
         base: Some(base),
         erase_areas: c.erase_areas(),
         records: c.model.records().len(),
-    })
+    }
 }
 
 /// A TIKU language pack's window (`bytes`, its flash file): [`placed`]'s [`Pack::Language`].

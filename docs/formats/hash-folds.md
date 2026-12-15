@@ -101,10 +101,13 @@ screen(rgb, cols, x, y, w, h) =
         v := fnv1a64(v, rgb[3·(r·cols + x) .. 3·(r·cols + x) + 3·w])
 ```
 
-The region's RGB888 bytes as a screenshot shows them, row by row, R G B per pixel. `cols` is the frame's width. A
+The region's RGB888 bytes as a screenshot shows them, row by row, R G B per pixel. `cols` is the view's width. A
 region whose `y + h` passes 65535 hashes no row and answers `OFFSET`. The region is checked against the buffer, not
-the frame's width. A row outside `rgb` makes the hash `None`. Pinned by the scenario goldens
+the view's width. A row outside `rgb` makes the hash `None`. Pinned by the scenario goldens
 (`tests/golden/scenarios/`). Rust: `fold::screen_hash`.
+
+A scenario script names a region in the coordinates of the firmware's frame, the picture the phone draws. The engine
+moves it to where the frame lies in the view before the fold: on the colour phones' glass, one pixel in.
 
 ## The big-endian halfword sum
 

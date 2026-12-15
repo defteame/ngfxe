@@ -11,6 +11,10 @@
 //! header names no window on the die (a synthetic image, an S30 build's `FFFFFFFF`) and where no container is given
 //! (`ngfxe run --ppm` takes a flat window). The image facts it reads (the header's PPM base, the MCU span) are
 //! `ngfxe-fw-mcu`'s.
+//!
+//! An early build keeps its language pack enciphered, so the range its header has the phone read in the clear
+//! (`+0x8C`) is the permanent memory's and names no window. Its window is where the pack's container lays it
+//! ([`DieLayout::of_package`]).
 
 use alloc::vec::Vec;
 
@@ -267,6 +271,23 @@ impl DieLayout {
             },
             ..DieLayout::RECORD
         }
+    }
+
+    /// The layout a package gives laid on `nor`: its image's ([`DieLayout::of_image`]) with its containers' erase areas
+    /// ([`DieLayout::with_areas`]). A language pack the image's header does not have the phone read in the clear
+    /// (`McuHeader::reads_clear`) is an early build's, kept enciphered: the header names no window for it, and the
+    /// window is where the pack's container lays it.
+    ///
+    /// # Errors
+    /// [`LayoutError`], as [`DieLayout::with_areas`].
+    pub fn of_package(image: &[u8], nor: Nor, c: &ContainerAreas<'_>) -> Result<DieLayout, LayoutError> {
+        let mut own = DieLayout::of_image(image, nor);
+        if let Some(pack) = c.window
+            && McuHeader::parse(image).is_some_and(|h| !h.reads_clear(pack.base))
+        {
+            own.window.base = pack.base;
+        }
+        own.with_areas(c)
     }
 
     /// This layout with a package's containers' erase areas: the window's area is the erase area of its container that

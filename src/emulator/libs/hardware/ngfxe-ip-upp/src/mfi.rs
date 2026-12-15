@@ -435,8 +435,22 @@ impl MfiRx {
         self.sample_at(crate::clock::mul_sat(self.blocks.saturating_add(1), BLOCK_SAMPLES as u64).saturating_sub(1))
     }
 
-    /// One completed block of the running window: its samples into the FIFO (I then Q), the request raised.
+    /// One completed block of the running window, its samples into the FIFO at once: [`MfiRx::complete`], then
+    /// [`MfiRx::deliver`].
     pub fn push(&mut self, iq: &[(i16, i16); BLOCK_SAMPLES]) {
+        self.complete();
+        self.deliver(iq);
+    }
+
+    /// The running window has completed a block at its last sample: counted. Its samples reach the FIFO with
+    /// [`MfiRx::deliver`], at once or after the receive chain's delay (the node's).
+    pub fn complete(&mut self) {
+        self.blocks = self.blocks.wrapping_add(1);
+        self.n_blocks = self.n_blocks.wrapping_add(1);
+    }
+
+    /// A completed block's samples into the FIFO (I then Q), the request raised.
+    pub fn deliver(&mut self, iq: &[(i16, i16); BLOCK_SAMPLES]) {
         for &(i, q) in iq {
             for w in [i as u16, q as u16] {
                 if self.ring.is_full() {
@@ -447,8 +461,6 @@ impl MfiRx {
                 let _ = self.ring.push(w);
             }
         }
-        self.blocks = self.blocks.wrapping_add(1);
-        self.n_blocks = self.n_blocks.wrapping_add(1);
         if self.req {
             self.n_merged = self.n_merged.wrapping_add(1);
         } else {

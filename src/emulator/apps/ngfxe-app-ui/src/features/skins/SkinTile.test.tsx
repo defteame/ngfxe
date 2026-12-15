@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// A skin's tile: its look's picture fitted by the phone's frame once its size is known (hidden until then), the whole
-// picture without a frame, a generic look's phone drawn in its colour, a package this version cannot use captioned.
+// A skin's tile: its look's picture fitted by the phone's frame once its size is known (hidden until then), a monochrome
+// phone's empty glass beneath it, the whole picture without a frame, a generic look's phone drawn in its colour, a
+// package this version cannot use captioned.
 
 import { fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -19,6 +20,15 @@ const PKG: SkinPackage = {
     { id: "grey", title: "Grey", kind: "picture", swatch: null, front: "front.svg", frame: [40, 60, 520, 1280] },
     { id: "plain", title: "Plain", kind: "picture", swatch: null, front: "front.svg" },
     { id: "silver", title: "Silver", kind: "generic", swatch: [200, 200, 200] },
+    {
+      id: "mono",
+      title: "Mono",
+      kind: "picture",
+      swatch: null,
+      front: "front.svg",
+      frame: [40, 60, 520, 1280],
+      glass: { screen: [100, 300, 400, 300], ground: [155, 167, 156] },
+    },
   ],
   fits: ["AB-12"],
   findings: [],
@@ -55,6 +65,32 @@ describe("a skin's tile", () => {
     expect(parseFloat(img.style.width)).toBeCloseTo(600 * k, 3);
     expect(parseFloat(img.style.left)).toBeCloseTo((86 - 520 * k) / 2 - 40 * k, 3);
     expect(parseFloat(img.style.top)).toBeCloseTo((148 - 1280 * k) / 2 - 60 * k, 3);
+  });
+
+  it("has a monochrome phone's empty glass beneath its window, and nothing beneath a colour phone's", async () => {
+    for (const [look, glass] of [
+      [3, true],
+      [0, false],
+    ] as const) {
+      const { container, img } = await pictureOf(look);
+      Object.defineProperty(img, "naturalWidth", { value: 600 });
+      Object.defineProperty(img, "naturalHeight", { value: 1400 });
+      fireEvent.load(img);
+      await waitFor(() => {
+        expect(img).not.toHaveClass("invisible");
+      });
+      const under = [...container.querySelectorAll<HTMLElement>("[data-skin-tile] > div")];
+      expect(under).toHaveLength(glass ? 1 : 0);
+      if (under[0] === undefined) continue;
+      expect(under[0].nextElementSibling).toBe(img);
+      // the cells' box and a tenth of its width more on every side, in the glass's unlit colour
+      const k = 142 / 1280;
+      const { backgroundColor, width, height, top } = under[0].style;
+      expect(backgroundColor).toBe("rgb(155 167 156 / 1)");
+      expect(parseFloat(width)).toBeCloseTo(480 * k, 3);
+      expect(parseFloat(height)).toBeCloseTo(380 * k, 3);
+      expect(parseFloat(top)).toBeCloseTo((148 - 1280 * k) / 2 - 60 * k + 260 * k, 3);
+    }
   });
 
   it("shows the whole picture where its look names no frame, or where the picture has no size of its own", async () => {

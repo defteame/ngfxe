@@ -743,6 +743,44 @@ describe("the menus and dialogs", () => {
     expect(screen.queryByRole("group", { name: "Restart needed" })).toBeNull();
   });
 
+  it("turn Realistic LCD off while the phone runs: Live, the core asked for flat pixels at once, kept with the phone", async () => {
+    const h = await phone();
+    const drawn = vi.spyOn(h.core, "displayScale");
+    const kept = vi.spyOn(h.core, "remember");
+    for (const on of [false, true]) {
+      act(() => {
+        h.store.getState().changeRunning({ realistic_lcd: on });
+      });
+      expect(drawn).toHaveBeenLastCalledWith(h.store.getState().phone?.scale, 0, !on);
+      expect(kept).toHaveBeenLastCalledWith(
+        h.store.getState().phone?.key,
+        expect.objectContaining({ realistic_lcd: on }),
+      );
+      expect(h.store.getState().pending.options).toEqual({});
+    }
+  });
+
+  it("change the buzzer's sound while the phone runs: Live, the phone asked for it at once, kept after a restart", async () => {
+    const h = await phone();
+    const asked = vi.spyOn(h.core, "command");
+    const kept = vi.spyOn(h.core, "remember");
+    for (const buzzer of ["brighter", "softer", "brighter"] as const) {
+      act(() => {
+        h.store.getState().changeRunning({ buzzer });
+      });
+      expect(asked).toHaveBeenLastCalledWith({ cmd: "buzzer", tone: buzzer });
+      expect(kept).toHaveBeenLastCalledWith(h.store.getState().phone?.key, expect.objectContaining({ buzzer }));
+      expect(h.store.getState().pending.options).toEqual({});
+    }
+    const opened = vi.spyOn(h.core, "open");
+    await act(async () => {
+      await h.store.getState().restartNow(true);
+    });
+    expect(opened.mock.calls.at(-1)?.[1]).toMatchObject({ buzzer: "brighter" });
+    await running(h);
+    expect(h.store.getState().phone?.options.buzzer).toBe("brighter");
+  });
+
   it("type a snapshot's name at once after Emulator › Snapshots: the menu's close leaves the field its keys", async () => {
     await phone("phone:everyday");
     // no wait between a person's moves: the field reached and typed into before the menu's close has run its course

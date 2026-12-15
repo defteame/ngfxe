@@ -607,6 +607,11 @@ pub struct Ctsi {
     /// Arrivals the running register handler's sync found, for the access to deliver (always empty at a boundary).
     #[skip(transient)]
     regev: RegEvents,
+    /// `SCSBFTCR`'s matches the node has not taken yet ([`Ctsi::take_scsb_matches`]): the UPP node sends the SCU's
+    /// scheduled frame for each in the step of the match, so at its boundaries it is 0; a node that sends none (TIKU's)
+    /// leaves it counting, read by nothing.
+    #[skip(transient)]
+    scsb_owed: u32,
     /// The DSP half, in LLE mode only ([`Ctsi::attach_dsp_half`]). Whether it is there is wiring; what it holds is
     /// saved in its own section, [`dsp::SECTION`], never in this one.
     #[skip(wiring)]
@@ -750,6 +755,7 @@ impl Ctsi {
             mt_start: TimerStart::default(),
             call: None,
             regev: RegEvents { count: 0, ret: 0 },
+            scsb_owed: 0,
             lle: None,
         }
     }

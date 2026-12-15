@@ -84,6 +84,24 @@ pub(super) fn personal_rules() -> Result<(), Failed> {
         &format!("a recipe without a product file given one refuses in words ({e:?})"),
         e.is_some_and(|e| e.to_string().contains("laid without a product file")),
     )?;
+    // two product files among a person's files: one too many for a build laid from one; left out for a build laid from
+    // its package alone, which then says what is missing
+    for (build, says) in [
+        (r.build.as_str(), "two product files given"),
+        ("nhm7-v0620", "the phone's software"),
+    ] {
+        let files = [
+            ("a.pm", "[1]\n0=0001\n"),
+            ("b.pm", "[1]\n0=0002\n"),
+            ("notes.txt", "hello"),
+        ]
+        .map(|(name, text)| (name.to_owned(), text.as_bytes().to_vec()));
+        let e = personal::build_given(build, files.to_vec(), &cache).err();
+        c.ok(
+            &format!("{build}: two product files and no package ({e:?})"),
+            e.is_some_and(|e| e.to_string().contains(says)),
+        )?;
+    }
     c.ok("nothing written", cache.cache.lock().unwrap().is_empty())?;
     c.finish()
 }

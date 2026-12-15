@@ -38,6 +38,7 @@ translucent fill composited on its ground in sRGB, ratios as WCAG 2 has them. Wh
 | `--menu-hover` | oklch(0.200 0.000 0 / 6.5%) | #ebebeb | #f0f0f0 | #f0f0f0 |
 | `--menu-pressed` | oklch(0.200 0.000 0 / 11.5%) | #e0e0e0 | #e4e4e4 | #e4e4e4 |
 | `--thumb` | oklch(1.000 0.000 0) | #ffffff | #ffffff | #ffffff |
+| `--nav-current` | oklch(0.200 0.000 0 / 12.0%) | #dfdfdf | #e3e3e3 | #e3e3e3 |
 
 ### The hue and the tones
 
@@ -51,6 +52,7 @@ The hue as shipped (blue); every other preset is held to the same pairs.
 | `--selected` | oklch(0.520 0.190 258 / 7.0%) | #e9eff7 |
 | `--selected-border` | oklch(0.520 0.190 258 / 75.0%) | #4288dd |
 | `--selected-card` | oklch(0.966 0.013 258) | #eef4fd |
+| `--selected-popover` | oklch(0.966 0.013 258) | #eef4fd |
 | `--destructive` | oklch(0.480 0.150 27) | #a1302b |
 | `--destructive-tint` | oklch(0.480 0.150 27 / 12.0%) | #efe2e1 |
 | `--destructive-edge` | oklch(0.480 0.150 27 / 30.0%) | #dfbdbc |
@@ -75,6 +77,7 @@ menu's well too, with the well's own tokens.
 | `--foreground` | `--hover` | 15.21:1 | 4.5:1 |
 | `--foreground` | `--pressed` | 13.68:1 | 4.5:1 |
 | `--foreground` | `--tint-pressed` | 12.12:1 | 4.5:1 |
+| `--foreground` | `--nav-current` | 13.53:1 | 4.5:1 |
 | `--foreground` | `--menu-well` | 14.96:1 | 4.5:1 |
 | `--foreground` | `--menu-control` | 18.10:1 | 4.5:1 |
 | `--foreground` | `--stage` | 15.64:1 | 4.5:1 |
@@ -141,10 +144,12 @@ menu's well too, with the well's own tokens.
 | `--warning` | `--menu-control` | 6.73:1 | 4.5:1 |
 | `--warning` | `--stage` | 5.82:1 | 4.5:1 |
 | `--foreground` | `--selected-card` | 16.43:1 | 4.5:1 |
+| `--foreground` | `--selected-popover` | 16.43:1 | 4.5:1 |
 | `--foreground` | `--selected` | 15.68:1 | 4.5:1 |
 | `--foreground` | `--primary-tint` | 14.57:1 | 4.5:1 |
 | `--foreground` | `--selection` | 12.67:1 | 4.5:1 |
 | `--muted-foreground` | `--selected-card` | 5.68:1 | 4.5:1 |
+| `--muted-foreground` | `--selected-popover` | 5.68:1 | 4.5:1 |
 | `--muted-foreground` | `--destructive-tint` | 4.96:1 | 4.5:1 |
 | `--menu-muted` | `--tint` over `--menu-well` | 4.69:1 | 4.5:1 |
 | `--menu-muted` | `--tint` over `--menu-control` | 5.66:1 | 4.5:1 |
@@ -236,6 +241,9 @@ a held step at least 1.08:1 past its hover (what a click shows under a mouse).
 | `--selected` | the ground | `--card` | 1.11:1 | 1.1 to 1.6 |  |
 | `--selected` | the ground | `--popover` | 1.11:1 | 1.1 to 1.6 |  |
 | `--selected-card` | `--card` | `--card` | 1.10:1 | 1.1 to 1.6 |  |
+| `--selected-popover` | `--popover` | `--popover` | 1.10:1 | 1.1 to 1.6 |  |
+| `--nav-current` | the ground | `--background` | 1.28:1 | 1.25 to 1.6 |  |
+| `--nav-current` | the ground | `--menu-bar` | 1.28:1 | 1.25 to 1.6 |  |
 | `--primary-hover` | `--primary` | `--background` | 1.12:1 | 1.12 to 1.18 |  |
 | `--primary-hover` | `--primary` | `--card` | 1.12:1 | 1.12 to 1.18 |  |
 | `--primary-hover` | `--primary` | `--popover` | 1.12:1 | 1.12 to 1.18 |  |
@@ -289,6 +297,7 @@ a held step at least 1.08:1 past its hover (what a click shows under a mouse).
 | `--menu-hover` | oklch(0.910 0.000 0 / 9.0%) | #212121 | #282828 | #303030 |
 | `--menu-pressed` | oklch(0.910 0.000 0 / 13.5%) | #2b2b2b | #313131 | #383838 |
 | `--thumb` | oklch(0.910 0.000 0 / 12.0%) | #282828 | #2e2e2e | #353535 |
+| `--nav-current` | oklch(0.910 0.000 0 / 16.0%) | #303030 | #363636 | #3d3d3d |
 
 ### The hue and the tones
 
@@ -302,6 +311,7 @@ The hue as shipped (blue); every other preset is held to the same pairs.
 | `--selected` | oklch(0.720 0.150 255 / 15.0%) | #1a2532 |
 | `--selected-border` | oklch(0.720 0.150 255 / 70.0%) | #4779b7 |
 | `--selected-card` | oklch(0.278 0.022 255) | #212933 |
+| `--selected-popover` | oklch(0.283 0.015 255) | #252a31 |
 | `--destructive` | oklch(0.740 0.140 25) | #f7857d |
 | `--destructive-tint` | oklch(0.740 0.140 25 / 12.0%) | #2a1c1c |
 | `--destructive-edge` | oklch(0.740 0.140 25 / 30.0%) | #543230 |
@@ -326,6 +336,7 @@ menu's well too, with the well's own tokens.
 | `--foreground` | `--hover` | 13.05:1 | 4.5:1 |
 | `--foreground` | `--pressed` | 12.05:1 | 4.5:1 |
 | `--foreground` | `--tint-pressed` | 10.10:1 | 4.5:1 |
+| `--foreground` | `--nav-current` | 10.10:1 | 4.5:1 |
 | `--foreground` | `--menu-well` | 15.65:1 | 4.5:1 |
 | `--foreground` | `--menu-control` | 13.85:1 | 4.5:1 |
 | `--foreground` | `--stage` | 15.65:1 | 4.5:1 |
@@ -392,10 +403,12 @@ menu's well too, with the well's own tokens.
 | `--warning` | `--menu-control` | 7.69:1 | 4.5:1 |
 | `--warning` | `--stage` | 8.69:1 | 4.5:1 |
 | `--foreground` | `--selected-card` | 11.23:1 | 4.5:1 |
+| `--foreground` | `--selected-popover` | 11.03:1 | 4.5:1 |
 | `--foreground` | `--selected` | 11.84:1 | 4.5:1 |
 | `--foreground` | `--primary-tint` | 12.49:1 | 4.5:1 |
 | `--foreground` | `--selection` | 10.08:1 | 4.5:1 |
 | `--muted-foreground` | `--selected-card` | 5.09:1 | 4.5:1 |
+| `--muted-foreground` | `--selected-popover` | 5.00:1 | 4.5:1 |
 | `--muted-foreground` | `--destructive-tint` | 5.67:1 | 4.5:1 |
 | `--menu-muted` | `--tint` over `--menu-well` | 6.40:1 | 4.5:1 |
 | `--menu-muted` | `--tint` over `--menu-control` | 5.38:1 | 4.5:1 |
@@ -487,6 +500,9 @@ a held step at least 1.08:1 past its hover (what a click shows under a mouse).
 | `--selected` | the ground | `--card` | 1.27:1 | 1.1 to 1.6 |  |
 | `--selected` | the ground | `--popover` | 1.29:1 | 1.1 to 1.6 |  |
 | `--selected-card` | `--card` | `--card` | 1.23:1 | 1.1 to 1.6 |  |
+| `--selected-popover` | `--popover` | `--popover` | 1.16:1 | 1.1 to 1.6 |  |
+| `--nav-current` | the ground | `--background` | 1.46:1 | 1.25 to 1.6 |  |
+| `--nav-current` | the ground | `--menu-bar` | 1.46:1 | 1.25 to 1.6 |  |
 | `--primary-hover` | `--primary` | `--background` | 1.13:1 | 1.12 to 1.18 |  |
 | `--primary-hover` | `--primary` | `--card` | 1.13:1 | 1.12 to 1.18 |  |
 | `--primary-hover` | `--primary` | `--popover` | 1.13:1 | 1.12 to 1.18 |  |

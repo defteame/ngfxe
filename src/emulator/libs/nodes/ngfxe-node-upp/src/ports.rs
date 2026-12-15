@@ -302,31 +302,34 @@ impl TunerPins {
     ///
     /// The writer's.
     pub(crate) fn report(&self, f: &mut dyn fmt::Write) -> fmt::Result {
-        let tuner = match &self.tuner {
+        let station = match &self.tuner {
             FmTuner::Tea5757 { tuner, .. } => {
                 let (reg, writes, reads) = tuner.report();
-                return writeln!(
+                write!(
                     f,
                     "fm3wire: TEA5757 write-frames={writes} read-frames={reads} reg={reg:07X}"
-                );
+                )?;
+                tuner.station().map(|(_, station)| station)
             }
-            FmTuner::Tea5767(tuner) => tuner,
+            FmTuner::Tea5767(tuner) => {
+                let b = &tuner.bus;
+                let r = tuner.registers();
+                write!(
+                    f,
+                    "fm3wire: write-frames={} short={} read-frames={} reg={:02X} {:02X} {:02X} {:02X} {:02X}",
+                    b.n_write_frames, b.n_short_frames, b.n_read_frames, r[0], r[1], r[2], r[3], r[4]
+                )?;
+                air::station_at(r, air::pll(r))
+            }
         };
-        let b = &tuner.bus;
-        let r = tuner.registers();
-        write!(
-            f,
-            "fm3wire: write-frames={} short={} read-frames={} reg={:02X} {:02X} {:02X} {:02X} {:02X}",
-            b.n_write_frames, b.n_short_frames, b.n_read_frames, r[0], r[1], r[2], r[3], r[4]
-        )?;
-        if let Some(st) = air::station_at(r, air::pll(r)) {
+        if let Some(st) = station {
             write!(
                 f,
                 " on the air: {}.{} MHz, level {}{}",
                 st.khz / 1000,
                 st.khz % 1000 / 100,
                 st.level,
-                if air::playing(r).is_some() { "" } else { ", muted" }
+                if self.playing().is_some() { "" } else { ", muted" }
             )?;
         }
         writeln!(f)
@@ -880,5 +883,42 @@ mod tests {
         let mut s = String::new();
         t.report(&mut s).unwrap();
         assert_eq!(s, "fm3wire: write-frames=1 short=0 read-frames=1 reg=3A AA 60 10 00\n");
+    }
+
+    /// The TEA5757's line names the station its word tunes, and says so when the write line mutes it.
+    #[test]
+    fn the_report_names_the_station_on_the_air() {
+        let fm = FmFacts {
+            model: FmModel::Tea5757 {
+                status_pin: 13,
+                reference_hz: core::num::NonZeroU32::new(75_000).unwrap(),
+            },
+            ..FM
+        };
+        let mut pup = Pup::new();
+        let mut fx = Effects::default();
+        let mut t = TunerPins::new(fm, &mut pup);
+        set(&mut t, &mut pup, 8, true, &mut fx);
+        // 87.5 MHz and the 10.7 MHz intermediate frequency, in steps of a sixth of the reference
+        for k in (0..25).rev() {
+            set(&mut t, &mut pup, 12, (7_856 >> k) & 1 != 0, &mut fx);
+            set(&mut t, &mut pup, 11, true, &mut fx);
+            set(&mut t, &mut pup, 11, false, &mut fx);
+        }
+        let line = |t: &TunerPins| {
+            let mut s = String::new();
+            t.report(&mut s).unwrap();
+            s
+        };
+        assert_eq!(
+            line(&t),
+            "fm3wire: TEA5757 write-frames=0 read-frames=0 reg=0000000\n",
+            "taken when the write ends"
+        );
+        set(&mut t, &mut pup, 8, false, &mut fx);
+        let tuned = "fm3wire: TEA5757 write-frames=1 read-frames=0 reg=0001EB0 on the air: 87.5 MHz, level 12";
+        assert_eq!(line(&t), alloc::format!("{tuned}\n"));
+        set(&mut t, &mut pup, 8, true, &mut fx);
+        assert_eq!(line(&t), alloc::format!("{tuned}, muted\n"));
     }
 }

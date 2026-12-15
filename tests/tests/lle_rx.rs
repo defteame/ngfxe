@@ -6,8 +6,9 @@
 //! running v2's discard path and its soft-dual packet. From before the first window opens to 300 K steps (≈ 390
 //! blocks) past it, the trial holds:
 //!
-//! - the pace: every word the MFI queued is read by the DSP or still queued; none dropped, no read of an empty FIFO,
-//!   no stop;
+//! - the pace: every word of every block the MFI completed is read by the DSP, still queued, or, on a board whose RF die
+//!   names a receive delay (the 3100's), dropped with a window's close while on the delay line or still on it
+//!   (`ngfxe_node_upp::lle::air::RxDelay`); none dropped by the FIFO, no read of an empty FIFO, no stop;
 //! - the plain batches and sleep skips byte-identical to the general-only step at the stretch's end;
 //! - two runs byte-identical there;
 //! - the full audit (each skip checked against the work it replaces) with no finding over the first window's opening.
@@ -66,19 +67,23 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
     let end = open + STRETCH;
     let s = a.machine.run(&mut r, end);
     c.eq("the stretch runs through", format!("{s:?}"), "Reached".to_owned())?;
-    let (mx, stop) = {
+    let (mx, stop, dropped, on_line) = {
         let n = upp(&mut a);
-        (
-            n.fab().devs().lle().unwrap().mfi.rx.clone(),
-            n.lle().unwrap().last_stop.clone(),
-        )
+        let devs = n.fab().devs().lle().unwrap();
+        let (dropped, on_line) = devs
+            .rx_delay
+            .as_deref()
+            .map_or((0, 0), |d| (d.n_dropped, u64::from(d.n)));
+        let mx = devs.mfi.rx.clone();
+        (mx, n.lle().unwrap().last_stop.clone(), dropped, on_line)
     };
     let (released, ready) = rig::gate_steps(&mut a);
     let ready = ready.ok_or_else(|| fail("the rings never ready"))?;
     say(&format!(
         "{build}: the DSP released at step {}, the rings ready at step {ready}; the first RX window opened at step \
          {open} ({} step(s) on); by step {end}: {} window(s), {} block(s), {} request(s) ({} merged), {} word(s) read, \
-         {} queued; the discard path run by the core",
+         {} queued, {dropped} block(s) dropped with a window's close on the delay line, {on_line} on it; the discard \
+         path run by the core",
         released.map_or_else(|| "-".to_owned(), |s| s.to_string()),
         open - ready,
         mx.windows,
@@ -92,8 +97,13 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
     c.ok("blocks paced", mx.n_blocks >= 16)?;
     c.eq("no word dropped, no empty read", (mx.n_overrun, mx.n_underrun), (0, 0))?;
     c.eq(
-        "every word queued is read or still queued",
-        mx.n_read + u64::from(mx.ring.count()),
+        "every block completed is delivered, dropped with a window's close on the delay line, or still on it",
+        mx.n_requests + mx.n_merged + dropped + on_line,
+        mx.n_blocks,
+    )?;
+    c.eq(
+        "every word of every block completed is read, still queued, dropped on the delay line or still on it",
+        mx.n_read + u64::from(mx.ring.count()) + BLOCK_WORDS as u64 * (dropped + on_line),
         BLOCK_WORDS as u64 * mx.n_blocks,
     )?;
     let ba = a.machine.save().map_err(fail)?;

@@ -120,17 +120,13 @@ impl Fit<'_> {
     fn axis(&self, x: &[f64]) -> Axis {
         let (a, b) = (x[0], x[1]);
         let mut axis = Axis::upright(a, b);
-        // the keystone's centre: across from the middles' mean height, or as far along the axis from it as the plane
-        // puts it (a keypad seen from above or below as well)
-        let y = self.y0
-            + if self.keystone {
-                x.get(3).copied().unwrap_or(0.0) * 100.0
-            } else {
-                0.0
-            };
-        axis.at = [a + b * y, y];
+        // anchored across from the middles' mean height; the keystone's centre, as far along the axis from there as
+        // the plane puts it (a keypad seen from above or below as well), is carried as the skew its offset makes
+        axis.at = [a + b * self.y0, self.y0];
         if self.keystone {
             axis.keystone = x.get(2).copied().unwrap_or(0.0) / 1000.0;
+            let back = x.get(3).copied().unwrap_or(0.0) * 100.0 * (1.0 + b * b).sqrt();
+            axis.skew = -2.0 * axis.keystone * back;
         }
         axis
     }
@@ -272,6 +268,7 @@ pub fn middle_axis(axis: &Axis, middle: P, per: f64) -> Axis {
         at: middle,
         dir: axis.dir,
         keystone: 0.0,
+        skew: 0.0,
     }
 }
 
@@ -437,6 +434,7 @@ mod tests {
             at: [300.0, 500.0],
             dir: unit([0.03, 1.0]),
             keystone: 1e-4,
+            skew: 0.0,
         };
         let lefts = [[220.0, 400.0], [215.0, 470.0], [212.0, 540.0], [210.0, 610.0]];
         let pairs: Vec<(P, P)> = lefts.iter().map(|l| (*l, truth.mirror(*l))).collect();

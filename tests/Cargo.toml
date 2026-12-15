@@ -22,6 +22,8 @@ workspace = true
 ngfxe-trial-builds = { workspace = true, features = ["held"] }
 ngfxe-catalogue = { workspace = true, features = ["upp"] }
 ngfxe-desc.workspace = true
+# the firmware's frame in a board's view (`scn::view_of`): where a script's regions start
+ngfxe-part-display.workspace = true
 # a build's die (`die`, `die_or_skip`), by the rule every crate's tests share; the loud skips
 ngfxe-testkit.workspace = true
 # SHA-256 and FNV-1a digests of published dies and screens
@@ -108,7 +110,6 @@ ngfxe-ip-upp = { workspace = true, features = ["fixture"] }
 ngfxe-device-bench.workspace = true
 ngfxe-pmic-uem.workspace = true
 ngfxe-part-mem.workspace = true
-ngfxe-part-display.workspace = true
 ngfxe-part-audio.workspace = true
 # the air the tuner's frames are answered from
 ngfxe-part-wireless.workspace = true
@@ -320,6 +321,10 @@ name = "lle_rx"
 harness = false # the MFI's receive path in the machine: pace, fast variants, determinism, audit
 
 [[test]]
+name = "lle_search"
+harness = false     # the 3100's cell search: its factory die and its padded stores register, --ignored
+
+[[test]]
 name = "lle_rf"
 harness = false # the RF die and the UEM's DBUS target take the DSP's frames
 
@@ -478,6 +483,10 @@ harness = false       # Nokia PC Suite's opening on the cable, and the way back 
 [[test]]
 name = "audit_boots"
 harness = false      # the audit over the tested builds' boots, --ignored
+
+[[test]]
+name = "display_glass"
+harness = false        # the glass each colour phone shows, its edge read at three screens, on the dies
 
 [[test]]
 name = "internet_row"

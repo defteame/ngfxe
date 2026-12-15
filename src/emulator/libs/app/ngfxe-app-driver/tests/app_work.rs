@@ -26,6 +26,7 @@ use std::cell::Cell;
 use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone, SLICE_US};
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keymap::KeyMap;
+use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_proto::face::Face;
 use ngfxe_emu_proto::api::Event;
 use ngfxe_emu_proto::common::HostPath;
@@ -158,6 +159,7 @@ fn driven(path: &str, bytes: &[u8], tick: u64) -> (End, SessionOptions, u64) {
         sensors: Vec::new(),
         takes: Vec::new(),
         sounds_kept: 20,
+        buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
         ports: ngfxe_app_driver::driver::Ports::default(),
     });

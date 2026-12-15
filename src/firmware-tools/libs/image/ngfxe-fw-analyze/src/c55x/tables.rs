@@ -15,9 +15,11 @@
 //! by a variable. Its entries are the C runtime's initial values: an initialisation record
 //! ([`ngfxe_fw_mcu::dsp::boot::Cinit`]) that fills the table from the constant's word.
 //!
-//! An entry is kept only if it is a program address a store holds; a table the code does not bound is read until the
-//! first entry that is not, the next table's base (the compiler lays the tables end to end) or an entry more than
-//! 32 KiB from the switch, and marked unbounded. What the resolver does not recognise stays an open site.
+//! An entry is kept only if it is a program address a store holds, and a function table's zero entry is an empty slot,
+//! skipped (the zeros a C table of function pointers leaves for slots nothing fills: RH-20's builds, the 5140's and the
+//! 3100's each have such a table); a table the code does not bound is read until the first entry that is not, the next
+//! table's base (the compiler lays the tables end to end) or an entry more than 32 KiB from the switch, and marked
+//! unbounded. What the resolver does not recognise stays an open site.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -192,6 +194,10 @@ fn function_table(program: &Program<'_>, sites: &[(u32, Insn)], k: usize, cinit:
     let mut entries = Vec::new();
     for n in 0..rec.words / 2 {
         let v = dword(program, rec.src.wrapping_add(2 * n))?;
+        if v == 0 {
+            // an empty slot
+            continue;
+        }
         let t = v & 0x00FF_FFFF;
         if v >> 24 != 0 || !is_code(program, t) {
             return None;

@@ -17,14 +17,16 @@
 //! MCU's banks 8 and 9 with the seven's semantics, the two DSPs' nine mask pairs, which the node reads for each DSP's
 //! requests, and every other register as a store. nIRQ follows TIKU's own sources ([`IRQ_BITS_TIKU`]).
 //!
-//! In LLE mode a TIKU node attaches the held block's DSP half ([`Ctsi::attach_dsp_half`], the C-DSP its master) for its
-//! TDMA timing engine alone. The engine's rows go to its accessors (`TikuCtsi::timing_rd`), and its compares raise
+//! In LLE mode a TIKU node attaches the held block's DSP half ([`Ctsi::attach_timing_half`], the C-DSP its master) for
+//! its TDMA timing engine alone. The engine's rows go to its accessors (`TikuCtsi::timing_rd`), and its compares raise
 //! their sources in the held block's banks, as on the UPP \[S: TIKU's banks one to seven are the UPP's\]. 05.50's C-DSP
 //! waits for `CTSIFTC` to count before its report \[C:fw, C:run: `0x8061CA`–`0x8061DF`\]. Without the half these rows
 //! are stores. The half's own masks stay at reset (all masked) and [`Ctsi::dsp_requests`] reads all zero; no TIKU code
-//! reads either (its known-limitations row, `ngfxe-node-tiku::ctsi-dsp-half`). The quarter bit counts the UPP's
-//! `CTSIPSFTCWCR` (`+0x0F0`) from its reset, 12 system clocks \[S\]. The tool's `CTSIPSFTCCWVR` (`+0x152`) stays a
-//! store, since no TIKU code is seen to write it; a write that changes it prints a line.
+//! reads either (its known-limitations row, `ngfxe-node-tiku::ctsi-dsp-half`). So a DSP's write to a pending register
+//! clears every bit it names, where the UPP's leaves the sources that are the MCU's alone ([`super::dsp`]): that rule
+//! needs the DSP's own masks and a record of what it has unmasked. The quarter bit counts the UPP's `CTSIPSFTCWCR`
+//! (`+0x0F0`) from its reset, 12 system clocks \[S\]. The tool's `CTSIPSFTCCWVR` (`+0x152`) stays a store, since no
+//! TIKU code is seen to write it; a write that changes it prints a line.
 //!
 //! Taken \[S\] until the evidence named:
 //! - `CTSIIIDR8` is read-only, as the tool marks it (its other rows' access codes match the UPP's use); a write of bank

@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use ngfxe_app_files::Reader;
+use ngfxe_app_files::reader::MadeFrom;
 use ngfxe_app_shell::zip::Zip;
 use ngfxe_cli::exit;
 use ngfxe_testkit::scratch::TempDir;
@@ -49,7 +50,9 @@ fn die(mine: bool) -> Vec<u8> {
 fn instance(dir: &Path) {
     std::fs::create_dir_all(dir.join("media")).expect("its folder");
     std::fs::write(dir.join("media/upp.nor"), die(true)).expect("its flash");
-    let tsv = Reader::new("").prebuilt_of(&die(false)).expect("its image's files");
+    let tsv = Reader::new("")
+        .prebuilt_of(&die(false), MadeFrom::Factory)
+        .expect("its image's files");
     std::fs::write(dir.join("prebuilt.tsv"), tsv).expect("its list");
     std::fs::write(dir.join("phone.toml"), "name = \"Anna's\"\n").expect("its record");
 }

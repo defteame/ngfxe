@@ -37,7 +37,7 @@
 use std::fmt::Write as _;
 
 use ngfxe_app_model::input::KeyKind;
-use ngfxe_app_proto::face::{Face, FaceForm, FacePose, KeyFunction, SkinKind, SkinOutline, SkinView};
+use ngfxe_app_proto::face::{Face, FaceAbilities, FaceForm, FacePose, KeyFunction, SkinKind, SkinOutline, SkinView};
 use ngfxe_app_shell::face::face_of;
 use ngfxe_app_shell::skin::{Listed, PictureFile, displays_of, generic, skin_of};
 use ngfxe_catalogue::card::board_card;
@@ -85,10 +85,12 @@ fn fold_device() -> Device {
             DeviceDisplay {
                 id: "main".into(),
                 size: [128, 160],
+                cell: DeviceDisplay::SQUARE,
             },
             DeviceDisplay {
                 id: "cover".into(),
                 size: [96, 65],
+                cell: DeviceDisplay::SQUARE,
             },
         ],
         lights: vec![DeviceLight {
@@ -230,7 +232,7 @@ fn fold_face() -> Face {
         lcd_h: 160,
         title: "ngfxe -- a test phone that opens".into(),
         about: String::new(),
-        displays: displays_of(&device),
+        displays: displays_of(&device, None),
         form: FaceForm::Fold,
         poses: vec![
             FacePose {
@@ -258,6 +260,8 @@ fn fold_face() -> Face {
         browser_home: None,
         send_ways: Vec::new(),
         files: false,
+        buzzer: false,
+        abilities: FaceAbilities::default(),
     }
 }
 
@@ -431,6 +435,7 @@ fn frame_case5(reference: &str, view: &ngfxe_skin::v5::View, written: &Value) ->
                 at: kept_point(f.axis.at, 1e8),
                 dir: kept_point(f.axis.dir, 1e11),
                 keystone: kept(f.axis.keystone, 1e14),
+                skew: kept(f.axis.skew, 1e14),
             };
             body.push(format!(
                 "\"frame\": {}",
@@ -438,6 +443,7 @@ fn frame_case5(reference: &str, view: &ngfxe_skin::v5::View, written: &Value) ->
                     "at": axis.at,
                     "dir": axis.dir,
                     "keystone": axis.keystone,
+                    "skew": axis.skew,
                     "plane": f.plane,
                     "pairs": f.pairs,
                     "centres": f.centres,

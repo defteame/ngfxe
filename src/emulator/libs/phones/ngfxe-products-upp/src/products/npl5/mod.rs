@@ -33,10 +33,10 @@ use ngfxe_desc::light::{self, Edge, Light, LightKind, LightPlace, LightSource, P
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Band, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, IrPart, LcdView, MadeRecord, Node, PackageForm,
+    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView, MadeRecord, Node, PackageForm,
     PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
 };
-use ngfxe_parts::{camera, combo, fm, panels, power, rf, sensor, uem, upp};
+use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, sensor, uem, upp};
 
 use crate::shared;
 use crate::shared::builds::{self, Verified};
@@ -80,17 +80,18 @@ static COMBO: Part = Part {
     )),
 };
 
-/// The view: the 128 × 128 raster that 3.17's X4 driver (one of the 6220's three) paints whole on the X4 model
-/// \[C:run\].
+/// The view: the whole 130 × 130 glass, cells 1..130. 3.17's X4 driver (one of the 6220's three) paints the 128 × 128
+/// frame on cells 2..129 and its power-on clear leaves the glass's edge white, a one-pixel border \[C:run\].
 const VIEW: Fact<LcdView> = Fact::c(
     LcdView {
-        org_row: 2,
-        org_col: 2,
-        rows: 128,
-        cols: 128,
+        org_row: 1,
+        org_col: 1,
+        rows: 130,
+        cols: 130,
     },
-    "survey:boards (the 6220's centred view); survey:dossiers (3.17 paints 16,384 cells on the X4 \
-     model) [C:run]",
+    "survey:boards (the 6220's view); survey:dossiers (3.17 paints 16,384 cells on the X4 model; a 130 x 130 glass); \
+     the controller's whole RAM over 3.17's start-up screen, idle screen and main menu: the edge rows and columns 1 and \
+     130 white [C:run]",
 );
 
 /// The display module: the 6220's Samsung X4 v6.0 (4850349) or X4 v9.0 (4850835), both on the X4 controller
@@ -144,18 +145,12 @@ static RF: Part = Part {
     ev: Ev::c(folder!("silicon.rf: HELGO85 PBFREE TFBGA88, 4371005 (N500)")),
 };
 
-/// N350's transceiver, CIM-50M5A (4860183): 1.8 V, up to 1.152 Mbit/s.
-static IRDA_TRANSCEIVER: IrPart = IrPart {
-    name: "CIM-50M5A",
-    nokia_code: Fact::c(4_860_183, folder!("parts.irda (the parts list p.23-24)")),
-};
-
 /// N350, the IrDA transceiver on the UPP's IR lines, SD on GenIO 10, active high. 3.17's IrDA HAL is the 6220's: it
 /// drives GenIO 10 to 0 to power the transceiver up and to 1 to shut it (`0x01159BBA`, `0x01159BFC`; RH-20 04.08
 /// `0x013A6058`, `0x013A60A0`) \[C:run\].
 static IRDA: Part = Part {
     refdes: Fact::c("N350", folder!("parts.irda")),
-    fit: Fitment::One(PartRef::Ir(&IRDA_TRANSCEIVER)),
+    fit: Fitment::One(PartRef::Ir(&ir::CIM_50M5A)),
     attach: &[Attach::Upp(UppPoint::Ir {
         sd_genio: Fact::c(10, note!("(3.17's IrDA HAL, the 6220's) [C:run]")),
         sd_active_high: Fact::c(true, note!("(0 powers it up, 1 shuts it) [C:run]")),
@@ -216,6 +211,7 @@ static UEM_SETUP: UemSetup = UemSetup {
         note!("(the display's, the keypad's and the spirit level's LEDs on DLIGHT; KLIGHT drives nothing) [C:fw, D]"),
     ),
     thermometer: Some(&THERMOMETER),
+    buzzer: None,
 };
 
 /// The thermometer: the NTC at the foot of a divider from VANA, its ends on channel 7 and the UEMEK's slot 14, read by
@@ -528,6 +524,10 @@ pub static PRODUCT: Product = Product {
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs, RadioSystem::Egprs],
         folder!("identity.radio: HSCSD, GPRS class 10, EGPRS (EDGE) class 6 (the general chapter p.3, p.9, p.11-12)"),
+    ),
+    abilities: shared::content::all_abilities(
+        "the product catalog, its folder dct4/5140-npl5, firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]",
+        "the product catalog, its folder dct4/5140-npl5, spec.media: an XHTML browser [W]",
     ),
     legality: &[],
 };

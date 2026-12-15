@@ -230,7 +230,13 @@ impl Tk {
     }
 
     fn wr16(&mut self, off: u32, v: u16) {
-        let a = self.access(off, AccessKind::Write);
+        self.wr16_by(MasterId::MCU, off, v);
+    }
+
+    /// A write by bus master `master`.
+    fn wr16_by(&mut self, master: MasterId, off: u32, v: u16) {
+        let mut a = self.access(off, AccessKind::Write);
+        a.master = master;
         let cb = self.ctx.fx.enter_callback(true);
         self.t.write_with(&a, u32::from(v), &mut self.ctx.fx, &mut self.ports);
         if self.ctx.fx.leave_callback(cb) {
@@ -542,6 +548,50 @@ fn tiku_dsp_masks() {
     assert_eq!(f.t.part.adsp_mask[0], 0x7FFF);
     f.t.raise_at(7, 0).unwrap();
     assert_eq!(f.t.ctsi.dsp_requests(), [0; 7], "no DSP half: nothing reaches a DSP");
+}
+
+/// The C-DSP's write to a pending register clears every bit it names, and so does the A-DSP's: a source only the MCU
+/// has unmasked, one all three have, one nobody has. The half a TIKU node attaches for the timing engine holds neither
+/// DSP's masks, so the UPP's rule for the MCU's own sources (`ctsi_lle.rs`) doesn't act, before a reset and after one.
+#[test]
+fn tiku_a_dsp_s_write_clears_what_it_names() {
+    /// The node's master table (`ngfxe_node_tiku::masters`).
+    const CDSP: MasterId = MasterId(2);
+    const ADSP: MasterId = MasterId(3);
+    /// The sources raised, by bit: the MCU's alone, all three's, nobody's.
+    const MCU_ALONE: u16 = 0x0002;
+    const SHARED: u16 = 0x0040;
+    const NOBODY_S: u16 = 0x0100;
+    let mut f = fix("tiku-dsp-acks");
+    f.t.ctsi.attach_timing_half(CDSP);
+    for round in 0..2 {
+        for dsp in [CDSP, ADSP] {
+            for b in [1u32, 2, 4, 5, 6] {
+                f.wr16(tiku::imcr(b), MCU_ALONE | SHARED);
+                f.wr16_by(CDSP, tiku::cdsp_imsr(b) + 2, SHARED);
+                f.wr16_by(ADSP, tiku::adsp_imsr(b) + 2, SHARED);
+                for bit in [1, 6, 8] {
+                    f.t.raise_at(b, bit).unwrap();
+                }
+                let iidr = tiku::iidr_off(b);
+                // bank 3 reads with its four level-high software interrupts, which no write clears
+                let level = if b == 2 { ctsi::SWINT_MASK } else { 0 };
+                assert_eq!(f.rd16(iidr), MCU_ALONE | SHARED | NOBODY_S | level);
+                f.ports.hooks.clear();
+                f.wr16_by(dsp, iidr, MCU_ALONE);
+                assert_eq!(f.rd16(iidr), SHARED | NOBODY_S | level, "bank {} by {dsp:?}", b + 1);
+                f.wr16_by(dsp, iidr, 0xFFFF);
+                assert_eq!(f.rd16(iidr), level, "bank {} whole by {dsp:?}", b + 1);
+                assert_eq!(
+                    f.ports.hooks,
+                    [MCU_ALONE, 0xFFFF].map(|bits| Hook::Ack { group: b, bits }),
+                    "the peers are told of every bit"
+                );
+            }
+        }
+        assert!(!f.t.ctsi.dsp_half().unwrap().holds_masks, "round {round}");
+        f.reset();
+    }
 }
 
 /// The stores: each at the UPP block map's reset value for its name (0 for TIKU's own rows and `+0x0F0`), keeping what

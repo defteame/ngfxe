@@ -26,8 +26,9 @@
 //! loaded machine.
 //!
 //! The cells are `--ignored` trials named `internet_row <dsp> <build> <cell>`, which `cargo xtask validate`'s row
-//! `internet` runs in the default tier: a cell takes 15 to 40 s on either DSP. `NGFXE_BUILDS` narrows the builds;
-//! `NGFXE_INTERNET_ROW_KEEP` keeps each cell's script, shots and output.
+//! `internet` runs in the default tier, built in the `gate` profile: a cell takes 15 to 55 s on either DSP. They run
+//! only in an optimised build ([`PROFILES`]); in another one they are listed and skipped, with the way to run them.
+//! `NGFXE_BUILDS` narrows the builds; `NGFXE_INTERNET_ROW_KEEP` keeps each cell's script, shots and output.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -82,6 +83,23 @@ const STEPS_PER_S: u64 = 26_000_000;
 /// A cell's budget over its measured end: two guest seconds. One TCP retransmission stall costs the phone 3 s and more
 /// (the 6220 04.08's under the DSP's own code, before its GPRS fix, two of them a fetch: about 9 s).
 const MARGIN: u64 = 2 * STEPS_PER_S;
+
+/// The cargo profiles the cells run in: the optimised builds, `gate` (as validate builds the trials), `firmware` (the
+/// firmware trials' build) and `release`. In another an unoptimised emulator can outlast a cell's wall-clock cap on a
+/// busy computer though the cell passes on its steps (the 3100's page cells: 243 to 282 s built in `debug`, 36 to 55 s
+/// in `gate`, measured on one busy computer), so a busy host never turns a cell red there.
+const PROFILES: [&str; 3] = ["gate", "firmware", "release"];
+
+/// The cargo profile this binary was built in, by its folder (`<target>/<profile>/deps/<binary>`); `None` where the
+/// folder names none, and then the cells run.
+fn profile() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let deps = exe.parent()?;
+    if deps.file_name()? != "deps" {
+        return None;
+    }
+    deps.parent()?.file_name()?.to_str().map(str::to_owned)
+}
 
 /// A cell's wall-clock cap on `dsp`: four times the slowest cell measured on it, on a machine running four at once.
 fn cap(dsp: &str) -> Duration {
@@ -418,6 +436,8 @@ fn main() {
     })];
     let chosen = ngfxe_tests::builds().selected();
     let d = ngfxe_tests::scn::definitions();
+    // built in a profile the cells do not run in: each listed, with the way to run them
+    let unoptimised = profile().filter(|p| !PROFILES.contains(&p.as_str()));
     for b in row_builds().into_iter().filter(|b| chosen.has(b.id)) {
         let build = b.id;
         for (dsp, scenario, what) in cells(&b) {
@@ -436,6 +456,22 @@ fn main() {
                 trials.push(
                     Trial::test(name, move || {
                         say(&format!("{n}: pending: {why}"));
+                        Ok(())
+                    })
+                    .with_ignored_flag(true),
+                );
+                continue;
+            }
+            if let Some(p) = &unoptimised {
+                let n = name.clone();
+                let why = format!(
+                    "built in `{p}`, where a cell can outlast its wall-clock cap; the cells run in an optimised build: \
+                     `cargo test --profile gate -p ngfxe-tests --test internet_row -- --ignored`, as validate's row \
+                     `internet` runs them"
+                );
+                trials.push(
+                    Trial::test(name, move || {
+                        say(&format!("SKIP {n}: {why}"));
                         Ok(())
                     })
                     .with_ignored_flag(true),

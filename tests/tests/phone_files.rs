@@ -7,11 +7,15 @@
 //!   left out, as everywhere;
 //! - the Java apps the build came with: each by the name, the maker, the version and the icon its JAR gives, as another
 //!   reader of archives lists them;
+//! - what came with the phone, made from the factory's die: every file the die holds as it is, wherever it lies (the
+//!   3100's pictures are in a person's own folder), counted beside the rule an image brought in keeps; a picture the
+//!   die holds, replaced at its path with other bytes, is the person's;
 //! - an install: a picture and a tone sent by the install flow (`ngfxe run --install … --nor-out`) come back from the
 //!   flash image byte for byte, through `ngfxe files save`, and nothing else on the phone is new;
-//! - the stability rule: a photo taken, then where the phone has them a video clip and a recording, the flash handed over
-//!   every 0.2 s of the phone's own time. Whatever the rule takes is what the file is once the phone is at rest, each
-//!   shows as being written before it is taken, and nothing is taken of a recording while it records.
+//! - the stability rule, where the phone has a camera: a photo taken, then where the phone has them a video clip and a
+//!   recording, the flash handed over every 0.2 s of the phone's own time. Whatever the rule takes is what the file is
+//!   once the phone is at rest, each shows as being written before it is taken, and nothing is taken of a recording
+//!   while it records.
 //!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip.
 
@@ -21,13 +25,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use ngfxe_app_files::places::Place;
-use ngfxe_app_files::reader::{BLOCK, Head, Reader, Row};
+use ngfxe_app_files::reader::{BLOCK, Head, MadeFrom, Reader, Row};
 use ngfxe_app_proto::protocol::{FileGroup, FileMark};
 use ngfxe_content::fixture as synth;
+use ngfxe_desc::content::FsFolder;
 use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_hostlink::virtual_pc::{Job, Outcome};
 use ngfxe_pc::fbus::files::{At, FileRead, FileRef};
-use ngfxe_phonet::fs;
+use ngfxe_pc::fbus::seq::{Script, Step};
+use ngfxe_phonet::fs::{self, Answer};
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
 use ngfxe_tests::session::{Linked, in_process};
@@ -83,6 +89,121 @@ impl Phone {
         let (_, r) = self.d.job(job, Duration::from_secs(600));
         r.unwrap_or_else(|e| panic!("{}: {what}: {e}", self.test))
     }
+
+    /// One file system request over the cable and the phone's answer.
+    fn fs(&mut self, payload: Vec<u8>) -> Answer {
+        let step = Step {
+            what: String::from("a request"),
+            typ: fs::PN_FILE,
+            payload,
+            reply: None,
+            msgids: None,
+            timeout: Duration::from_secs(20),
+            carries: 0,
+        };
+        let script = Script {
+            steps: vec![step],
+            total: 0,
+        };
+        match self.job(Job::Script(script)) {
+            Outcome::Script(s) => fs::answer(&s.answers[0].payload).expect("a file system's answer"),
+            o => panic!("{}: {o:?}", self.test),
+        }
+    }
+}
+
+/// The factory pictures a build refuses to delete over the cable, each with the phone's result, as measured: the 3100's
+/// 06.31 refuses Control.jpg with 0x10 \[C:run\]. On every other build the first is let go.
+const KEPT_FROM_THE_CABLE: &[(&str, &[(&str, u8)])] = &[("rh19-v0631", &[("Control.jpg", 0x10)])];
+
+/// What came with a phone made from the factory's die (`MadeFrom::Factory`): a factory picture left as is is pre-built,
+/// and one replaced at its path (removed, then made again under its name with other bytes) is the person's. The pictures
+/// are the Gallery's, where a phone's factory pictures are in a folder of its own by id (the 3100's, Gallery › Images, a
+/// person's own folder); elsewhere there are none to take. The one replaced is the first after the kept one that the
+/// phone deletes over the cable; the ones before it it refuses are exactly [`KEPT_FROM_THE_CABLE`]'s.
+fn kept_and_replaced(p: &mut Phone, build: &str, die: &std::path::Path) -> String {
+    let test = p.test.clone();
+    let image = std::fs::read(die).expect("the die");
+    let read = |flash: Vec<u8>| {
+        let mut r = at_rest(&test, flash);
+        r.prebuilt_of(&image, MadeFrom::Factory).expect("its files");
+        r
+    };
+    let caps =
+        p.d.s
+            .image_identity()
+            .and_then(|id| ngfxe_catalogue::content_caps(&id.product, &id.version))
+            .expect("the build's content facts");
+    let folder = caps.folder(FsFolder::Graphics).expect("the Gallery's pictures");
+    let Some(parent) = folder.id else {
+        return String::from("its pictures folder is a volume's");
+    };
+    let r = read(p.flash());
+    let in_folder = |r: &Reader| -> Vec<(String, bool, u32)> {
+        r.rows()
+            .iter()
+            .filter(|row| row.entry.folder.last().map(String::as_str) == Some(folder.name))
+            .map(|row| (row.entry.name.clone(), row.prebuilt, row.entry.id.0))
+            .collect()
+    };
+    let came: Vec<(String, bool, u32)> = in_folder(&r).into_iter().filter(|(_, pre, _)| *pre).collect();
+    let [(kept, ..), rest @ ..] = came.as_slice() else {
+        return String::from("no factory picture in its pictures folder");
+    };
+    if rest.is_empty() {
+        return String::from("one factory picture in its pictures folder, none beside it to replace");
+    }
+    // the first the phone lets go over the cable, those it refuses before it as measured
+    let mut refused: Vec<(String, u8)> = Vec::new();
+    let gone = rest
+        .iter()
+        .find(|(name, _, id)| match p.fs(fs::remove(*id)) {
+            Answer::Removed { result: 1 } => true,
+            Answer::Removed { result } => {
+                refused.push((name.clone(), result));
+                false
+            }
+            a => panic!("{test}: {name}: {a:?}"),
+        })
+        .map(|(name, ..)| name.clone());
+    let measured: Vec<(String, u8)> = KEPT_FROM_THE_CABLE
+        .iter()
+        .find(|(b, _)| *b == build)
+        .map_or_else(Vec::new, |(_, kept)| {
+            kept.iter().map(|(n, r)| ((*n).to_owned(), *r)).collect()
+        });
+    assert_eq!(
+        refused, measured,
+        "{test}: the factory pictures it refuses to delete over the cable"
+    );
+    let Some(gone) = gone else {
+        panic!("{test}: no factory picture but {kept} deleted over the cable");
+    };
+    let kept = kept.clone();
+    let Answer::Made { result: 1, id } = p.fs(fs::create(parent, &gone, 0x0002_0002, None)) else {
+        panic!("{test}: {gone} not made again");
+    };
+    assert_eq!(p.fs(fs::write(id, 0, &picture(12_000))), Answer::Written { result: 1 });
+    p.run_ms(2_000);
+    let now = in_folder(&read(p.flash()));
+    let pre = |name: &str| now.iter().find(|(n, ..)| n == name).map(|(_, pre, _)| *pre);
+    assert_eq!(
+        pre(&kept),
+        Some(true),
+        "{test}: {kept}, left as is, came with the phone"
+    );
+    assert_eq!(pre(&gone), Some(false), "{test}: {gone}, replaced, is the person's");
+    let refusals: Vec<String> = refused.iter().map(|(n, r)| format!("{n} ({r:#04x})")).collect();
+    let refusals = if refusals.is_empty() {
+        String::new()
+    } else {
+        format!(" ({} refused over the cable, as measured)", refusals.join(", "))
+    };
+    format!(
+        "{} factory pictures of Gallery › {} pre-built, {gone} replaced and the person's{refusals}",
+        came.len(),
+        folder.name
+    )
 }
 
 /// The files of `flash`, of a phone at rest.
@@ -166,6 +287,16 @@ fn suites(build: &str) -> &'static [(&'static str, &'static str, Option<[u32; 2]
             ("Water Rapids", "1.7", ICON),
             ("World clock II", "1.12", ICON),
         ],
+        "rh19-v0310" => &[
+            ("Beach Rally", "1.0", ICON),
+            ("Bowling", "1.5", Some([12, 12])),
+            ("Snake EX2", "1.19", Some([18, 18])),
+        ],
+        "rh19-v0631" => &[
+            ("Beach Rally", "1.2", ICON),
+            ("Bowling", "1.8", Some([12, 12])),
+            ("Snake EX2", "1.23", Some([18, 18])),
+        ],
         "rh37-v0622" => &[
             ("Adventure Race", "1.10", ICON),
             ("Club Pinball", "0.13", Some([32, 32])),
@@ -192,7 +323,8 @@ fn suites(build: &str) -> &'static [(&'static str, &'static str, Option<[u32; 2]
 /// The Java apps of the phone's `flash`, held to [`suites`]: each with its JAR and its descriptor, and all came with it.
 fn apps(test: &str, build: &str, die: &std::path::Path, flash: Vec<u8>) -> String {
     let mut r = at_rest(test, flash);
-    r.prebuilt_of(&std::fs::read(die).expect("the die")).expect("its files");
+    r.prebuilt_of(&std::fs::read(die).expect("the die"), MadeFrom::Factory)
+        .expect("its files");
     let view = r.view();
     let sides = |id: &str| {
         let (png, _) = r.bytes(id, None).expect("an icon's bytes");
@@ -220,6 +352,25 @@ fn apps(test: &str, build: &str, die: &std::path::Path, flash: Vec<u8>) -> Strin
         .collect();
     assert_eq!(seen, suites(build), "{test}");
     format!("{} Java apps by their names", seen.len())
+}
+
+/// How many of the files of a phone at rest, made from the factory's `die`, came with it: every file the die holds as
+/// it is (`MadeFrom::Factory`), and, beside, by the rule an image brought in keeps (`MadeFrom::Elsewhere`: a person's
+/// own folders are that person's). The two differ only by the die's files in such folders.
+fn prebuilt_counts(test: &str, die: &std::path::Path, flash: &[u8]) -> String {
+    let image = std::fs::read(die).expect("the die");
+    let count = |from: MadeFrom| {
+        let mut r = at_rest(test, flash.to_vec());
+        r.prebuilt_of(&image, from).expect("its files");
+        r.rows().iter().filter(|row| row.prebuilt).count()
+    };
+    let all = at_rest(test, flash.to_vec()).rows().len();
+    let (factory, elsewhere) = (count(MadeFrom::Factory), count(MadeFrom::Elsewhere));
+    assert!(
+        factory >= elsewhere,
+        "{test}: {factory} pre-built, {elsewhere} by the own folders' rule"
+    );
+    format!("{factory} of its {all} files pre-built, {elsewhere} by an image brought in")
 }
 
 /// A whole JPEG of at least `len` bytes, most of them its comments.
@@ -465,12 +616,18 @@ fn trial(build: &str) {
     let mut p = Phone::open(&test, build, &die);
     let read = bytes(&mut p);
     let apps = apps(&test, build, &die, p.flash());
+    let counts = prebuilt_counts(&test, &die, &p.flash());
+    let kept = kept_and_replaced(&mut p, build, &die);
     drop(p);
     install(&test, build, &die);
-    let mut p = Phone::open(&test, build, &die);
-    let followed = stability(&mut p, build);
+    let followed = if ngfxe_tests::builds().camera().ids().contains(&build) {
+        let mut p = Phone::open(&test, build, &die);
+        stability(&mut p, build)
+    } else {
+        String::from("no camera: nothing of its own to follow as it is written")
+    };
     say(&format!(
-        "{test}: PASS ({read}; {apps}; an install back byte for byte; {followed})"
+        "{test}: PASS ({read}; {apps}; {counts}; {kept}; an install back byte for byte; {followed})"
     ));
 }
 
@@ -490,6 +647,8 @@ macro_rules! trials {
 trials! {
     phone_files_on_nhl4jx_v0541 => "nhl4jx-v0541";
     phone_files_on_npl5_v0317 => "npl5-v0317";
+    phone_files_on_rh19_v0310 => "rh19-v0310";
+    phone_files_on_rh19_v0631 => "rh19-v0631";
     phone_files_on_rh20_0408 => "rh20-0408";
     phone_files_on_rh20_0634 => "rh20-0634";
     phone_files_on_rh37_v0622 => "rh37-v0622";

@@ -9,6 +9,8 @@
 //! - [`top_level`]: the files at the top of the installation set (where the factory reads the package's `*.ini`).
 //! - [`beside`]: the files beside a member: that directory for a package with no installation set (unpacked into a
 //!   folder, or an archive of one).
+//! - [`product_folder`]: the folder a product's files lie in, for an installation set that keeps them in one of their
+//!   own.
 //! - [`flash_set`]: the files Phoenix would flash for a product code, by the package's own manifests (the product-type
 //!   INI's flash templates, the product code's INI, `ngfxe-fmt-dp`'s variant resolver), and the MCU version the type
 //!   INI states. A package of a build no catalogue lists is read this way, by structure and the tools' identity, never
@@ -142,12 +144,7 @@ pub fn top_level(s: &Session, root: NodeId, ctx: &OpCtx<'_>) -> Result<Vec<(Stri
 /// # Errors
 /// What walking the package fails with.
 pub fn beside(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<Vec<(String, NodeId)>, Error> {
-    let member = match find(s, root, name, ctx) {
-        Ok(n) => n,
-        Err(Error::NotFound) => return Ok(Vec::new()),
-        Err(e) => return Err(e),
-    };
-    let Some(folder) = s.node(member)?.parent else {
+    let Some(folder) = folder_of(s, root, name, ctx)? else {
         return Ok(Vec::new());
     };
     let mut out = Vec::new();
@@ -160,6 +157,26 @@ pub fn beside(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<
         out.push((last_segment(path.as_str()).to_owned(), *k));
     }
     Ok(out)
+}
+
+/// The folder under `root` that holds the product `designator`'s product-type file (`"NHM-7"`: `nhm_7.ini`). An early
+/// package's installation set keeps the product's files in a folder of their own, beside the installer's; [`variants()`]
+/// read at that folder reads their table. `None` when no node is named so.
+///
+/// # Errors
+/// What walking the package fails with.
+pub fn product_folder(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) -> Result<Option<NodeId>, Error> {
+    folder_of(s, root, &product_type_file_name(designator), ctx)
+}
+
+/// The directory the member `name` (found as [`find`] finds it) lies in: what [`beside`] lists. `None` when no node has
+/// the name.
+fn folder_of(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<Option<NodeId>, Error> {
+    match find(s, root, name, ctx) {
+        Ok(n) => Ok(s.node(n)?.parent),
+        Err(Error::NotFound) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// What a package flashes for one product (code), as [`flash_set`] reads it.
@@ -183,7 +200,9 @@ pub struct FlashFiles {
 }
 
 /// The files `root`'s package flashes for the product `designator` (`"RH-20"`: the product's own, its product-type
-/// INI's name) and, when given, the product code `code` (`"0510966"`; without one, the MCU image alone is named).
+/// INI's name) and, when given, the product code `code` (`"0510966"`; without one, the MCU image alone is named). They
+/// are read at the top of `root`'s installation set; where `root` holds none (a [`product_folder`]), beside the
+/// product-type INI.
 ///
 /// # Errors
 /// [`Error::NotFound`] for a package of another product; what walking or reading the package fails with.
@@ -194,11 +213,10 @@ pub fn flash_set(
     code: Option<&str>,
     ctx: &OpCtx<'_>,
 ) -> Result<FlashFiles, Error> {
-    // the folder: the set's top-level files, then the members of each solid .dpc at the top
-    let files = Files::over(s, top_level(s, root, ctx)?, ctx)?;
-    let type_ini = files
-        .named(&product_type_file_name(designator))
-        .ok_or(Error::NotFound)?;
+    // the folder's files, then the members of each solid .dpc among them
+    let type_file = product_type_file_name(designator);
+    let files = Files::of(s, root, &type_file, ctx)?;
+    let type_ini = files.named(&type_file).ok_or(Error::NotFound)?;
     let t = ProductTypeIni::from_ini(&Ini::parse(&bytes(s, type_ini)?)).ok_or(Error::NotFound)?;
     let v = match code.and_then(|c| files.named(&format!("{c}.ini"))) {
         Some(k) => ProductCodeIni::from_ini(&Ini::parse(&bytes(s, k)?)),

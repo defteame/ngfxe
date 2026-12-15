@@ -94,6 +94,9 @@ pub enum Applies {
     /// phone folder's (a host hands a running phone the number with its options, none while it keeps none,
     /// `ngfxe_app_driver`'s `Phone::keep_sounds`, and keeps that many at open). Never the session's options.
     Sounds,
+    /// How the phone's buzzer sounds (`phone.buzzer { tone }`): heard at once, kept by `remember`, and given to the
+    /// session after every open. Never the session's options.
+    Buzzer,
 }
 
 /// One option as the app shows it.
@@ -226,6 +229,7 @@ pub const ITEMS: &[Item] = &[
     field("battery_percent", Group::Power, "Battery charge", Kind::OnRestart),
     plug("charger", Group::Power, "Charger"),
     field("sound", Group::Audio, "Enable phone sound", Kind::OnRestart),
+    live_field("buzzer", Group::Audio, "Buzzer sound", Applies::Buzzer),
     live_field("keep_sounds", Group::Audio, "Keep captured sounds", Applies::Sounds),
     live_field("sounds_kept", Group::Audio, "Captured sounds kept", Applies::Sounds),
     plug("headset", Group::Audio, "Headset"),
@@ -271,6 +275,7 @@ pub const ITEMS: &[Item] = &[
     view("skin", "Skin"),
     view("views", "Views"),
     view("scale", "Screen size"),
+    view("realistic_lcd", "Realistic LCD"),
     live_field("sensors", Group::World, "Sensors", Applies::Sensor),
     setting("keymap", Group::Keys, "Keyboard map", Kind::Live, Some(Applies::Keymap)),
 ];
@@ -288,7 +293,9 @@ mod tests {
     use ngfxe_emu_proto::options::SessionOptions;
 
     use super::*;
-    use crate::options::{BatteryChoice, BoardTraits, CameraChoice, ContentChoice, Look, PhoneOptions, SimChoice};
+    use crate::options::{
+        BatteryChoice, BoardTraits, BuzzerChoice, CameraChoice, ContentChoice, Look, PhoneOptions, SimChoice,
+    };
 
     /// The fields of [`PhoneOptions`], as its TOML and JSON name them.
     fn option_fields() -> BTreeSet<String> {
@@ -352,6 +359,8 @@ mod tests {
             "sounds_kept" => o.sounds_kept = 50,
             "send_by" => o.send_by = "infrared".into(),
             "keep_sounds" => o.keep_sounds = Some(false),
+            "realistic_lcd" => o.realistic_lcd = !o.realistic_lcd,
+            "buzzer" => o.buzzer = BuzzerChoice::Brighter,
             _ => return None,
         }
         assert_ne!(o, base, "{id}: varied");
@@ -377,9 +386,10 @@ mod tests {
 
     /// The reference boards' plugs, as `PhoneOptions::kept_plug` reads them: the connector's kind, the accessory, whether
     /// it names itself on the Pop-Port's line.
-    const PLUGGED: [(&str, &str, bool); 4] = [
+    const PLUGGED: [(&str, &str, bool); 5] = [
         ("dc-jack", "charger", false),
         ("pop-port", "headset", false),
+        ("headset-jack", "headset", false),
         ("sim-holder", "sim-card", false),
         ("pop-port", "car-kit", true),
     ];
@@ -452,12 +462,15 @@ mod tests {
                         i.id
                     );
                 }
-                // a kept setting of the phone's world, or how many sounds it keeps: never the session's options
-                Kind::Live if matches!(i.applies, Some(Applies::Sensor | Applies::Sounds)) => assert!(
-                    !read_at_open,
-                    "{}: a kept setting, but the session's options change with it",
-                    i.id
-                ),
+                // a kept setting of the phone's world, how many sounds it keeps, or how its buzzer sounds: never the
+                // session's options
+                Kind::Live if matches!(i.applies, Some(Applies::Sensor | Applies::Sounds | Applies::Buzzer)) => {
+                    assert!(
+                        !read_at_open,
+                        "{}: a kept setting, but the session's options change with it",
+                        i.id
+                    );
+                }
                 // read at the start and changed by a command while the phone runs, or the page's own view
                 Kind::Live if matches!(i.applies, Some(Applies::CameraSource | Applies::Links)) => assert!(
                     read_at_open,

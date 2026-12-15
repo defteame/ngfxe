@@ -72,7 +72,7 @@ The files the second command writes:
 
 | File | The skeleton |
 |---|---|
-| `mod.rs` | `pub static PRODUCT`: the identity and radio systems, and the firmware pairing (the designator the MCU image spells, the landmark set `SetKey("dct4")`, the DSP rule `DspDefaults::All(DspImpl::Lle)`, no package rule); no board, no build |
+| `mod.rs` | `pub static PRODUCT`: the identity and radio systems, what the phone can do (not read yet), and the firmware pairing (the designator the MCU image spells, the landmark set `SetKey("dct4")`, the DSP rule `DspDefaults::All(DspImpl::Lle)`, no package rule); no board, no build |
 | `content.rs` | empty until a build is verified |
 | `machine-digests.tsv` | a header, no rows |
 
@@ -122,6 +122,7 @@ Parts sit at their points (`Attach::Upp(UppPoint::…)`).
 - A part the family models under another number names that model by key, with the measurement:
   `model: Fact::c(ModelKey("uemk-edge"), "…")`. One the firmware sees behave differently is a model of its own.
 - A literal two products share moves to the products crate's `src/shared/`, with the measurement that proves it.
+- A monochrome display's module says how its glass looks ([below](#a-monochrome-displays-glass)).
 
 The firmware pairing ([products](../architecture/phones-as-data.md#products)) has:
 
@@ -134,6 +135,10 @@ The firmware pairing ([products](../architecture/phones-as-data.md#products)) ha
 Beside it is the product's reference variant: the product code (a sales package, with its language and content packs)
 the reference die is built with.
 
+The product also says whether its phone has multimedia messages, Java and files, and whether its browser reads HTML
+(`abilities`), each a fact with its basis. The apps leave out what a phone can never use, and a new phone whose browser
+reads only WAP pages starts with page conversion on. What is not read yet counts as able.
+
 Before a value is `Fact::c`, read it in the firmware or run it:
 
 - the tables a shared literal rests on;
@@ -145,6 +150,50 @@ Before a value is `Fact::c`, read it in the firmware or run it:
 
 List the boards in `PRODUCT.boards` and the pairing's `boards` in order of preference. Without `--board`, a build runs
 on the first board of its pairing it is legal on. There is no other default.
+
+#### A monochrome display's glass
+
+Both apps paint a monochrome display as its real glass looks, from values that belong to the display's part (`glass` of
+its `PanelPart`, in `ngfxe-parts/src/panels.rs`). A colour display has none.
+
+| Value | What it says |
+|---|---|
+| `pitch_um` | the size of a cell, across and down, in micrometres. Cells may be taller than wide |
+| `round_um` | how much glass the window shows round the cells: left, top, right and bottom, in micrometres |
+| `unlit`, `lit` | the colours of the empty glass and of a dark cell, with the phone's light off and on |
+| `line_um` | the clear line between two cells |
+| `shadow` | the dark cells' shadow on the glass behind them: how far right and down it lies, how soft it is, how much light it takes |
+| `grain` | how uneven the empty glass is |
+| `own_light_pct` | how much of the phone's own light shows the shadow and the grain |
+| `clear_permille` | how much darker an empty cell is than the glass round the cells while the phone is on, so that the field of cells just shows |
+
+The last five are the part's `detail`, which the *Realistic LCD* switch turns off. `..DETAIL_ORDINARY` fills in an
+ordinary glass for what nobody has measured. A part names only what is known of its own, each value with its source.
+
+They are read off photos of real phones, with the light counted linearly (undo the sRGB curve first) and as a share of
+the empty glass's light beside the place:
+
+- The line: take a close, sharp photo of a dark bar or a thick letter, lay its cells over one another and average them.
+  The line is the light that comes through in a cell's last column and row.
+- The shadow: see how the light rises again beside and below a thick letter. A photo's shadow depends on its lamp and
+  is often wider than the gaps in small text. Start from the ordinary values, and go towards the photo only while
+  small text stays clear.
+- The grain: measure how much the light varies over an empty, evenly lit piece of the glass. Take off the camera's own
+  noise, measured on a smooth piece of the case.
+- The empty cells: at many places along the edge of the field, fit a straight line to the light on each side and take
+  the step between the two. Use the middle one.
+
+Then look at the result on one sheet, at 100 %. It shows the phone's picture at two to eight screen pixels a cell, each
+unlit, half lit and lit, with the detail and without:
+
+```sh
+ngfxe run IMAGE --steps 400M --screenshot ../frame.png --shot-scale 1
+cargo run --release -p ngfxe-app-driver --example glass_sheet -- ../frame.png nhm7-0801 ../sheet.png
+```
+
+The sheet shows the firmware's screen, so it is written only outside the checkout. `blur=80` or `shadow=60,120` after
+its name tries another value without a change to the part. If you notice the detail before the text, it is too strong.
+A test refuses values that cannot look right (`ngfxe-catalogue/src/face.rs`).
 
 ### Pin the boards
 
@@ -184,9 +233,9 @@ To verify a build:
    the product file.
 2. Its dies: `ngfxe factory build <build>` builds the reference die from the package and the product file (`.pm`, the
    phone's factory data), and `ngfxe factory build <build>-bare` from the package alone. Where the build's pins name no
-   product file (the 3220's 06.22 and the 5140's 3.17), its reference die is laid from the package alone, and
-   `<build>-bare` names that same die. [The firmware you bring](running-ngfxe.md#the-firmware-you-bring) says where a
-   product file comes from.
+   product file (the 3220's 06.22, the 5140's 3.17, the 3100's 3.10 and the 8310's 6.20), its reference die is laid from
+   the package alone, and `<build>-bare` names that same die.
+   [The firmware you bring](running-ngfxe.md#the-firmware-you-bring) says where a product file comes from.
 3. Its pins, `BuildPins`:
    - the package and the product file, if any, by name, size and SHA-256, and the decrypted MCU image by size and
      SHA-256 (as the factory's `stamp.json` records them);

@@ -33,11 +33,11 @@ use ngfxe_desc::companion::uem::UemSetup;
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Band, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, IrPart, LcdView, Legality, Node,
-    PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey,
-    SwTypeRule, Variant, VariantBy,
+    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView, Legality, Node, PackageForm,
+    PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, SwTypeRule, Variant,
+    VariantBy,
 };
-use ngfxe_parts::{camera, combo, fm, panels, power, rf, uem, upp};
+use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
 
 use crate::shared;
 use crate::shared::builds::{self, Verified};
@@ -112,12 +112,14 @@ static PANELS: Part = Part {
         reset_genio: Fact::c(4, "survey:boards (the 6610i's line; survey:dossiers: the same part)"),
         view: Fact::c(
             LcdView {
-                org_row: 2,
-                org_col: 2,
-                rows: 128,
-                cols: 128,
+                org_row: 1,
+                org_col: 1,
+                rows: 130,
+                cols: 130,
             },
-            "survey:boards; survey:dossiers (the 128 x 128 view of a 130 x 130 panel)",
+            "survey:boards; survey:dossiers (the 6610i's part, a 130 x 130 glass); the controller's whole RAM over 5.41's \
+             start-up screen, idle screen and main menu: the frame on cells 2..129, the edge rows and columns 1 and 130 \
+             white [C:run]",
         ),
     })],
     ev: Ev::c("survey:dossiers (the display: the 6610i's part)"),
@@ -162,16 +164,10 @@ static RF_1455: Part = Part {
     )),
 };
 
-/// The IrDA module CIM-50M5 (N350, 4860181).
-static IRDA_TRANSCEIVER: IrPart = IrPart {
-    name: "CIM-50M5",
-    nokia_code: Fact::c(4_860_181, folder!("parts.irda (Z/02-nhl4jx-parts p.10)")),
-};
-
 /// The IrDA transceiver on the UPP's IR lines, its SD on GENIO10, active high, as on the 6610i's board.
 static IRDA: Part = Part {
     refdes: Fact::c("N350", folder!("parts.irda")),
-    fit: Fitment::One(PartRef::Ir(&IRDA_TRANSCEIVER)),
+    fit: Fitment::One(PartRef::Ir(&ir::CIM_50M5)),
     attach: &[Attach::Upp(UppPoint::Ir {
         sd_genio: Fact::c(10, "survey:boards (the 6610i's line); survey:dossiers"),
         sd_active_high: Fact::c(true, "survey:boards"),
@@ -204,6 +200,7 @@ static UEM_SETUP: UemSetup = UemSetup {
         "survey:dossiers (5.41's LIGHTS lines) [C:run]",
     ),
     thermometer: None,
+    buzzer: None,
 };
 
 /// D200, UEMK 4.4 (4370825), on every board.
@@ -256,12 +253,32 @@ const BANDS: Fact<&[Band]> = Fact::c(
     folder!("identity.radio: EGSM 900 / GSM 1800 / GSM 1900 triple band (Z/01-nhl4jx-genl p.3, p.6, p.8)"),
 );
 
-/// The power chip's alternate from HWID 1455, answered as the part it names.
+/// SB-014 (06.04.04, v2 29.06.05), from HWID 1455: the RF die, the VCO, the system module's PWB and its shield.
+const SB_014: Ev = Ev::c(folder!(
+    "silicon.rf, boards.hwid: SB-014 (06.04.04, v2 29.06.05), from HWID 1455: N500 HELGA618A TFA3F 4370895 -> \
+     HELGO73A TFC4B 4370949 (Helga usable on 1455, Helgo not on 1040); G500, the VCO, 4350315 -> 4350421; the PWB \
+     TB3_14 and a new shield (Z-SB/New HWID version 1455 p.1-2)"
+));
+
+/// The power chip's alternate from HWID 1455 (SB-014), answered as the part it names.
 const SB_014_UEMK: Ev = Ev::c(
-    "SB-014 (06.04.04, v2 29.06.05): from HWID 1455 the power chip may be UEMK 4376001, interchangeable with 4370825 \
-     (the product catalog, its folder dct4/7250i-nhl4jx, silicon.pmic); no part row: answered as 4370825, \
+    "SB-014 (06.04.04, v2 29.06.05): from HWID 1455 the power chip D200 may be UEMK 4376001, interchangeable with \
+     4370825 (the product catalog, its folder dct4/7250i-nhl4jx, silicon.pmic); no part row: answered as 4370825, \
      whose uem_bits[] table 5.41 shares byte for byte (survey:dossiers)",
 );
+
+/// SB-017 (19.08.04), from HWID 1465: the VCTCXO, a part no bus transaction reaches.
+const SB_017: Ev = Ev::c(folder!(
+    "boards.hwid: SB-017 (19.08.04), from HWID 1465: the VCTCXO changed; the bulletin's PDF does not open, so its \
+     position, codes and markings are not read"
+));
+
+/// SB-019 (04.11.04), from HWID 1465: the combo memory.
+const SB_019: Ev = Ev::c(folder!(
+    "memory.nand_combo, boards.hwid: SB-019 (04.11.04), from HWID 1465: D450 4341445 (also 4341501) 'COMBO NMP DCT4 \
+     128M NOR + 8M SRAM' TBGA48 -> 4347029 'COMBO 128M NOR + 16M UTRAM FBGA44', which needs MCU SW G4.63 or later \
+     (Z-SB/Combo Memory (D450) changed_alt p.1)"
+));
 
 /// HWID 1040: the baseline.
 pub static NHL4JX_1040: Board = Board {
@@ -298,7 +315,7 @@ pub static NHL4JX_1455: Board = Board {
     battery: Some(&power::BLD3_720MAH),
     draw_ma: shared::uem::DRAW_MA,
     legality: &[],
-    bulletins: &[SB_014_UEMK],
+    bulletins: &[SB_014, SB_014_UEMK],
     connectors: &shared::connectors::CONNECTORS,
 };
 
@@ -327,7 +344,7 @@ pub static NHL4JX_1465: Board = Board {
             "boards.hwid: combo 4347029 needs MCU SW G4.63 or later (SB-019, Combo Memory (D450) changed_alt p.1)"
         )),
     )],
-    bulletins: &[SB_014_UEMK],
+    bulletins: &[SB_014, SB_014_UEMK, SB_017, SB_019],
     connectors: &shared::connectors::CONNECTORS,
 };
 
@@ -486,6 +503,10 @@ pub static PRODUCT: Product = Product {
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs],
         folder!("identity.radio: EGSM 900 / GSM 1800 / GSM 1900 triple band; GPRS (Z/01-nhl4jx-genl p.3)"),
+    ),
+    abilities: shared::content::all_abilities(
+        "the product catalog, its folder dct4/7250i-nhl4jx, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
+        "the product catalog, its folder dct4/7250i-nhl4jx, spec.media: a browser for WML and XHTML pages [W]",
     ),
     legality: &[],
 };

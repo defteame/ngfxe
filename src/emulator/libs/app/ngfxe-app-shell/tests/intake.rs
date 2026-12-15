@@ -85,6 +85,23 @@ fn files_that_are_no_image_are_left_out_by_their_size_or_bytes() {
     );
 }
 
+/// A flash image of a model the apps hold back until it is verified at real time (`ngfxe_catalogue::held`) says what it
+/// is and that the model is not in this version, never that ngfxe does not run it.
+#[test]
+fn a_flash_image_of_a_model_the_apps_hold_back_says_what_it_is() {
+    for h in ngfxe_catalogue::held::HELD_FROM_APPS {
+        assert!(!Models::read().runs(h.product), "{}", h.product);
+        let short = h.model.strip_prefix("Nokia ").unwrap_or(h.model);
+        assert_eq!(
+            judge("images/final.nor", "final.nor", &image_of(h.product)).unwrap_err(),
+            format!(
+                "final.nor: This is the {}'s flash image ({}). The {short} isn't available in this version of ngfxe yet.",
+                h.model, h.product
+            )
+        );
+    }
+}
+
 #[test]
 fn a_phone_s_firmware_is_named_and_said_why() {
     // a phone ngfxe does not run: named by its designator where the catalogue names it nothing else

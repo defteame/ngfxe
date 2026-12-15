@@ -8,7 +8,6 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// What a host port is, as a host drives it ([`HostPort`]).
-#[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum PortKind {
     /// A serial line with no flow control: the host puts bytes on the phone's receive line, a few ahead of its
@@ -108,7 +107,6 @@ impl CameraScene {
 
 /// A switch a node's run takes between steps ([`PhoneIo::set_switch`](super::PhoneIo::set_switch)): an instrument's,
 /// or a debugging aid's that changes what the processor does.
-#[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Switch {
     /// A rewind ring is armed (`--rewind`): the node reports each failure the ring rewinds before (an assertion, an
@@ -131,7 +129,6 @@ pub enum Switch {
 
 /// Which part of its report a node is asked for ([`PhoneIo::report`](super::PhoneIo::report)); the session places each
 /// among its own lines.
-#[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ReportAsk<'a> {
     /// At the build: what the node is built of (board, memory, processor, companion, display, camera).
@@ -175,7 +172,6 @@ pub enum ReportAsk<'a> {
 }
 
 /// A value a report section shows a structured renderer, beside its lines.
-#[non_exhaustive]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ReportValue {
     /// A count or unsigned quantity.

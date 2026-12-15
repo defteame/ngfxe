@@ -14,14 +14,14 @@ The page goes from what a user meets to what a developer needs:
 
 ## The phones
 
-Five phones are offered in both apps and on the command line: the Nokia 6220 (RH-20), 6610i (RM-37), 3220 (RH-37),
-5140 (NPL-5) and 7250i (NHL-4JX).
+Seven phones are offered in both apps and on the command line: the Nokia 6220 (RH-20), 6610i (RM-37), 3220 (RH-37),
+5140 (NPL-5), 7250i (NHL-4JX), 3100 (RH-19) and 8310 (NHM-7).
 
 The DSP stand-in (high-level emulation, `--dsp hle`) is offered only for the 6220's and the 6610i's builds. Every
 phone's default, and the only mode of the others, runs the DSP's own code (low-level emulation, LLE).
 
-Two more phones are still being brought up. The README's [In the works](../../README.md#in-the-works) says where each
-stands.
+One more, the Nokia 6230, is still being brought up. The README's [In the works](../../README.md#in-the-works) says what
+follows.
 
 ### The Nokia 6230
 
@@ -59,39 +59,51 @@ In the apps:
 
 ### The Nokia 8310
 
-The Nokia 8310 (NHM-7, on the early UPP8M v1.1) is still being brought up, and the apps hold it back.
+- Its ringing tones, message tones and game sounds play as a small buzzer sounds. How it sounds is an estimate from the
+  data sheets of similar buzzers, not measured on a real 8310.
+- Its screen changes at once. On the phone the old picture takes a moment to fade.
+- Its screen's colours are read by eye off photos of real phones, not measured. They do not change with the angle you
+  look from, as the real ones do.
+- It does not sleep while it is idle, so it uses more of your computer than the other phones do. A call takes the most:
+  in a browser its first seconds may run slower than real time.
+- Its older firmware 04.04 does not start in ngfxe yet. Use 06.20 or 06.04.
 
-- No build of it is registered, so the gate runs none. It has no package rule, so no flash image is built for it.
-- The command line runs a person's own image of it on the DSP's own code.
-  [Its bring-up notes](../architecture/families/upp.md#early-upp-bring-up) say what works.
+### The Nokia 3100
+
+Its radio chip's receive delay is fitted to its cell search, not measured ([the table](#the-table)). Samples still in
+that delay when a receive window closes are dropped. Whether the phone itself passes them on is not known.
 
 ## By feature
 
 | Feature | What is missing or simplified | Phones |
 |---|---|---|
-| Calls | Speech calls only, one at a time: no data calls (CSD, HSCSD), no call waiting, hold or conference. The far end is ngfxe's: by the number dialled, an echo test, music on hold or a tune. | all five |
-| Speech in a call | With the DSP's own code, both ways through the phone's codec (full rate; EFR and AMR as options; the 6610i has no AMR); the far end sends frames for full rate, EFR and AMR 12.2 only, so AMR's other modes are silent. With the stand-in there is no speech codec: ngfxe plays the far end's sound to the earpiece itself, and the microphone is heard only as the echo test's echo. | all five; the stand-in on the 6220 and 6610i |
+| Calls | Speech calls only, one at a time: no data calls (CSD, HSCSD), no call waiting, hold or conference. The far end is ngfxe's: by the number dialled, an echo test, music on hold or a tune. | all |
+| Speech in a call | With the DSP's own code, both ways through the phone's codec (full rate; EFR and AMR as options; the 6610i, the 3100 and the 8310 have no AMR); the far end sends frames for full rate, EFR and AMR 12.2 only, so AMR's other modes are silent. With the stand-in there is no speech codec: ngfxe plays the far end's sound to the earpiece itself, and the microphone is heard only as the echo test's echo. The phone's volume keys move its bar, not the call's sound. | all; the stand-in on the 6220 and 6610i |
+| Text messages | What the network sends a phone is plain text of up to 160 characters. Letters outside the English alphabet arrive as question marks. There are no longer messages, and no ringing tones, operator logos or picture messages. | all |
 | Voice recorder | Records silence with the stand-in. | 6220 (the stand-in's one phone with a recorder) |
 | Data | GPRS on one packet-data timeslot, in coding scheme CS-1; no EDGE (EGPRS). With the DSP's own code, the command line can name CS-2 to CS-4 (`--net cs=`). | EDGE: 6220, 3220, 5140 |
-| Data connections | With the DSP's own code, a new data connection opened just after a download can fail ("Connection not available") until the phone finds the cell again, about 20 s later. It happens when the key's tone starts at one moment of a radio frame: at 1 of 24 moments tried on the 5140, at none of 64 on the other four. The Silent profile, which turns keypad tones off, avoids it. | 5140 |
+| Data connections | With the DSP's own code, a new data connection opened just after a download can fail ("Connection not available") until the phone finds the cell again, about 20 s later. It happens when the key's tone starts at one moment of a radio frame: at 1 of 24 moments tried on the 5140, at none of 64 on the 6220, 6610i, 3220 and 7250i. The Silent profile, which turns keypad tones off, avoids it. | 5140 |
 | Multimedia messages | With the stand-in, the 6220 04.08 whose settings came with the operator's welcome fetches the echo of a message it sent (`--mms-echo`) only on its own retry, minutes later; on the DSP's own code at once. With the stand-in, the 6610i 04.40 never starts to fetch a message from the network; on the DSP's own code it fetches it at once. | 6220 04.08, 6610i 04.40 |
-| Network | One emulated cell and operator: no handover, frequency hopping or ciphering, no neighbour cells. The stand-in reaches the network message by message, not in radio bursts, with no measurement reports. | all five |
+| Network | One emulated cell and operator: no handover, frequency hopping or ciphering, no neighbour cells. The stand-in reaches the network message by message, not in radio bursts, with no measurement reports. | all |
 | Java apps on the web | A Java app that asks only for pictures over HTTP gets them as the browser would, fitted to the screen, when page conversion is on. | 6220, 3220, 5140 |
-| Java's `https://` | Does not connect. The 5140 asks the operator's proxy for a tunnel, which ngfxe's proxy does not offer; the 3220 makes its own secure connection, older than today's servers accept. The other three phones offer no `https://` to Java. | 5140, 3220 |
-| SIM | A built-in test SIM only: fixed authentication, no SIM Toolkit; a PIN or none. Some of its control bits are stored, not acted on. | all five |
-| Camera | Stills come from ngfxe's own JPEG encoder; the camera accelerator is emulated at its interface. | all five |
-| FM radio | Five emulated stations playing built-in sounds, heard in mono; a headset must be plugged in, as on the phone. | 6220, 6610i, 5140, 7250i (the 3220 has no radio) |
-| Infrared | Slow infrared (SIR) only. PC tools reach it through `ngfxe irda gateway` ([how](../guide/running-ngfxe.md#infrared)). | 6220, 6610i, 5140, 7250i (the 3220 has none) |
-| FBUS cable | The UART sets no error bits and does not detect a PC's rate: both ends always run at the phone's. | all five |
-| A request the firmware cannot take | Some requests of old PC tools make the firmware reset the phone, gnokii's `--getprofile` among them. The apps start the phone again from its memory and say so; `ngfxe run` ends. | all five |
+| Java's `https://` | Does not connect. The 5140 asks the operator's proxy for a tunnel, which ngfxe's proxy does not offer; the 3220 makes its own secure connection, older than today's servers accept. The 6220, 6610i, 7250i and 3100 offer Java no `https://`. | 5140, 3220 |
+| SIM | A built-in test SIM only: fixed authentication, no SIM Toolkit; a PIN or none. Some of its control bits are stored, not acted on. | all |
+| IMEI and serial number | A phone has none, and ngfxe makes none up: `*#06#` shows question marks. | all |
+| Camera | Stills come from ngfxe's own JPEG encoder; the camera accelerator is emulated at its interface. | 6220, 6610i, 3220, 5140, 7250i |
+| FM radio | Five emulated stations playing built-in sounds, heard in mono; a headset must be plugged in, as on the phone. The volume keys change how loud they play on the 8310 alone. | 6220, 6610i, 5140, 7250i, 8310 |
+| Pop-Port camera and radio | The Nokia Fun Camera and the FM radio headset, the 3100's camera and radio, plug into its Pop-Port and are not emulated. | 3100 |
+| Transmit windows | Each window's last 45 samples (60 for an access burst) are the empty FIFO's: the model sends 0 there. What a real MFI sends there, and how the radio chip's lead splits between transmit and receive latency, is not known. | 3100 |
+| Infrared | Slow infrared (SIR) only. PC tools reach it through `ngfxe irda gateway` ([how](../guide/running-ngfxe.md#infrared)). | 6220, 6610i, 5140, 7250i, 8310 |
+| FBUS cable | The UART sets no error bits and does not detect a PC's rate: both ends always run at the phone's. | all |
+| A request the firmware cannot take | Some requests of old PC tools make the firmware reset the phone, gnokii's `--getprofile` among them. The apps start the phone again from its memory and say so; `ngfxe run` ends. | 6220, 6610i, 3220, 5140, 7250i, 3100 |
 | Asserts and resets | On the 3220's 06.22 ngfxe finds the assert handler by its shape and its own message alone: no run there has hit an assert yet, so that one stops a run and is rewound to is inferred, not seen. An unplanned reset is caught. | 3220 |
-| Accessories | The stereo headset and the TTY adapter (HDA-10) are not offered: no identity is known for either. | all five |
+| Accessories | The stereo headset and the TTY adapter (HDA-10) are not offered: no identity is known for either. | all but the 8310 |
 | Functional covers | The 3220's Fun Shell: its presence, its link and the Java suite it installs; not its own software, its LEDs (the app draws them) or its motion sensor. The 5140's GPS shell: its link only, no GPS answers. | 3220, 5140 |
 | Push-to-talk | The operator's service inside the emulated network, with its test peers; two emulated phones in one group only from the command line (`--poc-link`). | 5140 |
-| Battery | The ADC converts at once. With the stand-in, the burst-timed battery sample and its interrupt never come. | all five; the sample: 6220, 6610i |
-| Bluetooth, memory card | None of the five phones has either. The 6230's card slot is empty, and it has no Bluetooth model. | 6230 |
+| Battery | The ADC converts at once. With the stand-in, the burst-timed battery sample and its interrupt never come. | all; the sample: 6220, 6610i |
+| Bluetooth, memory card | None of the seven phones has either. The 6230's card slot is empty, and it has no Bluetooth model. | 6230 |
 | Replay logs from 0.4.3 and earlier | A log those versions recorded from power-on plays back with the chip id ngfxe now gives these phones (it was the pair's other), so after the firmware reads the id it may end elsewhere than its session did: a log names no version or chip id to tell it by. A log that starts from a snapshot plays back as recorded. | 6220, 3220, 5140 |
-| Snapshots, rewind, replays | A snapshot restores only in the DSP mode it was taken in. The apps keep a rewind ring (`--rewind 100M:4`) whose capture is offered only after a failure: there is no stepping back on demand. The apps record each session's replay log, and only `ngfxe run --replay` plays one back. | all five |
+| Snapshots, rewind, replays | A snapshot restores only in the DSP mode it was taken in. The apps keep a rewind ring (`--rewind 100M:4`) whose capture is offered only after a failure: there is no stepping back on demand. The apps record each session's replay log, and only `ngfxe run --replay` plays one back. | all |
 
 ## The web app and the desktop app
 
@@ -215,6 +227,10 @@ How to read it:
 | `ngfxe-subsys-lead3::mfi.air` | L1 | L2 | Own code, network off: the receiver hears fixed-level noise. | Any signal. | yes |
 | `ngfxe-ip-upp::uif.codec` | L1 | L2 | Own code: the audio link's enable conditions are assumed. | A sound started in a way they miss stays silent. | yes |
 | `ngfxe-part-rf::helgo` | L1 | L2 | Own code: the RF chip's registers only store. | A register read expecting the chip's value. | yes |
+| `ngfxe-part-rf::hagar` | L1 | L2 | Own code: the RF chip's registers only store, and a read goes unanswered; the receiver's absolute gain is not measured, and how its steps split across the control words is provisional; the start of a tracking window is fitted. | A register read; a receive level the phone's own tuning reads otherwise; a build whose tracking the fitted start does not serve. | yes |
+| `ngfxe-part-rf::mjoelner` | L1 | L2 | Own code: the RF chip's registers only store; the receiver's gain steps on a chosen reference, its level in each band fitted to one unit's calibration, and a measurement read answers a fixed value. | A register read expecting the chip's value; a receive level another unit's tuning reads otherwise. | yes |
+| `ngfxe-node-upp::helgo-scheduled` | L1 | L2 | Own code: the Helgo's tuning comes from rules standing in for the SCU's scheduled frames, which go only to a die whose model takes them (the Mjoelner's). | A Helgo build that tunes a window only by a scheduled frame: a neighbour cell on another carrier. | yes |
+| `ngfxe-node-upp::rx-delay` | L1 | L2 | Own code: the Mjoelner's receive delay (from a sample's instant on the air to its word in the DSP's FIFO) is fitted to centre its build's cell search, not measured; the service manual's RF chapter gives the chain but no latency. | A measurement of the chain's latency; a build whose cell search the fitted delay does not centre. | yes |
 | `ngfxe-pmic-uem::uem.dbus` | L1 | L2 | Own code: the power chip's DSP-side registers drive nothing. | A status the chip sets itself. | yes |
 | `ngfxe-ip-upp::CDMA` | L0 | L2 | Own code: the channel decoder does not decode. | A DSP using its result. | yes |
 | `ngfxe-ip-upp::sti.dsp` | L0 | L1 | Own code: DSP trace messages are framed by an assumed rule. | A misframed message. | yes |

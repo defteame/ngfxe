@@ -165,7 +165,7 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
         [
           "With ",
           ui(NETWORK),
-          " on, the phone calls and sends text and multimedia messages through the emulated operator. In Actions, ",
+          " on, the phone calls and sends messages through the emulated operator. In Actions, ",
           ui(SERVICES_TITLE),
           " lists the numbers that answer, and the ",
           ui("Network"),
@@ -191,8 +191,8 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
       title: "Java apps",
       paragraphs: [
         [
-          "The phone runs Java games and apps with its own Java. Install one over the air from its page in the " +
-            "phone's browser, or offer your .jad and .jar on the operator's home page with ",
+          "Most of the phones run Java games and apps, with their own Java. Install one over the air from its page " +
+            "in the phone's browser, or offer your .jad and .jar on the operator's home page with ",
           ui(OTA_OFFER),
           ", in Actions. Or install the files directly: drop them on the page, or use ",
           ui("Install content…"),

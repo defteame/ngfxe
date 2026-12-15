@@ -5,7 +5,7 @@
 // offered, and when a draft was last changed. The library is the core's (`skin_library`): nothing here reads or checks
 // a skin.
 
-import { SKIN5, type SkinDraft, type SkinEntry, type SkinPackage } from "@ngfxe/core";
+import { SKIN5, type SkinDraft, type SkinEntry, type SkinGlass, type SkinPackage } from "@ngfxe/core";
 
 /** A phone's marketing name by its type designator (`Nokia 6220` for `RH-20`), or none where nothing names it. */
 export type NameOf = (product: string) => string | undefined;
@@ -19,6 +19,12 @@ export function stateWords(pkg: Pick<SkinPackage, "findings">): string {
 /** Whether a package's `fits` is every phone's (`["*"]`). */
 export function fitsEvery(fits: readonly string[]): boolean {
   return fits.includes("*");
+}
+
+/** Whether a package is for a phone the page offers (`offers`, by type designator): not where it names its phones and
+ *  none of them is. */
+export function fitsOffered(pkg: Pick<SkinPackage, "fits">, offers: (product: string) => boolean): boolean {
+  return pkg.fits.length === 0 || fitsEvery(pkg.fits) || pkg.fits.some(offers);
 }
 
 /** A phone as Home names it: its marketing name and its type designator (`Nokia 6220 (RH-20)`); the designator alone
@@ -75,12 +81,18 @@ export function firstLook(pkg: Pick<SkinPackage, "skins">): SkinEntry | undefine
 }
 
 /** A model's picture as the skin library lists it: the built-in package and the look its default skin names
- *  (`package/look`; `package` alone, or a look it has not: its first), that look's front picture and the phone's frame
- *  in it; null where the library lists no such package or the look has no picture (a generic one). */
+ *  (`package/look`; `package` alone, or a look it has not: its first), that look's front picture, the phone's frame in
+ *  it and its monochrome display's glass; null where the library lists no such package or the look has no picture (a
+ *  generic one). */
 export function modelLook(
   packages: readonly SkinPackage[],
   skin: string,
-): { pkg: SkinPackage; file: string; frame: [number, number, number, number] | null } | null {
+): {
+  pkg: SkinPackage;
+  file: string;
+  frame: [number, number, number, number] | null;
+  glass: SkinGlass | null;
+} | null {
   if (skin === "") return null;
   const [id = "", lookId = ""] = skin.split("/");
   const pkg = packages.find((p) => p.id === id && p.built_in);
@@ -89,7 +101,8 @@ export function modelLook(
   if (look === undefined) return null;
   const file = lookFront(pkg, look);
   if (file === null) return null;
-  return { pkg, file, frame: look.front === file ? (look.frame ?? null) : null };
+  const own = look.front === file;
+  return { pkg, file, frame: own ? (look.frame ?? null) : null, glass: own ? (look.glass ?? null) : null };
 }
 
 /** A look's name on its chip: its title, or the package's where it has none; a 3D model's said so. */

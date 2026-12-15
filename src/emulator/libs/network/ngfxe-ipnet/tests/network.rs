@@ -354,9 +354,9 @@ fn the_gateways_state_is_saved_and_loaded() {
         src_port: 49152,
         dst_port: 9201,
     };
-    // Connect (Client-SDU-Size 3000, an Accept header), then a Get of a page long enough to be segmented
+    // Connect (Client-SDU-Size 5000, an Accept header), then a Get of a page long enough to be segmented
     let connect = [
-        0x0Au8, 0x00, 0x01, 0x12, 0x01, 0x10, 0x04, 0x02, 0x03, 0x80, 0x97, 0x38, 0x80, 0x94,
+        0x0Au8, 0x00, 0x01, 0x12, 0x01, 0x10, 0x04, 0x02, 0x03, 0x80, 0xA7, 0x08, 0x80, 0x94,
     ];
     n.input(0, &udp_packet(&e, 1, &connect));
     let uri = b"http://home.operator/t/s/4321";
@@ -374,7 +374,7 @@ fn the_gateways_state_is_saved_and_loaded() {
         n.wap
             .sessions
             .iter()
-            .any(|s| s.active && s.client_sdu == 3000 && !s.headers.is_empty())
+            .any(|s| s.active && s.client_sdu == 5000 && !s.headers.is_empty())
     );
     let mut twin = roundtrip(&mut n);
     assert_eq!(twin, n);

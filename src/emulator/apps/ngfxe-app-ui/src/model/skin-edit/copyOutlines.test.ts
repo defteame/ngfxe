@@ -193,6 +193,16 @@ describe("outlines copied from another look's view", () => {
     expect(viewAt(r.doc, PHOTO)?.keys?.map((k) => k.pinned)).toEqual([undefined, true]);
   });
 
+  it("leaves a light's own picture with the picture it was made for", () => {
+    const m = pkg();
+    const light = (m.looks[0] as Skin5PictureLook).views[0]?.lights?.[0];
+    if (light === undefined) throw new Error("no light");
+    light.lit = { file: "lit.webp", credit: "A. Person, 2026" };
+    const r = done(copyOutlines(docOf(m), BLUE, RED, { lists: ["light"], mode: "replace" }));
+    const { lit: _lit, ...rest } = light;
+    expect(viewAt(r.doc, RED)?.lights).toEqual([rest]);
+  });
+
   it("replacing all of a list chosen alone", () => {
     const r = done(copyOutlines(docOf(pkg()), BLUE, RED, { lists: ["key"], mode: "replace" }));
     const red = viewAt(r.doc, RED);

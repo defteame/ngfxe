@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! `identify`, `extract`, `decrypt`: what an input is, its entries written out, a Phoenix MCU container's plaintext
-//! (MCU image facts are in [`crate::mcu`]).
+//! `identify`, `extract`, `decrypt`: what an input is, its entries written out, a Phoenix MCU container's plaintext or
+//! a data file's of its build (MCU image facts are in [`crate::mcu`]).
 //!
 //! The MCU facts' fields print in the canonical text the MCU facts' golden hashes (values recorded on the reference
 //! implementation): `identify --json`'s `mcu.e1` carries `ident`, `entry` and `ppm` (`mcu landmarks --json`'s `e1` the
@@ -11,9 +11,10 @@ use std::path::Path;
 
 use ngfxe_fw_core::vocab::count;
 use ngfxe_fw_core::{Error, KeyState, Limits, OpCtx, Verdict};
-use ngfxe_fw_facade::decrypt::{DecryptOpts, decrypt_file};
+use ngfxe_fw_facade::decrypt::{DecryptOpts, checksum_closes, decrypt_file};
 use ngfxe_fw_facade::identify::{hex32, outcome_text};
 use ngfxe_fw_facade::phoenix::FlashFile;
+use ngfxe_fw_facade::window::window_of;
 use ngfxe_fw_host::{FsSink, FsSinkOptions};
 use ngfxe_fw_kb::ciphers::Oracle;
 use ngfxe_fw_proto::identify::{ChecksumFacts, IdentifyRecord, IdentityFacts, PackFacts, TikuFacts};
@@ -354,4 +355,80 @@ pub(crate) fn decrypt(cx: &mut Ctx<'_>, input: &str, out: &Path, key_file: Optio
     } else {
         exit::OK
     }
+}
+
+/// `decrypt --mcu`: `input`, a data file of the build whose MCU image's container is `mcu`, in plaintext from its own
+/// base.
+pub(crate) fn decrypt_data(cx: &mut Ctx<'_>, input: &str, mcu: &str, out: &Path, replace: bool) -> u8 {
+    let mut files = Vec::with_capacity(2);
+    for name in [mcu, input] {
+        let bytes = match io::read_input(cx, name) {
+            Ok(b) => b,
+            Err(code) => return code,
+        };
+        match FlashFile::parse(bytes, &Limits::default()) {
+            Ok(c) => files.push(c),
+            Err(e) => return cx.fail(exit::REJECTED, &format!("{name}: not a Phoenix flash container ({e})")),
+        }
+    }
+    let [main, data] = files.as_slice() else {
+        return cx.fail(exit::FAILURE, "two containers are read");
+    };
+    let image = match decrypt_file(main, &DecryptOpts::default()) {
+        Ok(d) => d,
+        Err(e) => return cx.fail(exit_of(&e), &format!("{mcu}: refused: {e}")),
+    };
+    let cipher = checksum_closes(&image.report).then(|| image.data_cipher()).flatten();
+    let Some(cipher) = cipher else {
+        return cx.fail(
+            exit::REJECTED,
+            &format!("{mcu}: no verified image of a build that enciphers its data files"),
+        );
+    };
+    let (base, plain) = match cipher.decrypt(data) {
+        Ok(Some(d)) => d,
+        Ok(None) => {
+            return cx.fail(
+                exit::REJECTED,
+                &format!("{input}: the phone reads it in the clear: the file is plaintext as it is"),
+            );
+        }
+        Err(e) => return cx.fail(exit_of(&e), &format!("{input}: {e}")),
+    };
+    // where its window starts, in a pack
+    let window = match window_of(data.bytes.clone(), &Limits::default(), || Some(cipher)) {
+        Ok(w) => w.base,
+        Err(_) => None,
+    };
+    if let Err(why) = io::write_file(out, &plain, replace, cx.allow_git_tree) {
+        return cx.fail(exit::FAILURE, &why);
+    }
+    let (records, role) = (data.model.records().len(), data.model.role.name());
+    let (container, sha) = (ngfxe_digest::sha256_hex(&data.bytes), ngfxe_digest::sha256_hex(&plain));
+    if cx.json {
+        cx.doc(&json!({
+            "schema": "ngfxe.fw.decrypt/1",
+            "input": input,
+            "mcu": mcu,
+            "container": {"records": records, "role": role, "sha256": container.to_string()},
+            "image": {"base": hex32(base), "len": plain.len(), "sha256": sha.to_string()},
+            "key": {"method": "build"},
+            "window": window.map(hex32),
+            "output": out.display().to_string(),
+        }));
+    } else {
+        cx.line(&format!("decrypted  {input} -> {}", out.display()));
+        cx.line(&format!("  container {records} records · sha256 {container}"));
+        cx.line(&format!(
+            "  image     base {} · {} B · sha256 {sha}",
+            hex32(base),
+            plain.len()
+        ));
+        cx.line("  key       <private>  its build's");
+        match window {
+            Some(at) => cx.line(&format!("  window    a pack's, from {}", hex32(at))),
+            None => cx.line("  window    none: another build's file, or no pack"),
+        }
+    }
+    exit::OK
 }

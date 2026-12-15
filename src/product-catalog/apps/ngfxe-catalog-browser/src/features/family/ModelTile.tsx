@@ -20,7 +20,7 @@ export function ModelTile({ row, current }: { row: ProductRow; current: boolean 
       aria-current={current ? "page" : undefined}
       className={cn(
         LINK_CARD,
-        "flex w-24 flex-col items-center gap-1 p-1.5 text-center text-note aria-[current=page]:border-selected-border aria-[current=page]:bg-selected",
+        "flex w-24 flex-col items-center gap-1 p-1.5 text-center text-note aria-[current=page]:border-selected-border aria-[current=page]:bg-selected-card",
       )}
     >
       <Photo row={row} className="h-row-page w-full" />

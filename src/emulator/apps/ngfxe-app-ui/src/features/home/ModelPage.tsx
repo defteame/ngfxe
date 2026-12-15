@@ -28,7 +28,7 @@ import { HeldAsk } from "./HeldAsk";
 import { KeptAsk } from "./KeptAsk";
 import { HomeStatusLine } from "./HomeStatusLine";
 import { ModelPicture } from "./ModelPicture";
-import { EARLY_NOTE, modelsOf, revisionsLine, runs, type ModelOffer } from "../../model/library/models";
+import { EARLY_NOTE, modelsOf, revisionsLine, runs, typeLine, type ModelOffer } from "../../model/library/models";
 import { HomeOverlays } from "./HomeOverlays";
 
 /** The tabs' words (`short`: on a phone's window). */
@@ -91,6 +91,7 @@ export function ModelPage() {
   const o: ModelOffer = offer ?? {
     product,
     model: product,
+    also: [],
     skin: "",
     revisions: [],
     ready: 0,
@@ -121,7 +122,7 @@ export function ModelPage() {
               <h2 id="ngfxe-model-h" className="font-heading text-page-title font-semibold tracking-tight">
                 {o.model}
               </h2>
-              <p className="text-muted-foreground">{o.product}</p>
+              <p className="text-muted-foreground">{typeLine(o)}</p>
               {revisions !== "" ? <p className="text-body text-muted-foreground">{revisions}</p> : null}
             </div>
           </header>

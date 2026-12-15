@@ -30,13 +30,13 @@ pub(super) fn roots_host(cache: PathBuf) -> Result<RootsHost, Failed> {
 }
 
 /// The stages `r`'s procedure reports, in order: stage A begun and answered (S40, areas and TIKU lays) or a single
-/// laying (image lay), stage C begun and answered, the die.
+/// laying (the image lay, an early package's), stage C begun and answered, the die.
 pub(super) fn progress_of(r: &BuildRecipe) -> Vec<Progress> {
     use ngfxe_emu_factory::Progress::{Checked, DieChecked, Extracting, FactorySet, Inputs, Laid};
-    use ngfxe_emu_factory::procedure::dct4_image;
-    match r.procedure {
-        p if p == dct4_image::PROCEDURE => vec![Inputs, Laid, FactorySet, FactorySet, DieChecked],
-        _ => vec![Inputs, Extracting, Checked, FactorySet, FactorySet, DieChecked],
+    if laid_at_once(r) {
+        vec![Inputs, Laid, FactorySet, FactorySet, DieChecked]
+    } else {
+        vec![Inputs, Extracting, Checked, FactorySet, FactorySet, DieChecked]
     }
 }
 
@@ -117,8 +117,8 @@ pub(super) fn inputs(r: &BuildRecipe, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
-/// The inputs of a build outside the reference set: the MCU image has the digest its pins name, the product file makes
-/// a store, and the board has one flash die.
+/// The inputs of a build outside the reference set: the MCU image has the digest its pins name, the product file or the
+/// records the factory makes are a store, and the board has one flash die.
 fn inputs_pinned(r: &BuildRecipe, inp: &Inputs, c: &mut Checks) -> Result<(), Failed> {
     let b = r.build.as_str();
     let (_, build) = ngfxe_catalogue::CATALOGUE
@@ -133,7 +133,11 @@ fn inputs_pinned(r: &BuildRecipe, inp: &Inputs, c: &mut Checks) -> Result<(), Fa
         (inp.mcu.len() as u64, sha256_hex(&inp.mcu).to_string()),
         (mcu.size, mcu.sha256.to_owned()),
     )?;
-    c.ok(&format!("{b}: a store from its product file"), inp.pmm.is_some())?;
+    c.eq(
+        &format!("{b}: a store, where its recipe has a product file or the factory makes a record"),
+        inp.pmm.is_some(),
+        r.pm.is_some() || r.sw_type.is_some() || !r.made.is_empty(),
+    )?;
     c.eq(
         &format!("{b}: the MCU from the corpus when the recipe names it"),
         matches!(inp.mcu_how, ngfxe_emu_factory::inputs::McuHow::Corpus),
@@ -199,8 +203,8 @@ pub(super) fn whole_build(r: &BuildRecipe, c: &mut Checks) -> Result<(), Failed>
             Some(fin.laid.as_str()),
         )?;
     }
-    // the S40 lay's extraction answered (also `dct4-areas`); the image lay has a `lay` record instead
-    if r.procedure != ngfxe_emu_factory::procedure::dct4_image::PROCEDURE {
+    // the S40 lay's extraction answered (also `dct4-areas`); a lay with no extraction has a `lay` record instead
+    if !laid_at_once(r) {
         c.eq(
             &format!("{b}: the extraction's result"),
             s.stage_a.as_ref().map(|a| a.result),

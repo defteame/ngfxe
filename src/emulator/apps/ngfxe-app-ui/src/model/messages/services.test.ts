@@ -5,9 +5,15 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_OPTIONS } from "@ngfxe/core";
+import type { Face } from "../../core/types";
 import { NO_NETWORK, OPERATOR_SERVICES, serviceRows, serviceTitle, spacedNumber } from "./services";
 
 const on = { ...DEFAULT_OPTIONS, network: true, poc: true, far_end: "" };
+/** A phone with the keys `names`, with or without multimedia messages. */
+const phone = (names: string[], multimedia = true): Pick<Face, "names" | "abilities"> => ({
+  names,
+  abilities: { multimedia, java: true, html: true, files: true, content: true, camera: true },
+});
 const shown = (rows: ReturnType<typeof serviceRows>) => rows.map((r) => `${serviceTitle(r)} | ${r.what}`);
 
 describe("what the phone can reach", () => {
@@ -20,41 +26,49 @@ describe("what the phone can reach", () => {
 
   it("names the dial plan's numbers, then any number, from the network's own file", () => {
     expect(OPERATOR_SERVICES.calls).toEqual({ echo: "5550100", hold: "5550102", answer_ms: 3000 });
-    expect(shown(serviceRows(on, ["send", "end"]))).toEqual([
+    expect(shown(serviceRows(on, phone(["send", "end"])))).toEqual([
       "Call 555 0100 | Echo test: your voice comes back",
       "Call 555 0102 | Music on hold",
       "Call any other number | Answers in 3 s and plays a tune",
       "Message any number | Text or multimedia message: no reply",
     ]);
-    expect(serviceRows({ ...on, far_end: "number" }, [])).toEqual(serviceRows(on, []));
+    expect(serviceRows({ ...on, far_end: "number" }, phone([]))).toEqual(serviceRows(on, phone([])));
+  });
+
+  it("names the messages the phone has: text alone on a phone with no multimedia messages", () => {
+    const message = (multimedia: boolean) => shown(serviceRows(on, phone([], multimedia))).at(-1);
+    expect([message(true), message(false)]).toEqual([
+      "Message any number | Text or multimedia message: no reply",
+      "Message any number | Text message: no reply",
+    ]);
   });
 
   it("adds push to talk's test peers on a phone with its key and the service on", () => {
-    expect(shown(serviceRows(on, ["ptt"])).slice(4)).toEqual([
+    expect(shown(serviceRows(on, phone(["ptt"]))).slice(4)).toEqual([
       "Talk in any group | Push to talk: the echo and talker join",
       "Talk to echo@operator | Plays your talk back 1 s later",
       "Talk to talker@operator | Talks to you 5 s after you call",
     ]);
-    expect(serviceRows({ ...on, poc: false }, ["ptt"]).some((r) => r.kind === "ptt")).toBe(false);
+    expect(serviceRows({ ...on, poc: false }, phone(["ptt"])).some((r) => r.kind === "ptt")).toBe(false);
   });
 
   it("says one thing for every call when the other side is not by number", () => {
-    expect(shown(serviceRows({ ...on, far_end: "echo" }, []).filter((r) => r.kind === "call"))).toEqual([
+    expect(shown(serviceRows({ ...on, far_end: "echo" }, phone([])).filter((r) => r.kind === "call"))).toEqual([
       "Call any number | Answers in 3 s, your voice comes back",
     ]);
-    expect(shown(serviceRows({ ...on, far_end: "idle" }, []).filter((r) => r.kind === "call"))).toEqual([
+    expect(shown(serviceRows({ ...on, far_end: "idle" }, phone([])).filter((r) => r.kind === "call"))).toEqual([
       "Call any number | Answers in 3 s, then silence",
     ]);
   });
 
   it("lists nothing without the network, and says how to turn it on", () => {
-    expect(serviceRows({ ...on, network: false }, ["ptt"])).toEqual([]);
+    expect(serviceRows({ ...on, network: false }, phone(["ptt"]))).toEqual([]);
     expect(NO_NETWORK).toContain("Emulate operator network");
   });
 
   it("marks only numbers and addresses as text to use as it is, and keeps every line short", () => {
     for (const far_end of ["", "echo", "idle"]) {
-      for (const r of serviceRows({ ...on, far_end }, ["ptt"])) {
+      for (const r of serviceRows({ ...on, far_end }, phone(["ptt"]))) {
         expect(r.literal, r.to).toBe(/[\d@]/.test(r.to));
         // one line each in the menu's narrowest panel at the comfortable density
         expect(serviceTitle(r).length, r.to).toBeLessThanOrEqual(24);

@@ -10,6 +10,10 @@
 //! (`docs/architecture/machine.md#ports`). A producer that posts ahead of the machine stops with [`Audio::silence`],
 //! which withdraws what it posted for later.
 //!
+//! A pulse can also be heard through a small sounder, a phone's buzzer ([`Wave::Sounder`], [`Audio::set_sounder`]): the
+//! sum of its overtones below half the rate, each at the strength the sounder gives it back. How strong each is follows
+//! from the note alone, so a sounder has no memory, and its response is the host's, not state.
+//!
 //! Phases are `u32` turns (2³² = one period), the sine a quarter-wave table read with linear interpolation, pulses
 //! box-filtered, amplitudes Q15 and sums `i32`. Divisions truncate toward zero, shifts are arithmetic, and `u64` time
 //! products wrap at 2^64. Nothing on the per-sample path allocates or dispatches through `dyn`: the sink is a generic
@@ -40,6 +44,20 @@ pub const AUDIO_BLOCK: usize = 512;
 pub const STATE_VERSION: u32 = 1;
 /// The mixer's section leaf (`audio` on the UPP node, a flat name its format keeps).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("audio", STATE_VERSION);
+
+/// Overtones of a note a sounder plays at most: every one below half the rate, from 125 Hz up.
+const PARTIALS: u32 = 64;
+
+/// `d` dB down as an amplitude in Q15, `2¹⁵ · 10^(−d/20)`, `d = 0..=60`.
+#[rustfmt::skip]
+const DOWN_DB: [u16; 61] = [
+    32768, 29205, 26029, 23198, 20675, 18427, 16423, 14637, 13045, 11627, 10362,  9235,
+     8231,  7336,  6538,  5827,  5193,  4629,  4125,  3677,  3277,  2920,  2603,  2320,
+     2068,  1843,  1642,  1464,  1305,  1163,  1036,   924,   823,   734,   654,   583,
+      519,   463,   413,   368,   328,   292,   260,   232,   207,   184,   164,   146,
+      130,   116,   104,    92,    82,    73,    65,    58,    52,    46,    41,    37,
+       33,
+];
 
 /// The longest clip a snapshot may carry (the load's bound).
 const CLIP_MAX: u64 = 64 * 1024 * 1024;
@@ -79,12 +97,15 @@ pub enum Wave {
     Sine = 0,
     /// A pulse at half duty.
     Square = 1,
-    /// High for `duty / 256` of the period.
+    /// High for `duty / 256` of the period, its mean taken out, as a coil passes it: peak to peak twice the level, and
+    /// silence at a duty of 0.
     Pulse = 2,
     /// A triangle.
     Triangle = 3,
     /// A sawtooth.
     Saw = 4,
+    /// A [`Wave::Pulse`] as the mixer's sounder gives it back ([`Audio::set_sounder`]); silence without a sounder.
+    Sounder = 5,
 }
 
 /// A tone: one or two components summed (a DTMF digit is two), each a periodic wave at its frequency and at the
@@ -97,7 +118,7 @@ pub struct Tone {
     pub level: u16,
     /// A [`Wave`], as a `u8`.
     pub wave: u8,
-    /// For [`Wave::Pulse`]: the high part, in units of 1/256.
+    /// For [`Wave::Pulse`] and [`Wave::Sounder`]: the high part, in units of 1/256.
     pub duty: u8,
 }
 
@@ -191,7 +212,64 @@ pub struct SourceCounters {
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct SourceId(pub u32);
 
-/// The mixer. Two mixers are equal when their state is; the transient block buffer is not compared.
+/// A small sounder driven with pulses: its response, and the last note's overtones through it, worked out once a note.
+/// Not state: the response is the host's, and the overtones follow from it and the note.
+#[derive(Clone, Debug, Default)]
+struct Sounder {
+    /// `(Hz, amplitude in Q15)`, rising in Hz.
+    response: Vec<(u32, i32)>,
+    /// The note the overtones are of: its pitch, in mHz, and its pulse's high part.
+    note: (u32, u8),
+    /// The overtones' amplitudes in Q15, the note's own first (the capacity is reserved once).
+    overtones: Vec<i32>,
+}
+
+impl Sounder {
+    /// The response at `hz`: a straight line between two points, the first's below it, nothing past the last.
+    fn at(&self, hz: u32) -> i64 {
+        let i = self.response.partition_point(|p| p.0 < hz);
+        let Some(&(h1, a1)) = self.response.get(i) else {
+            return 0;
+        };
+        let Some(&(h0, a0)) = i.checked_sub(1).and_then(|i| self.response.get(i)) else {
+            return i64::from(a1);
+        };
+        i64::from(a0) + i64::from(a1 - a0) * i64::from(hz - h0) / i64::from(h1 - h0)
+    }
+
+    /// Works out the overtones of a note. Overtone `k` of a pulse between -1 and 1, high for `d` of its period, is
+    /// `4/(πk) · sin(πkd)`.
+    fn tune(&mut self, freq_mhz: u32, duty: u8) {
+        self.note = (freq_mhz, duty);
+        self.overtones.clear();
+        for k in 1..=PARTIALS {
+            let mhz = u64::from(freq_mhz) * u64::from(k);
+            if mhz >= u64::from(AUDIO_RATE / 2) * 1000 {
+                break;
+            }
+            let pulse = i64::from(wave_sine((k * u32::from(duty)) << 23)) * 41_722 / 32_768;
+            let a = pulse * self.at((mhz / 1000) as u32) / (32_768 * i64::from(k));
+            self.overtones.push(a as i32);
+        }
+    }
+
+    /// Component `c` of `t` at `phase`: the overtones as cosines from the middle of the pulse's high part.
+    fn value(&mut self, t: &Tone, c: usize, phase: u32) -> i32 {
+        let note = (t.freq_mhz[c], t.duty);
+        if note != self.note {
+            self.tune(note.0, note.1);
+        }
+        let from = phase.wrapping_sub(u32::from(t.duty) << 23);
+        let (mut at, mut sum) = (0x4000_0000u32, 0i64);
+        for &a in &self.overtones {
+            at = at.wrapping_add(from);
+            sum += i64::from(wave_sine(at)) * i64::from(a);
+        }
+        (sum >> 15) as i32
+    }
+}
+
+/// The mixer. Two mixers are equal when their state is; the transient block buffer and the sounder are not compared.
 #[derive(Clone, Debug)]
 pub struct Audio {
     /// Guest ticks per second.
@@ -202,6 +280,8 @@ pub struct Audio {
     src: Vec<Source>,
     /// Transient: the block handed to the sink.
     block: [i16; AUDIO_BLOCK],
+    /// Not state: what [`Wave::Sounder`] plays through.
+    sounder: Sounder,
     /// Samples in which anything was audible.
     sounding: u64,
     /// Samples the sum drove past full scale.
@@ -250,13 +330,19 @@ fn pulse_high(x: u64, d: u32) -> u64 {
     whole.wrapping_mul(u64::from(d)) + part.min(u64::from(d))
 }
 
-/// A pulse box-filtered over the sample: the fraction of the sample the wave is high, mapped to -32767..=32767.
+/// A pulse box-filtered over the sample: the fraction of the sample the wave is high, mapped to -32767..=32767. Its
+/// mean is [`pulse_mean`].
 fn wave_pulse(phase: u32, inc: u32, d: u32) -> i32 {
     if inc == 0 {
         return 0;
     }
     let h = pulse_high(u64::from(phase) + u64::from(inc), d).wrapping_sub(pulse_high(u64::from(phase), d));
     ((h.wrapping_mul(2).cast_signed() - i64::from(inc)) * 32767 / i64::from(inc)) as i32
+}
+
+/// [`wave_pulse`]'s mean over a period: 0 at half duty, -32767 at none.
+const fn pulse_mean(d: u32) -> i32 {
+    ((d as u64 * 65534) >> 32) as i32 - 32767
 }
 
 fn wave_value(t: &Tone, phase: u32, inc: u32) -> i32 {
@@ -266,7 +352,10 @@ fn wave_value(t: &Tone, phase: u32, inc: u32) -> i32 {
     const SAW: u8 = Wave::Saw as u8;
     match t.wave {
         SQUARE => wave_pulse(phase, inc, 0x8000_0000),
-        PULSE => wave_pulse(phase, inc, u32::from(t.duty) << 24),
+        PULSE => {
+            let d = u32::from(t.duty) << 24;
+            wave_pulse(phase, inc, d) - pulse_mean(d)
+        }
         TRIANGLE => {
             let s = (phase >> 16) as i32; // 0..=65535
             if s < 32768 {
@@ -336,7 +425,8 @@ impl Source {
     }
 
     /// One source's contribution to sample `k`.
-    fn sample(&mut self, k: u64, audible: &mut bool) -> i32 {
+    fn sample(&mut self, k: u64, sounder: &mut Sounder, audible: &mut bool) -> i32 {
+        const SOUNDER: u8 = Wave::Sounder as u8;
         let mut acc = 0i32;
         for v in &mut self.voice {
             if v.amp == 0 && v.target == 0 {
@@ -353,7 +443,11 @@ impl Source {
                 if v.inc[c] == 0 {
                     continue;
                 }
-                w = w.wrapping_add(wave_value(&v.tone, v.phase[c], v.inc[c]));
+                w = w.wrapping_add(if v.tone.wave == SOUNDER {
+                    sounder.value(&v.tone, c, v.phase[c])
+                } else {
+                    wave_value(&v.tone, v.phase[c], v.inc[c])
+                });
                 v.phase[c] = v.phase[c].wrapping_add(v.inc[c]);
             }
             if v.amp != 0 {
@@ -406,10 +500,28 @@ impl Audio {
             seq: 0,
             src: Vec::with_capacity(AUDIO_SOURCES),
             block: [0; AUDIO_BLOCK],
+            sounder: Sounder::default(),
             sounding: 0,
             n_clipped: 0,
             peak: 0,
         })
+    }
+
+    /// The sounder that [`Wave::Sounder`] tones play through, by its response: points of (Hz, dB below its loudest),
+    /// rising in Hz, with a straight line of amplitude from each to the next, the first's strength below it and nothing
+    /// past the last. Heard from the next sample rendered, in the middle of a note too. Not state: a snapshot neither
+    /// holds nor changes it.
+    pub fn set_sounder(&mut self, response: impl IntoIterator<Item = (u16, u8)>) {
+        let s = &mut self.sounder;
+        s.response.clear();
+        s.response.extend(response.into_iter().map(|(hz, down)| {
+            let a = DOWN_DB.get(usize::from(down)).copied().unwrap_or(0);
+            (u32::from(hz), i32::from(a))
+        }));
+        // no note has a pitch of 0, so the next sample works the sounding note's overtones out again
+        s.note = (0, 0);
+        s.overtones.clear();
+        s.overtones.reserve_exact(PARTIALS as usize);
     }
 
     /// A source for one producer, named for the report (`dsp`, `buzzer`; at most 15 bytes are kept); `None` when all
@@ -598,7 +710,7 @@ impl Audio {
                     s.ev.drain(..e);
                 }
                 let mut audible = false;
-                acc = acc.wrapping_add(s.sample(k, &mut audible));
+                acc = acc.wrapping_add(s.sample(k, &mut self.sounder, &mut audible));
                 if audible {
                     s.sounding = s.sounding.wrapping_add(1);
                     any = true;
@@ -929,6 +1041,25 @@ mod tests {
         assert_eq!(wave_pulse(0, 0x1000_0000, 0x8000_0000), 32767, "wholly high");
         assert_eq!(wave_pulse(0x9000_0000, 0x1000_0000, 0x8000_0000), -32767, "wholly low");
         assert_eq!(wave_pulse(0x7800_0000, 0x1000_0000, 0x8000_0000), 0, "half high");
+        // the pulse tone: its mean taken out, a square at half duty, silent at none
+        let pulse = |duty| Tone {
+            wave: Wave::Pulse as u8,
+            duty,
+            ..Tone::default()
+        };
+        assert_eq!(wave_value(&pulse(128), 0, 0x1000_0000), 32767);
+        assert_eq!(wave_value(&pulse(128), 0x9000_0000, 0x1000_0000), -32767);
+        assert_eq!(wave_value(&pulse(0), 0, 0x1000_0000), 0);
+        assert_eq!(
+            wave_value(&pulse(64), 0, 0x1000_0000),
+            49151,
+            "high: a quarter below twice the peak"
+        );
+        assert_eq!(
+            wave_value(&pulse(64), 0x9000_0000, 0x1000_0000),
+            -16383,
+            "low: a quarter"
+        );
         let t = Tone {
             wave: Wave::Triangle as u8,
             ..Tone::default()

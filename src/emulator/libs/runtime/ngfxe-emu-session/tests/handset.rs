@@ -35,9 +35,13 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         ("NPL-5", "3.17", cp(true)),
         ("RM-37", "4.40", ota),
         ("NHL-4JX", "5.41", ota),
+        ("RH-19", "6.31", ota),
+        ("RH-19", "3.10", ota),
     ] {
         assert_eq!(of(product, version), want, "{product} {version}");
     }
+    // a build with no table of content (an early phone's): no form known, so the operator sends its own, the OTA settings
+    assert_eq!(of("NHM-7", "6.20").takes, None);
     // a build its product does not list: no form known, the client as its board has it
     assert_eq!(of("NPL-5", "3.10").takes, None);
 }

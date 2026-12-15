@@ -34,6 +34,10 @@ impl Fab {
         self.dsp_tick(now);
         // LLE mode's blocks: the MDI state machines, the MFI's receive path, the codec interface, the megacell's DMA
         if let Some(l) = self.d.lle.as_deref_mut() {
+            // the SCU's scheduled frame at each SCSBFTCR match this step, before the DSP's handler loads the next
+            for _ in 0..self.d.ctsi.take_scsb_matches() {
+                l.scheduled_frame(now, &mut self.cx.fx);
+            }
             l.look(self.stores.bytes(self.ids.mdi), &mut self.cx.fx);
             let c = &self.d.ctsi;
             let enabled = c.dsp_half().is_some_and(|h| h.rtc & ctsi::dsp::RTC_RX != 0);

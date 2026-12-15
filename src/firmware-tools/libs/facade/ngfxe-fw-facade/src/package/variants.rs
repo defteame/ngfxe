@@ -3,7 +3,8 @@
 //! A package's variants: its product-code files read in one walk, each row resolved to its files as Phoenix's resolver
 //! names them ([`super::flash_set`]'s, `ngfxe-fmt-dp`'s `resolve`), and the rows that lay the same files (main image,
 //! language pack, content pack) kept as one entry ([`PackageVariant`]). Each distinct pack is opened once: a language
-//! pack for its letter and languages, a content pack for its count of files.
+//! pack for its letter and languages, a content pack for its count of files. A pack its build keeps enciphered is read
+//! with the entry's main image, decrypted once and only for such a pack ([`window::window_of`]).
 //!
 //! - An entry is what a person chooses: the 81 product codes of `RH-20`'s 06.34 package make 42 entries \[C:run\]; the
 //!   replacement-unit rows, and an operator's row that lays a retail entry's files, fold into it. An entry is known by
@@ -36,6 +37,8 @@ use ngfxe_fw_proto::identify::LanguageFacts;
 
 use super::{beside, bytes, last_segment, top_level};
 use crate::Session;
+use crate::decrypt::{DataCipher, DecryptOpts, checksum_closes, decrypt_file};
+use crate::phoenix::FlashFile;
 use crate::window;
 
 /// One row of a package's table: a product code and the group its file names.
@@ -64,7 +67,8 @@ pub struct PackageVariant {
     pub container: Option<String>,
     /// The language pack's flash file.
     pub ppm: Option<String>,
-    /// The content pack's flash file.
+    /// The content pack's flash file; `None` for a package that flashes none, or that lacks the entry's
+    /// ([`PackageVariant::complete`] tells them apart).
     pub content: Option<String>,
     /// The language pack's letter, as its header spells it (`E`).
     pub letter: Option<String>,
@@ -72,8 +76,8 @@ pub struct PackageVariant {
     pub languages: Vec<LanguageFacts>,
     /// The content pack's files.
     pub content_files: Option<u64>,
-    /// Whether the package holds every file the entry flashes, its main image among them, and both packs read as
-    /// windows.
+    /// Whether the package holds every file the entry flashes, its main image among them, and each pack it flashes
+    /// reads as a window.
     pub complete: bool,
 }
 
@@ -173,12 +177,30 @@ struct PackRead {
     files: Option<u64>,
 }
 
-/// A pack's file read as a window (its Phoenix container flattened, [`window::window`]).
-fn read_pack(s: &Session, files: &Files, name: &str, limits: &Limits) -> PackRead {
+/// What the build of the main image `name` reads its data files with: the image's flash file decrypted, its checksum
+/// closing.
+fn data_cipher(s: &Session, files: &Files, name: &str, limits: &Limits) -> Option<DataCipher> {
+    let (node, _) = files.member(name)?;
+    let file = FlashFile::parse(bytes(s, node).ok()?, limits).ok()?;
+    let d = decrypt_file(&file, &DecryptOpts::default()).ok()?;
+    checksum_closes(&d.report).then(|| d.data_cipher()).flatten()
+}
+
+/// A pack's file read as a window (its Phoenix container flattened, [`window::window_of`]); `cipher` is its build's.
+fn read_pack(
+    s: &Session,
+    files: &Files,
+    name: &str,
+    limits: &Limits,
+    cipher: impl FnOnce() -> Option<DataCipher>,
+) -> PackRead {
     let Some((node, _)) = files.member(name) else {
         return PackRead::default();
     };
-    let Some(w) = bytes(s, node).ok().and_then(|b| window::window(b, limits).ok()) else {
+    let Some(w) = bytes(s, node)
+        .ok()
+        .and_then(|b| window::window_of(b, limits, cipher).ok())
+    else {
         return PackRead::default();
     };
     let Ok(p) = Ppm::parse(&w.bytes) else {
@@ -262,9 +284,8 @@ pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) ->
         .filter_map(|(_, ppm, _)| ppm.as_deref().map(str::to_ascii_lowercase))
         .collect();
     let letters = t
-        .ppm_file
-        .as_deref()
-        .map(|tpl| template_ids(tpl, files.all.iter().map(|(n, _, _)| n.as_str())))
+        .pack_template()
+        .map(|tpl| template_ids(&tpl, files.all.iter().map(|(n, _, _)| n.as_str())))
         .unwrap_or_default();
     let mut by_letter: Vec<(Key, Building)> = Vec::new();
     for l in letters {
@@ -284,15 +305,23 @@ pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) ->
         ));
     }
 
-    // each distinct pack read once
+    // each distinct pack read once, and each main image an enciphered pack needs
     let mut packs: BTreeMap<String, PackRead> = BTreeMap::new();
-    let mut read = |name: &Option<String>| -> PackRead {
+    let mut ciphers: BTreeMap<String, Option<DataCipher>> = BTreeMap::new();
+    let mut read = |name: &Option<String>, mcu: &Option<String>| -> PackRead {
         let Some(n) = name else {
             return PackRead::default();
         };
+        let cipher = || {
+            let m = mcu.as_deref()?;
+            ciphers
+                .entry(m.to_ascii_lowercase())
+                .or_insert_with(|| data_cipher(s, &files, m, ctx.limits))
+                .clone()
+        };
         packs
             .entry(n.to_ascii_lowercase())
-            .or_insert_with(|| read_pack(s, &files, n, ctx.limits))
+            .or_insert_with(|| read_pack(s, &files, n, ctx.limits, cipher))
             .clone()
     };
     let mut out: Vec<PackageVariant> = Vec::new();
@@ -305,20 +334,21 @@ pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) ->
     });
     let coded_len = coded.len();
     for (i, ((mcu, ppm, content), b)) in coded.into_iter().chain(by_letter).enumerate() {
-        let lang = read(&ppm);
+        let lang = read(&ppm, &mcu);
         // a file the letter's template names that is no language pack: no pack, no entry (what a file is, is read from
         // its bytes)
         if i >= coded_len && lang.letter.is_none() {
             continue;
         }
-        let cont = read(&content);
+        let cont = read(&content, &mcu);
         let container = mcu
             .as_deref()
             .and_then(|m| files.member(m))
             .and_then(|(_, dpc)| dpc.map(str::to_owned));
         out.push(PackageVariant {
             code: b.rows.first().map(|r| r.code.clone()),
-            complete: b.complete && lang.window && cont.window,
+            // an entry complete without a content is a package's that flashes none
+            complete: b.complete && lang.window && (content.is_none() || cont.window),
             rows: b.rows,
             mcu,
             version: b.version,

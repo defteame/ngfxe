@@ -828,21 +828,30 @@ impl Curve {
     }
 }
 
-/// A line the picture is mirrored about: a point on it, its unit direction, and the keystone of the plane it lies in.
+/// A line the picture is mirrored about: a point on it, its unit direction, and the keystone and skew of the plane it
+/// lies in.
 ///
-/// With no keystone the mirror is a plain reflection. A keypad photographed a little from one side is a plane seen
-/// in perspective: across the axis one half is drawn larger than the other, and its mirror is the plane's reflection
-/// seen so — a harmonic homology whose vertex lies on the line through `at` across the axis, `1 / keystone` pixels
-/// to its left. In the axis's own frame (`x` across it, positive on the picture's right, `y` along it from `at`) the
-/// plane's upright frame is `(x, y) / (1 + keystone·x)`, where the mirror is `x → −x`.
+/// With neither the mirror is a plain reflection. A keypad photographed a little from one side is a plane seen in
+/// perspective: across the axis one half is drawn larger than the other, and its mirror is the plane's reflection seen
+/// so — a harmonic homology whose vertex lies `1 / keystone` pixels to the axis's left, and `skew / (2·keystone)`
+/// pixels back along it from `at`. In the axis's own frame (`x` across it, positive on the picture's right, `y` along
+/// it from `at`) the plane's upright frame is `(x, y − skew·x / 2) / (1 + keystone·x)`, where the mirror is `x → −x`.
+///
+/// The skew is the oblique reflection's: how far along the axis a point's image moves per pixel it lies across. It
+/// keeps the vertex's place along the axis finite as the keystone goes to 0 (a keypad seen square on, its photo a
+/// little sheared), where an anchor at the vertex's own foot would run off the picture; so `at` is the axis's point
+/// across from the keys' middle ([`super::symmetry::frame`]), and a frame read anywhere near the keypad is well
+/// conditioned.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Axis {
-    /// A point on it (the keystone's centre).
+    /// A point on it: across from the keys' middle, where the frame found it.
     pub at: P,
     /// Its direction (unit).
     pub dir: P,
     /// The plane's keystone across it, per pixel (0: a plain reflection).
     pub keystone: f64,
+    /// The oblique reflection's skew: how far along the axis a point's image moves per pixel across (0: square on).
+    pub skew: f64,
 }
 
 impl Axis {
@@ -853,6 +862,7 @@ impl Axis {
             at: [a, 0.0],
             dir: unit([b, 1.0]),
             keystone: 0.0,
+            skew: 0.0,
         }
     }
 
@@ -875,25 +885,26 @@ impl Axis {
         add(self.at, add(mul(self.across(), f[0]), mul(self.dir, f[1])))
     }
 
-    /// A point in the plane's upright frame: the axis's frame with the keystone taken out (the mirror there `x → −x`).
+    /// A point in the plane's upright frame: the axis's frame with the keystone and the skew taken out (the mirror there
+    /// `x → −x`).
     #[must_use]
     pub fn rectified(&self, p: P) -> P {
         let f = self.frame(p);
         let w = 1.0 + self.keystone * f[0];
-        [f[0] / w, f[1] / w]
+        [f[0] / w, (f[1] - 0.5 * self.skew * f[0]) / w]
     }
 
-    /// A point reflected (in the plane, where it has a keystone).
+    /// A point reflected (in the plane, where it has a keystone or a skew).
     #[must_use]
     pub fn mirror(&self, p: P) -> P {
-        if self.keystone == 0.0 {
+        if self.keystone == 0.0 && self.skew == 0.0 {
             let v = sub(p, self.at);
             let along = mul(self.dir, dot(v, self.dir));
             return add(self.at, sub(mul(along, 2.0), v));
         }
         let f = self.frame(p);
         let w = 1.0 + 2.0 * self.keystone * f[0];
-        self.unframe([-f[0] / w, f[1] / w])
+        self.unframe([-f[0] / w, (f[1] - self.skew * f[0]) / w])
     }
 
     /// How far a point is from the line, signed (positive on the picture's right of an upright axis).
@@ -1051,14 +1062,37 @@ mod tests {
             at: [100.0, 50.0],
             dir: unit([0.05, 1.0]),
             keystone: 4e-4,
+            skew: 0.0,
         };
-        for p in [[60.0, 20.0], [140.0, 90.0], [101.0, 300.0]] {
-            let m = axis.mirror(p);
-            // in the plane's upright frame, the mirror is x -> -x
-            let (a, b) = (axis.rectified(p), axis.rectified(m));
-            assert!((a[0] + b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9, "{a:?} {b:?}");
-            let back = axis.mirror(m);
-            assert!(norm(sub(back, p)) < 1e-9, "{p:?} {back:?}");
+        for a in [
+            axis,
+            Axis { skew: 3e-3, ..axis },
+            Axis {
+                keystone: 0.0,
+                skew: -2e-3,
+                ..axis
+            },
+        ] {
+            for p in [[60.0, 20.0], [140.0, 90.0], [101.0, 300.0]] {
+                let m = a.mirror(p);
+                // in the plane's upright frame, the mirror is x -> -x
+                let (r, s) = (a.rectified(p), a.rectified(m));
+                assert!((r[0] + s[0]).abs() < 1e-9 && (r[1] - s[1]).abs() < 1e-9, "{r:?} {s:?}");
+                let back = a.mirror(m);
+                assert!(norm(sub(back, p)) < 1e-9, "{p:?} {back:?}");
+            }
+        }
+        // the same homology anchored anywhere on its line: its vertex's offset along the axis carried as the skew
+        let moved = |by: f64| Axis {
+            at: add(axis.at, mul(axis.dir, by)),
+            skew: 2.0 * axis.keystone * by,
+            ..axis
+        };
+        for by in [-300.0, 40.0, 150_000.0] {
+            for p in [[60.0, 20.0], [140.0, 90.0], [101.0, 300.0]] {
+                let (m, n) = (axis.mirror(p), moved(by).mirror(p));
+                assert!(norm(sub(m, n)) < 1e-6, "{by} {p:?} {m:?} {n:?}");
+            }
         }
         // the half on the keystone's near side (left, toward the vertex) is drawn smaller: a point 40 px right mirrors
         // nearer than 40 px left

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A board's face (`docs/architecture/apps.md#phone-skins`): its id, type designator, keys ([`Board::keys`] in
-//! order, with what each is for and which are plugs), screen size, connectors, lights and sensor settings.
+//! order, with what each is for and which are plugs), screen size, connectors, lights and sensor settings, and what the
+//! phone can do that not every phone can ([`FaceAbilities`]).
 //! `ngfxe skin check` and `cargo xtask skins check` fit a package to it, and every app shows it (`ngfxe-app-shell`'s
 //! `face`).
 //!
@@ -14,7 +15,10 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use ngfxe_desc::{Board, ConnectorKind, Fact, Key, Keypad, LcdView, Node, Part, Role};
+use ngfxe_desc::{
+    Abilities, Board, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, Keypad, LcdView, Node, Part,
+    PartRef, Product, Role,
+};
 
 use crate::catalogue::Catalogue;
 
@@ -41,6 +45,8 @@ pub struct BoardFace {
     pub plugs: Vec<bool>,
     /// Its screen's visible size, `[columns, rows]`.
     pub lcd: [u16; 2],
+    /// How its screen's glass looks, on a monochrome module; `None` on a colour panel.
+    pub glass: Option<FaceGlass>,
     /// Its connectors, in board order ([`Board::connectors`]): what a person may attach where, which the app's menu
     /// items and configuration rows show.
     pub connectors: Vec<FaceConnector>,
@@ -54,6 +60,83 @@ pub struct BoardFace {
     /// What a person may set of the phone's world while it runs ([`SensorSetting`]): the 5140's compass heading and
     /// field, its thermometer's temperature; empty without such parts.
     pub sensors: Vec<SensorSetting>,
+    /// It has a buzzer ([`Board::buzzer`]), whose sound a person may choose.
+    pub buzzer: bool,
+    /// What the phone can do that not every phone can.
+    pub abilities: FaceAbilities,
+}
+
+/// What a phone can do that not every phone can: an app leaves out the actions its phone can never use. What is not
+/// known counts as able, so an app offers it and the phone answers for itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FaceAbilities {
+    /// Multimedia messages ([`Abilities::multimedia`]).
+    pub multimedia: bool,
+    /// Java apps ([`Abilities::java`]).
+    pub java: bool,
+    /// HTML pages in its browser ([`Abilities::html`]).
+    pub html: bool,
+    /// Files ([`Abilities::files`]).
+    pub files: bool,
+    /// Content a person puts on it from a computer ([`Product::takes_content`]).
+    pub content: bool,
+    /// A camera is fitted.
+    pub camera: bool,
+}
+
+/// What a phone of `product` on `board` can do; a board no product lists (a test's) is asked for its parts alone.
+fn abilities_of(product: Option<&Product>, board: &Board) -> FaceAbilities {
+    let able = |of: fn(&Abilities) -> Fact<bool>| product.and_then(|p| of(&p.abilities).value()).unwrap_or(true);
+    FaceAbilities {
+        multimedia: able(|a| a.multimedia),
+        java: able(|a| a.java),
+        html: able(|a| a.html),
+        files: able(|a| a.files),
+        content: product.is_none_or(Product::takes_content),
+        camera: crate::card::has_camera(board),
+    }
+}
+
+/// How a monochrome screen's glass looks: its module's record ([`ngfxe_desc::GlassLook`]), the values alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FaceGlass {
+    /// From one cell to the next, `[across, down]`, in micrometres.
+    pub pitch_um: [u16; 2],
+    /// The glass round the cells that the phone's window shows, `[left, top, right, bottom]`, in micrometres.
+    pub round_um: [u16; 4],
+    /// Its colours by the room's light, the phone's own off.
+    pub unlit: GlassColours,
+    /// Its colours with the phone's own light at full.
+    pub lit: GlassColours,
+    /// The clear line between one cell and the next, `[across, down]`, in micrometres.
+    pub line_um: [u16; 2],
+    /// The dark cells' shadow on its reflector.
+    pub shadow: GlassShadow,
+    /// Its reflector's grain.
+    pub grain: GlassGrain,
+    /// How much of the phone's own light falls through the cells as the room's does, percent.
+    pub own_light_pct: u8,
+    /// How much darker a clear cell is than the glass round the cells, per mille.
+    pub clear_permille: u16,
+}
+
+/// The glass of the display module fitted at `part` by default, where its look is recorded whole.
+fn glass_of(part: &Part) -> Option<FaceGlass> {
+    let Some(PartRef::Panel(panel)) = part.fit.default_part() else {
+        return None;
+    };
+    let look = panel.glass?;
+    Some(FaceGlass {
+        pitch_um: look.pitch_um.value()?,
+        round_um: look.round_um.value()?,
+        unlit: look.unlit.value()?,
+        lit: look.lit.value()?,
+        line_um: look.detail.line_um.value()?,
+        shadow: look.detail.shadow.value()?,
+        grain: look.detail.grain.value()?,
+        own_light_pct: look.detail.own_light_pct.value()?,
+        clear_permille: look.detail.clear_permille.value()?,
+    })
 }
 
 /// The settings of `board`'s world ([`BoardFace::sensors`]): the compass's where a node fits a compass, the temperature
@@ -62,7 +145,7 @@ fn sensors_of(board: &Board) -> Vec<SensorSetting> {
     let compass = board.nodes.iter().any(|n| {
         n.parts
             .iter()
-            .any(|p| matches!(p.fit.default_part(), Some(ngfxe_desc::PartRef::Compass(_))))
+            .any(|p| matches!(p.fit.default_part(), Some(PartRef::Compass(_))))
     });
     let thermometer = board
         .nodes
@@ -197,13 +280,15 @@ pub(crate) fn ui_display(node: &Node) -> Result<(&'static Part, LcdView), Displa
     }
 }
 
-/// The main display's visible size, or the gap as a clause after "board B's UI node 'n'", naming the display by its
-/// reference designator.
-fn screen(node: &Node) -> Result<[u16; 2], String> {
-    ui_display(node).map(|(_, v)| [v.cols, v.rows]).map_err(|gap| {
-        let at = gap.part().and_then(|p| p.refdes.value()).unwrap_or("its display");
-        gap.words(at)
-    })
+/// The main display's visible size and its glass, or the gap as a clause after "board B's UI node 'n'", naming the
+/// display by its reference designator.
+fn screen(node: &Node) -> Result<([u16; 2], Option<FaceGlass>), String> {
+    ui_display(node)
+        .map(|(part, v)| ([v.cols, v.rows], glass_of(part)))
+        .map_err(|gap| {
+            let at = gap.part().and_then(|p| p.refdes.value()).unwrap_or("its display");
+            gap.words(at)
+        })
 }
 
 /// A board's face, its product named by `catalogue` (a test's catalogue names its own boards' products).
@@ -214,8 +299,8 @@ fn screen(node: &Node) -> Result<[u16; 2], String> {
 /// board has no key (the refusal says the node "fits no keypad").
 pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardFace, String> {
     let node = board.ui_node;
-    let (lcd, pad) = match (screen(node), keypad(board)) {
-        (Ok(lcd), Some(pad)) => (lcd, pad),
+    let ((lcd, glass), pad) = match (screen(node), keypad(board)) {
+        (Ok(screen), Some(pad)) => (screen, pad),
         (screen, pad) => {
             let why = match (screen, pad) {
                 (Err(s), None) if s == "fits no display" => String::from("fits no display and no keypad"),
@@ -229,19 +314,21 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
     let keys: &[Key] = pad.keys;
     let product = catalogue
         .products()
-        .find(|p| p.boards.iter().any(|b| core::ptr::eq(*b, board)))
-        .map_or("", |p| p.designator);
+        .find(|p| p.boards.iter().any(|b| core::ptr::eq(*b, board)));
     Ok(BoardFace {
         id: board.id,
-        product,
+        product: product.map_or("", |p| p.designator),
         keys: keys.iter().map(|k| k.name).collect(),
         functions: keys.iter().map(|k| k.functions).collect(),
         plugs: keys.iter().map(Key::is_plug).collect(),
         lcd,
+        glass,
         connectors: connectors_of(board),
         lights: ngfxe_desc::light::board_lights(board).collect(),
         drawn_lights: drawn_lights_of(board),
         sensors: sensors_of(board),
+        buzzer: board.buzzer().is_some(),
+        abilities: abilities_of(product, board),
     })
 }
 
@@ -294,7 +381,56 @@ mod tests {
         }
     }
 
-    /// The reference boards' faces: the plugs, the five keys that hold a function, the 128 × 128 screen, the connectors.
+    /// A board with a monochrome display has its glass, its cells' shape and its colours readable: the cells clear of
+    /// the window's edge on every side, the ink well darker than the ground, both brighter with the light on or as
+    /// dark. What shows in it from near is small beside a cell: the lines, a shadow that ends within the next two, a
+    /// grain that leaves the ground its colour. A colour display has none.
+    #[test]
+    fn a_monochrome_display_has_its_glass_and_a_colour_one_none() {
+        let mut seen = [0, 0];
+        for b in CATALOGUE.boards() {
+            let f = board_face(&CATALOGUE, b).expect("a face");
+            let (part, _) = ui_display(b.ui_node).expect("a view");
+            let Some(PartRef::Panel(panel)) = part.fit.default_part() else {
+                panic!("{}: its display is no panel", b.id);
+            };
+            assert_eq!(f.glass.is_some(), panel.glass.is_some(), "{}", b.id);
+            seen[usize::from(f.glass.is_some())] += 1;
+            let Some(glass) = f.glass else { continue };
+            let light = |[r, g, b]: [u8; 3]| 2 * u32::from(r) + 7 * u32::from(g) + u32::from(b);
+            assert!(glass.pitch_um.iter().all(|&um| um > 0), "{}: {glass:?}", b.id);
+            // more than a cell on every side, less than a tenth of the cells' width, which is what the apps draw of it
+            let widest = u32::from(glass.pitch_um[0]) * u32::from(f.lcd[0]) / 10;
+            let past = |&um: &u16| um > glass.pitch_um[0] && u32::from(um) < widest;
+            assert!(glass.round_um.iter().all(past), "{}: {glass:?}", b.id);
+            for colours in [glass.unlit, glass.lit] {
+                assert!(light(colours.ground) > 2 * light(colours.ink), "{}: {glass:?}", b.id);
+            }
+            assert!(
+                light(glass.lit.ground) > light(glass.unlit.ground),
+                "{}: {glass:?}",
+                b.id
+            );
+            for (at, &pitch) in glass.pitch_um.iter().enumerate() {
+                assert!(glass.line_um[at] * 10 <= pitch, "{}: {glass:?}", b.id);
+                let reach = glass.shadow.offset_um[at] + 3 * glass.shadow.blur_um;
+                assert!(reach <= 2 * pitch, "{}: {glass:?}", b.id);
+            }
+            assert!(
+                glass.shadow.dark_pct <= 100 && glass.own_light_pct <= 100,
+                "{}: {glass:?}",
+                b.id
+            );
+            assert!(
+                glass.grain.permille <= 100 && glass.clear_permille <= 100,
+                "{}: {glass:?}",
+                b.id
+            );
+        }
+        assert!(seen.iter().all(|&n| n > 0), "both kinds are registered: {seen:?}");
+    }
+
+    /// The reference boards' faces: the plugs, the five keys that hold a function, the 130 × 130 glass, the connectors.
     #[test]
     fn the_reference_faces_are_the_records() {
         let mut n = 0;
@@ -328,7 +464,7 @@ mod tests {
                 "{}",
                 b.id
             );
-            assert_eq!(f.lcd, [128, 128], "{}", b.id);
+            assert_eq!((f.lcd, f.glass), ([130, 130], None), "{}", b.id);
             // the charger jack, the Pop-Port and the SIM holder, each taking the accessory its plug key carries; the
             // Pop-Port also takes the five identified accessories, which no key carries
             type Row<'a> = (&'a str, ConnectorKind, Vec<(&'a str, Option<&'a str>)>, Option<&'a str>);

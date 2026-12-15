@@ -281,6 +281,8 @@ struct Recipe {
     ucp: String,
     pm: String,
     sw_type: bool,
+    /// The lay procedure its package rule names ([`Lay`]).
+    procedure: &'static str,
 }
 
 /// The registered recipes that name a product file, in the catalogue's order.
@@ -297,6 +299,7 @@ fn recipes() -> Vec<Recipe> {
                 ppm: r.ppm,
                 ucp: r.ucp,
                 sw_type: r.sw_type.is_some(),
+                procedure: r.procedure.0,
             })
         })
         .collect()
@@ -591,9 +594,70 @@ fn check_windows(b: &str, inp: &Inputs, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
+/// How a recipe's procedure lays its dies from these inputs: the static lay (`dct4`: the DCT-4 boards' 16 MiB NOR, the
+/// PMM at `0x01A00000`), or by its containers' areas (`dct4-areas`: its board's NOR, the window where the language
+/// pack's container puts it, the PMM in the MCU container's area above it; the 3100's 06.31: 8 MiB, the PMM at
+/// `0x01680000`), the layout `ngfxe-emu-factory`'s procedure takes.
+#[derive(Clone, Copy)]
+enum Lay {
+    Static,
+    Areas {
+        nor: ngfxe_fw_write::layout::Nor,
+        layout: ngfxe_fw_write::layout::DieLayout,
+    },
+}
+
+impl Lay {
+    fn of(r: &Recipe, inp: &Inputs) -> Result<Lay, Failed> {
+        use ngfxe_fw_write::layout::{ContainerAreas, DieLayout, Nor, Placed};
+
+        let b = &r.build;
+        match r.procedure {
+            "dct4" => Ok(Lay::Static),
+            "dct4-areas" => {
+                let board = ngfxe_tests::builds()
+                    .get(b)
+                    .and_then(|t| t.board())
+                    .ok_or_else(|| fail(format!("{b}: no board")))?;
+                let dies = ngfxe_catalogue::media::flash_dies(board).map_err(fail)?;
+                let [d] = dies.as_slice() else {
+                    return Err(fail(format!(
+                        "{b}: the board fits {} flash dies; the lay takes one",
+                        dies.len()
+                    )));
+                };
+                let nor = Nor {
+                    base: d.base,
+                    size: d.bytes,
+                };
+                let (ppm, ucp) = (&inp.windows[0], &inp.windows[1]);
+                let len = |x: &[u8]| u32::try_from(x.len()).unwrap_or(u32::MAX);
+                // the language pack's container's window, holding the larger of the two windows
+                let window = Placed {
+                    base: ppm.base,
+                    len: len(&ppm.bytes).max(len(&ucp.bytes)),
+                    areas: &ppm.areas,
+                };
+                let layout = DieLayout::of_image(&inp.mcu, nor)
+                    .with_areas(&ContainerAreas {
+                        mcu: &inp.mcu_areas,
+                        window: Some(window),
+                        content: None,
+                    })
+                    .map_err(|e| fail(format!("{b}: the layout: {e}")))?;
+                Ok(Lay::Areas { nor, layout })
+            }
+            other => Err(fail(format!(
+                "{b}: the procedure {other} lays no die from the installer here"
+            ))),
+        }
+    }
+}
+
 /// The PMM: the `.pm` read by `ngfxe-fmt-pm` (through its privacy boundary) and written by `ngfxe-fw-write` (with the
-/// SW-type record where the recipe asks) equals [`flat_pmm_target`] and reads back record for record.
-fn write_pmm(r: &Recipe, inp: &Inputs, c: &mut Checks) -> Result<ngfxe_fw_write::pmm::Written, Failed> {
+/// SW-type record where the recipe asks) equals [`flat_pmm_target`], at the base its lay gives, and reads back record
+/// for record.
+fn write_pmm(r: &Recipe, inp: &Inputs, lay: Lay, c: &mut Checks) -> Result<ngfxe_fw_write::pmm::Written, Failed> {
     use ngfxe_fw_write::pmm::{self, Options, SwType};
 
     let b = &r.build;
@@ -615,7 +679,13 @@ fn write_pmm(r: &Recipe, inp: &Inputs, c: &mut Checks) -> Result<ngfxe_fw_write:
             )));
         }
     }
-    c.eq(&format!("{b}: its base"), written.base, 0x01A0_0000)?;
+    // the static lay's store at 0x01A00000; by the containers' areas, the start of the MCU container's area above
+    // the window
+    let base = match lay {
+        Lay::Static => 0x01A0_0000,
+        Lay::Areas { layout, .. } => layout.pmm.base,
+    };
+    c.eq(&format!("{b}: its base"), written.base, base)?;
     let g = ngfxe_fmt_pm::Geometry::locate(&inp.mcu).map_err(fail)?;
     let space = ngfxe_fmt_pm::Space::flat(written.base, &written.flat);
     let s = ngfxe_fmt_pm::scan(&space, &g, 0);
@@ -628,17 +698,24 @@ fn write_pmm(r: &Recipe, inp: &Inputs, c: &mut Checks) -> Result<ngfxe_fw_write:
     Ok(written)
 }
 
-/// The five static layings from these inputs, each input digest and die equal to the build's rows: the reference
-/// implementation's (`laid-dies-ref.tsv`) or, for a build it never laid (the 7250i), ngfxe's
-/// (`tests/golden/dct4-dies-added.tsv`). Returns the dies' SHA-256 by variant.
+/// The five layings from these inputs, by the recipe's lay, each input digest, flag and die equal to the build's rows:
+/// the reference implementation's (`laid-dies-ref.tsv`) or, for a build it never laid (the 7250i, the 3100's 06.31),
+/// ngfxe's (`tests/golden/dct4-dies-added.tsv`). Returns the dies' SHA-256 by variant.
 fn check_layings(
     b: &str,
     inp: &Inputs,
-    pmm_flat: &[u8],
+    written: &ngfxe_fw_write::pmm::Written,
+    how: Lay,
     c: &mut Checks,
 ) -> Result<std::collections::BTreeMap<String, String>, Failed> {
     use ngfxe_fw_write::lay::{DieBoard, Spec, lay};
     use ngfxe_fw_write::layout::Nor;
+
+    let pmm_flat = written.flat.as_slice();
+    let (nor, layout) = match how {
+        Lay::Static => (Nor::DCT4, None),
+        Lay::Areas { nor, layout } => (nor, Some(layout)),
+    };
 
     let rows = laid_rows();
     let reference = parse_rows(LAID_DIES);
@@ -650,7 +727,7 @@ fn check_layings(
             .get(b)
             .and_then(|t| t.board())
             .map_or("", |x| x.id),
-        nor: Nor::DCT4,
+        nor,
     };
     let (ppm, ucp) = (&inp.windows[0].bytes, &inp.windows[1].bytes);
     type Variant<'a> = (&'a str, Option<(&'a str, &'a Vec<u8>)>, bool);
@@ -663,6 +740,9 @@ fn check_layings(
     ];
     for (variant, window, with_pmm) in variants {
         let mut spec = Spec::firmware("mcu", &inp.mcu);
+        if let Some(l) = layout {
+            spec = spec.with_layout(l);
+        }
         let mut parts: Vec<(&str, &[u8])> = vec![("mcu", &inp.mcu)];
         if let Some((k, w)) = window {
             spec = spec.with_ppm(k, w);
@@ -670,6 +750,9 @@ fn check_layings(
         }
         if with_pmm {
             spec = spec.with_pmm("pmm", pmm_flat);
+            if layout.is_some() {
+                spec = spec.with_pmm_base(written.base);
+            }
             parts.push(("pmm", pmm_flat));
         }
         let laid = lay(&board, &spec).map_err(|e| fail(format!("{b} {variant}: {e}")))?;
@@ -678,13 +761,25 @@ fn check_layings(
             .map(|(k, v)| format!("{k}:{}", sha16(v)))
             .collect::<Vec<_>>()
             .join(",");
+        c.eq(
+            &format!("{b} {variant}: the die fills the NOR"),
+            laid.die.len(),
+            usize::try_from(nor.size).map_err(fail)?,
+        )?;
         let sha = sha256_hex(&laid.die).to_string();
+        // an added build's row: the golden's flags for the variant; by the containers' areas, with the store's base
+        // and the NOR's size (`ngfxe-fw die lay`'s, the window laid by its container's areas)
+        let mut args = reference
+            .iter()
+            .find(|((_, v), _)| v == variant)
+            .map_or_else(String::new, |(_, r)| r.args.clone());
+        if layout.is_some() {
+            if with_pmm {
+                args = format!("{args} --pmm-base 0x{:08X}", written.base);
+            }
+            args = format!("{args} --nor-size {}", nor.size);
+        }
         if added {
-            // an added build: ngfxe's row, with the golden's flags for the variant
-            let args = reference
-                .iter()
-                .find(|((_, v), _)| v == variant)
-                .map_or_else(String::new, |(_, r)| r.args.clone());
             golden::record_line(ADDED_RECORD, &format!("{b}\t{variant}\t{args}\t{fp}\t{sha}")).map_err(fail)?;
         }
         out.insert(variant.to_owned(), sha.clone());
@@ -701,6 +796,9 @@ fn check_layings(
             fp,
             row.inputs.clone(),
         )?;
+        if added {
+            c.eq(&format!("{b} {variant}: the flags"), args, row.args.clone())?;
+        }
         c.eq(&format!("{b} {variant}: the laid die"), sha, row.laid.clone())?;
     }
     Ok(out)
@@ -798,9 +896,15 @@ fn check_static(
 fn dies(r: &Recipe, c: &mut Checks) -> Result<(), Failed> {
     let inp = recipe_inputs(r)?;
     check_windows(&r.build, &inp, c)?;
-    let written = write_pmm(r, &inp, c)?;
-    let laid = check_layings(&r.build, &inp, &written.flat, c)?;
-    check_static(&r.build, &inp, &written, &laid, c)
+    let how = Lay::of(r, &inp)?;
+    let written = write_pmm(r, &inp, how, c)?;
+    let laid = check_layings(&r.build, &inp, &written, how, c)?;
+    match how {
+        Lay::Static => check_static(&r.build, &inp, &written, &laid, c),
+        // the static die (`ngfxe-fw-write::die`) is the static lay's second assembly: by the containers' areas the
+        // layings are held by their rows
+        Lay::Areas { .. } => Ok(()),
+    }
 }
 
 fn main() {

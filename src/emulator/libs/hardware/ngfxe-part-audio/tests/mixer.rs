@@ -186,12 +186,18 @@ fn test_tones() {
     let (p1000, p1209) = (power_at(x, d0, d1, 1000.0), power_at(x, d0, d1, 1209.0));
     assert!(p770 > 0.01 && p1336 > 0.01);
     assert!(p770 > 100.0 * p1000 && p1336 > 100.0 * p1209);
-    // the pulse: its frequency and its duty (36/256 = 14 %)
+    // the pulse: its frequency and its duty (36/256 = 14 %), counted above the middle of its swing, its mean taken out
     let (b0, b1) = (RATE * 105 / 100, RATE * 125 / 100);
     assert!((freq_of(x, b0, b1) - 999.8).abs() < 5.0);
-    let high = x[b0..b1].iter().filter(|&&v| v > 0).count();
-    let duty = high as f64 / (b1 - b0) as f64;
+    let pulse: Vec<f64> = x[b0..b1].iter().map(|&v| f64::from(v)).collect();
+    let (low, top) = pulse
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(l, t), &v| (l.min(v), t.max(v)));
+    let high = pulse.iter().filter(|&&v| v > f64::midpoint(low, top)).count();
+    let duty = high as f64 / pulse.len() as f64;
     assert!(duty > 0.12 && duty < 0.16, "pulse duty {duty}");
+    let mean = pulse.iter().sum::<f64>() / pulse.len() as f64;
+    assert!(mean.abs() < 100.0, "pulse mean {mean}");
 
     // accounting: three voices sounded for 0.5 + 0.2 + 0.3 s plus ramps
     let snd = a.sounding_samples() as f64 / RATE as f64;
@@ -444,4 +450,112 @@ fn clips_streamed_from_where_the_last_ends_join_up() {
     let s = h.source("h").unwrap();
     h.pcm(s, 0, 8_000, &[1, 2, 3]).unwrap();
     assert_eq!(h.clips_end(s), Some(6));
+}
+
+/// A response like a small buzzer's: loudest at 3 kHz.
+const RESPONSE: [(u16, u8); 5] = [(500, 12), (1500, 9), (3000, 0), (4000, 8), (8000, 26)];
+
+/// `10^(-dB/20)` of [`RESPONSE`] at `hz`, on its straight lines.
+fn response_at(hz: f64) -> f64 {
+    const DOWN: [f64; 5] = [0.251_19, 0.354_81, 1.0, 0.398_11, 0.050_12];
+    let i = RESPONSE
+        .iter()
+        .position(|p| f64::from(p.0) >= hz)
+        .expect("a point above");
+    if i == 0 {
+        return DOWN[0];
+    }
+    let (a, b) = (f64::from(RESPONSE[i - 1].0), f64::from(RESPONSE[i].0));
+    DOWN[i - 1] + (DOWN[i] - DOWN[i - 1]) * (hz - a) / (b - a)
+}
+
+/// One second of a pulse of `duty`/256 at `mhz`, as `wave` plays it.
+fn pulse(wave: Wave, mhz: u32, duty: u8, response: &[(u16, u8)]) -> Vec<i16> {
+    let mut a = Audio::new(HZ).unwrap();
+    let src = a.source("buzzer").unwrap();
+    a.set_sounder(response.iter().copied());
+    let t = Tone {
+        freq_mhz: [mhz, 0],
+        level: 0x4000,
+        wave: wave as u8,
+        duty,
+    };
+    a.tone(src, 0, 0, &t).unwrap();
+    let mut x = Vec::new();
+    a.render(secs(1.1), |p| x.extend_from_slice(p));
+    x[RATE / 10..].to_vec()
+}
+
+/// A thin pulse through a sounder is its note's overtones below 8 kHz and nothing else. Each is as strong as the pulse
+/// has it, `4/(πk) · sin(πkd)`, at the response there. The pulse itself, as the mixer plays it, has tones between them
+/// that are folded back from above 8 kHz.
+#[test]
+fn a_sounder_gives_back_the_overtones_and_no_tone_between_them() {
+    const NOTE: f64 = 1319.0;
+    const DUTY: f64 = 16.0 / 256.0;
+    let power = |x: &[i16], hz: f64| power_at(x, 0, RATE, hz);
+    let heard = pulse(Wave::Sounder, 1_319_000, 16, &RESPONSE);
+    let plain = pulse(Wave::Pulse, 1_319_000, 16, &RESPONSE);
+    for k in 1..=6 {
+        let k = f64::from(k);
+        let pulse = 4.0 / (PI * k) * t_sin(PI * k * DUTY);
+        let want = pulse * response_at(NOTE * k) * 0.5; // the level is half of full scale
+        // a steady tone's Goertzel power is a quarter of its amplitude squared
+        let got = 2.0 * power(&heard, NOTE * k).sqrt();
+        assert!(
+            (got - want).abs() < 0.01 * want + 0.0001,
+            "overtone {k}: {got} for {want}"
+        );
+    }
+    // the 7th to the 11th overtone, folded back at 8 kHz
+    for k in 7..=11 {
+        let folded = 16_000.0 - NOTE * f64::from(k);
+        let (p, s) = (power(&plain, folded), power(&heard, folded));
+        assert!(p > 1e-6, "the plain pulse has overtone {k} at {folded} Hz: {p}");
+        assert!(s < 1e-9, "the sounder has nothing there: {s}");
+    }
+    // none of its notes reaches full scale, and a tone at or past half the rate is silence
+    assert!(peak_of(&heard, 0, RATE) < 0x4000);
+    assert!(all_zero(&pulse(Wave::Sounder, 8_000_000, 128, &RESPONSE), 0, RATE));
+    // so is a pulse of no width, and a sounder with no response
+    assert!(all_zero(&pulse(Wave::Sounder, 1_319_000, 0, &RESPONSE), 0, RATE));
+    assert!(all_zero(&pulse(Wave::Sounder, 1_319_000, 16, &[]), 0, RATE));
+}
+
+/// Another response is heard from the next sample on, in the middle of a note, and is in no state: the mixers stay
+/// equal and save the same bytes, and a saved one loads into a mixer with the other response and plays on with that.
+#[test]
+fn a_response_is_heard_at_once_and_is_not_state() {
+    const OTHER: [(u16, u8); 2] = [(1000, 0), (8000, 40)];
+    let mut a = Audio::new(HZ).unwrap();
+    let src = a.source("buzzer").unwrap();
+    a.set_sounder(RESPONSE);
+    let t = Tone {
+        freq_mhz: [740_000, 0],
+        level: 0x4000,
+        wave: Wave::Sounder as u8,
+        duty: 10,
+    };
+    a.tone(src, 0, 0, &t).unwrap();
+    a.render(secs(0.5), |_| {});
+    let mut b = a.clone();
+    b.set_sounder(OTHER);
+    assert_eq!(a, b, "a response is no state");
+    let saved = save("audio", &mut a).unwrap();
+    assert_eq!(save("audio", &mut b).unwrap(), saved);
+    let mut c = Audio::new(HZ).unwrap();
+    c.source("buzzer").unwrap();
+    c.set_sounder(OTHER);
+    ngfxe_emu_state::load("audio", &mut c, &saved).unwrap();
+    let on = |m: &mut Audio| {
+        let mut x = Vec::new();
+        m.render(secs(0.6), |p| x.extend_from_slice(p));
+        x
+    };
+    let (xa, xb, xc) = (on(&mut a), on(&mut b), on(&mut c));
+    assert_eq!(xb, xc, "the loaded one plays on with the response it was given");
+    assert_ne!(xa[..8], xb[..8], "heard from the next sample");
+    // 740 Hz is 11 dB down in the first response and nothing down in the other
+    let p = |x: &[i16]| power_at(x, 0, x.len(), 740.0);
+    assert!(p(&xb) > 8.0 * p(&xa), "{} for {}", p(&xb), p(&xa));
 }

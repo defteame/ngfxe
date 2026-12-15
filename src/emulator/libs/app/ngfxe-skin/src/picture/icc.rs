@@ -362,7 +362,7 @@ impl CmykToSrgb {
 /// of its `grid⁴` points, identity curves of `entries` entries.
 #[cfg(test)]
 #[must_use]
-fn synthesize(grid: u8, entries: u16, f: impl Fn([f32; 4]) -> [f32; 3]) -> Vec<u8> {
+pub(crate) fn synthesize(grid: u8, entries: u16, f: impl Fn([f32; 4]) -> [f32; 3]) -> Vec<u8> {
     let g = usize::from(grid);
     let n = usize::from(entries);
     let mut t = Vec::new();
@@ -420,7 +420,7 @@ fn synthesize(grid: u8, entries: u16, f: impl Fn([f32; 4]) -> [f32; 3]) -> Vec<u
 /// The lut16 Lab encoding of `L*`, `a*`, `b*` (the synthetic profiles' grid values).
 #[cfg(test)]
 #[must_use]
-fn lab16(l: f32, a: f32, b: f32) -> [f32; 3] {
+pub(crate) fn lab16(l: f32, a: f32, b: f32) -> [f32; 3] {
     [
         l * 652.8 / 65535.0,
         (a + 128.0) * 256.0 / 65535.0,

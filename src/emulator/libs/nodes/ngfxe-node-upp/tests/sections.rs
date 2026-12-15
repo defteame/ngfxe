@@ -88,6 +88,18 @@ fn compass_decls() -> Vec<SectionDecl> {
     .to_vec()
 }
 
+/// The reference board's node's sections, LLE mode, with a Mjoelner fitted in place of its Helgo (the RF die seam: the
+/// fitted die's model names its section).
+fn mjoelner_decls() -> Vec<SectionDecl> {
+    let mut bf = facts(BOARD);
+    let rf = bf.rf.as_ref().unwrap().expect("the board fits an RF die");
+    bf.rf = Ok(Some(ngfxe_node_upp::board::RfFacts {
+        model: ngfxe_part_rf::mjoelner::MODEL_KEY,
+        ..rf
+    }));
+    decls(&bf, DspSetup::Lle)
+}
+
 fn names(d: &[SectionDecl]) -> Vec<&str> {
     d.iter().map(|d| d.name.as_str()).collect()
 }
@@ -461,6 +473,8 @@ fn the_table_of_record_is_exact() {
     declared.extend(hagar.iter().map(|d| d.parts.leaf));
     // an identified accessory at the Pop-Port, fitted
     declared.extend(accessory_decls(true).iter().map(|d| d.parts.leaf));
+    // the RF die's other model
+    declared.extend(mjoelner_decls().iter().map(|d| d.parts.leaf));
     let leaves: BTreeSet<&str> = sections::FLAT.iter().map(|r| r.0).collect();
     let recorded: BTreeSet<&str> = sections::FLAT.iter().map(|r| r.1).collect();
     assert_eq!(leaves.len(), sections::FLAT.len(), "a leaf twice");

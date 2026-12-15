@@ -97,6 +97,29 @@ fn the_header_fields() {
     assert_eq!(McuHeader::parse(&img[..0x103]), None);
 }
 
+/// What the header reads in the clear: range 1 alone, its end inclusive when it ends in `FFFF`, none from `FFFFFFFF`.
+#[test]
+fn the_range_read_in_the_clear() {
+    let clear = |window: (u32, u32), at: u32| {
+        let img = image(&McuSpec {
+            ppm_window: window,
+            ..McuSpec::typical(4)
+        });
+        McuHeader::parse(&img).unwrap().reads_clear(at)
+    };
+    // the window's own base and what lies above it, up to the end
+    let w = (0x0180_0000, 0x0200_0000);
+    assert!(clear(w, 0x0180_0000) && clear(w, 0x01A4_0000) && clear(w, 0x01FF_FFFE));
+    assert!(!clear(w, 0x017F_FFFE) && !clear(w, 0x0200_0000));
+    // a pack laid below the range is enciphered as the image is
+    assert!(!clear((0x0167_0000, 0x0180_0000), 0x0158_0000));
+    // an end of FFFF is the range's last byte
+    assert!(clear((0x0180_0000, 0x0180_FFFF), 0x0180_FFFF) && !clear((0x0180_0000, 0x0180_FFFF), 0x0181_0000));
+    // no range
+    assert!(!clear((0xFFFF_FFFF, 0xFFFF_FFFF), 0xFFFF_FFFF) && !clear((0xFFFF_FFFF, 0xFFFF_FFFF), 0x0180_0000));
+    assert!(!clear((0x0180_0000, 0), 0x0180_0000));
+}
+
 /// The checksum's synthetic tier: the closed interval, the half-open trap, the guards.
 #[test]
 fn the_checksum() {

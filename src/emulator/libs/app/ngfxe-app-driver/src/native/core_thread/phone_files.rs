@@ -119,11 +119,10 @@ impl PhoneFiles {
 
 /// The running phone's flash as its helper takes it.
 pub(in crate::native) fn asked_of(f: &FilesFeed<'_>, unix_ms: u64) -> (Ask, Vec<u8>) {
+    let dropped = |state| (Ask::Dropped { state }, Vec::new());
     let f = match f {
-        FilesFeed::Restored => {
-            let state = FilesState::AfterSnapshot;
-            return (Ask::Dropped { state }, Vec::new());
-        }
+        FilesFeed::Restored => return dropped(FilesState::AfterSnapshot),
+        FilesFeed::NoFiles => return dropped(FilesState::Ready),
         FilesFeed::Flash(f) => f,
     };
     let mut bytes = Vec::with_capacity(f.blocks.len() * BLOCK);
@@ -371,16 +370,17 @@ impl Core {
         if let Ok(tsv) = std::fs::read_to_string(o.dir.path.join(PREBUILT_FILE)) {
             h.ask(Ask::Prebuilt { tsv });
         } else if record.is_some()
-            && let Some(path) = self.image_file(&slug)
+            && let Some((path, factory)) = self.image_file(&slug)
         {
-            h.ask(Ask::Image { path });
+            h.ask(Ask::Image { path, factory });
         }
     }
 
-    /// The flash image the phone in the folder `slug` was made from, where it is on this computer.
-    fn image_file(&self, slug: &str) -> Option<PathBuf> {
+    /// The flash image the phone in the folder `slug` was made from, where it is on this computer, and whether it is a
+    /// die the factory made (one of a die cache's): then every file on it came with the phone.
+    fn image_file(&self, slug: &str) -> Option<(PathBuf, bool)> {
         let f = self.folders.iter().find(|f| f.slug == slug)?;
-        f.image(&self.facts).map(|i| i.img.path.clone())
+        f.image(&self.facts).map(|i| (i.img.path.clone(), i.img.from_cache))
     }
 
     /// The running phone's flash goes to `key`'s helper from now on, where it is that phone's.
@@ -426,7 +426,7 @@ impl Core {
                 source: FilesSource::Kept,
                 at: saved.and_then(|s| u64::try_from(s.saved_unix).ok()?.checked_mul(1_000)),
             }
-        } else if let Some(path) = self.image_file(&dir.slug()) {
+        } else if let Some((path, _)) = self.image_file(&dir.slug()) {
             Ask::Still {
                 path,
                 source: FilesSource::Image,

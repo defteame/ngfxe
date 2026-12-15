@@ -170,6 +170,8 @@ pub struct Ctx<'a> {
     pub jar: &'a mut Jar,
     /// The content setting for pages that are not the operator's.
     pub content: Content,
+    /// The largest body, in octets, the browser's session takes; `usize::MAX` over HTTP, which sets no limit.
+    pub room: usize,
     /// The operator's MMSC, when the network has one.
     pub mms: Option<&'a mut crate::mms::Mmsc>,
     /// The Java apps offered over the air ([`crate::apps`]).
@@ -271,7 +273,7 @@ fn from_sample_served(r: &Req, profile: &Profile) -> Resp {
 /// Answers `r` in the browser's markup; `wsp` for a WSP browser ([`Profile::of`]).
 #[must_use]
 pub fn handle(r: &Req, wsp: bool, ctx: &mut Ctx<'_>) -> Resp {
-    let profile = Profile::of(wsp, &accept_of(r));
+    let profile = Profile::of(wsp, &accept_of(r)).within(ctx.room);
     let m = profile.markup;
     let (host, path) = split(&r.url);
     if host == sample::HOST {
@@ -307,6 +309,7 @@ mod tests {
             name: b"Net",
             jar: alloc::boxed::Box::leak(alloc::boxed::Box::default()),
             content: Content::Adapted,
+            room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
         }
@@ -332,6 +335,7 @@ mod tests {
             name: b"Net",
             jar: &mut jar,
             content: Content::Adapted,
+            room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
         };
@@ -404,6 +408,7 @@ mod tests {
             name: b"Net",
             jar: &mut jar,
             content: Content::Served,
+            room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
         };
@@ -464,6 +469,7 @@ mod tests {
             name: b"Net",
             jar: alloc::boxed::Box::leak(alloc::boxed::Box::default()),
             content: Content::Adapted,
+            room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
         };

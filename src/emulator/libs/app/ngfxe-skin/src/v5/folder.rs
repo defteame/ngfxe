@@ -13,7 +13,7 @@ use super::{
     Kind, MANIFEST, MAX_FILE_BYTES, MAX_MODEL_BYTES, MAX_PACKAGE_BYTES, MAX_SHIPPED_BYTES, MAX_SVG_BYTES, OLD_MANIFEST,
     Original, Package, README, not_read, svg,
 };
-use crate::check::{Place, Report};
+use crate::check::{Place, Report, ShapeKind};
 use crate::image::Format;
 
 /// A package's folder.
@@ -230,43 +230,29 @@ impl Folder {
                 format!("the package's id `{}` is not its folder's name, `{d}`", p.id),
             );
         }
-        for (li, vi, pic) in p.pictures() {
-            let at = Place::view(li, vi).field("picture");
-            match self.file(&pic.file) {
-                None => r.error_at(at, format!("the picture {} is not in the package", pic.file)),
-                Some(bytes) if super::is_svg_name(&pic.file) => {
-                    if bytes.len() > MAX_SVG_BYTES {
-                        r.error_at(
+        for (li, l) in p.looks.iter().enumerate() {
+            for (vi, v) in l.views().iter().enumerate() {
+                let view = Place::view(li, vi);
+                self.check_picture(&mut r, view.field("picture"), &v.picture.file);
+                if let Some(o) = &v.picture.original {
+                    let at = view.field("original");
+                    match self.file(&o.file) {
+                        Some(bytes) => original_is(&mut r, at, o, bytes),
+                        None if o.sha256.is_none() || o.size.is_none() => r.error_at(
                             at,
                             format!(
-                                "the picture {} is {} bytes: an SVG picture is {} MiB at most",
-                                pic.file,
-                                bytes.len(),
-                                MAX_SVG_BYTES >> 20
+                                "the original {} is not in the package: it gives its `sha256` and `size`",
+                                o.file
                             ),
-                        );
-                    } else if let Err(e) = svg::profile(bytes) {
-                        r.error_at(at, format!("the picture {} {e}", pic.file));
-                    }
-                }
-                Some(bytes) => {
-                    if let Err(e) = raster_size(&pic.file, bytes) {
-                        r.error_at(at, e);
-                    }
-                }
-            }
-            if let Some(o) = &pic.original {
-                let at = Place::view(li, vi).field("original");
-                match self.file(&o.file) {
-                    Some(bytes) => original_is(&mut r, at, o, bytes),
-                    None if o.sha256.is_none() || o.size.is_none() => r.error_at(
-                        at,
-                        format!(
-                            "the original {} is not in the package: it gives its `sha256` and `size`",
-                            o.file
                         ),
-                    ),
-                    None => {}
+                        None => {}
+                    }
+                }
+                for (i, light) in v.lights.iter().enumerate() {
+                    if let Some(lit) = &light.lit {
+                        let at = view.shape(ShapeKind::Light, i).field("lit");
+                        self.check_picture(&mut r, at, &lit.file);
+                    }
                 }
             }
         }
@@ -308,6 +294,33 @@ impl Folder {
         }
         r.extend(p.check_sized(&self.sizes()));
         r
+    }
+
+    /// A picture's file in the folder: there, and of the kind its name says, an SVG picture within its size and the
+    /// profile.
+    fn check_picture(&self, r: &mut Report, at: Place, file: &str) {
+        match self.file(file) {
+            None => r.error_at(at, format!("the picture {file} is not in the package")),
+            Some(bytes) if super::is_svg_name(file) => {
+                if bytes.len() > MAX_SVG_BYTES {
+                    r.error_at(
+                        at,
+                        format!(
+                            "the picture {file} is {} bytes: an SVG picture is {} MiB at most",
+                            bytes.len(),
+                            MAX_SVG_BYTES >> 20
+                        ),
+                    );
+                } else if let Err(e) = svg::profile(bytes) {
+                    r.error_at(at, format!("the picture {file} {e}"));
+                }
+            }
+            Some(bytes) => {
+                if let Err(e) = raster_size(file, bytes) {
+                    r.error_at(at, e);
+                }
+            }
+        }
     }
 
     /// What is wrong with the package to ship it with the app: [`Folder::check`] and the licence rule for the

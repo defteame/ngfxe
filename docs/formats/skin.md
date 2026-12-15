@@ -157,7 +157,7 @@ the same rights. A file in the package has its hash and pixel size computed from
 | Field | Rule |
 |---|---|
 | `file` | its file in the package: ASCII letters, digits, `.`, `_` and `-`, no leading dot, at most 64 characters; a picture `.webp`, `.png`, `.jpg` or `.svg`, a model `.glb` |
-| `credit` | whose it is, as a credit line names it, with its year where known (`Nokia press image, 2003`) |
+| `credit` | whose it is, as a credit line names it, with its year where known (`Nokia press image, 2003`); the apps write "Photo:" or "Drawing:" before it, so its maker comes first |
 | `terms` | the publisher's terms, word for word; optional |
 | `licence` | an [SPDX](https://spdx.org/licenses/) identifier (`CC-BY-4.0`); optional |
 | `sources` | where it was published, best first; optional |
@@ -200,7 +200,8 @@ A picture's cutout says how the picture was made from its original:
 - reduced first where it is larger;
 - its plain ground found and made transparent;
 - its edge given its opacity;
-- the view's screens and the holes cut through.
+- the view's screens and the holes cut through;
+- the frame's shade laid on the screens' glass, where the recipe gives one.
 
 The picture is then a WebP or a PNG, of the original's size or `reduce`'s. `"cutout": {}` takes every default. A
 picture changed by hand after its cutout drops `cutout` and keeps `original`.
@@ -214,6 +215,32 @@ picture changed by hand after its cutout drops `cutout` and keeps `original`.
 | `tolerance` | how far a pixel of the ground may be from it, its largest channel's difference, 0 to 255; optional (8) |
 | `band` | the edge's width in pixels, 1 to 16; optional (3) |
 | `holes` | [outlines](#outlines) cut through besides the screens; optional |
+| `shade` | the frame's [shade](#shade) on the screens' glass; optional |
+
+#### Shade
+
+On most phones the display's glass lies a little below the frame, and the frame throws a shade on it. The cutout takes
+that shade away with the photo's own screen, and `shade` gives it back. It is black, laid over each screen's window (the
+screen's box and the hole round it), and the live display beneath it is darker along the frame.
+
+Each side is a list of `[distance, cover]`: whole pixels from that edge of the window, and percent.
+
+<!-- schema: shade -->
+
+| Field | Rule |
+|---|---|
+| `top` | from the window's top edge down: 2 to 16 pairs; optional |
+| `right` | from its right edge in: the same; optional |
+| `bottom` | from its bottom edge up: the same; optional |
+| `left` | from its left edge in: the same; optional |
+
+- The distances rise from 0, and the last cover is 0. Between two pairs the cover is even.
+- A distance is measured straight down, up or across from the window's own edge, so the shade follows a curved one. An
+  edge is followed from the screen's middle to both sides, as long as it is flatter than 45°. Past that, round a corner
+  or along a side that bulges, it goes on level.
+- Where two sides' shades meet, each takes its share of the light the other leaves.
+- It shows over a monochrome display, whose glass goes on past its cells, and over the glass beside a colour one. A
+  colour display's own pixels the apps keep clear of the picture.
 
 ### SVG pictures
 
@@ -287,7 +314,7 @@ Where a view draws a display of the face.
 | Field | Rule |
 |---|---|
 | `display` | the display's name in the face (`main`, `sub`) |
-| `rect` | where it is drawn, `[x, y, width, height]` in whole pixels, in the display's proportions within 2 % |
+| `rect` | where it is drawn, `[x, y, width, height]` in whole pixels, in the display's proportions within 2 %. A monochrome display's dots may be taller than wide: the 8310's 84 × 48 fill 4:3 |
 | `rotate` | how far the display's picture is turned clockwise in this view: 0, 90, 180 or 270; at 90 and 270 the box's width and height answer the display's height and width; optional (0) |
 
 ### Keys
@@ -336,7 +363,12 @@ Where a view shows a light of the face. A light may be placed more than once.
 |---|---|
 | `light` | the face's id of the light or of its group (`keypad`) |
 | `glow` | how far it spreads, 0 to 64 picture pixels; optional (8) |
+| `lit` | a picture of the phone with this light on, of the view's picture's size, credited as a [picture](#pictures) is (`file`, `credit`, `terms`, `licence`, `sources`); optional |
 | `outline` | its [outline](#outlines) |
+
+A light may bring a picture of its own, the phone with that light on. The view's picture then shows the light off, and
+the app fades the light's picture in over it by the light's level. That picture is transparent wherever the light
+changes nothing. A light with one draws no glow.
 
 ### Moves
 
@@ -367,9 +399,10 @@ keys reached in it, and the poses one switch away.
 
 ## Layers
 
-A view's `picture` is its only painted layer, raster or SVG. Its `screens`, `keys`, `caps`, `lights` and `moves` are
-tap areas, highlight clips, glow sources and pose handles, not paint. A drawn phone is one SVG picture, not a second
-drawing language inside the manifest.
+A view's `picture` is its painted layer, raster or SVG. A light's `lit` picture, where it has one, is painted over it by
+the light's level. The view's `screens`, `keys`, `caps`, `lights` and `moves` are tap areas, highlight clips, glow
+sources and pose handles, not paint. A drawn phone is one SVG picture, not a second drawing language inside the
+manifest.
 
 ## Outlines
 
@@ -533,7 +566,7 @@ The canonical text is the manifest as `ngfxe-skin` writes it:
 - two spaces an indent;
 - each object's fields a line each, in the order of the tables above (an item's name, then its short fields, then its
   outline and hole);
-- an outline's points one a line;
+- an outline's points and a shade's pairs one a line;
 - every other list of numbers or words on its field's line;
 - defaults left out: `rotate` 0, `glow` 8, `pinned` false, `smooth` false, a cutout's `#ffffff` ground, tolerance 8 and
   band 3, an empty list;
@@ -558,7 +591,8 @@ holds what.
 5. Each display is placed at most once per view, in its proportions within 2 % (turned by `rotate`), never on an
    `angle` view.
 6. Keys, caps and moves lie inside the frame, and keys and moves off the screens. Lights and cutout holes lie inside
-   the picture. This is measured on each drawn outline's whole-pixel bounds.
+   the picture. This is measured on each drawn outline's whole-pixel bounds. A light's `lit` picture has the size of
+   the view's picture.
 7. No two keys, nor a key and a move, share a pixel. This is measured on the chord rings of [valid](#valid).
 8. A key's name appears once per view. A key is at least 4 × 4 px.
 9. A cap has 2 or more keys. Each of them also has its own entry in `keys`, lies inside the cap within 2 px, and
@@ -566,7 +600,7 @@ holds what.
 10. A move's `to` is one of the phone's poses that its view does not show.
 11. Every name is the face's: keys, lights, displays, poses and worn parts.
 12. Every picture is credited and meets [the licence rule](#pictures). A cutout has its original, of the picture's size
-    or `reduce`'s.
+    or `reduce`'s. Its [shade](#shade) needs a screen in the view.
 13. Every outline is [valid](#valid).
 14. No field the format does not name.
 
@@ -576,7 +610,8 @@ hold this, as does any check of a zip whose manifest is in a folder.
 Some rules need more than the manifest:
 
 - the files: in rule 4, an original's `sha256` and `size` when it is not in the package, a raster picture's size and
-  the SVG profile; in rule 6, lights and cutout holes inside the picture; in rule 12, a cutout's size;
+  the SVG profile; in rule 6, lights and cutout holes inside the picture and a `lit` picture's size; in rule 12, a
+  cutout's size;
 - the phones' faces in the build: in rule 2, the phones known and of one face; in rules 3, 5, 10 and 11, a phone's
   poses, its displays' proportions and the names of its face, which a look must meet to fit that phone.
 
@@ -612,7 +647,19 @@ Which program holds what:
 keys joined by `_`. The check refuses a stale entry. The reason for an entry is in the commit that adds it.
 
 The mirror frame (the fit's and the skin editor's) is found, never stored. It is found from the face's named pairs and
-middle keys, a part's middle being the area centroid of its chord ring.
+middle keys, a part's middle being the area centroid of its chord ring. It has three parts:
+
+- a line, anchored across from the keys' middle;
+- the keystone of the keypad's plane across the line;
+- a skew, the oblique reflection's lean: how far along the line a point's image moves per pixel across it.
+
+A photo taken almost square on has almost no keystone, and the perspective's centre then lies far off the picture.
+Anchored there, the frame would be read through numbers thousands of pixels away. The skew carries that centre's offset
+along the line instead, and stays small.
+
+Such a photo also leaves the fit little to tell a small keystone from a far centre. The 3100's blue front's frame is
+settled to about 3e-3 px along that trade: anchoring it again moved its mirror images by 3.26e-3 px, and its misfit went
+from 9.26e-4 px to 9.12e-4 px. Every other built-in view's frame holds to 1e-6 px.
 
 ## Versions
 

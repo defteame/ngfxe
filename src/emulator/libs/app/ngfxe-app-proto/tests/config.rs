@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The configuration table (`ngfxe_app_model::config`) held to the protocol: a Live setting outside a phone's options,
-//! or a kept field a running phone takes by a command (a setting of its world, how many sounds it keeps), names a
-//! command a running phone takes, and what a running phone refuses is On restart. The table's own tests are beside it;
-//! these read the protocol, which is written over the model.
+//! or a kept field a running phone takes by a command (a setting of its world, how many sounds it keeps, how its buzzer
+//! sounds), names a command a running phone takes, and what a running phone refuses is On restart. The table's own
+//! tests are beside it; these read the protocol, which is written over the model.
 
 use ngfxe_app_model::config::{Applies, ITEMS, Kind, item};
 use ngfxe_app_model::input::KeyKind;
+use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_proto::face::{Face, FaceAccessory, FaceConnector, FaceSensor, KeyFunction};
 use ngfxe_app_proto::protocol::{Command, DspMode, PhoneCommand};
 
@@ -74,6 +75,12 @@ fn command_of(a: Applies) -> Option<(Command, &'static str)> {
             Command::Phone(PhoneCommand::KeepSounds { count: 20 }),
             r#"{"type":"phone","cmd":"keep_sounds","count":20}"#,
         ),
+        Applies::Buzzer => (
+            Command::Phone(PhoneCommand::Buzzer {
+                tone: BuzzerChoice::Brighter,
+            }),
+            r#"{"type":"phone","cmd":"buzzer","tone":"brighter"}"#,
+        ),
     })
 }
 
@@ -110,9 +117,12 @@ fn each_live_setting_names_a_command_the_running_phone_takes() {
             step: 10,
             default: 0,
         }],
+        buzzer: true,
         ..Face::default()
     };
-    let by_command = |i: &&ngfxe_app_model::config::Item| matches!(i.applies, Some(Applies::Sensor | Applies::Sounds));
+    let by_command = |i: &&ngfxe_app_model::config::Item| {
+        matches!(i.applies, Some(Applies::Sensor | Applies::Sounds | Applies::Buzzer))
+    };
     for i in ITEMS
         .iter()
         .filter(|i| (!i.field || by_command(i)) && i.kind == Kind::Live)

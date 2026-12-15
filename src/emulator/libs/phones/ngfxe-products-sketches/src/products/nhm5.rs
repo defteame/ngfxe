@@ -25,8 +25,8 @@
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::mad::{CodecBus, MadPoint};
 use ngfxe_desc::{
-    Attach, Band, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Ev, Fact, Fitment,
-    ImageRole, Keypad, LcdView, Node, Part, PartRef, Product, RadioSystem,
+    Abilities, Attach, Band, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Ev, Fact,
+    Fitment, ImageRole, Keypad, LcdView, Node, Part, PartRef, Product, RadioSystem,
 };
 use ngfxe_parts::sketches::mad;
 
@@ -318,5 +318,6 @@ pub static PRODUCT: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::c(&[RadioSystem::Gsm], folder!("summary.radio, identity.radio")),
+    abilities: Abilities::unread("not read for this sketch"),
     legality: &[],
 };

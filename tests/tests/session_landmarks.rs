@@ -30,7 +30,11 @@ use ngfxe_tests::session::in_process;
 
 /// The builds whose set leaves landmarks unresolved, each with the ones it misses and why: a known failure, until
 /// they resolve (then the build's line has all six, and its row here goes).
-const KNOWN: &[(&str, &[&str], &str)] = &[];
+const KNOWN: &[(&str, &[&str], &str)] = &[(
+    "nhm7-v0620",
+    &["assert_fail", "hw_reset_generate", "hw_cbus_ready", "cp15_veneer"],
+    "the DCT-4 set is read from later firmware, and this one, of April 2003, has those four compiled otherwise",
+)];
 
 /// The builds whose product file names a set of their own; every other build resolves its pairing's, the DCT-4
 /// set.
@@ -226,8 +230,23 @@ fn nhl4jx_v0541() {
 }
 
 #[test]
+fn nhm7_v0620() {
+    trial("nhm7-v0620");
+}
+
+#[test]
 fn npl5_v0317() {
     trial("npl5-v0317");
+}
+
+#[test]
+fn rh19_v0310() {
+    trial("rh19-v0310");
+}
+
+#[test]
+fn rh19_v0631() {
+    trial("rh19-v0631");
 }
 
 #[test]

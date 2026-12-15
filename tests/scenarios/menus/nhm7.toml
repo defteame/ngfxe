@@ -1,0 +1,524 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# SCRIPTS FOR THE MENU SET `nhm7` (the 8310's builds; builds.toml's `menus`): the scenarios' scripts, options and logs
+# for these builds (or for one build, where it differs), the macros' variants and the regions' ones. The scenarios are
+# defined in scenarios.toml; the runner merges this file into its [scenario.X], [macros] and [regions] tables and
+# refuses a key both files hold.
+#
+# The 8310's screen is 84 x 48, one bit a pixel, so every rectangle of the shared scripts has its own here. Two soft
+# keys and a two-way scroll key: the left soft key is the idle's "Menu", a list's "Select" and "Options", an editor's
+# "OK"; the right one the idle's "Names", a list's "Back" and the main menu's "Exit". The idle shows the signal's bars
+# at the left edge and the battery's at the right. The main menu, one item a page: 1 Messages, 2 Call register,
+# 3 Profiles, 4 Settings, 5 Games, 6 Calculator, 7 To-do list, 8 Calendar, 9 Infrared, 10 Radio, 11 Extras,
+# 12 Services, 14 Net monitor. The phone has no Gallery and no Java. A die fresh from the factory has no clock:
+# Calendar, Alarm clock and the browser ask for it first.
+
+[regions]
+softkeys-nhm7 = "0,40,84,8"     # the bottom row: "Menu ... Names"
+
+[macros]
+# set-clock: Calendar asks for the clock: "Set clock first", a note without soft keys that goes by itself, the time,
+# 10:00, "Time is set", another such note, the date, 23-09-2026, and then the month, left with End.
+set-clock-nhm7 = """
+key lsk
+screen _clk-menu timeout=900M
+key down*7
+screen clk-calendar new
+key lsk
+screen clk-note region={softkeys} still={softkeys} timeout=600M new
+screen clk-time timeout=1500M new
+type 1000
+screen clk-time-typed new
+key lsk
+screen clk-note region={softkeys} still={softkeys} timeout=600M new
+screen clk-date timeout=1500M new
+type 23092026
+screen clk-date-typed new
+key lsk
+wait 130M
+key end
+screen clk-idle region={softkeys} settle=30M timeout=900M new
+"""
+# infrared-on: Infrared, the ninth item: "IR reception activated".
+infrared-on-nhm7 = """
+key lsk
+screen menu new
+key down*8
+screen infrared-item new
+key lsk
+"""
+# welcome: the operator's internet settings on a GPRS cell, saved (the OTA settings format: one note): Options on the
+# note shows View, Save, Discard; View shows the set, whose left soft key is Save: "Service settings activated".
+welcome-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received region=14,8,62,30 settle=30M timeout=2500M new
+key lsk
+screen options new
+key lsk
+screen details new
+key lsk
+screen _activated region=0,0,60,40 new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+"""
+# inet-goto: Services (two up from Messages, past Net monitor) > Go to address (the 5th), the address editor.
+inet-goto-nhm7 = """
+use welcome
+use set-clock
+key lsk
+screen menu new
+key up*2
+screen services-item new
+key lsk
+screen services new
+key down*4
+screen services-goto new
+key lsk
+wait 60M
+"""
+# gw-open: the highlighted link followed: Options, whose "Open link" is highlighted, then the page with its pictures in
+# (the left soft key says Options again, not Cancel alone).
+gw-open-nhm7 = """
+key lsk
+screen _link-options new
+key lsk
+wait 100M
+screen _loaded region={softkeys} still={softkeys} settle=100M timeout=8000M expect=B0502419359E3688
+"""
+inet-deck-nhm7 = """
+use inet-goto
+use type-mix
+wait 60M
+key lsk
+screen deck region=0,7,84,33 still=0,7,84,33 settle=300M timeout=4000M new
+end
+"""
+
+[scenario.menu-tour]
+# Calendar asks for the clock on a fresh die, Infrared and the radio start hardware, Services starts the browser and Net
+# monitor shows live cell data: each is highlighted, not opened. Each item's picture moves for two seconds and rests.
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen m01 new
+key lsk
+screen m01-open new
+key rsk
+screen m01 new
+key down
+screen m02 new
+key lsk
+screen m02-open new
+key rsk
+screen m02 new
+key down
+screen m03 new
+key lsk
+screen m03-open new
+key rsk
+screen m03 new
+key down
+screen m04 new
+key lsk
+screen m04-open new
+key rsk
+screen m04 new
+key down
+screen m05 new
+key lsk
+screen m05-open new
+key rsk
+screen m05 new
+key down
+screen m06 new
+key lsk
+screen m06-open new
+key rsk
+screen m06 new
+key down
+screen m07 new
+key lsk
+screen m07-open new
+key rsk
+screen m07 new
+key down
+screen m08 new
+key down
+screen m09 new
+key down
+screen m10 new
+key down
+screen m11 new
+key lsk
+screen m11-open new
+key rsk
+screen m11 new
+key down
+screen m12 new
+key down
+screen m14 new
+key down
+screen m01-wrap new
+key rsk
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.settings-in]
+# The operator's settings over the air (the OTA settings format), viewed and saved; then Services > Settings > Edit
+# active service settings reads them back: the name, the home page, Session mode Permanent, Connection security Off,
+# Data bearer GPRS, GPRS connection When needed, the access point `internet` and the IP address.
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received region=14,8,62,30 timeout=2500M new
+key lsk
+screen options new
+key lsk
+screen details new
+key lsk
+screen _activated region=0,0,60,40 new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key up*2
+screen services new
+key lsk
+screen service-options new
+key down*3
+screen service-settings-item new
+key lsk
+screen service-settings new
+key down
+screen edit-item new
+key lsk
+screen set-name new
+key down
+screen set-homepage new
+key down
+screen set-session new
+key down
+screen set-security new
+key down
+screen set-bearer new
+key down
+screen set-connection new
+key down
+screen set-apn new
+key down
+screen set-address new
+end
+"""
+
+[scenario.charger]
+# As scenarios.toml's: the note's filling battery (x 64-82) and the idle's battery bars (x >= 80) are left out.
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+press charger
+screen charging region=0,0,60,40 still=0,0,60,40 timeout=600M new
+screen idle-charging region=0,0,78,48 still=0,0,78,48 timeout=1500M new
+wait 3M
+wait 100M
+mark still-charging
+end
+"""
+
+[scenario.call-in]
+# "+15551234 calling" without the handset icon that comes and goes (x 8-17, measured).
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen ringing region=19,7,58,20 still=19,7,58,20 timeout=1500M new
+mark ringing-view
+key send
+screen in-call timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.call-far-end]
+# The call's icon greys and the right soft key says "End call" for about four seconds, then the idle comes back.
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen ringing region=19,7,58,20 still=19,7,58,20 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+screen call-ended region={softkeys} still={softkeys} timeout=1500M new
+screen idle-after region={softkeys} timeout=2000M new
+end
+"""
+
+[scenario.sms-out]
+# Messages > Write message; "Go" in multi-tap (the editor starts in "Abc"); Options > Send, 5551234, OK. The cursor
+# blinks, so the editor's checkpoints look at its top row (input mode and characters left: 160, then 158). After
+# "Sending message" and "Message sent" the editor comes back; that checkpoint rests 200M.
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key lsk
+screen messages new
+key lsk
+screen editor region=0,0,84,7 still=0,0,84,7 timeout=1500M new
+key 4
+key 6*3
+wait 40M
+screen typed region=0,0,84,7 still=0,0,84,7 timeout=1500M new
+mark typed-view
+key lsk
+screen options new
+key lsk
+screen number region=0,0,84,16 still=0,0,84,16 timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+mark number-view
+key lsk
+screen typed region=0,0,84,7 still=0,0,84,7 settle=200M timeout=3000M new
+end
+"""
+
+[scenario.alarm]
+# Settings > Alarm clock: "Set clock first" (a note that goes by itself), the clock as it opens, 09:00, then the alarm to
+# 09:01, "Alarm on". Switched off, the phone is powered on by its clock about half a minute later and rings.
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*3
+screen settings-item new
+key lsk
+screen alarm-item new
+key lsk
+screen clock-note region={softkeys} still={softkeys} timeout=600M new
+screen clock timeout=1500M new
+key lsk
+screen alarm-time region=0,0,84,40 still=0,0,84,40 timeout=1500M new
+type 0901
+screen alarm-typed new
+key lsk
+screen alarm-set region=0,0,60,40 settle=100M timeout=1500M new
+key end
+screen idle-alarm-set region={softkeys} settle=30M timeout=600M new
+key power hold=40M
+off timeout=1000M
+screen dark new
+screen alarm-view region={softkeys} still={softkeys} timeout=3000M new
+mark alarm-ringing
+wait 100M
+end
+"""
+
+[scenario.radio]
+# Radio is the tenth item; "Radio on", a note that goes by itself, then 87.5 MHz, the receiver's own start. The receiver
+# is a TEA5757; its line names the station on the air.
+log-nhm7 = ['^fm3wire: TEA5757 write-frames=[0-9]+ read-frames=[0-9]+ reg=.* on the air: 87\.5 MHz, level 12$',
+            '^audio     source buzzer   tones=0 offs=0 clips=[1-9][0-9]+ ']
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+press headset
+screen idle-headset timeout=1500M new
+key lsk
+screen menu new
+key down*9
+screen radio-item new
+key lsk
+screen radio timeout=1500M settle=100M new
+key rsk
+screen radio-item new
+end
+"""
+
+[scenario.radio-search]
+log-nhm7 = ['^fm3wire: TEA5757 write-frames=[0-9]+ read-frames=[0-9]+ reg=.* on the air: 91\.5 MHz, level 10$',
+            '^audio     source buzzer   tones=0 offs=0 clips=[1-9][0-9]+ ']
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+press headset
+screen idle-headset timeout=1500M new
+key lsk
+screen menu new
+key down*9
+screen radio-item new
+key lsk
+screen radio timeout=1500M settle=100M new
+key lsk
+screen radio-options new
+key down*2
+screen radio-search new
+key lsk
+screen searching new
+key up
+screen radio-91 new settle=100M timeout=1500M
+wait 200M
+end
+"""
+
+[scenario.phone-game]
+# Games > Select game > Snake II > 1 player > New game. The snake moves by itself, so the board is looked at once at a
+# set moment; the left soft key then pauses it.
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key down
+screen game-snake new
+key lsk
+screen players new
+key lsk
+screen game-menu new
+key lsk
+wait 100M
+mark board
+key 8
+wait 40M
+mark board-turned
+key lsk
+screen paused new
+end
+"""
+
+[scenario.voice-recorder-built-in]
+# Extras > Voice recorder > Record. The time runs down and the bar with it, so the recording and the playback are judged
+# by their soft keys. Stop asks for a title; the saved recording opens with Options, whose first item is Playback.
+log-nhm7 = ['^audio     microphone: the built-in sample, "Test phrase" \(ngfxe\), 7\.50 s ',
+            '^audio     source dsp      tones=0 offs=0 clips=[1-9][0-9]{3,} ']
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*10
+screen extras-item new
+key lsk
+screen recorder-item new
+key lsk
+screen recorder new
+key lsk
+screen recording region={softkeys} still={softkeys} timeout=300M new
+wait 260M
+key rsk
+screen title region={softkeys} still={softkeys} timeout=300M new
+key lsk
+screen recorded region={softkeys} still={softkeys} settle=60M timeout=600M new
+key lsk
+screen recording-options new
+key lsk
+screen playing region={softkeys} still={softkeys} timeout=300M new
+screen played settle=60M timeout=900M new
+end
+"""
+
+[scenario.voice-tag]
+# Names > Add name: Ann, 5551234; the saved number's Options > Add voice tag > Start. "Speak now", "Playing voice tag"
+# and "Voice tag saved" are judged by their words, as a face, a bar and a tick move beside them. Then the tag at work: the
+# right soft key held on the idle screen, the same word said, "Found: Ann", and the phone calls her.
+log-nhm7 = ['^NET  call from the phone to 5551234$',
+            '^NET  5551234 answers$',
+            '^NET  call cleared by the phone after ']
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key rsk
+screen names new
+key down
+screen add-name new
+key lsk
+screen name-prompt region={softkeys} still={softkeys} timeout=600M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key lsk
+screen number-prompt region=0,0,84,16 still=0,0,84,16 timeout=600M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=600M new
+key lsk
+screen number region=0,0,78,48 still=0,0,78,48 settle=60M timeout=1500M new
+key lsk
+screen number-options new
+key lsk
+screen tag-prompt new
+key lsk
+screen tag-speak region=0,0,60,40 still=0,0,60,40 timeout=600M new
+screen tag-playing region=0,16,84,22 still=0,16,84,22 settle=8M timeout=600M new
+screen tag-saved region=0,0,60,40 still=0,0,60,40 settle=8M timeout=600M new
+screen tagged region=0,0,78,48 still=0,0,78,48 settle=60M timeout=1500M new
+key end
+screen idle-tagged region={softkeys} timeout=600M new
+key rsk hold=40M
+screen dial-speak region=0,0,60,40 still=0,0,60,40 timeout=600M new
+screen dial-found settle=30M timeout=900M new
+wait 250M
+screen in-call timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.browser-home]
+script-nhm7 = """
+use welcome
+use set-clock
+key lsk
+screen menu new
+key up*2
+screen services-item new
+key lsk
+screen services new
+key lsk
+screen page region=0,7,84,33 still=0,7,84,33 settle=100M timeout=4000M new
+end
+"""
+
+[scenario.browser-gateway]
+# Home's link is four presses down, About's two. The front page opens on its top story's link, the story on its form:
+# the name, the comment, the choice and, nine presses down, Post.
+script-nhm7 = """
+use welcome
+use set-clock
+key lsk
+screen menu new
+key up*2
+screen services-item new
+key lsk
+screen services new
+key lsk
+screen page region=0,7,84,33 still=0,7,84,33 settle=100M timeout=4000M new
+wait 100M
+key down*4
+screen home-link new
+use gw-open
+screen about region=0,7,84,33 still=0,7,84,33 settle=60M timeout=2000M
+key down*2
+screen sample-link new
+use gw-open
+screen sample region=0,7,84,33 still=0,7,84,33 settle=60M timeout=2000M
+key down*4
+screen sample-photo new
+key up*4
+screen sample region=0,7,84,33 still=0,7,84,33 settle=60M timeout=2000M new
+use gw-open
+screen story region=0,7,84,33 still=0,7,84,33 settle=60M timeout=2000M
+key down*9
+screen story-post new
+use gw-open
+screen thanks region=0,7,84,33 still=0,7,84,33 settle=60M timeout=2000M
+end
+"""
+
+# The internet row: mix.test's deck, with content adapted and as served.
+[scenario.internet-deck]
+# Its browser names no JPEG: for a one-bit screen the gateway makes the GIF a WBMP of two tones, 83 columns wide.
+log-nhm7 = ['^NET  the operator.s gateway: WSP GET http://mix\.test/? -> 200 OK \(the internet: compiled, [0-9]+ octets\)$',
+            '^NET  the operator.s gateway: WSP GET http://mix\.test/bars\.gif -> 200 OK \(the internet: picture 83x17 image/vnd\.wap\.wbmp, [0-9]+ octets\)$']
+script-nhm7 = """
+use inet-deck
+"""
+
+[scenario.internet-deck-served]
+script-nhm7 = """
+use inet-deck
+"""

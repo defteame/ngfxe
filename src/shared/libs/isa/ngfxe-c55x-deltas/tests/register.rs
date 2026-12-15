@@ -241,6 +241,25 @@ fn the_rows_added_since_are_there() {
     }
     assert!(rc.hypothesis.contains("held to no buffer"));
     assert!(rc.hypothesis.contains("revision 2 keeps the manual's rule"));
+    // A circular pointer's index is held to no range -- the manual's contract and the patent's algorithm against two
+    // firmwares' speech filters, whose pointer to AC3H lies outside whatever buffer BK47 holds
+    let ci = entry("L3-CIRC-INDEX").expect("L3-CIRC-INDEX");
+    assert_eq!(
+        (ci.kind, ci.standing, ci.tag),
+        (Kind::Behaviour, Standing::Adopted, Tag::D)
+    );
+    for (source, tag) in [
+        ("SPRU371F", Tag::C),
+        ("US6363470", Tag::R),
+        ("firmware", Tag::C),
+        ("firmware", Tag::D),
+    ] {
+        assert!(
+            ci.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "L3-CIRC-INDEX: no {source} [{tag:?}]"
+        );
+    }
+    assert!(ci.hypothesis.contains("revision 2 keeps the manual's rule"));
     // A pair writing one data word in one phase with one value writes it once -- the manual's rule against the downlink
     // speech processing's clearing loop, whose two pointers meet in the middle
     let ow = entry("L3-PAIR-ONE-WORD").expect("L3-PAIR-ONE-WORD");

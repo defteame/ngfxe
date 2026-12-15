@@ -16,7 +16,8 @@
 //   project's links).
 //
 // `itemsFor(placement, ctx)` is pure, so placements are tested as a matrix (`./commands.test.ts`); views read it
-// through `useItems`. Every item is an existing store action, so a placement adds no behaviour.
+// through `useItems`. Every item is an existing store action, so a placement adds no behaviour. What the running phone
+// can never use (its face's `abilities`) is left out; what it cannot use now is greyed, or says why.
 
 import {
   CameraIcon,
@@ -35,6 +36,7 @@ import {
   MapIcon,
   Maximize2Icon,
   MessageSquareIcon,
+  MicIcon,
   Minimize2Icon,
   MinusIcon,
   MonitorIcon,
@@ -86,6 +88,7 @@ import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
 import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
 import { SEND as SEND_SETTINGS, settingsOffered, type SettingsKind } from "../../../model/options/internet";
+import { mediaTitle } from "../../../model/options/mediaLive";
 import { POP_PORT_NONE, popPortChoices } from "../../../model/options/connectorWords";
 import { identifiedHeadsetOn, pinIn, popPortNow } from "../../../model/options/plugs";
 import { plugState } from "../../../model/status/status";
@@ -95,7 +98,7 @@ import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/look
 import { realNear, sizeWords } from "../../../model/skin/size";
 import { offeredSkins, only, showingWords, ticked, viewsOf } from "../../../model/skin/views";
 import { SPEED } from "../../../model/status/meterWords";
-import { hostCan, runningFiles } from "../../../store/can";
+import { hostCan, runningFiles, takesContent } from "../../../store/can";
 import { canDo, canPick } from "../../../store/context";
 import { MEDIA_GROUP, menuShown, type AppState, type PhoneSession } from "../../../store/store";
 import { WINDOW_COMMANDS } from "../../../store/windowCommands";
@@ -199,6 +202,7 @@ const PHONE: readonly PhoneRegistration[] = [
     at: ["menubar", "palette"],
     items: (ctx, p) => {
       const sent = ctx.s.mmsSent.length;
+      const { multimedia, java } = p.face.abilities;
       return [
         {
           id: "sms",
@@ -208,36 +212,44 @@ const PHONE: readonly PhoneRegistration[] = [
           run: run(ctx, "sms"),
         },
         // the operator's multimedia messages: one to the phone, and those the phone sent
-        {
-          id: "mms",
-          words: MMS_IN,
-          icon: ImageIcon,
-          keywords: ["mms", "picture", "multimedia"],
-          run: () => {
-            ctx.s.openDialog("mms");
-          },
-        },
-        {
-          id: "mms-sent",
-          words: sentWords(sent),
-          icon: SendIcon,
-          keywords: ["mms", "sent", "multimedia"],
-          disabled: sent === 0,
-          hint: sent === 0 ? MMS_NONE : undefined,
-          run: () => {
-            ctx.s.openDialog("mms-sent");
-          },
-        },
+        ...(multimedia
+          ? [
+              {
+                id: "mms",
+                words: MMS_IN,
+                icon: ImageIcon,
+                keywords: ["mms", "picture", "multimedia"],
+                run: () => {
+                  ctx.s.openDialog("mms");
+                },
+              },
+              {
+                id: "mms-sent",
+                words: sentWords(sent),
+                icon: SendIcon,
+                keywords: ["mms", "sent", "multimedia"],
+                disabled: sent === 0,
+                hint: sent === 0 ? MMS_NONE : undefined,
+                run: () => {
+                  ctx.s.openDialog("mms-sent");
+                },
+              },
+            ]
+          : []),
         // a Java app offered over the air on the operator's server
-        {
-          id: "ota",
-          words: OTA_OFFER,
-          icon: CloudDownloadIcon,
-          keywords: ["ota", "java", "jad", "jar", "midlet", "install", "over the air"],
-          run: () => {
-            ctx.s.openDialog("ota");
-          },
-        },
+        ...(java
+          ? [
+              {
+                id: "ota",
+                words: OTA_OFFER,
+                icon: CloudDownloadIcon,
+                keywords: ["ota", "java", "jad", "jar", "midlet", "install", "over the air"],
+                run: () => {
+                  ctx.s.openDialog("ota");
+                },
+              },
+            ]
+          : []),
         {
           id: "call",
           words: "Incoming call…",
@@ -254,7 +266,7 @@ const PHONE: readonly PhoneRegistration[] = [
         },
         // the operator's settings again, in the phone's form; the core refuses with a notice where the phone's network
         // lacks what they carry
-        ...settingsOffered(p.face.names, p.options).map((what) => ({
+        ...settingsOffered(p.face, p.options).map((what) => ({
           id: what === "internet" ? "settings" : `settings-${what}`,
           words: SEND_SETTINGS[what],
           icon: SETTINGS_ICONS[what],
@@ -395,7 +407,7 @@ const PHONE: readonly PhoneRegistration[] = [
     kind: "actions",
     at: ["menubar", "palette"],
     items: (ctx) =>
-      ctx.s.content.available
+      takesContent(ctx.s)
         ? [
             {
               id: "install",
@@ -599,7 +611,8 @@ const PHONE: readonly PhoneRegistration[] = [
     },
   },
   ...(["camera", "mic"] as const).map((kind): PhoneRegistration => ({
-    // where the core's host has them: its cameras and microphones, switched while the phone runs
+    // where the core's host has them: its cameras and microphones, switched while the phone runs (the cameras for a
+    // phone with a camera)
     id: `live-${kind}`,
     menu: "Emulator",
     kind: "choice",
@@ -607,7 +620,7 @@ const PHONE: readonly PhoneRegistration[] = [
     joined: kind === "mic",
     at: ["menubar"],
     items: (ctx, p) => {
-      if (!hostCan(ctx.s, "host_capture")) return [];
+      if (!hostCan(ctx.s, "host_capture") || (kind === "camera" && !p.face.abilities.camera)) return [];
       const now = kind === "camera" ? p.status.live_camera : p.status.live_mic;
       return [
         { id: `${kind}-own`, words: "Not live", on: now === null, run: () => ctx.s.switchLive(kind, null) },
@@ -626,14 +639,14 @@ const PHONE: readonly PhoneRegistration[] = [
     kind: "actions",
     joined: true,
     at: ["menubar"],
-    items: (ctx) => {
+    items: (ctx, p) => {
       if (!hostCan(ctx.s, "host_capture")) return [];
       return [
         {
           id: "live-find",
           words: "Find devices",
           run: () => {
-            void ctx.s.listLive("camera");
+            if (p.face.abilities.camera) void ctx.s.listLive("camera");
             void ctx.s.listLive("mic");
           },
         },
@@ -933,7 +946,7 @@ const PHONE: readonly PhoneRegistration[] = [
     menu: "View",
     kind: "actions",
     at: ["palette"],
-    items: (ctx) => [
+    items: (ctx, p) => [
       {
         id: "menu",
         words: menuShown(ctx.s.menu) ? "Hide menu" : "Show menu",
@@ -955,9 +968,9 @@ const PHONE: readonly PhoneRegistration[] = [
       // Status, at its camera and microphone
       {
         id: "menu-media",
-        words: "Menu: Status › Camera and microphone",
-        keywords: ["media", "camera", "microphone", "picture", "sound"],
-        icon: CameraIcon,
+        words: `Menu: Status › ${mediaTitle(p.face.abilities.camera)}`,
+        keywords: ["media", "microphone", "sound", ...(p.face.abilities.camera ? ["camera", "picture"] : [])],
+        icon: p.face.abilities.camera ? CameraIcon : MicIcon,
         run: () => {
           ctx.s.setMenu(true, "status", MEDIA_GROUP);
         },

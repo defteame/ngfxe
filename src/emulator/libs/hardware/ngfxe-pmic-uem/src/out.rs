@@ -12,7 +12,8 @@
 //!   writes it and its display light still fades), bit 7 the buzzer's enable;
 //! * `VCLKR` 0x11 (write side): the vibra, `(level << 4) | 0x0A` on, `0x0D` for level 15, bit 3 cleared off \[C\];
 //!   bit 3 runs the motor \[D\];
-//! * `BPWMR` 0x13 (write side): the buzzer's PWM, 0..63 in bits 5:0;
+//! * `BPWMR` 0x13 (write side): the buzzer's PWM, 0..63 in bits 5:0: that many 128ths of the tone's period \[D: the
+//!   loudest ringing volume writes 63\];
 //! * `BuzzFreqR` 0x18: the buzzer's 14-bit frequency word, `F = 2^21 / (cbus / f - 1)` (04.08 `0x0136D568`); the
 //!   tone played is its inverse `f = cbus * F / (F + 2^21)`, what the firmware asked for \[D\].
 //!
@@ -154,6 +155,23 @@ impl Uem {
             }
             None => self.reg[crate::reg::AUDIO_CTRL] & crate::audio::FM_ROUTE_MASK == 0,
         }
+    }
+
+    /// How loud the FM receiver's sound reaches the outputs, in Q16: 65,536 is the station as it comes. On the early
+    /// UEM the radio's ten volumes are ten settings of the route's two amplifiers, from `0x720F` to `0x72A4`
+    /// \[C:run\], 3.5 to 4.5 dB apart by the amplifiers' steps ([`crate::audio`]). The loudest is the station as it
+    /// comes, and nothing is louder, so a station never clips \[S\]. The later companions' radio plays as it comes at
+    /// every volume: their settings are not followed yet.
+    #[must_use]
+    pub fn fm_gain(&self) -> u32 {
+        const AS_IT_COMES: u32 = 1 << 16;
+        if self.backend() != Backend::Uem44 {
+            return AS_IT_COMES;
+        }
+        let word = usize::from(self.reg[crate::reg::AUDIO_CTRL]);
+        let out = u64::from(crate::audio::FM_OUT_Q16[word & 0xF]);
+        let input = u64::from(crate::audio::FM_IN_Q16[word >> 4 & 0xF]);
+        u32::try_from((input * out + 0x8000) >> 16).map_or(AS_IT_COMES, |g| g.min(AS_IT_COMES))
     }
 
     /// The companion's codec control in the UEM's `AudioCtrlR` layout, as the UPP's codec interface reads it

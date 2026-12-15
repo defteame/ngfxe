@@ -162,7 +162,7 @@ fn the_reference_channels() {
         assert_eq!(h.band(), Some(band));
         assert_eq!(h.tuned(), Some((band, n)));
     }
-    assert_eq!(Band::of_field(0), None);
+    assert_eq!(helgo::band_of_field(0), None);
 }
 
 /// The band plans (3GPP TS 45.005 §2) both ways, the raster's edges refused. The scans' dividers: EGSM900 from 975 to

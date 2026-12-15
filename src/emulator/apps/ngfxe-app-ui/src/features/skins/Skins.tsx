@@ -2,7 +2,7 @@
 
 // The Skins page, in Home's frame and layout: **Drafts** (`./DraftList.tsx`), **My skins** (its head holds *New
 // skin…* (`./NewSkin.tsx`, behind the editor's flag), *Import…* and *Import folder…*; empty, a row saying how to start)
-// and **Built in**, as galleries of cards (`./SkinCard.tsx`) in
+// and **Built in** (those of the phones Home offers), as galleries of cards (`./SkinCard.tsx`) in
 // Home's order of phones. Every action is a command to the core (the store's `skins` slice): the page never reads,
 // checks or writes a skin. One scroller, nothing wider than the window; a gallery's cards share their rows' heights
 // (subgrid). Delete… is `../skin-delete`'s, which a phone's Configuration asks too.
@@ -23,8 +23,8 @@ import { HomeStatusLine } from "../home";
 import { flagOn, pageFlags } from "../../core/flags";
 import { hostCan } from "../../store/can";
 import { useApp, useAppStore, usePicks } from "../../store/context";
-import { modelNames } from "../../model/library/models";
-import { byPhone, phoneName } from "../../model/skin/library";
+import { modelNames, offers } from "../../model/library/models";
+import { byPhone, fitsOffered, phoneName } from "../../model/skin/library";
 import type { SkinAsk } from "./ask";
 import { DeleteSkin } from "../skin-delete";
 import { DiscardDraft } from "./DiscardDraft";
@@ -196,8 +196,9 @@ export function Skins() {
     packages.filter((p) => !p.built_in),
     nameOf,
   );
+  // a phone Home does not offer has no built-in skin here either; a person's own is always listed
   const builtIn = byPhone(
-    packages.filter((p) => p.built_in),
+    packages.filter((p) => p.built_in && fitsOffered(p, (product) => offers(support, product))),
     nameOf,
   );
   const drafts = byPhone(skins?.drafts ?? [], nameOf);

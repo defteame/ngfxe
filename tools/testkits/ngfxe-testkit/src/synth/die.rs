@@ -4,7 +4,8 @@
 //! one device and its checksum closed ([`mcu`]), a language pack ([`ppm`]), the `.pm` text of two records ([`PM`]),
 //! the image's flash runs with the per-unit hole left out ([`RUNS`]), the erase areas of the image and of the window
 //! ([`MCU_AREAS`], [`PPM_AREAS`]) and the window's base ([`WINDOW_BASE`]) — and the family-B installer whose
-//! InstallShield set carries the image and the pack ([`installer`]).
+//! InstallShield set carries the image and the pack ([`installer`]). [`enciphered`] makes the two flash files of a
+//! build that keeps its pack enciphered under its image's key.
 //!
 //! The kit builds the parts and stops there: the 16 MiB die is the static die the code under test assembles of them
 //! (`ngfxe-fw-write`'s `die`, through the facade where a test stands above it), which the kit never links (the
@@ -16,9 +17,11 @@
 
 use core::ops::Range;
 
+use super::crypt::encrypt;
 use super::isc::{IsFile, IsSetSpec, build as build_set};
 use super::launcher::installer_b;
 use super::mcu::{BASE, McuSpec, image};
+use super::phoenix::{container, records_from_image, typical_mcu_tokens};
 use super::pmm::{TablesSpec, lay_tables};
 use super::ppm::{ChunkSpec, SubSpec, WindowSpec, window};
 use crate::reference::mcu_checksum;
@@ -72,6 +75,47 @@ pub fn ppm() -> Vec<u8> {
             body: b"\0h\0i".to_vec(),
         }],
     )]))
+}
+
+/// The range the header of [`enciphered`]'s image has the phone read in the clear: not its pack's.
+pub const CLEAR: (u32, u32) = (0x0167_0000, 0x0180_0000);
+
+/// Where [`enciphered`] lays a pack apart from its image: below [`CLEAR`].
+pub const ENCIPHERED_BASE: u32 = 0x0158_0000;
+
+/// The first address after [`enciphered`]'s image: inside an erase block.
+pub const ENCIPHERED_IMAGE_END: u32 = BASE + MCU_LEN as u32 + 0x5000;
+
+/// The flash files of a build that keeps its pack enciphered, its main image's and the pack's: the pack `window` under
+/// the image's own `key`, at [`ENCIPHERED_BASE`] (the 8310's form), or `shared`: from the erase block the image ends
+/// in, the image's bytes of that block once more and then the window (the 2300's form).
+#[must_use]
+pub fn enciphered(window: &[u8], key: u16, shared: bool) -> (Vec<u8>, Vec<u8>) {
+    let plain = image(&McuSpec {
+        len: (ENCIPHERED_IMAGE_END - BASE) as usize,
+        ppm_window: CLEAR,
+        banner: Some((0x3000, "V z9.99\n01-01-01\nZZ-0\n(c) Test".into())),
+        ..McuSpec::typical(22)
+    });
+    let (at, pack) = if shared {
+        let at = ENCIPHERED_IMAGE_END & !0xFFFF;
+        (at, [&plain[(at - BASE) as usize..], window].concat())
+    } else {
+        (ENCIPHERED_BASE, window.to_vec())
+    };
+    let file = |base: u32, mut bytes: Vec<u8>, from: usize, end: u32, hole: Option<Range<u32>>| {
+        encrypt(&mut bytes, base, key, from, &[]);
+        container(
+            0xA2,
+            &typical_mcu_tokens(&[(base, end)]),
+            &records_from_image(base, &bytes, 0x4000, hole.as_slice()),
+        )
+    };
+    let per_unit = BASE + 0x2C..BASE + 0x64;
+    (
+        file(BASE, plain, 0x84, ENCIPHERED_BASE - 1, Some(per_unit)),
+        file(at, pack, 0, at | 0xF_FFFF, None),
+    )
 }
 
 /// A family-B installer whose set holds `mcu.bin` ([`mcu`]), `lang.ppm` ([`ppm`]) and `readme.txt` under its root.

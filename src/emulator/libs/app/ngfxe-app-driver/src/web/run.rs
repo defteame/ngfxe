@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use js_sys::{Array, Reflect};
 use ngfxe_app_model::command::{Notice, PhoneCmd};
+use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::protocol::{Command, Event, PhoneCommand, envelope};
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{OffscreenCanvas, OffscreenCanvasRenderingContext2d};
@@ -16,7 +17,7 @@ use super::live::{camera_frame, camera_source, live_camera, live_mic, take_audio
 use super::probe::probe_tick;
 use super::{Extras, Shared, blob_of, notice, post, post_on, post_req};
 use super::{Port, library};
-use crate::display::Screen;
+use crate::display::{Drawing, Screen};
 use crate::driver::{Job, Next};
 use ngfxe_app_model::store::layout;
 use ngfxe_app_shell::cards;
@@ -63,7 +64,12 @@ pub(super) fn on_message(w: &Shared, data: &JsValue) {
 pub(super) fn command(w: &Shared, c: Command, x: Extras) {
     match c {
         Command::Phone(pc) => phone_typed(w, &pc),
-        Command::Display { scale, dim } => display(w, scale, dim, x.canvas),
+        Command::Display {
+            scale,
+            dim,
+            margin,
+            plain,
+        } => display(w, Drawing::asked(scale, dim, margin, plain), x.canvas),
         Command::Audio => match x.port {
             Some(p) => take_audio_port(w, p),
             None => notice(w, Notice::error("`audio` came without the worklet's port")),
@@ -222,8 +228,8 @@ pub(super) fn phone_command(w: &Shared, cmd: PhoneCmd) {
     }
 }
 
-/// The display (the typed protocol's `display`): a canvas the page transferred, or a new scale for the one held.
-pub(super) fn display(w: &Shared, scale: u32, dim: bool, canvas: Option<OffscreenCanvas>) {
+/// The display (the typed protocol's `display`): a canvas the page transferred, or another drawing for the one held.
+pub(super) fn display(w: &Shared, how: Drawing, canvas: Option<OffscreenCanvas>) {
     if let Some(canvas) = canvas {
         let ctx = match canvas.get_context("2d") {
             Ok(Some(c)) => c.dyn_into::<OffscreenCanvasRenderingContext2d>(),
@@ -237,17 +243,16 @@ pub(super) fn display(w: &Shared, scale: u32, dim: bool, canvas: Option<Offscree
             return;
         };
         ctx.set_image_smoothing_enabled(false);
-        let mut screen = Screen::new(scale, dim);
-        let lcd = {
+        let mut screen = Screen::new(how);
+        let face = {
             let wb = w.borrow();
             wb.phone
                 .as_ref()
                 .map(|p| p.face().clone())
                 .or_else(|| wb.opening.clone())
-                .map(|f| (f.lcd_w, f.lcd_h))
         };
-        if let Some((lw, lh)) = lcd {
-            screen.blank(lw, lh);
+        if let Some(face) = face {
+            screen.opening(&face);
         }
         w.borrow_mut().services.display = Some(Display {
             canvas,
@@ -258,7 +263,7 @@ pub(super) fn display(w: &Shared, scale: u32, dim: bool, canvas: Option<Offscree
         // the running phone's picture and light now, not at its next change
         let _ = with_phone(w, |p, host| p.refresh(host));
     } else if let Some(d) = w.borrow_mut().services.display.as_mut() {
-        d.screen.set(scale, dim);
+        d.screen.set(how);
     } else {
         notice(w, Notice::error("No display: its first `display` carries the canvas"));
         return;
@@ -275,17 +280,18 @@ pub(super) fn display(w: &Shared, scale: u32, dim: bool, canvas: Option<Offscree
     }
 }
 
-/// The display shows a phone of this LCD opening or none: black, at its size.
-pub(super) fn display_blank(w: &Shared, lcd: Option<(u16, u16)>) {
+/// The display shows a phone of this face opening, its screen blank at its size, or none.
+pub(super) fn display_blank(w: &Shared, face: Option<&Face>) {
     let port = w.borrow().services.port.clone();
     if let Some(d) = w.borrow_mut().services.display.as_mut() {
-        let (lw, lh) = lcd.unwrap_or((0, 0));
-        if lw > 0 && lh > 0 {
-            d.screen.blank(lw, lh);
-            d.redraw(&port);
-        } else {
-            d.ctx
-                .clear_rect(0.0, 0.0, f64::from(d.canvas.width()), f64::from(d.canvas.height()));
+        match face {
+            Some(face) if face.lcd_w > 0 && face.lcd_h > 0 => {
+                d.screen.opening(face);
+                d.redraw(&port);
+            }
+            _ => d
+                .ctx
+                .clear_rect(0.0, 0.0, f64::from(d.canvas.width()), f64::from(d.canvas.height())),
         }
     }
 }

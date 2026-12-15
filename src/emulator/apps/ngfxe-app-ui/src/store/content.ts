@@ -11,8 +11,9 @@
 // A drop goes by what it holds, not where it lands (`../model/input/dropRoute.ts`). With a phone running, its content
 // goes to the phone's install queue and its firmware (a flash image, an exported phone) to the library, both said in
 // words. With none, the firmware is imported and the content refused with "start a phone first" (it is not kept for a
-// later phone: which phone is the person's to say). The overlay says which before the drop (`dropWords`), and what
-// installs on a phone (`INSTALLABLE`, the same words as the running phone's Actions).
+// later phone: which phone is the person's to say); on a phone that takes no content (its face's `abilities`) it is
+// refused too. The overlay says which before the drop (`dropWords`), and what installs on a phone (`INSTALLABLE`, the
+// same words as the running phone's Actions).
 
 import type { StoreApi } from "zustand/vanilla";
 
@@ -57,16 +58,20 @@ export function percent(i: ItemView): number | null {
   return null;
 }
 
-/** Where a drop's content can go now: the running phone, a phone still starting, none, or no install at all (the
- *  demo). */
-type ContentTarget = "phone" | "starting" | "none" | "unavailable";
+/** Where a drop's content can go now: the running phone, a phone still starting, none, no install at all (the demo), or
+ *  never on this phone. */
+type ContentTarget = "phone" | "starting" | "none" | "unavailable" | "never";
 
 /** Where content dropped now would go (`ContentTarget`). */
 function contentTarget(s: Pick<AppState, "phone" | "content">): ContentTarget {
   if (!s.content.available) return "unavailable";
   if (!s.phone || typeof s.phone.state === "object" || s.phone.state === "closed") return "none";
+  if (!s.phone.face.abilities.content) return "never";
   return s.phone.state === "running" ? "phone" : "starting";
 }
+
+/** Said of content on a phone that takes none. */
+const NEVER = "nothing installs on this phone";
 
 /** What the drop overlay says before the drop: its title and lines, and what it announces: `install` (all content, to
  *  the phone), `route` (content to the phone, the rest to the list of phones), `library` (all to the list of phones),
@@ -118,6 +123,7 @@ export function dropWords(
   }
   if (guess === "content") {
     if (target === "unavailable") return { kind: "power-on", title: "The demo installs nothing", lines: [] };
+    if (target === "never") return { kind: "power-on", title: "Nothing installs on this phone", lines: [] };
     return target === "starting"
       ? { kind: "power-on", title: "The phone is still starting", lines: ["Drop again once it runs"] }
       : { kind: "power-on", title: "No running phone", lines: ["Start a phone first"] };
@@ -127,9 +133,11 @@ export function dropWords(
   const later =
     target === "unavailable"
       ? "the demo installs nothing"
-      : target === "starting"
-        ? "drop again once the phone runs"
-        : "start a phone first";
+      : target === "never"
+        ? NEVER
+        : target === "starting"
+          ? "drop again once the phone runs"
+          : "start a phone first";
   return {
     kind: "library",
     title: "Drop to add them",
@@ -235,9 +243,11 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
         const why =
           target === "unavailable"
             ? "the demo installs nothing: run the full emulator to install content"
-            : target === "starting"
-              ? "drop again once the phone runs"
-              : "start a phone first";
+            : target === "never"
+              ? NEVER
+              : target === "starting"
+                ? "drop again once the phone runs"
+                : "start a phone first";
         tell(`${ct} not installed: ${why}${firmware.length > 0 ? `; ${fw} added` : ""}`, true);
         return;
       }

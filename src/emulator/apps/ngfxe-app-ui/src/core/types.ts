@@ -55,6 +55,7 @@ export type {
   PersonalRow,
   PersonalView,
   TextMessage,
+  BuzzerChoice,
   DieSupport,
   ConfigApplies,
   ConfigGroup,
@@ -154,6 +155,7 @@ export type {
   SkinKind,
   SkinLight,
   SkinOutline,
+  SkinPicture,
   SkinRect,
   SkinSide,
   SkinView,
@@ -181,9 +183,9 @@ import type {
   SkinFileCopy,
   SkinLibrary,
   SkinPackage,
+  SkinPicture,
   SkinSaveFiles,
   SkinSaved,
-  SkinView,
   SnapshotInfo,
   Unavailable,
   DspMode,
@@ -534,8 +536,10 @@ export interface Core extends CoreAsIs, CoreWhereHad {
    *  the function returned takes it back. Absent on a core that draws the main display alone: the page then marks the
    *  display as not drawn. */
   attachSubDisplay?(display: number, canvas: HTMLCanvasElement): () => void;
-  /** The screen's scale, screen pixels per phone pixel. */
-  displayScale(scale: number): void;
+  /** The screen's scale, screen pixels per phone pixel; and of a monochrome display's glass, how many screen pixels on
+   *  every side the core draws round its cells (`glassMargin`; none by default), and whether its pixels are flat
+   *  (`plain`; by default as they look on the glass). */
+  displayScale(scale: number, margin?: number, plain?: boolean): void;
   /** `NgfxeCore.attachAudio`: its sink, or null where the page plays none of the core's sound (the desktop's host plays
    *  it; the demo has none). */
   attachAudio(context: AudioContext, queueMs: number, destination?: AudioNode): Promise<AudioNode | null>;
@@ -559,8 +563,9 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   reloadKeymap(): void;
   /** The built-in key map's text (rejects where the core does not give it). */
   builtinKeymap(): Promise<string>;
-  /** Where `view`'s picture of `skin` can be loaded from, or null (the drawn phone then). */
-  skinUrl(skin: Skin, view: SkinView): Promise<string | null>;
+  /** Where a picture of `skin` can be loaded from (a view's own, or one of its lights'), or null: without the view's,
+   *  the drawn phone; without a light's, its glow. */
+  skinUrl(skin: Skin, picture: SkinPicture): Promise<string | null>;
   /** Where a package's picture `file` can be loaded from (a card's): a built-in package's beside the page, a person's
    *  own from the core; null when there is none. */
   skinPictureUrl(pkg: SkinPackage, file: string): Promise<string | null>;

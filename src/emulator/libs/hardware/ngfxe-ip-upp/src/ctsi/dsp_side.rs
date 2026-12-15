@@ -42,6 +42,18 @@ impl Ctsi {
         }
     }
 
+    /// [`Ctsi::attach_dsp_half`] on a die that keeps its DSPs' masks elsewhere (TIKU's are in
+    /// [`tiku::TikuPart`]): the half serves for its timing engine, and a DSP's write to an IIDR clears every bit it
+    /// names ([`dsp::DspHalf::holds_masks`]).
+    pub fn attach_timing_half(&mut self, dsp: ngfxe_emu_core::MasterId) {
+        if self.lle.is_none() {
+            self.lle = ngfxe_emu_core::lle::part(dsp::DspHalf {
+                holds_masks: false,
+                ..dsp::DspHalf::new(dsp)
+            });
+        }
+    }
+
     /// The DSP half, in LLE mode.
     #[must_use]
     pub fn dsp_half(&self) -> Option<&dsp::DspHalf> {

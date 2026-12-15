@@ -21,7 +21,7 @@ use ngfxe_app_model::command::{PhoneCmd, hold_ms};
 use ngfxe_app_model::content::QueueCmd;
 use ngfxe_app_model::files::{FileHeld, FolderHeld};
 use ngfxe_app_model::keycode::{Code, Mods};
-use ngfxe_app_model::options::{PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
+use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
 use ngfxe_app_model::personal::{PersonalData, PersonalList};
 use ngfxe_app_model::settings::SettingsKind;
 
@@ -156,7 +156,8 @@ pub enum PhoneCommand {
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         path: Option<String>,
     },
-    /// The screen alone as an exact, undimmed PNG at this scale: into `screenshots/` and a download.
+    /// The screen alone as an exact, undimmed PNG at this scale, a monochrome one at the next whose cells are whole
+    /// pixels ([`crate::glass::FaceGlass::saved_scale`]): into `screenshots/` and a download.
     Screenshot {
         /// Screen pixels per phone pixel, 1 to 8.
         scale: u32,
@@ -184,6 +185,12 @@ pub enum PhoneCommand {
         /// How many.
         count: u32,
     },
+    /// How the phone's buzzer sounds from now on (its options' `buzzer`): heard at once, also in the middle of a tone.
+    /// A phone without one ([`Face::buzzer`]) refuses it.
+    Buzzer {
+        /// Softer, or brighter.
+        tone: BuzzerChoice,
+    },
     /// Writes the kept state now.
     Persist,
     /// The session ends; its state is kept.
@@ -196,7 +203,7 @@ impl PhoneCommand {
     ///
     /// # Errors
     /// A notice's text: a key the phone lacks; [`PhoneCommand::Battery`], always refused while running; a sensor the
-    /// phone lacks, or a value outside its range.
+    /// phone lacks, or a value outside its range; the sound of a buzzer it lacks.
     pub fn to_cmd(&self, face: &Face) -> Result<PhoneCmd, String> {
         let key = |f: KeyFunction| {
             face.key_with(f)
@@ -337,6 +344,12 @@ impl PhoneCommand {
                     (*count).clamp(SOUNDS_KEPT_MIN, SOUNDS_KEPT_MAX) as usize
                 },
             },
+            PhoneCommand::Buzzer { tone } => {
+                if !face.buzzer {
+                    return Err("This phone has no buzzer".to_owned());
+                }
+                PhoneCmd::Buzzer(*tone)
+            }
             PhoneCommand::Persist => PhoneCmd::Persist,
             PhoneCommand::Close => PhoneCmd::Close,
         })
@@ -471,13 +484,23 @@ pub enum Command {
     },
     /// A command for the running phone.
     Phone(PhoneCommand),
-    /// The display: the `OffscreenCanvas` travels beside the first message (`canvas`); later ones change its scale or
-    /// dimming. The core sizes the canvas at the LCD's pixels × `scale` and answers [`Event::Display`].
+    /// The display: the `OffscreenCanvas` travels beside the first message (`canvas`); later ones change how it is
+    /// drawn. The core sizes the canvas at the LCD's pixels × `scale` (a monochrome display's: as high as its cells
+    /// are, [`crate::glass::FaceGlass::rows`], with its `margin`) and answers [`Event::Display`].
     Display {
         /// Canvas pixels per LCD pixel, 1 to 8.
         scale: u32,
-        /// Dimmed as the display's light leaves it (down to 40 % unlit); false draws the LCD's pixels as they are.
+        /// Dimmed as the display's light leaves it (down to 40 % unlit); false draws the LCD's pixels as they are, a
+        /// monochrome display fully lit.
         dim: bool,
+        /// How far a monochrome display's glass goes on round its cells, canvas pixels on every side: the page shows as
+        /// much of it as the phone's window leaves. Null or left out: the cells alone; a colour display has none.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        margin: Option<u32>,
+        /// A monochrome display's cells flat. Null, left out or false: with what shows in its glass from near, the lines
+        /// between the cells, their shadow and the glass's grain ([`crate::glass::GlassDetail`]).
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        plain: Option<bool>,
     },
     /// The sound: the audio worklet node's `MessagePort` travels beside the message (`port`); the core posts PCM
     /// there and reads the worklet's counters from it.

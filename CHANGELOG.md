@@ -4,6 +4,48 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## 0.4.5 — 2026-12-15
+
+Two more phones, the Nokia 3100 and the Nokia 8310, in the web app, the desktop app and on the command line. Each has a
+skin of its own, the 8310's with two looks, and ngfxe builds the flash image of each from Nokia's package.
+
+- The Nokia 3100 (RH-19), sold as the 3120 too, runs its firmware 03.10 and 06.31: calls, text and multimedia messages,
+  the browser, Java games, PC tools over the cable. Its camera and its FM radio were accessories for its Pop-Port, and
+  ngfxe doesn't have them.
+- The Nokia 8310 (NHM-7), contributed by djr-747 (#110), runs its firmware 06.20: calls, text messages, the browser over
+  GPRS, the FM radio, infrared, voice dialling, its four games. Phone content has its contacts, messages, calendar,
+  to-do list and calls, to look at, save and export. The apps show it only what it can use: no multimedia messages,
+  Java apps or files to install.
+- Pages from the web fit the 8310: a long page comes in parts the phone can hold, and pictures come in black and
+  white, logos with clean edges. A new 8310 starts with page conversion on, as its browser reads only WAP pages.
+- The 8310's black-and-white screen looks as the real one does: pale blue when lit, grey-green when not, with a fine
+  grid between its dots, their soft shadow and the grain of the glass. Realistic LCD in the phone's Configuration turns
+  the last three off.
+- The 8310's ringing tones, message tones and game sounds play through a small buzzer, as on the real phone. Buzzer
+  sound in the phone's Configuration makes them softer (the default) or brighter.
+- The 6220, 6610i, 3220, 5140 and 7250i show their display's whole 130 × 130 glass (#5). The one-pixel border round the
+  phone's 128 × 128 picture was cut off, so a soft key's word, such as Options in the Gallery, touched the edge. The
+  border is white on the 6220, 6610i, 5140 and 7250i (on the 6220 with firmware 04.08 and on the 6610i it turns black
+  once a photo is taken, and stays so), and each screen's background colour on the 3220. Screenshots have the border
+  too. Phones you kept start as before, and snapshots saved by an earlier version keep restoring.
+- No thin line of the page shows round the phone's display any more. It was easiest to see in light mode.
+- By chance, a phone's cable could stay silent from its start on. The contacts, messages, calendar and calls in Phone
+  content, Install content and PC tools then got no answer until the phone was started again. Fixed on every phone.
+- The running phone's side menu marks the open section in grey instead of blue.
+- The drawn phone has its + on the star key, as the real phones do, and no longer on 0.
+- The blue 5140's picture has no white specks under its foot any more.
+- The Skins page lists the built-in skins of the phones you can start. It showed the 6230's too, which the app doesn't
+  offer yet.
+- Desktop app: Incoming multimedia message… shows the picture you choose. It showed a broken image, though the phone got
+  the picture.
+- Product catalog: what you choose is marked in the same tint as in the apps, easier to see in dark mode.
+- Skins: a light can bring a picture of the phone with that light on, which the apps fade in, and a cutout can lay the
+  frame's shade on the display's glass. The 8310's skin has both. Earlier versions of ngfxe refuse a skin with either.
+- Skin editor: a photo separated for print (a CMYK JPEG) shows in its true colours.
+- `ngfxe-fw die lay` refuses a layout that would erase the phone's permanent memory. It laid a broken image before.
+- Firmware tools and studio: the language packs of early phones such as the 8310, which Nokia enciphered as it did their
+  main image, are read. `ngfxe-fw decrypt PACK --mcu MAIN.fls -o OUT` writes one in plaintext.
+
 ## 0.4.4 — 2026-12-14
 
 - Credits in the app's top bars opens Credits and notices: who contributed, the people and projects ngfxe thanks (as

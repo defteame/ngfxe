@@ -104,6 +104,7 @@ describe("the phone's world", () => {
         relay: false,
         cover: false,
         popPort: false,
+        glass: false,
         sensors: DEMO_SENSORS,
       }),
     ).toBe("Compass: 0° · Earth's field · 25 °C");

@@ -12,7 +12,7 @@
 //! | `dr4t` | the first 6 M steps with `--trace` | the DR4T trace, record for record; stdout, stderr, exit |
 //! | `dsp` | the 400 M-step boot with `--dsp-log --swi-log` | stdout, stderr, exit |
 //! | `scenarios` | every default-tier scenario run ([`scenarios`]) | each phase's stdout, stderr, exit and every file it writes (checkpoint frames, `--nor-out`, `--rtc`); the snapshot starts |
-//! | `plans` (`--long`) | the snapshot plans' runs ([`plans`]: five plans on six builds, the thirty) | every run's stdout, stderr, exit, snapshots, screenshots, WAV |
+//! | `plans` (`--long`) | the snapshot plans' runs ([`plans`]: five plans on nine builds, the forty-five) | every run's stdout, stderr, exit, snapshots, screenshots, WAV |
 //!
 //! # How (one layout, two passes)
 //!
@@ -533,11 +533,7 @@ pub fn ab_with(o: &Opts, a_from: &PassA, scratch: &Scratch, log: &(dyn Fn(&str) 
     }
     let p = plan(o, scratch.root())?;
     let (builds, root, bin, all) = (&p.builds, &p.root, &p.bin, &p.all);
-    let scn_for_units = if o.legs.contains(&Leg::Scenarios) {
-        p.scn.as_ref()
-    } else {
-        None
-    };
+    let scn_for_units = p.scn.as_ref();
     let (tree_a, tree_b) = (scratch.root().join("A"), scratch.root().join("B"));
     let real: Vec<Unit> = all
         .iter()

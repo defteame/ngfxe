@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(ids, [("RH-12", boards.clone(), builds)]);
         for b in rh12::PRODUCT.builds {
             assert!(
-                matches!(b.status, BuildStatus::Bringup { die } if die.is_some() == (b.id == "rh12-v0550")),
+                matches!(b.status, BuildStatus::Bringup { die, .. } if die.is_some() == (b.id == "rh12-v0550")),
                 "{}",
                 b.id
             );

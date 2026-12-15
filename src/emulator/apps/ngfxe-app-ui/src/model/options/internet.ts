@@ -6,7 +6,7 @@
 
 import { formatSize } from "@ngfxe/ui-kit/format";
 
-import type { ContentChoice, InternetView, PhoneCommand, PhoneOptions } from "../../core/types";
+import type { ContentChoice, Face, InternetView, PhoneCommand, PhoneOptions } from "../../core/types";
 
 /** The operator network option (`network`): a cell and the operator's services. */
 export const NETWORK = "Emulate operator network";
@@ -84,9 +84,16 @@ export function pttOn(keys: readonly string[], o: Pick<PhoneOptions, "network" |
   return keys.includes("ptt") && o.network && o.poc;
 }
 
-/** The settings commands offered: push-to-talk's only on a phone with push to talk. */
-export function settingsOffered(keys: readonly string[], o: Pick<PhoneOptions, "network" | "poc">): SettingsKind[] {
-  return pttOn(keys, o) ? ["internet", "mms", "ptt", "all"] : ["internet", "mms", "all"];
+/** The settings commands offered: the multimedia messages' on a phone that has them, push-to-talk's on one with push
+ *  to talk, and all at once where there is more than one. */
+export function settingsOffered(
+  face: Pick<Face, "names" | "abilities">,
+  o: Pick<PhoneOptions, "network" | "poc">,
+): SettingsKind[] {
+  const kinds: SettingsKind[] = ["internet"];
+  if (face.abilities.multimedia) kinds.push("mms");
+  if (pttOn(face.names, o)) kinds.push("ptt");
+  return kinds.length > 1 ? [...kinds, "all"] : kinds;
 }
 
 /** The internet status line (`3 requests, 11.2 KB through this computer`), then the last error. */

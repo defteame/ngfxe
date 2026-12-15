@@ -70,7 +70,7 @@ export function axisFields(axis: Axis, y: number): { x: number; angle: number } 
 export function axisAt(x: number, y: number, angle: number): Axis {
   const a = (angle * Math.PI) / 180;
   const dir: Pt = [-Math.sin(a), Math.cos(a)];
-  return { at: [x, y], dir, keystone: 0 };
+  return { at: [x, y], dir, keystone: 0, skew: 0 };
 }
 
 /** A command's answer: the document, or why it is refused (said in the hint line). */

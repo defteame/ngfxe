@@ -2,7 +2,7 @@
 // The menu's Actions section: the emulator's commands, power, the connectors (the Pop-Port one choice:
 // `../../configuration/PopPortChoice.tsx`) and the keys the face has no place for, what is saved and exported of the
 // emulated phone, the network's commands, what the phone can reach on the network (`./ServicesGroup.tsx`), and the
-// phone's own files, off it and onto it.
+// phone's own files, off it and onto it. What the phone can never use (its face's `abilities`) is left out.
 
 import {
   BatteryChargingIcon,
@@ -40,7 +40,7 @@ import { StatusDot } from "@ngfxe/ui-kit/components/status";
 import type { Face, PhoneStatus, WindowCommand } from "../../../core/types";
 import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
 import { SEND as SEND_SETTINGS, settingsOffered } from "../../../model/options/internet";
-import { hostCan, runningFiles } from "../../../store/can";
+import { hostCan, runningFiles, takesContent } from "../../../store/can";
 import { useApp, useAppStore, useCan, useCore } from "../../../store/context";
 import { CONTENT_INSTALLABLE } from "../../../store/content";
 import { type PhoneSession } from "../../../store/store";
@@ -189,7 +189,7 @@ function panelKeys(phone: PhoneSession): { connectors: PanelKey[]; others: Panel
 
 export function ActionsTab({ phone }: { phone: PhoneSession }) {
   const store = useAppStore();
-  const installs = useApp((s) => s.content.available);
+  const installs = useApp(takesContent);
   const exports = useCan("export");
   const hostFiles = useApp((s) => hostCan(s, "host_files"));
   const files = useApp(runningFiles);
@@ -199,6 +199,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
     act().runCommand(c);
   };
   const s = phone.status;
+  const { multimedia, java } = phone.face.abilities;
   const keys = panelKeys(phone);
   return (
     <div className="flex flex-col gap-5">
@@ -354,30 +355,36 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
           <ActionButton icon={<MessageSquareIcon />} onClick={run("sms")}>
             Incoming text message…
           </ActionButton>
-          <ActionButton icon={<ImageIcon />} onClick={() => act().openDialog("mms")}>
-            {MMS_IN}
-          </ActionButton>
-          {/* off until one is sent, why at its end */}
-          <ActionButton
-            icon={<SendIcon />}
-            disabled={mms === 0}
-            aside={mms === 0 ? MMS_NONE : undefined}
-            onClick={() => act().openDialog("mms-sent")}
-          >
-            {/* its name says why too: "Sent multimedia messages, None sent yet" */}
-            {sentWords(mms)}
-            {mms === 0 ? <span className="sr-only">,</span> : null}
-          </ActionButton>
-          <ActionButton icon={<CloudDownloadIcon />} onClick={() => act().openDialog("ota")}>
-            {OTA_OFFER}
-          </ActionButton>
+          {multimedia ? (
+            <>
+              <ActionButton icon={<ImageIcon />} onClick={() => act().openDialog("mms")}>
+                {MMS_IN}
+              </ActionButton>
+              {/* off until one is sent, why at its end */}
+              <ActionButton
+                icon={<SendIcon />}
+                disabled={mms === 0}
+                aside={mms === 0 ? MMS_NONE : undefined}
+                onClick={() => act().openDialog("mms-sent")}
+              >
+                {/* its name says why too: "Sent multimedia messages, None sent yet" */}
+                {sentWords(mms)}
+                {mms === 0 ? <span className="sr-only">,</span> : null}
+              </ActionButton>
+            </>
+          ) : null}
+          {java ? (
+            <ActionButton icon={<CloudDownloadIcon />} onClick={() => act().openDialog("ota")}>
+              {OTA_OFFER}
+            </ActionButton>
+          ) : null}
           <ActionButton icon={<PhoneIcon />} onClick={run("call")}>
             Incoming call…
           </ActionButton>
           <ActionButton icon={<PhoneOffIcon />} onClick={run("hangup")}>
             The caller hangs up
           </ActionButton>
-          {settingsOffered(phone.face.names, phone.options).map((what) => (
+          {settingsOffered(phone.face, phone.options).map((what) => (
             <ActionButton
               key={what}
               icon={{ internet: <WifiIcon />, mms: <ImageIcon />, ptt: <RadioIcon />, all: <LayersIcon /> }[what]}

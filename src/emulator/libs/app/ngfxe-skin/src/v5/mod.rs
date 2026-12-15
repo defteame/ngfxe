@@ -32,7 +32,7 @@ mod write;
 
 pub use check::{
     ASPECT_TOLERANCE, CAP_SLACK, MAX_DESIGNATOR, SHIP_LICENCES, aspect_off, designator_ok, file_name_ok, format_of,
-    name_ok,
+    licence_page, name_ok,
 };
 pub use fit::LookFit;
 pub use folder::Folder;
@@ -109,6 +109,8 @@ pub const DEFAULT_TOLERANCE: u8 = 8;
 pub const DEFAULT_BAND: u8 = 3;
 /// The widest band, pixels.
 pub const MAX_BAND: u8 = 16;
+/// The most pairs a side of a cutout's shade lists (two at least).
+pub const MAX_SHADE_POINTS: usize = 16;
 
 /// An outline: a ring of 3 to 256 points in a view's picture pixels (`docs/formats/skin.md#outlines`).
 pub type Outline = Ring;
@@ -251,8 +253,43 @@ pub struct Original {
     pub size: Option<[u16; 2]>,
 }
 
+/// The frame's shade on a glass that lies below it: black over each screen's window (the screen's box and the hole round
+/// it), by the distance from the window's edges. Each side lists `[distance, cover]` pairs: whole pixels from that edge,
+/// rising from 0, and percent, even between two pairs, the last 0. A side of no pairs throws none.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Shade {
+    /// From the window's top edge down.
+    pub top: Vec<[u16; 2]>,
+    /// From its right edge in.
+    pub right: Vec<[u16; 2]>,
+    /// From its bottom edge up.
+    pub bottom: Vec<[u16; 2]>,
+    /// From its left edge in.
+    pub left: Vec<[u16; 2]>,
+}
+
+impl Shade {
+    /// Its sides by their names, in the canonical text's order.
+    #[must_use]
+    pub fn sides(&self) -> [(&'static str, &[[u16; 2]]); 4] {
+        [
+            ("top", &self.top),
+            ("right", &self.right),
+            ("bottom", &self.bottom),
+            ("left", &self.left),
+        ]
+    }
+
+    /// Whether no side throws any.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.sides().iter().all(|(_, points)| points.is_empty())
+    }
+}
+
 /// How `ngfxe skin cutout` makes a raster picture from its original: reduced first, its plain ground found and made
-/// transparent, its edge given its opacity, the view's screens and the holes cut through.
+/// transparent, its edge given its opacity, the view's screens and the holes cut through, the frame's shade laid on the
+/// screens' glass.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cutout {
     /// The original reduced to this size, `[width, height]`, first: smaller either way and in its proportions.
@@ -265,6 +302,8 @@ pub struct Cutout {
     pub band: u8,
     /// Outlines cut through besides the view's screens.
     pub holes: Vec<Outline>,
+    /// The frame's shade on the screens' glass (none).
+    pub shade: Shade,
 }
 
 impl Default for Cutout {
@@ -275,6 +314,7 @@ impl Default for Cutout {
             tolerance: DEFAULT_TOLERANCE,
             band: DEFAULT_BAND,
             holes: Vec::new(),
+            shade: Shade::default(),
         }
     }
 }
@@ -346,6 +386,10 @@ pub struct Light {
     pub light: String,
     /// How far it spreads, 0 to 64 picture pixels (8).
     pub glow: u8,
+    /// What it lights, lit (the view's picture shows the phone with its lights off): a picture of the view's picture's
+    /// size, transparent where this light changes nothing, laid over the view's picture and fading in with the light.
+    /// Its file and its rights alone (no original, no cutout). A light with one is drawn by it, with no glow.
+    pub lit: Option<Picture>,
     /// Its outline.
     pub outline: Outline,
 }
@@ -424,6 +468,11 @@ impl View {
     #[must_use]
     pub fn key(&self, key: &str) -> Option<&Key> {
         self.keys.iter().find(|k| k.key == key)
+    }
+
+    /// The pictures it paints: its own, then its lights' [`lit`](Light::lit) ones, in their order.
+    pub fn pictures(&self) -> impl Iterator<Item = &Picture> {
+        core::iter::once(&self.picture).chain(self.lights.iter().filter_map(|l| l.lit.as_ref()))
     }
 }
 
@@ -663,15 +712,17 @@ impl Package {
         self.fits.iter().any(|f| f == "*")
     }
 
-    /// Every picture of the package with where it is: each picture look's index, each view's index, the picture.
+    /// Every picture of the package with where it is: each picture look's index, each view's index, the picture (a
+    /// view's own, then its lights': [`View::pictures`]).
     pub fn pictures(&self) -> impl Iterator<Item = (usize, usize, &Picture)> {
-        self.looks
-            .iter()
-            .enumerate()
-            .flat_map(|(li, l)| l.views().iter().enumerate().map(move |(vi, v)| (li, vi, &v.picture)))
+        self.looks.iter().enumerate().flat_map(|(li, l)| {
+            let views = l.views().iter().enumerate();
+            views.flat_map(move |(vi, v)| v.pictures().map(move |p| (li, vi, p)))
+        })
     }
 
-    /// The files the manifest names, in its order: each view's picture and its original, each model; each once.
+    /// The files the manifest names, in its order: each view's pictures, the first's original after it, each model;
+    /// each once.
     #[must_use]
     pub fn files(&self) -> Vec<&str> {
         fn add<'a>(v: &mut Vec<&'a str>, f: &'a str) {
@@ -683,9 +734,9 @@ impl Package {
         for l in &self.looks {
             match &l.kind {
                 Kind::Picture { views, .. } => {
-                    for view in views {
-                        add(&mut v, &view.picture.file);
-                        if let Some(o) = &view.picture.original {
+                    for pic in views.iter().flat_map(View::pictures) {
+                        add(&mut v, &pic.file);
+                        if let Some(o) = &pic.original {
                             add(&mut v, &o.file);
                         }
                     }

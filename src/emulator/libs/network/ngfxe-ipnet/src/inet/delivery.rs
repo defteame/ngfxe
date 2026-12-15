@@ -84,9 +84,18 @@ impl Network {
                 tid,
                 head,
             } => {
-                let mut o = alloc::vec![tid];
-                wsp::reply_pdu(r, head, &mut o);
-                self.said_wsp(method, url, r, " (connectionless)", "");
+                let (o, another) = wsp::reply_cl(tid, r, head);
+                self.said_wsp(
+                    method,
+                    url,
+                    r,
+                    " (connectionless)",
+                    if another {
+                        "; larger than a datagram: a page saying so instead"
+                    } else {
+                        ""
+                    },
+                );
                 let e = Ends {
                     src: GATEWAY,
                     dst: remote,

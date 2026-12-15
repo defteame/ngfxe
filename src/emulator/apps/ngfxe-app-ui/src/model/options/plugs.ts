@@ -54,6 +54,8 @@ export function pinIn(kind: string, s: PhoneStatus | null, o: PhoneOptions): boo
   switch (kind) {
     case "dc-jack":
       return s ? s.charger : o.charger;
+    case "headset-jack":
+      return s ? s.headset : o.headset;
     case "sim-holder":
       return s ? s.sim === "in" : o.sim_holder;
     default:
@@ -111,6 +113,15 @@ export function keyPressed(face: Face, s: Pick<PhoneStatus, "keys_down">): boole
 }
 
 /** The option a `kind` connector's row keeps (the Pop-Port's: `popPortOptions`). */
-export function pinField(kind: string): "charger" | "sim_holder" | null {
-  return kind === "dc-jack" ? "charger" : kind === "sim-holder" ? "sim_holder" : null;
+export function pinField(kind: string): "charger" | "headset" | "sim_holder" | null {
+  switch (kind) {
+    case "dc-jack":
+      return "charger";
+    case "headset-jack":
+      return "headset";
+    case "sim-holder":
+      return "sim_holder";
+    default:
+      return null;
+  }
 }

@@ -147,7 +147,7 @@ fn its_builds_are_the_catalogue_s_by_their_ids() {
     assert_eq!(p.builds.len(), 11);
     for b in p.builds {
         assert!(
-            matches!(b.status, BuildStatus::Bringup { die } if die.is_some() == (b.id == "rh12-v0550")),
+            matches!(b.status, BuildStatus::Bringup { die, .. } if die.is_some() == (b.id == "rh12-v0550")),
             "{}",
             b.id
         );

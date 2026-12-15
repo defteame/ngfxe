@@ -40,6 +40,43 @@ function overlap(a: DrawnLayout["keys"][number], b: DrawnLayout["keys"][number])
   return false;
 }
 
+describe("a monochrome display on the drawn phone", () => {
+  // 84 × 48 cells of 4 × 5.25 pixels, its glass 13, 24, 13 and 6 pixels past them
+  const [w, h] = [336, 252];
+  const round = [13, 24, 13, 6] as const;
+
+  it("stands in a frame as wide as a colour one's, its glass to an even edge inside it", () => {
+    const colour = drawnLayout(keysOf(BAR), w, { w, h });
+    const d = drawnLayout(keysOf(BAR), w, { w, h, round });
+    expect(colour.pane).toBeNull();
+    expect(d.pane).not.toBeNull();
+    if (d.pane === null) return;
+    expect(d.glass.w).toBeCloseTo(colour.glass.w, 9);
+    expect(d.body).toEqual({ ...colour.body, h: d.body.h });
+    // the glass: past the cells by its own lengths, as far from the frame on every side, its corners within the frame's
+    expect(d.screen.x - d.pane.x).toBeCloseTo(13, 9);
+    expect(d.screen.y - d.pane.y).toBeCloseTo(24, 9);
+    expect(d.pane.x + d.pane.w - d.screen.x - w).toBeCloseTo(13, 9);
+    expect(d.pane.y + d.pane.h - d.screen.y - h).toBeCloseTo(6, 9);
+    const edge = d.pane.x - d.glass.x;
+    expect(edge).toBeGreaterThan(2);
+    expect(d.pane.y - d.glass.y).toBeCloseTo(edge, 9);
+    expect(d.glass.x + d.glass.w - d.pane.x - d.pane.w).toBeCloseTo(edge, 9);
+    expect(d.glass.y + d.glass.h - d.pane.y - d.pane.h).toBeCloseTo(edge, 9);
+    expect(d.pane.r).toBeCloseTo(Math.max(0, d.glass.r - edge), 9);
+    // the cells in the body's middle
+    expect(d.screen.x + w / 2).toBeCloseTo(d.body.x + d.body.w / 2, 9);
+  });
+
+  it("widens its frame for a glass that goes on further, never to its line", () => {
+    const d = drawnLayout(keysOf(BAR), w, { w, h, round: [30, 24, 30, 6] });
+    if (d.pane === null) throw new Error("no glass");
+    expect(d.pane.x - d.glass.x).toBeGreaterThan(2);
+    expect(inside(d.body, d.glass)).toBe(true);
+    expect(inside(d.glass, d.pane)).toBe(true);
+  });
+});
+
 describe("the drawn phone's proportions", () => {
   it("are built round the display: the body its share wider, a phone's shape at every scale", () => {
     const aspects: number[] = [];

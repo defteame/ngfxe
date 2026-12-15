@@ -201,6 +201,11 @@ spec:
     evidence: "[W]"
     source: "nokia-2001-03-21-d (nine combinations); nokia-com-8310 (six as accessories); nokia-com-8310-covers (the names)"
     note: "Nokia Germany calls the nine covers transparent; GSMArena lists 9 Xpress-on covers; the catalog's lead picture, a Nokia press photo, shows a dark blue cover"
+  side_keys:
+    value: "power top; volume left"
+    evidence: "[W]"
+    source: "nokia-guide-8310"
+    note: "the guide's drawing of the keys, p. 18: the power key on the top towards the right-hand end, the two volume keys on the left side, the upper one louder"
   price:
     value: "GBP 400 or more, retail price when it first shipped in September 2001"
     evidence: "[W]"

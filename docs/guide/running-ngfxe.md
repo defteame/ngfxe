@@ -44,7 +44,7 @@ it needs and how to use it.
 
 ## The firmware you bring
 
-ngfxe knows the firmware builds of five phones ([what runs today](../../README.md#what-runs-today)). From Nokia's own
+ngfxe knows the firmware builds of seven phones ([what runs today](../../README.md#what-runs-today)). From Nokia's own
 files, its factory builds the phone's flash image: the phone's whole flash memory in one file.
 
 | You bring | Taken |
@@ -52,17 +52,17 @@ files, its factory builds the phone's flash image: the phone's whole flash memor
 | the data package installer: the Windows setup program (`.exe`) that installs a phone's firmware for Nokia's service software, the full package | yes |
 | an archive of it, or of the package's files (`.zip`, `.7z`, `.rar`) | yes |
 | the package's files unpacked, or a folder of them | yes |
-| your product file (`.pm`), saved from a phone by the service software; it is never inside the installer | optional on the 6220, 6610i and 7250i; the 3220 and the 5140 take none |
+| your product file (`.pm`), saved from a phone by the service software; it is never inside the installer | optional on the 6220, the 6610i, the 7250i and the 3100's 06.31; the others are built without one, and leave yours out |
 | an update package (language or content packs only) | no: add the full package |
 | a flash image read from a phone | no: it runs as it is (*New from flash image*); one read off the chip, its MCU stored scrambled, runs once the firmware studio (its `@die`) or `ngfxe-fw die unscramble` makes its flash image |
 
 - Files are identified by their content, whatever their names.
 - An installer is opened, never run.
 - For a known build the installer is enough: the phone sets itself up at its first start, as a new one does.
-- With your product file, a 6220, 6610i or 7250i starts with that phone's settings. The 3220 and the 5140 are built
-  from the installer alone.
-- A version ngfxe does not know is built from the installer too, and is marked *untested version*. Your product file
-  is optional for it on all five phones, the 3220 and the 5140 included.
+- With your product file, a 6220, a 6610i, a 7250i or a 3100 with 06.31 starts with that phone's settings. The others
+  are built from the installer alone.
+- The installer of a version ngfxe does not know is taken for the 6220, the 5140 and the 8310, but not the 8310's
+  04.04. The image is marked *untested version*. For the 6220 and the 5140 your product file is optional here too.
 
 ### In the apps
 
@@ -106,8 +106,8 @@ The flash image goes into the cache. The build says where, and whether it is the
 `--language` builds another variant.
 
 To build known builds by name, keep the installers in one folder (`NGFXE_FIRMWARES`). The tested images of the 6220,
-the 6610i and the 7250i also take their product files, from the corpus folder (`NGFXE_CORPUS`); `--no-product-file`
-builds from the installers alone. Then:
+the 6610i, the 7250i and the 3100's 06.31 also take their product files, from the corpus folder (`NGFXE_CORPUS`);
+`--no-product-file` builds from the installers alone. Then:
 
 | Command | Does |
 |---|---|
@@ -158,7 +158,7 @@ first how to stop the phone and what to keep.
 
 ### Installing content
 
-A running phone takes:
+A running phone takes these files. The 8310 takes none, so the apps leave the actions below out on it.
 
 | Content | Files |
 |---|---|
@@ -166,7 +166,7 @@ A running phone takes:
 | ringtones | `.mid`, `.midi`, `.ott`, `.nrt` |
 | pictures | `.jpg`, `.gif`, `.png`, `.bmp`, `.wbmp` |
 | business cards | `.vcf` |
-| calendar entries (not on the 3220) | `.vcs` |
+| calendar entries (not on the 3220 and the 3100) | `.vcs` |
 
 To install a file in the apps, do one of these:
 
@@ -201,13 +201,13 @@ The phone keeps what it was offered (at most 8 apps, 316 KB each). It is offered
 
 *Phone content*, beside a running phone and (as *Phone content…*) in a phone's ⋯ menu on Home, shows what a phone
 holds: its photos, tones, apps and other files, and its contacts, messages, calendar and calls. It saves the ones you
-choose and adds files to a running phone. *Export all content…* takes everything.
-[Phone content](phone-content.md) has the rest.
+choose and adds files to a running phone. *Export all content…* takes everything. The 8310 has no files, so it shows
+the contacts, messages, calendar and calls alone, while the phone runs. [Phone content](phone-content.md) has the rest.
 
 ### Calls and messages
 
-With *Emulate operator network* on, the phone calls and sends text and multimedia messages through the emulated
-operator, and the 5140 talks over push to talk.
+With *Emulate operator network* on, the phone calls and sends messages through the emulated operator, and the 5140
+talks over push to talk. The 8310 has text messages only.
 
 - *From the phone*, in the phone's *Actions*, lists the numbers and addresses that answer, and what each does.
 - The *Network* group above it has the network call the phone or send it a message.
@@ -221,9 +221,9 @@ its contacts and messages. *Reset to factory state…*, in the phone's ⋯ menu 
 ### Accessories
 
 The charger and the SIM card have their switches in the phone's *Configuration*, and their rows in *Actions ›
-Connectors*.
+Connectors*. So has the 8310's headset, which has a socket of its own.
 
-The Pop-Port takes one accessory at a time. It is one choice, in both places:
+The other phones' Pop-Port takes one accessory at a time. It is one choice, in both places:
 
 - *None*;
 - *Headset*, the basic one;
@@ -239,6 +239,11 @@ Each phone has a built-in skin: pictures of the real phone. *Generic* draws any 
 
 - Choose one in *View › Look*, and a phone's other sides in *View › Views*.
 - *Generic* is the desktop app's `--look drawn`. Its `--look photo` is the skin's picture, a photo or a drawing.
+- The 8310's black-and-white screen is drawn as the real one looks from near: a fine grid between its dots, their
+  soft shadow and the grain of the glass. *Realistic LCD*, in the phone's *Configuration* under *Look and feel*, turns
+  them off. The grid shows once a dot is three pixels of your screen wide.
+- The 8310's ringing tones, message tones and game sounds play through a small buzzer. *Buzzer sound*, in the phone's
+  *Configuration* under *Sound and media*, makes them *Softer* (the default) or *Brighter*.
 - To import a skin (a `.ngfxe-skin`, or a folder with a `skin.json`), drop it on the page or use *Skin editor* on
   Home's bar. *Skin editor* also exports, duplicates, renames and deletes your own.
 
@@ -369,7 +374,8 @@ Infrared has to be switched on in the phone each time:
 |---|---|
 | 6220, 5140 | *Menu › Settings › Connectivity › Infrared* |
 | 6610i, 7250i | *Menu › Connectivity › Infrared* |
-| 3220 | it has none |
+| 8310 | *Menu › Infrared* |
+| 3220, 3100 | they have none |
 
 The phone switches it off again about two minutes after the last connection.
 

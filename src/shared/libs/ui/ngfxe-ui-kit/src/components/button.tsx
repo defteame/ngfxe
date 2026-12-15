@@ -9,7 +9,8 @@
 //   Stop).
 // - The secondary button is the quiet tint with no line (`--tint`, the same step on every surface); `outline` is its
 //   other name, the same button. A ghost or secondary toggle that is on (`aria-pressed`) takes the selection's tint and
-//   line, the one line a button draws (a state's); a menu's trigger keeps its hover fill while its menu is open.
+//   line, the one line a button draws (a state's); a link to the page shown (`aria-current="page"`) a neutral fill and no
+//   line (`--nav-current`); a menu's trigger keeps its hover fill while its menu is open.
 // - `pull` draws a ghost back by its padding so its words line up with the text beside it; `flush` keeps a line of
 //   text its height round a button in it; `loading` shows a spinner in the icon's place.
 // - Its hit area reaches 44 px where a finger can touch. The cursor stays an arrow: the hand is for links alone.
@@ -56,15 +57,15 @@ const BAR_ITEM =
 const APART = "focus-visible:outline-offset-(--focus-offset-apart) demo-focus:outline-offset-(--focus-offset-apart)";
 
 /** The secondary button (`outline` too): the quiet tint and no line, a step stronger under the pointer and while held;
- *  on (`aria-pressed`, `aria-current="page"`), the selection's tint and its line. */
+ *  on (`aria-pressed`), the selection's tint and its line; a link to the page shown, the neutral fill. */
 const SECONDARY = [
   "bg-secondary text-secondary-foreground not-disabled:hover:bg-tint-hover not-disabled:pressed:bg-tint-pressed demo-hover:bg-tint-hover",
   "data-popup-open:bg-tint-hover data-[state=open]:bg-tint-hover aria-[haspopup=menu]:aria-expanded:bg-tint-hover",
   "aria-pressed:bg-selected aria-pressed:text-foreground aria-pressed:shadow-[inset_0_0_0_1px_var(--selected-border)]",
-  "aria-[current=page]:bg-selected aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_0_0_1px_var(--selected-border)]",
+  "aria-[current=page]:bg-nav-current aria-[current=page]:text-foreground",
   // on, it stays on under the pointer and while held: the selection's tint, the steps laid over it
   "aria-pressed:not-disabled:hover:bg-selected aria-pressed:not-disabled:hover:overlay-hover aria-pressed:not-disabled:pressed:bg-selected aria-pressed:not-disabled:pressed:overlay-pressed",
-  "aria-[current=page]:not-disabled:hover:bg-selected aria-[current=page]:not-disabled:hover:overlay-hover",
+  "aria-[current=page]:not-disabled:hover:bg-nav-current aria-[current=page]:not-disabled:hover:overlay-hover",
 ];
 
 /** A filled action that cannot act: the quiet tint and the secondary words at full strength (4.5:1), where the hue
@@ -108,8 +109,8 @@ const buttonVariants = cva(
           "not-disabled:hover:overlay-hover not-disabled:hover:text-hover-foreground not-disabled:pressed:overlay-pressed demo-hover:overlay-hover demo-hover:text-hover-foreground",
           "aria-[haspopup=menu]:aria-expanded:bg-hover data-popup-open:bg-hover data-[state=open]:bg-hover",
           "aria-pressed:bg-selected aria-pressed:text-foreground aria-pressed:shadow-[inset_0_0_0_1px_var(--selected-border)]",
-          // a link to the page shown (`aria-current="page"`) is on, as a toggle
-          "aria-[current=page]:bg-selected aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_0_0_1px_var(--selected-border)]",
+          // a link to the page shown (`aria-current="page"`): navigation, so no hue and no line
+          "aria-[current=page]:bg-nav-current aria-[current=page]:text-foreground",
         ],
         link: [
           APART,

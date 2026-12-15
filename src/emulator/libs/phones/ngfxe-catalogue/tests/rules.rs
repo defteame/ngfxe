@@ -14,9 +14,9 @@ use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind, compo
 use ngfxe_desc::companion::uem::UemSetup;
 use ngfxe_desc::product::PARENT_DEPTH;
 use ngfxe_desc::{
-    Alias, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, ClockGraph, Companion, CompanionSetup,
-    Component, Digest, DspDefaults, DspImpl, Ev, Fact, Family, FamilyStatus, FilePin, FirmwarePairing, HwidRange,
-    ImageIdentity, ImageRole, ImageVersion, Legality, Node, PartRef, Product,
+    Abilities, Alias, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, ClockGraph, Companion,
+    CompanionSetup, Component, Digest, DspDefaults, DspImpl, Ev, Fact, Family, FamilyStatus, FilePin, FirmwarePairing,
+    HwidRange, ImageIdentity, ImageRole, ImageVersion, Legality, Node, PartRef, Product,
 };
 use ngfxe_parts::{panels, uem, upp};
 use ngfxe_products_upp::shared::uem::{BACKUP_CHARGED, CHARGER_LEVELS, HEADSET_LEVELS};
@@ -33,6 +33,7 @@ static SETUP: UemSetup = UemSetup {
     backup: BACKUP_CHARGED,
     lights: Fact::Unknown("synthetic"),
     thermometer: None,
+    buzzer: None,
 };
 
 static NODE_V35: Node = Node {
@@ -219,6 +220,7 @@ static XX2: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[],
 };
 
@@ -246,6 +248,7 @@ static XX3: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[],
 };
 
@@ -273,6 +276,7 @@ static XX4: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[],
 };
 
@@ -300,6 +304,7 @@ static XX5: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[
         Legality::HwidRange {
             image: ImageRole::Mcu,
@@ -342,6 +347,7 @@ static XX6: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[],
 };
 
@@ -754,6 +760,7 @@ static XX7: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[],
 };
 
@@ -771,6 +778,7 @@ static XX8: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[],
 };
 
@@ -788,6 +796,7 @@ static XX7X: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[],
 };
 
@@ -819,6 +828,7 @@ static XX9: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[],
 };
 

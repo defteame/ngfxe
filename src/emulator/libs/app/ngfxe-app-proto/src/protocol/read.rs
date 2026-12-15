@@ -17,6 +17,7 @@ use super::skins::SkinDraftOp;
 use super::{Command, DspMode, JsonError, PhoneCommand, PickFor, StoreChoice};
 use crate::library::RestartFrom;
 use ngfxe_app_model::content::QueueCmd;
+use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_model::settings::SettingsKind;
 
 /// [`StoreChoice`] by its names on the wire.
@@ -34,6 +35,10 @@ pub(super) const SETTINGS_KINDS: [(&str, SettingsKind); 4] = [
     ("mms", SettingsKind::Mms),
     ("ptt", SettingsKind::Ptt),
 ];
+
+/// [`BuzzerChoice`] by its names on the wire.
+pub(super) const BUZZER_CHOICES: [(&str, BuzzerChoice); 2] =
+    [("softer", BuzzerChoice::Softer), ("brighter", BuzzerChoice::Brighter)];
 
 /// [`SkinDraftOp`] by its names on the wire.
 pub(super) const DRAFT_OPS: [(&str, SkinDraftOp); 3] = [
@@ -254,6 +259,8 @@ impl Command {
             "display" => Command::Display {
                 scale: f.uint("scale")?,
                 dim: f.boolean("dim")?,
+                margin: f.opt_uint("margin")?,
+                plain: f.opt_boolean("plain")?,
             },
             "audio" => Command::Audio,
             "write_config" => Command::WriteConfig {
@@ -660,6 +667,9 @@ impl PhoneCommand {
             },
             "keep_sounds" => PhoneCommand::KeepSounds {
                 count: f.uint("count")?,
+            },
+            "buzzer" => PhoneCommand::Buzzer {
+                tone: f.unit("tone", &BUZZER_CHOICES)?,
             },
             "persist" => PhoneCommand::Persist,
             "close" => PhoneCommand::Close,

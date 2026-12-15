@@ -214,15 +214,27 @@ fn fit_picture(r: &mut Report, li: usize, l: &Look, views: &[View], d: &Device) 
             };
             placed_displays.push(&display.id);
             // a quarter turn lays the display's columns down the picture
+            let turned = s.rotate % 180 == 90;
             let [c, rows] = display.size;
-            let shape = if s.rotate % 180 == 90 { [rows, c] } else { [c, rows] };
-            let off = aspect_off(s.rect, shape);
+            let [across, down] = display.area();
+            let (shape, area) = if turned {
+                ([rows, c], [down, across])
+            } else {
+                ([c, rows], [across, down])
+            };
+            let off = aspect_off(s.rect, area);
             if off > ASPECT_TOLERANCE {
+                let [w, h] = display.cell;
+                let cells = if w == h {
+                    String::new()
+                } else {
+                    format!(", its cells {w} wide and {h} high,")
+                };
                 r.error_at(
                     place,
                     format!(
-                        "{at}the display `{}` is {} x {} and its box {} x {} ({:.1} % off its proportions; {:.0} % at \
-                         most)",
+                        "{at}the display `{}` is {} x {}{cells} and its box {} x {} ({:.1} % off its proportions; \
+                         {:.0} % at most)",
                         display.id,
                         shape[0],
                         shape[1],

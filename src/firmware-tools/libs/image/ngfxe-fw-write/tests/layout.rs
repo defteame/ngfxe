@@ -173,3 +173,71 @@ fn the_die_layout_from_the_header_and_the_containers() {
         })
     );
 }
+
+/// An early build's layout: its header's clear range is the permanent memory's and its language pack lies below it,
+/// enciphered, so the window is where the pack's container lays it, on a die of 8 MiB (the 8310 06.20's containers'
+/// areas: addresses, no byte of firmware). A pack the header has read in the clear stays held to the header's window.
+#[test]
+fn an_early_build_s_window_is_its_pack_s_container_s() {
+    const NOR: Nor = Nor {
+        base: BASE,
+        size: 0x0080_0000,
+    };
+    let of = |clear: (u32, u32), pack: u32, end: u32| {
+        let img = image(&McuSpec {
+            ppm_window: clear,
+            ..McuSpec::typical(5)
+        });
+        DieLayout::of_package(
+            &img,
+            NOR,
+            &ContainerAreas {
+                mcu: &[
+                    (0x0100_0000, 0x0100_FFFF),
+                    (0x0101_0000, 0x0157_FFFF),
+                    (0x0167_0000, 0x017E_FFFF),
+                ],
+                window: Some(Placed {
+                    base: pack,
+                    len: 0x000D_FD24,
+                    areas: &[(pack, end)],
+                }),
+                content: None,
+            },
+        )
+    };
+    let early = of((0x0167_0000, 0x0180_0000), 0x0158_0000, 0x0166_FFFF).unwrap();
+    assert_eq!(
+        (early.window, early.window_basis, early.content),
+        (
+            Area {
+                base: 0x0158_0000,
+                bytes: 0x000F_0000
+            },
+            LayoutBasis::Containers,
+            None
+        )
+    );
+    assert_eq!(
+        (early.pmm, early.pmm_basis),
+        (
+            Area {
+                base: 0x0167_0000,
+                bytes: 0x0018_0000
+            },
+            LayoutBasis::Containers
+        )
+    );
+    // a pack inside the clear range, elsewhere than the window the header names
+    assert_eq!(
+        of((0x0180_0000, 0x0200_0000), 0x0182_0000, 0x019F_FFFF),
+        Err(LayoutError::WindowNotAtHeader {
+            container: 0x0182_0000,
+            window: 0x0180_0000
+        })
+    );
+    // without a pack: the image's own layout with the containers' permanent memory
+    let img = image(&McuSpec::typical(5));
+    let none = DieLayout::of_package(&img, Nor::DCT4, &ContainerAreas::default()).unwrap();
+    assert_eq!(none, DieLayout::of_image(&img, Nor::DCT4));
+}

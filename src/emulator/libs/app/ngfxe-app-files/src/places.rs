@@ -117,9 +117,10 @@ pub fn from(folder: &[String]) -> Option<FileFrom> {
     }
 }
 
-/// Whether a file of `folder` (its raw names from the top) is the person's whatever image it is in: the camera's pictures,
-/// the recordings and what others sent. A phone comes with nothing there \[C:run: the nine factory images\], while an
-/// image read from a used phone has its owner's.
+/// Whether a file of `folder` (its raw names from the top) is a person's own folder's: the camera's pictures, the
+/// recordings and what others sent. An image brought in from elsewhere, a used phone's, has its user's files there; a
+/// factory die can have its own (the 3100's pictures, in Gallery › Images \[C:run: its two dies\]), so a phone made from
+/// one counts the die's files as pre-built wherever they are (`reader::MadeFrom`).
 #[must_use]
 pub fn own(folder: &[String]) -> bool {
     let names = plain(folder);

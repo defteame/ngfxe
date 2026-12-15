@@ -105,6 +105,19 @@ describe("New from firmware files: what it takes, and a build's files in their s
     expect(rows[1]).toHaveTextContent("A flash image: use New from flash image.");
   });
 
+  it("says of a version known not to start that it doesn't, and what to use instead: no card, no Build", async () => {
+    const { user } = await modelPage();
+    const part = await view(user, PACKAGE);
+    const input = document.getElementById("ngfxe_firmware") as HTMLInputElement;
+    await userEvent.setup({ applyAccept: false }).upload(input, [new File(["x"], "ab12_090.exe")]);
+    const yours = await screen.findByRole("list", { name: "Your files" });
+    expect(within(yours).getByRole("listitem")).toHaveTextContent(
+      "Version 00.90 doesn't start in ngfxe yet. Use 01.10.",
+    );
+    expect(within(part).queryByRole("list", { name: "What your files build" })).toBeNull();
+    expect(within(part).queryByRole("button", { name: /^Build/ })).toBeNull();
+  });
+
   it("says of an archive not taken what it is, in its own row — told by its signature, not by its name", async () => {
     // a table that does not take a .rar (a factory without the .rar reader): the form a page tells by its bytes
     const core = createMockCore({ tickMs: 20 });
@@ -197,6 +210,38 @@ describe("New from firmware files: what it takes, and a build's files in their s
     expect(within(build).getByRole("listitem", { name: "ab12.pm" })).toHaveTextContent(
       "Your product file: the phone starts from it.",
     );
+  });
+
+  it("a product file given for a phone built from its package alone: said not to be used, the build waits for nothing", async () => {
+    const core = createMockCore({ tickMs: 20 });
+    const firmware = core.firmware.bind(core);
+    core.firmware = async () => {
+      const table = await firmware();
+      return {
+        forms: table.forms,
+        models: table.models.map((m) => ({
+          ...m,
+          builds: m.builds.map((b) => ({ ...b, files: b.files.filter((f) => f.role === "installer") })),
+        })),
+      };
+    };
+    const { user } = await modelPage(undefined, core);
+    const part = await view(user, PACKAGE);
+    // nothing said of a product file among the accepted files
+    expect(within(part).getByRole("list", { name: "Accepted files" })).not.toHaveTextContent("product file");
+    const input = document.getElementById("ngfxe_firmware") as HTMLInputElement;
+    await userEvent.setup({ applyAccept: false }).upload(input, [new File(["x"], "ab12_100.exe")]);
+    const build = await within(part).findByRole("listitem", { name: "V 01.00 from your files" });
+    expect(build.querySelector("[data-left-out]")).toBeNull();
+    await userEvent.setup({ applyAccept: false }).upload(input, [new File(["z"], "ab12.pm")]);
+    await waitFor(() => {
+      expect(build.querySelector("[data-left-out]")).toHaveTextContent(
+        "ab12.pm isn't used: this phone is built without a product file.",
+      );
+    });
+    expect(within(build).queryByRole("listitem", { name: "ab12.pm" })).toBeNull();
+    // the library holds this version's image already: built again, not for the first time
+    expect(within(build).getByRole("button", { name: /^Rebuild/ })).toBeEnabled();
   });
 
   it("with the product file alone: no card, as a version's card comes with its installer", async () => {

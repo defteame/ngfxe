@@ -3,7 +3,34 @@
 // picture's size, its frame and where it draws the main display (the built-in packages' own are in the contract's
 // faces, `@ngfxe/core/skin-cases.json`).
 
+import type { FaceGlass } from "@ngfxe/core";
+
 import type { Face, Skin, SkinRect } from "../core/types";
+
+/** A monochrome display's glass: cells of 0.32 × 0.42 mm, dark on grey-green unlit and on pale blue lit. */
+export const GLASS: FaceGlass = {
+  pitch: [320, 420],
+  round: [1300, 1900, 800, 500],
+  ground: [155, 167, 156],
+  ink: [41, 47, 47],
+  ground_lit: [217, 225, 244],
+  ink_lit: [42, 40, 74],
+  detail: {
+    line: [12, 12],
+    shadow: [75, 140],
+    blur: 100,
+    dark: 75,
+    own_light: 40,
+    clear: 60,
+    grain: 30,
+    grain_light: 53,
+  },
+};
+
+/** A bar phone's face with a monochrome display of 84 × 48 cells. */
+export function monoFace(skins: Skin[] = [], names: string[] = []): Face {
+  return { ...barFace(84, 48, skins, names), displays: [{ id: "main", w: 84, h: 48, glass: GLASS }] };
+}
 
 /** A bar phone's face: its keys (none by default), a screen of `w × h`, its skins. */
 export function barFace(w = 128, h = 128, skins: Skin[] = [], names: string[] = []): Face {
@@ -21,6 +48,7 @@ export function barFace(w = 128, h = 128, skins: Skin[] = [], names: string[] = 
     skins,
     connectors: [],
     lights: [],
+    abilities: { multimedia: true, java: true, html: true, files: true, content: true, camera: true },
   };
 }
 

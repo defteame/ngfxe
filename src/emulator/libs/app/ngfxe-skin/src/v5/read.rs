@@ -8,8 +8,8 @@
 use serde_json::{Map, Value};
 
 use super::{
-    Box4, Cap, Colours, Credited, Cutout, DEFAULT_GLOW, Key, Kind, Light, Look, MAX_BAND, MAX_GLOW, Move, Original,
-    Outline, Package, Picture, Rgb, Rights, Screen, Side, Source, View,
+    Box4, Cap, Colours, Credited, Cutout, DEFAULT_GLOW, Key, Kind, Light, Look, MAX_BAND, MAX_GLOW, MAX_SHADE_POINTS,
+    Move, Original, Outline, Package, Picture, Rgb, Rights, Screen, Shade, Side, Source, View,
 };
 use crate::ring::{Ring, hundredths};
 
@@ -131,7 +131,11 @@ impl<'a> T<'a> {
 
     /// `N` whole numbers from 0 to 65535.
     fn ints<const N: usize>(&self, key: &str) -> Result<Option<[u16; N]>, String> {
-        let Some(v) = self.t.get(key) else { return Ok(None) };
+        self.t.get(key).map(|v| self.ints_of(key, v)).transpose()
+    }
+
+    /// `N` whole numbers from 0 to 65535 of a value: the one at `key`, or one of its list.
+    fn ints_of<const N: usize>(&self, key: &str, v: &Value) -> Result<[u16; N], String> {
         let want = format!("a list of {N} whole numbers");
         let Value::Array(a) = v else {
             return Err(self.wrong(key, &want, v));
@@ -146,7 +150,38 @@ impl<'a> T<'a> {
                 None => return Err(self.wrong(key, &want, x)),
             };
         }
-        Ok(Some(out))
+        Ok(out)
+    }
+
+    /// A side of a cutout's shade: 2 to [`MAX_SHADE_POINTS`] pairs, a distance and a cover in percent; none where it is
+    /// left out.
+    fn shade_side(&self, key: &str) -> Result<Vec<[u16; 2]>, String> {
+        let a = match self.t.get(key) {
+            None => return Ok(Vec::new()),
+            Some(Value::Array(a)) => a,
+            Some(v) => return Err(self.wrong(key, "a list of pairs", v)),
+        };
+        if !(2..=MAX_SHADE_POINTS).contains(&a.len()) {
+            return Err(format!(
+                "`{}` lists {} pair{}: 2 to {MAX_SHADE_POINTS}",
+                self.place(key),
+                a.len(),
+                if a.len() == 1 { "" } else { "s" }
+            ));
+        }
+        a.iter()
+            .map(|v| {
+                let pair = self.ints_of::<2>(key, v)?;
+                if pair[1] > 100 {
+                    return Err(format!(
+                        "`{}`: a cover of {} is out of range: 0 to 100",
+                        self.place(key),
+                        pair[1]
+                    ));
+                }
+                Ok(pair)
+            })
+            .collect()
     }
 
     fn rect_req(&self, key: &str) -> Result<Box4, String> {
@@ -262,14 +297,16 @@ pub(crate) const VIEW_KEYS: [&str; 10] = [
 ];
 /// A picture's fields.
 pub(crate) const PICTURE_KEYS: [&str; 7] = ["file", "credit", "terms", "licence", "sources", "original", "cutout"];
-/// A model's fields: a file with its rights.
+/// The fields of a file with its rights: a model's, a light's `lit` picture's.
 pub(crate) const CREDITED_KEYS: [&str; 5] = ["file", "credit", "terms", "licence", "sources"];
 /// A source's fields.
 pub(crate) const SOURCE_KEYS: [&str; 2] = ["url", "archive"];
 /// An original's fields.
 pub(crate) const ORIGINAL_KEYS: [&str; 3] = ["file", "sha256", "size"];
 /// A cutout's fields.
-pub(crate) const CUTOUT_KEYS: [&str; 5] = ["reduce", "ground", "tolerance", "band", "holes"];
+pub(crate) const CUTOUT_KEYS: [&str; 6] = ["reduce", "ground", "tolerance", "band", "holes", "shade"];
+/// A cutout's shade's fields.
+pub(crate) const SHADE_KEYS: [&str; 4] = ["top", "right", "bottom", "left"];
 /// A screen's fields.
 pub(crate) const SCREEN_KEYS: [&str; 3] = ["display", "rect", "rotate"];
 /// A key's fields.
@@ -277,7 +314,7 @@ pub(crate) const KEY_KEYS: [&str; 3] = ["key", "pinned", "outline"];
 /// A cap's fields.
 pub(crate) const CAP_KEYS: [&str; 4] = ["keys", "pinned", "outline", "hole"];
 /// A light's fields.
-pub(crate) const LIGHT_KEYS: [&str; 3] = ["light", "glow", "outline"];
+pub(crate) const LIGHT_KEYS: [&str; 4] = ["light", "glow", "lit", "outline"];
 /// A move's fields.
 pub(crate) const MOVE_KEYS: [&str; 2] = ["to", "outline"];
 /// The look kinds, their names.
@@ -337,14 +374,9 @@ fn look(t: &T<'_>) -> Result<Look, String> {
         }
         "model" => {
             t.known(&MODEL_LOOK_KEYS)?;
-            let m = t.sub("model", t.object_req("model")?);
-            m.known(&CREDITED_KEYS)?;
             Kind::Model {
                 wears: t.strings("wears")?,
-                model: Credited {
-                    file: m.string_req("file")?,
-                    rights: rights(&m)?,
-                },
+                model: credited(&t.sub("model", t.object_req("model")?))?,
             }
         }
         other => {
@@ -439,6 +471,17 @@ fn view(t: &T<'_>) -> Result<View, String> {
         v.lights.push(Light {
             light: l.string_req("light")?,
             glow: l.bounded("glow", 0, MAX_GLOW, DEFAULT_GLOW)?,
+            lit: match l.object("lit")? {
+                None => None,
+                Some(o) => {
+                    let Credited { file, rights } = credited(&l.sub("lit", o))?;
+                    Some(Picture {
+                        file,
+                        rights,
+                        ..Picture::default()
+                    })
+                }
+            },
             outline: l.outline_req("outline")?,
         });
     }
@@ -450,6 +493,15 @@ fn view(t: &T<'_>) -> Result<View, String> {
         });
     }
     Ok(v)
+}
+
+/// A file with its rights and nothing else.
+fn credited(t: &T<'_>) -> Result<Credited, String> {
+    t.known(&CREDITED_KEYS)?;
+    Ok(Credited {
+        file: t.string_req("file")?,
+        rights: rights(t)?,
+    })
 }
 
 /// A file's rights: its credit, terms, licence and sources (the caller has held its fields).
@@ -500,12 +552,26 @@ fn picture(t: &T<'_>) -> Result<Picture, String> {
                     .collect::<Result<_, _>>()?,
                 Some(v) => return Err(c.wrong("holes", "a list of outlines", v)),
             };
+            let shade = match c.object("shade")? {
+                None => Shade::default(),
+                Some(s) => {
+                    let s = c.sub("shade", s);
+                    s.known(&SHADE_KEYS)?;
+                    Shade {
+                        top: s.shade_side("top")?,
+                        right: s.shade_side("right")?,
+                        bottom: s.shade_side("bottom")?,
+                        left: s.shade_side("left")?,
+                    }
+                }
+            };
             Some(Cutout {
                 reduce: c.ints::<2>("reduce")?,
                 ground: c.colour("ground")?.unwrap_or(d.ground),
                 tolerance: c.int("tolerance")?.unwrap_or(d.tolerance),
                 band: c.bounded("band", 1, MAX_BAND, d.band)?,
                 holes,
+                shade,
             })
         }
     };

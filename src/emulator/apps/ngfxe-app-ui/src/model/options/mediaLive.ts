@@ -16,6 +16,11 @@ export const ACCESS_DENY = "deny";
 
 export const ON_DEMAND = "Ask when the phone uses it";
 
+/** Status's group of the camera and microphone, by its title: the microphone's alone on a phone with no camera. */
+export function mediaTitle(camera: boolean): string {
+  return camera ? "Camera and microphone" : "Microphone";
+}
+
 /** The camera's choices in the selects' order (`live`, a device always, is the selects' own). */
 export const CAMERA_CHOICES: readonly { value: PhoneOptions["camera"]; words: string }[] = [
   { value: "ask", words: ON_DEMAND },

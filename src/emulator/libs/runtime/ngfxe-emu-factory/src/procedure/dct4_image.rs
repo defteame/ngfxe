@@ -100,18 +100,13 @@ pub(crate) fn build(
     };
     let laid = ngfxe_fw_facade::die::lay("factory", nor, &spec)
         .map_err(|e| FactoryError::failed(Stage::Lay, format!("the laying refused: {e}")))?;
-    let basis = |b: ngfxe_fw_facade::die::LayoutBasis| match b {
-        ngfxe_fw_facade::die::LayoutBasis::Record => "record",
-        ngfxe_fw_facade::die::LayoutBasis::Header => "header",
-        ngfxe_fw_facade::die::LayoutBasis::Containers => "containers",
-    };
     let lay = LayStamp {
         procedure: make::lay_label(PROCEDURE, REVISION),
-        window: format!("{} ({})", make::area_text(layout.window), basis(layout.window_basis)),
+        window: make::placed_text(layout.window, layout.window_basis),
         content: laid.content.as_ref().map_or_else(String::new, |c| {
             format!("0x{:08X} + {} in {}", c.base, c.len, make::area_text(c.area))
         }),
-        pmm_area: format!("{} ({})", make::area_text(layout.pmm), basis(layout.pmm_basis)),
+        pmm_area: make::placed_text(layout.pmm, layout.pmm_basis),
         sha256: sha256_hex(&laid.die).to_string(),
     };
     say.line(format!(

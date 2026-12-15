@@ -13,6 +13,7 @@ import { PhoneThumb } from "./PhoneThumb";
 import { useApp, useAppStore } from "../../store/context";
 import { panelOf } from "../../store/store";
 import { useSkinPicture } from "../../store/skinPicture";
+import { cssOf, groundBox } from "../../model/lights/glass";
 import { modelLook } from "../../model/skin/library";
 import { FramedPicture } from "../../shared/picture/FramedPicture";
 
@@ -59,6 +60,9 @@ export function ModelPicture({ skin, product, size = 96 }: { skin: string; produ
           width={w}
           height={size}
           inset={INSET}
+          {...(shown.glass === null
+            ? {}
+            : { screen: groundBox(shown.glass.screen), ground: cssOf(shown.glass.ground) })}
           onError={() => {
             setFailed(url);
           }}

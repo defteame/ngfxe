@@ -13,6 +13,7 @@ import { genericPresenter } from "../../../model/skin/genericPresenter";
 import { shapePath } from "../../../model/skin/drawn";
 import { emptyStatus, indicators } from "../../../model/status/status";
 import { renderIn, started, testPhoneUi } from "../../../test/harness";
+import { monoFace } from "../../../test/skins";
 import { PhoneUiContext } from "../PhoneUi";
 import { SceneView } from "../stage/SceneView";
 
@@ -123,6 +124,22 @@ describe.each(FACES)("the drawn phone — $name", ({ face }) => {
   });
 });
 
+describe("the drawn phone's star key", () => {
+  it("has the plus sign beside its asterisk, and key 0 its figure alone", async () => {
+    const face = FACES[0]?.face;
+    if (!face) throw new Error("no face");
+    const { root, view } = await drawn(face, { ...emptyStatus(), powered: true });
+    const star = root.querySelector('[data-key="*"]');
+    expect(star?.textContent).toBe("+");
+    expect(star?.getAttribute("aria-label")).toBe("Star key");
+    // its cap, its outline, and the asterisk drawn: three bars
+    expect(star?.querySelectorAll("path").length).toBe(3);
+    expect([...(star?.querySelectorAll("path") ?? [])].at(-1)?.getAttribute("d")?.match(/M/g)).toHaveLength(3);
+    expect(root.querySelector('[data-key="0"]')?.textContent).toBe("0");
+    view.unmount();
+  });
+});
+
 describe("the drawn phone's keyboard focus", () => {
   it("is marked only when a Tab brought the focus to its stage: never by the stage's own focus, nor after a pointer", async () => {
     const face = FACES[0]?.face;
@@ -166,6 +183,37 @@ describe("the drawn phone's keyboard focus", () => {
     expect(phone.hasAttribute("data-keyboard-focus")).toBe(false);
     expect(document.activeElement).toBe(stage);
     view.unmount();
+  });
+});
+
+describe("the drawn phone's monochrome screen", () => {
+  it("shows its glass round the cells as far as the phone's window, the rest of the canvas's cut off", async () => {
+    const h = await started();
+    const face = monoFace([], ["1", "2", "3"]);
+    const p = genericPresenter(face, null);
+    const scene = p.layout({ pose: 0, views: p.shown(0), scale: 3, dpr: 1, corner: 1 });
+    const ui = testPhoneUi();
+    const view = renderIn(
+      h,
+      <TooltipProvider>
+        <PhoneUiContext value={ui}>
+          <div data-phone-keys="">
+            <SceneView presenter={p} scene={scene} status={{ ...emptyStatus(), powered: true }} />
+          </div>
+        </PhoneUiContext>
+      </TooltipProvider>,
+    );
+    const box = ui.canvas.parentElement;
+    expect(box?.hasAttribute("data-lcd")).toBe(true);
+    // the box is the cells' (3 × 4 pixels each), the canvas 25 pixels past it: 18 of them shown above, 5 below, and 10
+    // on the left as on the right (1.3 and 0.8 mm on the phone)
+    expect([box?.style.width, box?.style.height]).toEqual(["252px", "192px"]);
+    expect(box?.style.clipPath).toMatch(/^inset\(-18px -10px -5px -10px round [\d.]+px\)$/);
+    expect([ui.canvas.style.left, ui.canvas.style.top]).toEqual(["-25px", "-25px"]);
+    expect([ui.canvas.style.width, ui.canvas.style.height]).toEqual(["302px", "242px"]);
+    view.unmount();
+    // its own place given back as it leaves
+    expect([ui.canvas.style.left, ui.canvas.style.width]).toEqual(["", ""]);
   });
 });
 

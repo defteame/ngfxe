@@ -4,7 +4,7 @@
 //! build no product lists and a variant's die too.
 
 use ngfxe_catalogue::CATALOGUE;
-use ngfxe_desc::PmSource;
+use ngfxe_desc::{PmSource, ProcedureId};
 use ngfxe_digest::sha256_hex;
 
 use super::host::{PersonalHost, personal, without_product_file};
@@ -110,14 +110,19 @@ pub fn build_package(
 /// files: forms 1–3) is built from as [`build`] builds; else the set of the rest (loose flash files, a folder's, an
 /// archive's members) is identified, its main image's build found by its key and the build's reference variant laid
 /// from its packs ([`crate::set`]). A version no build registers is built the same way, by its product's package rule
-/// ([`crate::unlisted`]).
+/// ([`crate::unlisted`]). A build whose lay takes no product file leaves one among them out: a folder or an archive may
+/// hold it beside the package.
 ///
 /// # Errors
 /// [`FactoryError`] as [`build`]; at the inputs: two product files, a build none of the files holds, a variant the set
 /// does not hold.
 pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host) -> Result<Built, FactoryError> {
     let fail = |why: String| FactoryError::failed(Stage::Inputs, why);
-    let (pms, rest): (Vec<_>, Vec<_>) = files.into_iter().partition(|(n, b)| is_product_file(n, b));
+    let d = ngfxe_catalogue::ids::read_die_id(wanted);
+    let (mut pms, rest): (Vec<_>, Vec<_>) = files.into_iter().partition(|(n, b)| is_product_file(n, b));
+    if !lay_of(d.build).is_none_or(crate::recipe::takes_product_file) {
+        pms.clear();
+    }
     let pm = match pms.as_slice() {
         [] => None,
         [one] => Some(one.clone()),
@@ -130,7 +135,6 @@ pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host
             )));
         }
     };
-    let d = ngfxe_catalogue::ids::read_die_id(wanted);
     // a version no build registers: its own recipe, by its product's package rule
     if CATALOGUE.build(d.build).is_none() {
         return build_unlisted_given(wanted, pm.map(|(_, b)| b), rest, cache);
@@ -155,7 +159,8 @@ pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host
         || match firmware_of(wanted) {
             Some(v) => format!(
                 "the phone's software ({v}) is not among these files: add its main image's flash file with its \
-                 language pack and content, or its installer"
+                 {}, or its installer",
+                packs_text(wanted)
             ),
             None => format!("{wanted}: not a firmware this ngfxe builds from these files"),
         },
@@ -163,6 +168,24 @@ pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host
         pm.map(|(_, b)| b),
         cache,
     )
+}
+
+/// The procedure the build `id` is laid by: a registered build's, or a version's no build registers.
+fn lay_of(id: &str) -> Option<ProcedureId> {
+    CATALOGUE
+        .build(id)
+        .and_then(|(p, b)| p.package_of(b))
+        .map(|(_, rule)| rule.procedure)
+        .or_else(|| Unlisted::by_id(id).map(|u| u.rule.procedure))
+}
+
+/// The packs the build `id` is laid from, for a person: its language pack, and its content where it is laid with one.
+fn packs_text(id: &str) -> &'static str {
+    if lay_of(id).is_none_or(crate::recipe::lays_content) {
+        "language pack and content"
+    } else {
+        "language pack"
+    }
 }
 
 /// The die of `build` from the set the files `rest` make ([`crate::set`]): the main image `pick` chooses (none chosen:
@@ -201,7 +224,7 @@ fn build_unlisted_given(
 ) -> Result<Built, FactoryError> {
     let fail = |why: String| FactoryError::failed(Stage::Inputs, why);
     let d = ngfxe_catalogue::ids::read_die_id(wanted);
-    let u = Unlisted::by_id(d.build).ok_or_else(|| fail(format!("{wanted}: not a firmware this ngfxe builds")))?;
+    let u = Unlisted::by_id(d.build).ok_or_else(|| fail(crate::unlisted::no_build(wanted)))?;
     if d.source == PmSource::Bare && pm.is_some() {
         return Err(fail(format!("{wanted} is laid without a product file: one was given")));
     }
@@ -225,8 +248,9 @@ fn build_unlisted_given(
         || {
             format!(
                 "the phone's software (V {}) is not among these files: add its main image's flash file with its \
-                 language pack and content, or its installer",
-                u.firmware()
+                 {}, or its installer",
+                u.firmware(),
+                packs_text(d.build)
             )
         },
         choice,
@@ -255,7 +279,7 @@ fn build_variant_given(
         if !installer_builds(base(name), bytes).iter().any(|b| b == build_id) {
             continue;
         }
-        let entries = package_variants(base(name), bytes, product.designator).map_err(fail)?;
+        let entries = package_variants(base(name), bytes, product).map_err(fail)?;
         let i = crate::variant::pick(&entries, slug).map_err(fail)?;
         let v = entries
             .get(i)

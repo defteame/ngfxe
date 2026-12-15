@@ -235,6 +235,17 @@ impl Network {
         self.send_udp(&e, &ans);
     }
 
+    /// The profile of the browser that waits as `w` and sent `accept`: over WSP, kept to what its session takes.
+    pub(super) fn profile_of(&self, w: &Waiter, accept: &str) -> Profile {
+        match *w {
+            Waiter::Wtp { remote, rport, sar, .. } => {
+                Profile::of(true, accept).within(self.wap.room(remote, rport, sar))
+            }
+            Waiter::WspCl { .. } => Profile::of(true, accept).within(wsp::ROOM_CL),
+            Waiter::Http { .. } | Waiter::Dns { .. } => Profile::of(false, accept),
+        }
+    }
+
     /// Answers request `p` with outcome `o`.
     fn settle(&mut self, now: u64, p: Pending, o: &Outcome) {
         let id = p.id;
@@ -243,8 +254,7 @@ impl Network {
             Ask::Lookup { name } => return self.settle_address(now, id, name, &p.waiter, o),
             Ask::Fetch { url, method, .. } => (text(url), *method),
         };
-        let wsp = !matches!(p.waiter, Waiter::Http { .. });
-        let profile = Profile::of(wsp, &text(&p.accept));
+        let profile = self.profile_of(&p.waiter, &text(&p.accept));
         let r = match o {
             Outcome::Page {
                 status,

@@ -7219,7 +7219,6 @@ products:
       - "identity.released"
       - "identity.dates"
       - "memory.user_drive"
-      - "parts.battery"
   - folder: "dct4/3100b-rh50"
     designator: "RH-50"
     aliases: []

@@ -40,12 +40,18 @@ pub fn members(installer: &[u8], dpc: Option<&str>, names: &[&str]) -> Result<Ve
     Ok(out)
 }
 
-/// `r`'s three flash files, as a person has them loose: the main image, the content, the language pack.
+/// `r`'s flash files, as a person has them loose: the main image, the content where its package has one, the language
+/// pack.
 ///
 /// # Errors
 /// As [`members`].
-pub fn three(r: &BuildRecipe, installer: &[u8]) -> Result<Vec<Named>, String> {
-    members(installer, r.dpc.as_deref(), &[&r.mcu, &r.ucp, &r.ppm])
+pub fn flash_files(r: &BuildRecipe, installer: &[u8]) -> Result<Vec<Named>, String> {
+    let names: Vec<&str> = [&r.mcu, &r.ucp, &r.ppm]
+        .into_iter()
+        .map(String::as_str)
+        .filter(|n| !n.is_empty())
+        .collect();
+    members(installer, r.dpc.as_deref(), &names)
 }
 
 /// The installation set's top-level `.ini` files of the package `installer`: the files an unpacked folder holds beside
@@ -91,16 +97,16 @@ pub fn write(dir: &Path, files: &[Named]) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
-/// Lays `r`'s package under `dir`: its three flash files loose in `dir/loose/`, and an unpacked folder
-/// `dir/<product>/` (the three and the installation set's `.ini` files). The loose files' paths, and the folder's.
+/// Lays `r`'s package under `dir`: its flash files loose in `dir/loose/`, and an unpacked folder `dir/<product>/`
+/// (they and the installation set's `.ini` files). The loose files' paths, and the folder's.
 ///
 /// # Errors
-/// As [`three`] and [`write()`]; what walking the package for its `.ini` files fails with.
+/// As [`flash_files`] and [`write()`]; what walking the package for its `.ini` files fails with.
 pub fn lay(r: &BuildRecipe, installer: &[u8], dir: &Path) -> Result<(Vec<PathBuf>, PathBuf), String> {
-    let three = three(r, installer)?;
-    let loose = write(&dir.join("loose"), &three)?;
+    let files = flash_files(r, installer)?;
+    let loose = write(&dir.join("loose"), &files)?;
     let folder = dir.join(&r.product);
-    let mut all = three;
+    let mut all = files;
     all.extend(top_inis(installer)?);
     write(&folder, &all)?;
     Ok((loose, folder))

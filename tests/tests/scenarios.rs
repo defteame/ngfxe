@@ -14,7 +14,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use ngfxe_emu_script::scenario::{Board, Scenario};
+use ngfxe_emu_script::scenario::{Board, Scenario, ScnView};
 use ngfxe_scenarios::defs::{self, Defs, Phase, Status};
 use ngfxe_scenarios::golden::Golden;
 use ngfxe_scenarios::job::{self, Job, JobResult};
@@ -825,15 +825,20 @@ fn the_builds() {
 }
 
 /// The keys and connectors a script is parsed against (`scenario::Board`), from the board the build's die is laid on,
-/// so a build with other keys than the 6220 (the 3220's `select`) parses with its own.
-fn board(id: &str) -> Board<'static> {
+/// so a build with other keys than the 6220 (the 3220's `select`) parses with its own; and the view it is read
+/// against, as a session reads it: the board's screen, with the firmware's frame in it (its regions' origin).
+fn board(id: &str) -> (Board<'static>, ScnView) {
     let b = ngfxe_catalogue::CATALOGUE
         .board(id)
         .unwrap_or_else(|| panic!("{id}: no registered board"));
-    Board {
-        pad: b.keys,
-        connectors: b.connectors,
-    }
+    let view = ngfxe_tests::scn::view_of(b).unwrap_or_else(|| panic!("{id}: no display's view"));
+    (
+        Board {
+            pad: b.keys,
+            connectors: b.connectors,
+        },
+        view,
+    )
 }
 
 #[test]
@@ -853,7 +858,8 @@ fn every_script_parses_with_the_boards_keys() {
                     .build(b)
                     .and_then(|(_, x)| x.pins)
                     .map_or("rh20-0901", |p| p.board.id);
-                if let Err(e) = Scenario::parse(text.as_bytes(), 128, 128, &board(on), "") {
+                let (keys, view) = board(on);
+                if let Err(e) = Scenario::parse_in(text.as_bytes(), view, &keys, "") {
                     panic!("{}/{b} phase {}: {e}", s.name, i + 1);
                 }
                 n += 1;
@@ -945,15 +951,15 @@ fn every_golden_names_a_reachable_checkpoint() {
             }
         }
     }
-    // the 4,371: the first scenarios' 2,827; gallery-tones 96; voice-tag and voice-tag-silent 6; settings-in and
+    // the 4,385: the first scenarios' 2,841; gallery-tones 96; voice-tag and voice-tag-silent 6; settings-in and
     // settings-oma-refused 119; browser-home 123; browser-gateway 200; internet-page 45; internet-late and
     // internet-late-short 90; internet-content and internet-served 24 (their own); settings-cp 61; camera-portrait 6
     // (its own); radio-search 22; mms-in and mms-out 94; car-kit and loopset 38; in-call-echo and in-call-hold 12;
     // accessory-plug 8; internet-deck, internet-deck-served, internet-ota, internet-app and internet-app-served 437
     // (the internet row's); internet-jnet 163 (the internet row's, the 5140's pending)
     assert_eq!(
-        n, 4371,
-        "the pinned screen hashes (the first scenarios' 2,827 and the later ones' 1,544, each listed above)"
+        n, 4385,
+        "the pinned screen hashes (the first scenarios' 2,841 and the later ones' 1,544, each listed above)"
     );
 }
 

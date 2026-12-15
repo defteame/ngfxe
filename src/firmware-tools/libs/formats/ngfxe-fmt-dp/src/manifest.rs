@@ -15,6 +15,7 @@
 //! Key spellings vary in case only (`PPMId`, `PPMid`, `ContentPackageID`, `AdspSWId`); every lookup is
 //! case-insensitive.
 
+use alloc::borrow::{Cow, ToOwned as _};
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -139,6 +140,21 @@ impl ProductTypeIni {
                 factory_set_timeout: number(f.get("FactorySetTimeOut")),
             },
         })
+    }
+
+    /// The language packs' name template: `PPMFile` as read, but where it repeats the main image's own name, with no
+    /// place for a letter in it (1 file), the packs are named as the image is and the letter is their last character.
+    #[must_use]
+    pub fn pack_template(&self) -> Option<Cow<'_, str>> {
+        let p = self.ppm_file.as_deref()?;
+        let images_own = self.image_file.as_deref().is_some_and(|i| i.eq_ignore_ascii_case(p));
+        if p.contains('?') || !images_own {
+            return Some(Cow::Borrowed(p));
+        }
+        let mut t = p.to_owned();
+        t.pop();
+        t.push('?');
+        Some(Cow::Owned(t))
     }
 
     /// Whether the MCU image is named per product code (`ImageFile` absent, empty or `NONE`).
@@ -309,6 +325,7 @@ mod tests {
         let t = ProductTypeIni::from_ini(&t).unwrap();
         assert_eq!(t.product_type.as_deref(), Some("XX-00"));
         assert_eq!(t.ppm_file.as_deref(), Some("xx0000_01.00?"));
+        assert_eq!(t.pack_template().as_deref(), Some("xx0000_01.00?"));
         assert_eq!(t.timings.before_extract_delay, Some(4321));
         assert!(t.timings.factory_set_enabled && !t.mcu_per_variant());
         let none = ProductTypeIni::from_ini(&Ini::parse(b"[Flashing]\nImageFile=NONE\nPPMFile=?\n")).unwrap();

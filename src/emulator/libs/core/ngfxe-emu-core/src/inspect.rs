@@ -21,7 +21,6 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// What an inspector shows.
-#[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum InspectorKind {
     /// A memory space's bytes ([`Inspection::Memory`]).
@@ -61,7 +60,6 @@ pub struct Register {
 }
 
 /// What an inspector read.
-#[non_exhaustive]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Inspection {
     /// A memory space's bytes from `base`.
@@ -82,7 +80,6 @@ pub enum Inspection {
 }
 
 /// How a tracer starts ([`Inspect::start_trace`]).
-#[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TraceStart {
     /// A window of steps: opened at the top of the first step at or after `from`, `steps` long (0: to the run's end).

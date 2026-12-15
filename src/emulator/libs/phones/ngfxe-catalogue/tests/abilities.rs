@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What a phone can do that not every phone can, as the apps are told it (`ngfxe_catalogue::face::FaceAbilities`):
+//! every model they offer states its software's, the statements agree with what its builds record, and its faces carry
+//! them. What nobody has read counts as able, so it is offered.
+
+#![cfg(feature = "upp")] // the pinned entries are the upp family's
+
+use ngfxe_catalogue::CATALOGUE;
+use ngfxe_catalogue::catalogue::Catalogue;
+use ngfxe_catalogue::face::{FaceAbilities, board_face};
+use ngfxe_catalogue::support::table;
+use ngfxe_desc::content::ContentKind;
+use ngfxe_desc::{Abilities, Capabilities, Family, FamilyStatus, Product};
+
+/// A phone with all of them.
+const ALL: FaceAbilities = FaceAbilities {
+    multimedia: true,
+    java: true,
+    html: true,
+    files: true,
+    content: true,
+    camera: true,
+};
+
+fn product(designator: &str) -> &'static Product {
+    CATALOGUE
+        .products()
+        .find(|p| p.designator == designator)
+        .unwrap_or_else(|| panic!("{designator}: built in"))
+}
+
+/// No offer of the apps' rests on what nobody has looked at.
+#[test]
+fn every_model_the_apps_offer_states_its_abilities() {
+    for m in table().models {
+        let a = product(&m.product).abilities;
+        assert!(a.multimedia.value().is_some(), "{}: multimedia messages", m.product);
+        assert!(a.java.value().is_some(), "{}: Java apps", m.product);
+        assert!(a.html.value().is_some(), "{}: HTML pages", m.product);
+        assert!(a.files.value().is_some(), "{}: files", m.product);
+    }
+}
+
+/// A model with a build that takes a Java app by some route runs Java apps.
+#[test]
+fn a_model_that_takes_java_apps_runs_them() {
+    let mut n = 0;
+    for p in CATALOGUE.products() {
+        let takes = |c: &ngfxe_desc::content::ContentCaps| c.routes_of(ContentKind::MidletSuite).next().is_some();
+        if p.shared_builds().filter_map(|b| b.content).any(takes) {
+            assert_eq!(p.abilities.java.value(), Some(true), "{}", p.designator);
+            n += 1;
+        }
+    }
+    assert!(n >= 4, "the reference phones at least");
+}
+
+/// A model with a build whose folders are known keeps files.
+#[test]
+fn a_model_with_folders_keeps_files() {
+    let mut n = 0;
+    for p in CATALOGUE.products() {
+        if p.shared_builds()
+            .filter_map(|b| b.content)
+            .any(|c| !c.folders.is_empty())
+        {
+            assert_eq!(p.abilities.files.value(), Some(true), "{}", p.designator);
+            n += 1;
+        }
+    }
+    assert!(n >= 4, "the reference phones at least");
+}
+
+/// Each model's, on every board of it: the five with all of them, one with no camera, and one with none.
+#[test]
+fn a_face_carries_its_model_s_abilities() {
+    let no_camera = FaceAbilities { camera: false, ..ALL };
+    let none = FaceAbilities {
+        multimedia: false,
+        java: false,
+        html: false,
+        files: false,
+        content: false,
+        camera: false,
+    };
+    for (designator, want) in [
+        ("RH-20", ALL),
+        ("RM-37", ALL),
+        ("NHL-4JX", ALL),
+        ("RH-37", ALL),
+        ("NPL-5", ALL),
+        ("RH-19", no_camera),
+        ("NHM-7", none),
+    ] {
+        for b in product(designator).boards {
+            assert_eq!(board_face(&CATALOGUE, b).map(|f| f.abilities), Ok(want), "{}", b.id);
+        }
+    }
+}
+
+/// A face says whether its board has a buzzer, whose sound a person may choose: of the phones the apps offer, the 8310
+/// alone.
+#[test]
+fn a_face_says_whether_the_phone_has_a_buzzer() {
+    let with: Vec<&str> = table()
+        .models
+        .iter()
+        .map(|m| product(&m.product))
+        .filter(|p| {
+            p.boards
+                .iter()
+                .any(|b| board_face(&CATALOGUE, b).is_ok_and(|f| f.buzzer))
+        })
+        .map(|p| p.designator)
+        .collect();
+    assert_eq!(with, ["NHM-7"]);
+}
+
+/// What nobody has read of a model counts as able, beside what its board and its builds record.
+#[test]
+fn what_is_not_known_is_offered() {
+    let real = product("NHM-7");
+    let unread: &'static Product = Box::leak(Box::new(Product {
+        abilities: Abilities::unread("a test's"),
+        ..*real
+    }));
+    let family: &'static Family = Box::leak(Box::new(Family {
+        name: "a test's",
+        products: Box::leak(Box::new([unread])),
+        status: FamilyStatus::Sketch,
+        machine_digests: &[],
+        capabilities: Capabilities::NONE,
+    }));
+    let catalogue = Catalogue {
+        families: Box::leak(Box::new([family])),
+    };
+    let face = board_face(&catalogue, real.boards[0]).expect("a face");
+    assert_eq!(
+        face.abilities,
+        FaceAbilities {
+            content: false,
+            camera: false,
+            ..ALL
+        }
+    );
+}

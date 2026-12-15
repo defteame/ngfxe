@@ -29,5 +29,5 @@ pub mod zip;
 pub use batch::{About, Batch, Item, Made, Next};
 /// A time the phone gave a file, as its store keeps it; what keeps a file.
 pub use ngfxe_fw_media::{PhoneTime, Store};
-pub use reader::{Head, Reader};
+pub use reader::{Head, MadeFrom, Reader};
 pub use zip::ZipOut;

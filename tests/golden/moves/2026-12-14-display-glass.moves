@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-14): the colour phones show their whole 130 x 130 glass, controller cells 1..130 on both axes,
+# in place of the 128 x 128 frame window (cells 2..129). The firmware writes the glass's edge apart from its frame: the
+# 12-bit panels' power-on clear leaves it white (on the 6220's 04.08 and the 6610i the camera's photo screen paints it
+# black, and the screens after keep it), and the 3220 clears all 132 x 132 cells in each screen's background colour
+# (white on the start-up screens and in the menus, black at the idle screen). MACHINE_BEHAVIOUR stays 31: the
+# firmware never sees the view, and every cell of the controller's RAM, every step and every other section holds. A
+# scenario's regions are in the frame's coordinates, so every checkpoint with a region holds, its hash and its SCN line;
+# a checkpoint without one hashes the whole glass. The view is in the machine digest: the nine boards are re-pinned, and
+# the five outside the reference set (rh37-6253, npl5-r1 and the 7250i's three) have other configuration hashes, so the
+# 3220's, the 5140's and the 7250i's builds other die keys; their dies are the same bytes. The synthetic trial's three
+# snapshots (board rm37) move in their lcd section alone.
+#
+# [C:run: the A/B on the nine builds, base 0.4.4 (ee23995d53), the scenarios in record mode]
+# On the nine builds:
+# - every snapshot's `lcd` section: the view's four numbers, 2,2,128,128 -> 1,1,130,130; on the 3220's, the 5140's and
+#   the 7250i's boards also the header's configuration hash and the `machine` section's identity row, and their DR4T
+#   traces' header;
+# - every checkpoint frame and screenshot: 130 x 130, the old 128 x 128 picture one pixel in, a one-colour ring round
+#   it;
+# - each run's `lcd` lines: the painted cells counted over the glass (of 16,900), the rows driven of 130;
+# - each checkpoint without a region: its hash and its SCN line's region (0,0,130,130), and so its golden;
+# - in a snapshot of a scripted run (the plans', --long only) the `scenario` section: the script with its regions in the
+#   view, the view's size, and the last whole view looked at.
+# Every verdict, exit code, step and sound, and every checkpoint with a region, holds. The 3100's two builds show the
+# glass by a move of their own (2026-12-15-3100-glass.moves, its A/B's base another); no other build moves.
+#
+# In the goldens alone, since the A/B plans both sides from one set of scripts:
+# - the camera's screens on the way back from the photo, on the 6220's and the 6610i's menu sets: named apart
+#   (camera-modes-after, media-after, media-item-after; camera-item-after) in place of their first visits' names;
+# - mms-in on the 6610i 04.40 and the 7250i (the long tier): the message comes at 3000M steps in place of 4500M, before
+#   the screen saver (the clock), which a recording would take for the message's note;
+# - internet-reaccess on the 5140 and camera-video on the 6220 06.34 (the long tier), marked failing, keep their
+#   hashes.
+
+# The boots: the snapshots' lcd sections (and the configuration on the 3220's, the 5140's and the 7250i's), the runs'
+# lcd lines.
+expect boot/rh20-*/*.snap#lcd
+expect boot/rm37-*/*.snap#lcd
+expect boot/rh37-v0622/*.snap#lcd, header, machine
+expect boot/npl5-v0317/*.snap#lcd, header, machine
+expect boot/nhl4jx-v0541/*.snap#lcd, header, machine
+expect boot/*/boot.out
+
+# The DR4T traces: the header's configuration hash on those three; every run's lcd lines.
+expect dr4t/rh37-v0622/s.dr4t
+expect dr4t/npl5-v0317/s.dr4t
+expect dr4t/nhl4jx-v0541/s.dr4t
+expect dr4t/*/dr4t.out
+
+# The DSP log's runs: their lcd lines.
+expect dsp/*/dsp.out
+
+# The scenarios: every checkpoint's frame; each run's whole-view SCN lines and lcd lines; the starts' snapshots and
+# their makers' logs.
+expect scenarios/*/*/phase*/*.png
+expect scenarios/*/*/phase*/run.out
+expect scenarios/starts/rh20-*/*/*.snap#lcd
+expect scenarios/starts/rm37-*/*/*.snap#lcd
+expect scenarios/starts/rh37-v0622/*/*.snap#lcd, header, machine
+expect scenarios/starts/npl5-v0317/*/*.snap#lcd, header, machine
+expect scenarios/starts/nhl4jx-v0541/*/*.snap#lcd, header, machine
+allow scenarios/starts/*/*/maker-*.txt
+
+# The snapshot plans (--long only, so allowed): the snapshots' lcd sections (and the configuration on those three; in the
+# two scripted plans the script's section), the screenshots (a run's last one is written as `s`, with no ending), each
+# run's whole-view SCN lines and lcd lines.
+allow plans/*/rh20-*/**/*.snap#lcd
+allow plans/*/rm37-*/**/*.snap#lcd
+allow plans/*/rh37-v0622/**/*.snap#lcd, header, machine
+allow plans/*/npl5-v0317/**/*.snap#lcd, header, machine
+allow plans/*/nhl4jx-v0541/**/*.snap#lcd, header, machine
+allow plans/scenario/*/**/*.snap#scenario
+allow plans/rewind-scenario/*/**/*.snap#scenario
+allow plans/**/*.png
+allow plans/**/s
+allow plans/**/*.out

@@ -8,7 +8,8 @@ pure library: the upstream response and the phone's profile in, the phone's octe
 randomness, so the result is the same natively and in wasm.
 
 - `for_phone` (`--net content=adapted`, the default): a page that fits passes; WML is compiled for a WSP browser; HTML
-  is rebuilt and split into pages under the browser's limit; pictures are converted for a 128-pixel screen.
+  is rebuilt and split into pages under the browser's limit; pictures are converted for a 128-pixel screen, or to
+  black and white for an 84-pixel one of one bit a pixel.
 - `as_served` (`--net content=served`): the site's octets and type; only a WML deck is compiled for a WSP browser.
 
 GIF, PNG, WBMP and the JPEG encoder are written here, with the JPEG tables and bit writer from `ngfxe-jpeg`; inflating

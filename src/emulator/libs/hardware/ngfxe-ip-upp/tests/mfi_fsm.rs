@@ -7,7 +7,7 @@
 use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Effects, MasterId, Origin, Width};
 use ngfxe_emu_state::{load, save};
 use ngfxe_ip_upp::clock;
-use ngfxe_ip_upp::mfi::fsm::{self, Fsm, IDLE, Op, RUN, RX_STROBE, Raised};
+use ngfxe_ip_upp::mfi::fsm::{self, Fsm, IDLE, Op, RUN, RX_DONE, RX_STROBE, Raised};
 use ngfxe_ip_upp::mfi::{self, Mfi, NoTarget};
 use ngfxe_ip_upp::scu::RfBusTarget;
 
@@ -333,6 +333,121 @@ fn the_windows_close_sends_a_waiting_run_on() {
     f.rx_window(true, 600);
     f.rx_window(false, 700);
     assert_eq!((f.rx, f.n_closed), (IDLE, 1), "no run waiting");
+}
+
+/// Past its window's close a run's later events raise and the run goes on to its end, in the window's frame (RH-19
+/// 06.31's three-event packet program); a two-event program keeps today's states, run after the close and no mark.
+#[test]
+fn past_its_windows_close_a_run_goes_on_to_its_end() {
+    let three = [
+        event(1),
+        wait(100),
+        event(1),
+        rf(13, 0x4708),
+        event(1),
+        rf(13, 0x0888),
+        wait(7296),
+        event(0) | (3 << 25) | fsm::EVENT_END,
+    ];
+    let mut f = fsm();
+    load_program(&mut f, &three);
+    let mut die = Die::default();
+    f.write(fsm::FSMCR, fsm::CR_RX_START, 0);
+    let _ = run_to(&mut f, 0, &mut die);
+    assert_eq!(
+        (f.rx, f.pc),
+        (RX_STROBE, 1),
+        "the first event waits for the window's opening"
+    );
+    f.rx_window(true, 1_000);
+    f.strobe(1, 1_000);
+    let _ = run_to(&mut f, 1_200, &mut die);
+    assert_eq!((f.rx, f.pc), (RX_STROBE, 3), "the second for its close");
+    f.rx_window(false, 6_000);
+    assert_eq!(f.rx, RX_DONE, "an event comes before the end: marked");
+    let stepped = run_to(&mut f, 6_000 + 14_592, &mut die);
+    let raised: Vec<_> = stepped.iter().filter_map(fsm::Stepped::raised).collect();
+    assert_eq!(
+        raised,
+        vec![Raised::Rx(1), Raised::Rx(0)],
+        "the third event raised, then the end"
+    );
+    assert_eq!(
+        (f.rx, f.n_ends, f.control(0x0400) & fsm::CR_RX_START),
+        (IDLE, 1, 0),
+        "ended in its frame"
+    );
+    assert_eq!(die.0, vec![(13 << 1, 16, 0x4708), (13 << 1, 16, 0x0888)]);
+    // the next strobe finds no run to send on
+    f.strobe(2, 120_000);
+    assert_eq!(f.rx, IDLE);
+
+    // two events: the close sends the run on unmarked, as before
+    let two = [
+        event(1),
+        rf(13, 0x8000),
+        event(1),
+        rf(2, 0xFFFF),
+        event(2) | fsm::EVENT_END,
+    ];
+    let mut g = fsm();
+    load_program(&mut g, &two);
+    g.write(fsm::FSMCR, fsm::CR_RX_START, 0);
+    let _ = run_to(&mut g, 0, &mut die);
+    g.rx_window(true, 1_000);
+    g.strobe(1, 1_000);
+    let _ = run_to(&mut g, 1_000, &mut die);
+    g.rx_window(false, 6_000);
+    assert_eq!(g.rx, RUN, "no event before the end: no mark");
+    let _ = run_to(&mut g, 6_000, &mut die);
+    assert_eq!((g.rx, g.n_ends), (IDLE, 1));
+}
+
+/// A program that measures in steps, an event with id 2 between them (NHM-7 06.20's: events 13, 2, 2 and 1, the end):
+/// the window's close sends the run on to its next event, where it waits with the working gain in the die. The words
+/// past it, the power-down's among them, come with the next strobes, or never when the DSP starts the program anew.
+#[test]
+fn a_measurement_s_run_waits_at_its_next_step() {
+    let steps = [
+        rf(13, 0x0024),
+        event(13),
+        wait(1_200),
+        event(2),
+        rf(13, 0x0025),
+        wait(264),
+        rf(13, 0x8025),
+        event(2),
+        rf(13, 0x8119),
+        event(1),
+        rf(13, 0x04E1),
+        event(0) | (3 << 25) | fsm::EVENT_END,
+    ];
+    let mut f = fsm();
+    load_program(&mut f, &steps);
+    let mut die = Die::default();
+    f.write(fsm::FSMCR, fsm::CR_RX_START, 0);
+    let _ = run_to(&mut f, 0, &mut die);
+    f.rx_window(true, 1_000);
+    f.strobe(1, 1_000);
+    let _ = run_to(&mut f, 3_400, &mut die);
+    assert_eq!((f.rx, f.pc), (RX_STROBE, 4), "the second event, in the window");
+    f.rx_window(false, 17_000);
+    assert_eq!(f.rx, RUN, "a step of the measurement: no mark");
+    let stepped = run_to(&mut f, 60_000, &mut die);
+    let raised: Vec<_> = stepped.iter().filter_map(fsm::Stepped::raised).collect();
+    assert_eq!(raised, vec![Raised::Rx(2)], "one event on");
+    assert_eq!((f.rx, f.pc), (RX_STROBE, 8), "and there it waits");
+    let gains = |d: &Die| d.0.iter().map(|w| w.2).collect::<Vec<_>>();
+    assert_eq!(gains(&die), vec![0x0024, 0x0025, 0x8025], "the working gain stands");
+
+    // not started anew: a step a strobe, to the program's end
+    f.strobe(2, 120_000);
+    let _ = run_to(&mut f, 120_000, &mut die);
+    assert_eq!((f.rx, f.pc, f.n_ends), (RX_STROBE, 10, 0));
+    f.strobe(3, 240_000);
+    let _ = run_to(&mut f, 240_000, &mut die);
+    assert_eq!((f.rx, f.n_ends), (IDLE, 1));
+    assert_eq!(gains(&die), vec![0x0024, 0x0025, 0x8025, 0x8119, 0x04E1]);
 }
 
 /// Through the block: the DSP's read of `MFIFSMCR` has bits 10 and 8 from the FSMs' runs.

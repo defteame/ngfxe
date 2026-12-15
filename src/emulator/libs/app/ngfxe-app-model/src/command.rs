@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::keycode::{Code, Mods};
 use crate::keymap::KeyMap;
+use crate::options::BuzzerChoice;
 
 /// How long the menus hold a key, milliseconds of machine time.
 pub mod hold_ms {
@@ -84,6 +85,8 @@ pub enum PhoneCmd {
         /// How many.
         count: usize,
     },
+    /// How the phone's buzzer sounds from now on.
+    Buzzer(BuzzerChoice),
     /// The operator sends its settings: every settings the phone takes, or one kind.
     Settings(crate::settings::SettingsKind),
     /// A multimedia message for the phone into the operator's MMSC: from, subject, text, and a picture with its media

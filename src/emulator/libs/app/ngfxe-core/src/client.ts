@@ -189,7 +189,7 @@ export class Client implements NgfxeCore {
   private readonly readyP: Promise<Ready>;
   private dead: string | null = null;
   private text: string | null = null;
-  private display: Required<DisplayOptions> = { scale: 1, dim: true };
+  private display: Required<DisplayOptions> = { scale: 1, dim: true, margin: 0, plain: false };
   /** The live camera attached. */
   private camera: CameraLink | null = null;
   /** The page's sound node, once attached (its queue is the page's setting). */
@@ -953,20 +953,25 @@ export class Client implements NgfxeCore {
     if (typeof canvas.transferControlToOffscreen !== "function") {
       throw new Error("this browser cannot hand a canvas to a worker (no OffscreenCanvas)");
     }
-    this.display = {
-      scale: options.scale ?? this.display.scale,
-      dim: options.dim ?? this.display.dim,
-    };
+    const command = this.drawn(options);
     const off = canvas.transferControlToOffscreen();
-    this.send({ type: "display", ...this.display }, { canvas: off }, [off]);
+    this.send(command, { canvas: off }, [off]);
   }
 
   setDisplay(options: DisplayOptions): void {
+    this.send(this.drawn(options));
+  }
+
+  /** The display's command with `options` taken over what it was last drawn by; no margin and not plain are left out. */
+  private drawn(options: DisplayOptions): Extract<Command, { type: "display" }> {
     this.display = {
       scale: options.scale ?? this.display.scale,
       dim: options.dim ?? this.display.dim,
+      margin: options.margin ?? this.display.margin,
+      plain: options.plain ?? this.display.plain,
     };
-    this.send({ type: "display", ...this.display });
+    const { margin, plain, ...rest } = this.display;
+    return { type: "display", ...rest, ...(margin > 0 ? { margin } : {}), ...(plain ? { plain } : {}) };
   }
 
   async attachAudio(

@@ -226,6 +226,12 @@ export interface DisplayOptions {
   scale?: number;
   /** Dim the screen as its backlight fades, as the desktop window does (default true). */
   dim?: boolean;
+  /** Canvas pixels of a monochrome display's glass drawn round its cells, on every side (default 0: the cells alone; a
+   *  colour display has none): the canvas is that much larger. */
+  margin?: number;
+  /** A monochrome display's pixels flat, without the lines between them, their shadow and the glass's grain (default
+   *  false; a colour display is drawn the same either way). */
+  plain?: boolean;
 }
 
 /** What `attachKeyboard` listens with. */

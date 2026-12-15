@@ -226,7 +226,7 @@ fn host_of(u: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// The content rules' answer as a gateway response.
-fn resp_of(a: ngfxe_transcode::Answer) -> gate::Resp {
+pub(crate) fn resp_of(a: ngfxe_transcode::Answer) -> gate::Resp {
     gate::Resp {
         status: a.status,
         content_type: a.content_type,

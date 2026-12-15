@@ -18,9 +18,9 @@
 
 use ngfxe_catalogue::Catalogue;
 use ngfxe_desc::{
-    Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Digest, DspDefaults, DspImpl, Ev, Fact, Family,
-    FamilyStatus, FilePin, FirmwarePairing, HwidRange, ImageIdentity, ImageRole, ImageVersion, Legality, PackageForm,
-    PackageRule, PartRef, ProcedureId, Product, RadioSystem, SetKey, SwTypeRule, VariantBy,
+    Abilities, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Digest, DspDefaults, DspImpl, Ev, Fact,
+    Family, FamilyStatus, FilePin, FirmwarePairing, HwidRange, ImageIdentity, ImageRole, ImageVersion, Legality,
+    PackageForm, PackageRule, PartRef, ProcedureId, Product, RadioSystem, SetKey, SwTypeRule, VariantBy,
 };
 use ngfxe_parts::combo;
 use ngfxe_products_upp::products::rm37::RM37;
@@ -154,6 +154,7 @@ pub(crate) static PRODUCT: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::d(&[RadioSystem::Gsm, RadioSystem::Gprs], "a test's"),
+    abilities: Abilities::unread("a test's"),
     legality: &[],
 };
 
@@ -195,14 +196,15 @@ pub(crate) static TWIN_PRODUCT: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::d(&[RadioSystem::Gsm, RadioSystem::Gprs], "a test's"),
+    abilities: Abilities::unread("a test's"),
     legality: &[],
 };
 
 /// Its boards' pins, the twin's among them, as `new-product --pin` records them: the 6610i's board's machine, which
 /// none of the four moves (an id, a title, a HWID, a bulletin and a minimum reach no machine).
-pub(crate) const PINS_TSV: &str = "# a phone added's boards' machine digests\nxx4jx-1040\t60d02e40041154b5\n\
-                                   xx4jx-1455\t60d02e40041154b5\nxx4jx-1465\t60d02e40041154b5\n\
-                                   xx4jxt-r1\t60d02e40041154b5\n";
+pub(crate) const PINS_TSV: &str = "# a phone added's boards' machine digests\nxx4jx-1040\t45596a3f696bf4a3\n\
+                                   xx4jx-1455\t45596a3f696bf4a3\nxx4jx-1465\t45596a3f696bf4a3\n\
+                                   xx4jxt-r1\t45596a3f696bf4a3\n";
 
 /// The phone's family: the `upp` family's capabilities, its products the phone and its twin.
 pub(crate) static FAMILY: Family = Family {

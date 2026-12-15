@@ -3,9 +3,9 @@
 # ngfxe-fw-mcu's directory) resolves, whether the two agree, and the verdict against the directory census
 # (tests/golden/pmm-directory-census.tsv). Hash-only. Re-record with NGFXE_TRIAL_RECORD.
 image	reader	writer	agree	census
-3100-RH19-03.10.bin	c2d90b18ddad9a52	none	neither	census-no-geometry
+3100-RH19-03.10.bin	e55a4ca528a457c6	found	same	census-directory-same
 3100-RH19-03.51.bin	a5a718c6c95e2645	found	same	census-same
-3100b-RH50-03.03.bin	764f7a8052bb338a	none	neither	census-no-geometry
+3100b-RH50-03.03.bin	4040463ba9abcaad	found	same	census-directory-same
 6020-RM30-03.52.bin	6817e0805a750a70	found	same	census-none-fourth-category
 6200-03.11.bin	18fb426dd7b7a532	none	neither	census-none
 6200-04.22.bin	18fb426dd7b7a532	none	neither	census-none
@@ -18,7 +18,7 @@ image	reader	writer	agree	census
 7210-04.74.bin	18fb426dd7b7a532	none	neither	census-none
 7210-05.52.bin	18fb426dd7b7a532	none	neither	census-none
 7250-03.12.bin	18fb426dd7b7a532	none	neither	census-none
-7250-03.62.bin	001e437bc7656854	none	neither	census-no-geometry
+7250-03.62.bin	7d62f5cafdce2903	found	same	census-directory-same
 7250i-04.22.bin	00854167652f0e61	found	same	census-same
 7250i-05.30.bin	6212c6d2a459b7e9	found	same	census-same
 dec_0408.bin	8f33e47668482df4	found	same	census-same

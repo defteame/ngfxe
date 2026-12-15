@@ -26,7 +26,7 @@ import type {
 type FileMark = PhoneFile["marks"][number];
 
 /** The states a listing may be asked in:
- *  - `empty`: the phone holds no file; `own`: nothing of its own, only what came with it;
+ *  - `none`: the phone has no file system; `empty`: it holds no file; `own`: nothing of its own, only what came with it;
  *  - `unknown`: what came with it can't be told apart;
  *  - `reading`: never read; `failed`: it cannot be read;
  *  - `snapshot`, `restart`: dropped, and being read again;
@@ -35,6 +35,7 @@ type FileMark = PhoneFile["marks"][number];
  *  - `writing`: the phone is writing its newest photo, and goes on; `arrives`: a photo comes a moment after the listing;
  *  - `off`: no phone's files can be read. */
 export const FILES_STATES = [
+  "none",
   "empty",
   "own",
   "unknown",
@@ -461,7 +462,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   const deleted = new Set<string>();
   const filesOf = (): PhoneFile[] => {
     const all = FILES.map((f, i) => listed(f, i)).filter((f) => !deleted.has(f.id));
-    if (o.state === "empty") return [];
+    if (o.state === "empty" || o.state === "none") return [];
     if (o.state === "own") return all.filter((f) => f.marks.includes("prebuilt"));
     if (o.state === "unknown") return all.map((f) => ({ ...f, marks: f.marks.filter((m) => m !== "prebuilt") }));
     return o.state === "writing" ? [...all, listed(NEW_PHOTO, FILES.length, ["being-written"])] : all;
@@ -484,14 +485,16 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       prebuilt: o.state !== "unknown",
       files,
       ...(files.some((f) => f.group === "apps") ? { apps: appsOf(files, o.state !== "applist") } : {}),
-      folders: [
-        ...new Set(FILES.filter((f) => f.folder[0] === "Gallery").map((f) => f.folder.join("/"))),
-        "Gallery/Music",
-      ]
+      folders: (o.state === "none"
+        ? []
+        : [...new Set(FILES.filter((f) => f.folder[0] === "Gallery").map((f) => f.folder.join("/"))), "Gallery/Music"]
+      )
         .sort()
         .map((f) => f.split("/"))
         .map((folder) => ({ folder, held: { path: folder, words: folder.join(" › ") } })),
-      ...(state !== "ready" || o.state === "empty" || o.state === "own" ? {} : { messages: [...MULTIMEDIA] }),
+      ...(state !== "ready" || o.state === "none" || o.state === "empty" || o.state === "own"
+        ? {}
+        : { messages: [...MULTIMEDIA] }),
       ...(p === null || source === "image" ? {} : { at: running ? Date.now() : p.kept }),
       ...(state === "failed" ? { error: "Its file system could not be found in its memory" } : {}),
     });

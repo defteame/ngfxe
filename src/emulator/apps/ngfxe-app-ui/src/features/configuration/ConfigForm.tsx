@@ -3,9 +3,9 @@
 // in sections, one form in three places: a new phone's dialog (`new`), Home's Configure sheet (`stopped`) and the
 // running phone's Configuration (`running`: live options apply at once, the rest wait for the restart card). Each row
 // is the kit's `FormRow` (two columns from 32 rem, else stacked), its caption only where it informs (`./kinds.ts`). The
-// plugs (SIM card holder, charger) are checks in their rows before a start and switches of their own while running
-// (`../../model/options/plugs.ts`); the Pop-Port is one choice (`./PopPortChoice.tsx`). This browser's choices for
-// every phone close the Look and feel section.
+// plugs (SIM card holder, charger, headset socket) are checks in their rows before a start and switches of their own
+// while running (`../../model/options/plugs.ts`); the Pop-Port is one choice (`./PopPortChoice.tsx`). What the phone can
+// never use (its face's `abilities`) has no row. This browser's choices for every phone close the Look and feel section.
 //
 // A row's long help sits behind the ⓘ where no phone runs, in sight in the running phone's menu; what a person must see
 // stays in sight (the internet's way, why a control is off, the DSP's warnings).
@@ -56,6 +56,7 @@ import { LEVEL } from "../../core/buzz";
 import { internetViaServer } from "../../core/flags";
 import type {
   BatteryChoice,
+  BuzzerChoice,
   CameraChoice,
   ContentChoice,
   DspMode,
@@ -139,6 +140,14 @@ import { useSummaryHost } from "./useSummaryHost";
 import { SensorControl, sensorValue } from "./WorldControls";
 
 const SCALES = Array.from({ length: MAX_SCALE }, (_, i) => i + 1);
+
+/** What *Realistic LCD* shows, and what is there without it. */
+const LCD_NOTE =
+  "A fine grid between the pixels, soft shadows behind them and the texture of the glass, as on the real display. " +
+  "Off: flat pixels.";
+
+/** What the buzzer plays: what *Buzzer sound* changes. */
+const BUZZER_NOTE = "Ringing tones, message tones and game sounds.";
 
 /** The looks before a phone is identified: its photo (the default) and the drawn phone. */
 const GENERIC_LOOKS = [
@@ -582,6 +591,9 @@ export function ConfigForm({
   const coverShell = face?.connectors.find((c) => c.kind === "functional-cover")?.options[0] ?? null;
   // the Pop-Port, with what it takes (the build's table): one choice (`./PopPortChoice.tsx`)
   const popPort = face?.connectors.find((c) => c.kind === "pop-port") ?? null;
+  // the rows only some phones have a use for: all of them before the phone is known
+  const java = face?.abilities.java !== false;
+  const camera = face?.abilities.camera !== false;
   // the PC tools' links: the desktop listens itself; a site that has none says why, and so does a browser that blocks
   // them
   const linksDirect = useApp((s) => hostCan(s, "tcp_links"));
@@ -846,14 +858,14 @@ export function ConfigForm({
             </>
           )}
         </Row>
-        {/* the internet beyond the operator: its option, where it goes (or why it is off), the direct connections, and
-            the page conversion */}
+        {/* the internet beyond the operator: its option, where it goes (or why it is off), the Java apps' direct
+            connections, and the page conversion */}
         <Row
           id="internet_host"
           label="Internet"
           labelId={f("inet-l")}
           waiting={w("internet_host") || w("internet_content") || w("relay")}
-          help
+          help={java}
         >
           {(row) => (
             <>
@@ -888,21 +900,25 @@ export function ConfigForm({
               >
                 {INTERNET}
               </CheckRow>
-              <CheckRow
-                id={f("relay")}
-                data-option="relay"
-                checked={o.relay && relayOff === null}
-                disabled={!o.network || !o.internet_host || internetOff !== null || relayOff !== null}
-                note={relayOff ?? RELAY_NOTE}
-                noteData={relayOff === null ? undefined : { "data-reason": "relay" }}
-                onCheckedChange={(on) => {
-                  set({ relay: on === true });
-                }}
-              >
-                {RELAY}
-              </CheckRow>
-              {/* the direct connections' limits behind the row's ⓘ */}
-              {relayOff === null ? <RowHelp data-note="relay">{beyond.relayLimits}</RowHelp> : null}
+              {java ? (
+                <>
+                  <CheckRow
+                    id={f("relay")}
+                    data-option="relay"
+                    checked={o.relay && relayOff === null}
+                    disabled={!o.network || !o.internet_host || internetOff !== null || relayOff !== null}
+                    note={relayOff ?? RELAY_NOTE}
+                    noteData={relayOff === null ? undefined : { "data-reason": "relay" }}
+                    onCheckedChange={(on) => {
+                      set({ relay: on === true });
+                    }}
+                  >
+                    {RELAY}
+                  </CheckRow>
+                  {/* the direct connections' limits behind the row's ⓘ */}
+                  {relayOff === null ? <RowHelp data-note="relay">{beyond.relayLimits}</RowHelp> : null}
+                </>
+              ) : null}
               <div className="flex flex-col gap-1.5" data-content-choice="">
                 <Label size="note" id={f("content-l")}>
                   {CONTENT}
@@ -1076,6 +1092,28 @@ export function ConfigForm({
             </>
           )}
         </Row>
+        {/* a phone with a buzzer alone: heard at once on the running phone */}
+        {host.buzzer === true ? (
+          <Row id="buzzer" label="Buzzer sound" labelId={f("buzzer-l")}>
+            <Segmented
+              size="field"
+              width="field"
+              aria-labelledby={f("buzzer-l")}
+              aria-describedby={f("buzzer-note")}
+              data-option="buzzer"
+              value={o.buzzer}
+              onValueChange={(v) => {
+                set({ buzzer: v as BuzzerChoice });
+              }}
+            >
+              <SegmentedItem value="softer">Softer</SegmentedItem>
+              <SegmentedItem value="brighter">Brighter</SegmentedItem>
+            </Segmented>
+            <RowHelp id={f("buzzer-note")} data-note="buzzer">
+              {BUZZER_NOTE}
+            </RowHelp>
+          </Row>
+        ) : null}
         {/* whether it keeps LLE mode's whole sounds at all: off, none taken and none kept */}
         <Row id="keep_sounds" label="Captured sounds" labelId={f("keep-sounds-l")}>
           {(row) => (
@@ -1125,6 +1163,13 @@ export function ConfigForm({
             <RowHelp data-note="sounds_kept">With LLE: the newest kept, the oldest let go first.</RowHelp>
           </Row>
         ) : null}
+        {/* the headset of a phone with a headset socket */}
+        {!running && face?.connectors.some((c) => c.kind === "headset-jack") === true ? (
+          <Row id="headset" label="Headset" labelId={f("headset-l")}>
+            {plugCheck("headset-jack")}
+          </Row>
+        ) : null}
+        {plugSwitch("headset-jack")}
         {/* the Pop-Port's one choice, where the phone has one: none, the basic headset, or an identified accessory;
             plugged in and pulled out while it runs, and kept */}
         {face !== null && popPort !== null && popPort.options.length > 0 ? (
@@ -1193,55 +1238,57 @@ export function ConfigForm({
             </div>
           )}
         </Row>
-        <Row id="camera" label="Camera input" htmlFor={f("camera")} waiting={w("camera") || w("camera_file")}>
-          {(row) => (
-            <div className="flex min-w-0 flex-col gap-2" data-source="camera">
-              <NativeSelect
-                name="camera"
-                id={f("camera")}
-                width="field"
-                aria-describedby={row.describedBy}
-                value={o.camera === "live" ? liveValue(cams) : o.camera === "ask" ? DEMAND : o.camera}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (v === ASK || v.startsWith(LIVE)) live("camera", v);
-                  else if (v === DEMAND) set({ camera: "ask" });
-                  else set({ camera: v as CameraChoice });
-                }}
-              >
-                {CAMERA_CHOICES.map((c) => (
-                  <NativeSelectOption key={c.value} value={c.value === "ask" ? DEMAND : c.value}>
-                    {c.words}
-                  </NativeSelectOption>
-                ))}
-                <LiveGroup
-                  side={cams}
-                  live={o.camera === "live"}
-                  words={{ one: "camera", many: "cameras" }}
-                  host={hostDevices}
-                />
-              </NativeSelect>
-              {o.camera === "file" ? (
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 flex-1 font-mono text-note break-all text-muted-foreground">
-                    {o.camera_file === "" ? "No file chosen" : baseName(o.camera_file)}
-                  </span>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      store.getState().pick("camera");
-                    }}
-                  >
-                    Choose…
-                  </Button>
-                </div>
-              ) : null}
-              <Outcome side={cams} />
-            </div>
-          )}
-        </Row>
+        {camera ? (
+          <Row id="camera" label="Camera input" htmlFor={f("camera")} waiting={w("camera") || w("camera_file")}>
+            {(row) => (
+              <div className="flex min-w-0 flex-col gap-2" data-source="camera">
+                <NativeSelect
+                  name="camera"
+                  id={f("camera")}
+                  width="field"
+                  aria-describedby={row.describedBy}
+                  value={o.camera === "live" ? liveValue(cams) : o.camera === "ask" ? DEMAND : o.camera}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === ASK || v.startsWith(LIVE)) live("camera", v);
+                    else if (v === DEMAND) set({ camera: "ask" });
+                    else set({ camera: v as CameraChoice });
+                  }}
+                >
+                  {CAMERA_CHOICES.map((c) => (
+                    <NativeSelectOption key={c.value} value={c.value === "ask" ? DEMAND : c.value}>
+                      {c.words}
+                    </NativeSelectOption>
+                  ))}
+                  <LiveGroup
+                    side={cams}
+                    live={o.camera === "live"}
+                    words={{ one: "camera", many: "cameras" }}
+                    host={hostDevices}
+                  />
+                </NativeSelect>
+                {o.camera === "file" ? (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 flex-1 font-mono text-note break-all text-muted-foreground">
+                      {o.camera_file === "" ? "No file chosen" : baseName(o.camera_file)}
+                    </span>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        store.getState().pick("camera");
+                      }}
+                    >
+                      Choose…
+                    </Button>
+                  </div>
+                ) : null}
+                <Outcome side={cams} />
+              </div>
+            )}
+          </Row>
+        ) : null}
         {/* the desktop app's own answers for this computer's camera or microphone */}
-        {hostDevices && o.camera === "ask" ? (
+        {camera && hostDevices && o.camera === "ask" ? (
           <Row id="camera_access" label="Camera access" htmlFor={f("camera-access")}>
             {(row) => (
               <AccessSelect
@@ -1453,6 +1500,25 @@ export function ConfigForm({
           </NativeSelect>
           {!running ? <RowHelp>The size it starts at.</RowHelp> : null}
         </Row>
+        {/* a monochrome display's alone: a colour one looks the same either way */}
+        {host.glass ? (
+          <Row id="realistic_lcd" label="LCD" labelId={f("lcd-l")}>
+            {(row) => (
+              <CheckRow
+                id={f("realistic-lcd")}
+                data-option="realistic_lcd"
+                checked={o.realistic_lcd}
+                aria-describedby={row.describedBy}
+                note={LCD_NOTE}
+                onCheckedChange={(on) => {
+                  set({ realistic_lcd: on === true });
+                }}
+              >
+                Realistic LCD
+              </CheckRow>
+            )}
+          </Row>
+        ) : null}
         {running ? (
           // the running phone's key map is its menu's Keyboard section: a row that goes there, a chevron at its end
           <Rows data-config-row="keymap">

@@ -13,8 +13,11 @@
 #   plug NAME    unplug CONNECTOR    mark NAME    off [timeout=]    end
 #   sensor ID VALUE   the 5140's compass heading (256, tenths of a degree), field (257, mG) and turn (258, tenths of a
 #                     degree a second); its thermometer (259, tenths of a degree C)
+# A region (region=, still=, a mark's) is X,Y,W,H in the firmware's frame, the 128 x 128 picture the phone draws, which
+# the colour phones' glass shows at 1,1 with a one-pixel border round it; a checkpoint without one hashes the whole view,
+# border and all.
 # and five conveniences the runner expands first:
-#   {name}          a rectangle from [regions]
+#   {name}          a rectangle from [regions]: name-<build>, else name-<menus>, else name
 #   key NAME*N      the key N times (the * and # keys are `star` and `hash`)
 #   type DIGITS     one key per digit; `*` is the star key
 #   repeat N ... endrepeat
@@ -31,6 +34,7 @@
 #   why                       for failing and pending: what stands in the way
 #   failing = {build = why}   a per-build exception; likewise pending
 #   builds                    default: every build in builds.toml
+#   without                   the builds left out of that default: phones without what the scenario uses
 #   plain                     true: the runs intercept no ASSERT or RESET (--no-landmarks) and always boot
 #   long                      the long tier: only with --long (or named); cargo xtask validate --tier long runs it
 #   row                       the gate row that runs it (`internet`: tests/tests/internet_row.rs, on each product's
@@ -187,7 +191,7 @@ screen gprs-aon-enabled new
 wait 300M
 """
 # infrared-on: Infrared switched on from the idle screen (Settings > Connectivity on RH-20 and the 5140, Connectivity
-# on RM-37). ngfxe_tests::session::infrared_on takes its keys from it.
+# on RM-37, the menu's own item on the 8310). ngfxe_tests::session::infrared_on takes its keys from it.
 
 # ---------------------------------------------------------------------------
 # Booting
@@ -233,10 +237,12 @@ title       = "every main-menu item, and every submenu that opens as a list"
 
 [scenario.gallery-picture]
 title       = "Gallery: a picture from the factory content opens"
+without     = ["nhm7-v0620"]   # no Gallery
 # 06.34: Clip-arts / Clip-art04.gif; RM-37: Graphics / Lights.jpg; 04.08: Graphics, the third folder.
 
 [scenario.java-game]
 title       = "a Java game starts and is played"
+without     = ["nhm7-v0620"]   # no Java
 # RH-20: Water Rapids. On 06.34 a fresh die has no clock and the Java games want one, so the phone asks for the date
 # first (04.08 does not, and lists Backgammon first). The river never rests, so the run is marked and the checkpoint is
 # the pause menu, which offers "Continue" only once the MIDlet has run and taken the keys.
@@ -250,6 +256,60 @@ title       = "a setting survives a power-off and a restart from the saved die (
 
 [[scenario.settings-persist.phase]]
 args = ["--nor-out", "{work}/nor.bin"]
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*3
+screen settings-item new
+key lsk
+screen settings new
+key down*3
+screen phone-settings-item new
+key lsk
+screen phone-settings new
+key lsk
+screen languages new
+key down*2
+screen deutsch new
+key lsk
+screen after-select new timeout=1500M
+key rsk
+screen back-1 new
+key rsk
+screen back-2 new
+key rsk
+screen idle-de region={softkeys} new
+key power hold=40M
+off timeout=1000M
+"""
+script-rh19 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen settings-item new
+key lsk
+screen settings new
+key down*4
+screen phone-settings-item new
+key lsk
+screen phone-settings new
+key lsk
+screen languages new
+key down*2
+screen deutsch new
+key lsk
+screen after-select new timeout=1500M
+key rsk
+screen back-1 new
+key rsk
+screen back-2 new
+key rsk
+screen idle-de region={softkeys} new
+key power hold=40M
+off timeout=1000M
+"""
 script-rh20 = """
 screen idle region={softkeys} settle=100M timeout=1500M
 key lsk
@@ -544,9 +604,12 @@ end
 
 [scenario.camera]
 title       = "the camera: a viewfinder, a photo taken, the photo opened from Gallery"
+# the phones with a camera of their own: the 3100's, the Nokia Fun Camera, plugs into its Pop-Port and is not emulated
+builds      = ["nhl4jx-v0541", "npl5-v0317", "rh20-0408", "rh20-0634", "rh37-v0622", "rm37-0310", "rm37-0410", "rm37-0420", "rm37-0440"]
 # `--camera {scene}` shows the runner's still picture (colour bars over a grey ramp); the default test card moves every
-# frame. The viewfinder after the photo counts one photo fewer, hence its own name. RH-20 has the camera under Media;
-# 04.08's Gallery lists Images first, 06.34's second.
+# frame. The viewfinder after the photo counts one photo fewer, hence its own name. On 04.08 and the 6610i the photo
+# leaves the glass's edge black, so the 6220's and the 6610i's menu sets name the screens on the way back apart too.
+# RH-20 has the camera under Media; 04.08's Gallery lists Images first, 06.34's second.
 args = ["--camera", "{scene}"]
 
 [scenario.charger]
@@ -606,6 +669,33 @@ key end
 screen idle-unplugged region=40,68,48,20 settle=50M timeout=1500M new
 plug loopset
 screen idle-loopset region=40,68,48,20 settle=50M timeout=1500M new
+end
+"""
+
+[scenario.headset-settings]
+title       = "a headset plugged in while the phone runs: its icon at the idle, its settings under Enhancement settings"
+builds      = ["rh19-v0631"]
+# The Pop-Port's accessory line ready and empty (--fit pop-port=empty). A basic headset plugged in at the idle shows
+# its icon there; Settings > Enhancement settings, the 8th of the 3100's settings, lists it, and its settings open.
+args = ["--fit", "pop-port=empty"]
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+plug headset
+screen idle-headset settle=50M timeout=1500M new
+key lsk
+screen menu new
+key down*4
+screen settings-item new
+key lsk
+screen settings new
+key down*7
+screen enhancements-item new
+key lsk
+screen enhancements new
+key lsk
+screen headset new
+key rsk
+screen enhancements-again new
 end
 """
 
@@ -697,6 +787,29 @@ log = ['^NET  the phone rings \(call from \+15551234\)$',
 script = """
 screen idle region={softkeys} settle=100M timeout=1500M
 screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+mark ringing-view
+key send
+screen in-call timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.call-vibra]
+title       = "a call comes in with the vibrating alert on: the vibra pulses while the phone rings, and is still at the answer"
+builds      = ["rh19-v0631", "rh19-v0310"]
+# The General profile's vibrating alert is on as the phone leaves the factory (Profiles > General > Personalise >
+# Vibrating alert: On, measured). call-in's walk, the phone left to ring about 12 s before Send. The vibra runs in
+# pulses of about 0.4 s with the ringing tone, the lights with it (Rhythmic backlight alert, on too), and stops with
+# the ringing. The second pattern reads the order: on, off, on again, then off, and no vibra line until the answer.
+args = ["--call-in", "800M:+15551234"]
+log = ['^NET  the phone rings \(call from \+15551234\)$',
+       '^VIBRA +step [0-9]+  on, level [0-9]+$(?:\n.*)*?\nVIBRA +step [0-9]+  off$(?:\n.*)*?\nVIBRA +step [0-9]+  on, level [0-9]+$(?:\n.*)*?\nVIBRA +step [0-9]+  off$(?:\n(?:[^V].*)?)*\nNET  the phone answers: call active$',
+       '^NET  call cleared by the phone after ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+wait 300M
 mark ringing-view
 key send
 screen in-call timeout=1500M new
@@ -1228,6 +1341,7 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://mix\.test/ -> 2
 
 [scenario.internet-ota]
 title       = "the internet row: a Java app over the air -- Hello offered on the operator's server, fetched, saved and opened"
+without     = ["nhm7-v0620"]   # no Java
 row         = "internet"
 # The internet row's Java cell, on every build whose firmware runs Java, under each DSP it offers: Hello
 # (tests/midlets/hello: MIDP 1.0, CLDC 1.0, unsigned; `cargo xtask midlets`) offered at http://apps.operator/Hello.jad
@@ -1241,6 +1355,7 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://apps\.oper
 
 [scenario.internet-app]
 title       = "the internet row: a Java app from a site of the internet -- Hello's descriptor and archive through the gateway, the content adapted"
+without     = ["nhm7-v0620"]   # no Java
 row         = "internet"
 # The internet row's Java cell on the content path, on every build whose firmware runs Java, under each DSP it offers.
 # ota.test's deck from the canned internet, its first link Hello's descriptor; the row puts Hello (tests/midlets/hello,
@@ -1254,6 +1369,7 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://ota\.test/
 
 [scenario.internet-app-served]
 title       = "the internet row: a Java app from a site of the internet -- Hello's descriptor and archive through the gateway, the content as served"
+without     = ["nhm7-v0620"]   # no Java
 row         = "internet"
 goldens-from = "internet-app"
 # internet-app's walk with content=served: the deck as WML text (WAP 2.0) or compiled (WAP 1.x), the descriptor and the
@@ -1266,14 +1382,16 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://ota\.test/ -> 2
 
 [scenario.internet-jnet]
 title       = "the internet row: a Java app's own connections -- http:// GET and POST, socket:// and datagram:// to the canned echo"
+without     = ["nhm7-v0620"]   # no Java
 row         = "internet"
 # The internet row's Java connections cell, on every build whose firmware runs Java, under each DSP it offers. Net test
 # (tests/midlets/jnet: MIDP 1.0, CLDC 1.0, unsigned; `cargo xtask midlets`) on the canned internet's site jnet.test,
 # the row putting the suite beside its deck in a copy of the folder; installed over the air and opened (app-jnet), its
 # network access allowed. Its connections go to the canned echo on echo.relay.test, the relay on: http:// through the
-# operator's gateway (the 6220 and the 5140 by the proxy, the 6610i and the 7250i by WSP; the 3220 to the site itself,
-# through the relay), socket:// and datagram:// through the relay. Its form shows a line for each kind, `none` where
-# the phone offers no such connection (datagram:// on the MIDP 1.0 phones). The log patterns are each kind's: the
+# operator's gateway (the 6220 and the 5140 by the proxy, the 6610i, the 7250i and the 3100 by WSP; the 3220 to the
+# site itself, through the relay), socket:// and datagram:// through the relay. Its form shows a line for each kind,
+# `none` where the phone offers no such connection (datagram:// on the MIDP 1.0 phones, socket:// too on the 3100's
+# 06.31, whose relay stays unused). The log patterns are each kind's: the
 # gateway's answers, each relay link asked for and open, and the relay's octets each way in all (the form may be done
 # before the phone's last close).
 args = ["--net", "gprs=1,internet=host,relay=on", "--internet-from", "{defs}/internet"]
@@ -1294,6 +1412,9 @@ log-npl5 = ['^NET  the operator.s gateway: HTTP \(proxy\) GET http://echo\.relay
             '^NET  the relay: link 1 open$',
             '^NET  the relay: UDP flow 2 to 1\.2\.3\.4:7000 \(the phone.s port [0-9]+\)$',
             '^relay: links=2 open=2 \(now [12]\) refused=0 failed=0 limits=0  octets up=20 down=20$']
+log-rh19 = ['^NET  the operator.s gateway: WSP GET http://echo\.relay\.test/get -> 200 OK \(the internet: passed, 10 octets\)$',
+            '^NET  the operator.s gateway: WSP POST http://echo\.relay\.test/post -> 200 OK \(the internet: passed, 10 octets\)$',
+            '^relay: links=0 open=0 \(now 0\) refused=0 failed=0 limits=0  octets up=0 down=0$']
 log-rh37 = ['^NET  the relay: TCP link 1 to 1\.2\.3\.4:80 asked for \(the phone.s port [0-9]+\)$',
             '^NET  the relay: link 1 closed \(208 octets up, 94 down\)$',
             '^NET  the relay: TCP link 2 to 1\.2\.3\.4:80 asked for \(the phone.s port [0-9]+\)$',
@@ -1306,7 +1427,7 @@ log-rh37 = ['^NET  the relay: TCP link 1 to 1\.2\.3\.4:80 asked for \(the phone.
 title       = "a link opened at one moment after a page: the 5140 finds no cell for the new connection"
 long        = true
 builds      = ["npl5-v0317"]
-failing     = {npl5-v0317 = "with the DSP's own code a new data connection opened just after a download can fail (\"Connection not available\") until the phone finds the cell again, about 20 s later. It happens when the key's tone starts at one moment of a radio frame. The Silent profile, which turns keypad tones off, avoids it (docs/reference/known-limitations.md, Data connections): the descriptor's request waits, and the link's first screen comes after the checkpoint's 400 M steps"}
+failing     = {npl5-v0317 = "with the DSP's own code a new data connection opened just after a download can fail (\"Connection not available\") until the phone finds the cell again, about 20 s later. It happens when the key's tone starts at one moment of a radio frame. The Silent profile, which turns keypad tones off, avoids it (docs/reference/known-limitations.md, Data connections): the descriptor's request waits, and the link's first screen comes after the checkpoint's 400 M steps. On the glass the run stops at its first whole-screen checkpoint, received, and keeps 0.4.4's hashes until it runs through, so a fix of this cause shows only after a re-record"}
 # The moment: the DSP's first sound interrupt after the link's press (about 62 ms on: the key's tone) runs about
 # 0.11 ms and holds off the frame timer's interrupt at FTC 3700, whose handler then arms the next mark (FTCITR 3800)
 # when FTC has passed it. That mark is missed, the DSP's per-frame list runs one frame late from then on, and every
@@ -1325,7 +1446,7 @@ steps = 3_300_000_000
 [scenario.mms-in]
 title       = "a picture message from the network: the operator's MMSC notifies the phone, which fetches it over GPRS and shows it"
 long        = true
-builds      = ["rh20-0408", "rh20-0634", "rm37-0440", "nhl4jx-v0541", "rh37-v0622", "npl5-v0317"]
+builds      = ["rh20-0408", "rh20-0634", "rm37-0440", "nhl4jx-v0541", "rh37-v0622", "npl5-v0317", "rh19-v0631", "rh19-v0310"]
 # The welcome carries the MMS settings: client provisioning with the MMS application on the 6220, the 3220 and the
 # 5140 (one note); the OTA settings format on the 6610i and the 7250i, the MMS settings in a message of their own
 # ("Multimedia settings received"). With --mms-in the MMSC keeps a message (from +15551234: the runner's scene as a
@@ -1344,7 +1465,7 @@ log = ['^NET  the MMSC: message 1 for the phone from \+15551234: 3 part\(s\) \(a
 [scenario.mms-out]
 title       = "a picture message from the phone: sent through the operator's MMSC, kept for the host, and echoed back to the phone"
 long        = true
-builds      = ["rh20-0408", "rh20-0634", "rm37-0440", "nhl4jx-v0541", "rh37-v0622", "npl5-v0317"]
+builds      = ["rh20-0408", "rh20-0634", "rm37-0440", "nhl4jx-v0541", "rh37-v0622", "npl5-v0317", "rh19-v0631", "rh19-v0310"]
 # mms-in's settings with the MMSC's echo on (--mms-echo). The phone sends a text and a Gallery picture to 5550100: an
 # MMS 1.0 m-send-req POSTed through the proxy (multipart.related with SMIL: the 6220, the 3220, the 5140) or a
 # segmented WTP Invoke through the WAP gateway (multipart.mixed: the 6610i, the 7250i); the MMSC answers m-send-conf
@@ -1383,7 +1504,7 @@ long        = true
 
 [scenario.radio]
 title       = "the FM radio with a headset plugged in: the tuner opens on 87.5 MHz, the first station, and it plays"
-builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310", "nhm7-v0620"]
 long        = true
 # Without an enhancement the radio says "Connect an enhancement (e.g. headset)". With `headset` in, Radio opens on
 # 87.5 MHz, the first station of ngfxe-part-wireless's air, playing Kevin MacLeod's "Monkeys Spinning Monkeys" (CC BY
@@ -1392,9 +1513,31 @@ long        = true
 log = ['^fm3wire: write-frames=[0-9]+ short=[0-9]+ read-frames=[0-9]+ reg=.* on the air: 87\.5 MHz, level 12$',
        '^audio     source buzzer   tones=0 offs=0 clips=[1-9][0-9]+ ']
 
+[scenario.idle-minute]
+title       = "a minute of idle: the operator's name and the signal's bars stand, one registration, the uplink on time"
+builds      = ["nhm7-v0620"]
+# A phone that loses its cell drops the bars and the name, registers again and answers late: the report then counts a
+# second location update and an uplink burst with another timing. It boots by itself: a saved state does not keep the
+# last burst, which is the registration's.
+boot        = true
+log = ['^vnet: cell 001-01 .* lu-accept=1 ',
+       '^mfi.cell  the uplink: .* 0 lost; .* 0 failed their check; the last: .* timing: 16, ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+wait 300M
+screen idle-bars settle=100M timeout=1500M
+wait 1400M
+screen idle-bars settle=100M timeout=1500M
+end
+"""
+
+[scenario.phone-game]
+title       = "a game of the phone's own: a new game starts, the snake turns, a soft key pauses it"
+builds      = ["nhm7-v0620"]
+
 [scenario.radio-search]
 title       = "the FM radio finds a station: a search up from 87.5 MHz stops on 91.5 MHz and its programme plays"
-builds      = ["rh20-0408", "rh20-0634", "rm37-0310", "nhl4jx-v0541", "npl5-v0317"]
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310", "nhl4jx-v0541", "npl5-v0317", "nhm7-v0620"]
 long        = true
 # As radio, then up held: the chip's search stops on the next station, 91.5 MHz, playing Kevin MacLeod's "Sneaky
 # Snitch" (CC BY 4.0).
@@ -1719,7 +1862,7 @@ long        = true
 title       = "Media > Camera > Video: a clip recorded, saved and played back"
 builds      = ["rh20-0408", "rh20-0634", "rh37-v0622"]
 long        = true
-failing     = {rh20-0634 = "the clip's encoder runs ARM MULS (0x015BC6D4, 72 times in a 5 s clip), a form the CPU core fails SingleStepTests on (its C flag), and the tripwire fails the run; that C is dead there -- only N is read, by MOVPL/MVNMI -- and the clip records, saves and plays back"}
+failing     = {rh20-0634 = "the clip's encoder runs ARM MULS (0x015BC6D4, 72 times in a 5 s clip), a form the CPU core fails SingleStepTests on (its C flag), and the tripwire fails the run; that C is dead there -- only N is read, by MOVPL/MVNMI -- and the clip records, saves and plays back; on the glass the run stops at its first whole-screen checkpoint, menu, and keeps 0.4.4's hashes until it runs through, so a fix of this cause shows only after a re-record"}
 # Ends with a fix to ARM MULS's C flag in the CPU core, or to ngfxe-cpu-arm's tripwire.
 goldens-from = "camera"
 # RH-20 and RH-37; RM-37's camera has no video mode. The 3220's script, microphone and log are in menus/rh37.toml. The
@@ -1826,18 +1969,18 @@ end
 """
 
 [scenario.voice-recorder-built-in]
-title       = "Media > Voice recorder with no --mic: the built-in sample recorded and replayed"
-builds      = ["rh37-v0622"]
+title       = "the voice recorder with no --mic: the built-in sample recorded and replayed"
+builds      = ["rh37-v0622", "nhm7-v0620"]
 long        = true
 goldens-from = "voice-recorder"
 # As voice-recorder on the 3220 (the DSP's own code) with no --mic: the microphone's built-in sample, "Test phrase"
-# (plain tones, CC0), is recorded and played back. The audio report names the sample. The script is in
-# menus/rh37.toml.
+# (plain tones, CC0), is recorded and played back. The audio report names the sample. The scripts are in
+# menus/rh37.toml and menus/nhm7.toml.
 log = ['^audio     microphone: the built-in sample, "Test phrase" \(ngfxe\), 7\.50 s ']
 
 [scenario.voice-tag]
 title       = "Contacts: Add voice tag for a new contact, a word said"
-builds      = ["rh20-0408", "rh20-0634"]
+builds      = ["rh20-0408", "rh20-0634", "nhm7-v0620"]
 long        = true
 goldens-from = "contacts"
 # As contacts, then the card's Options > Add voice tag: "Press Start, then speak after tone". `--mic {word}` is the
@@ -1946,6 +2089,7 @@ log = ['^audio +source dsp-midi +tones=0 offs=0 clips=([6-9][0-9]{2}|[1-9][0-9]{
 
 [scenario.gallery-tones]
 title       = "Gallery > Tones: three melodies in a row, each opened, played and stopped"
+without     = ["nhm7-v0620"]   # no Gallery
 # The three-tones path. The player body and soft keys are the same for every melody; the stopped screen carries the
 # melody's name. Tones is the 4th folder on 04.08, the 5th on 06.34, the 3rd on RM-37. After a stop (E9/08) the MIDI
 # player waits for the song's end (E9/14) before it closes the synthesiser; without it every next melody says "Unable
@@ -1953,10 +2097,11 @@ title       = "Gallery > Tones: three melodies in a row, each opened, played and
 # three melodies), three stops, four ends.
 log = ['^dsp-l1: midi: loads=4 plays=4 stops=3 ended=4 other=4 ']
 # On the 7250i the three melodies play and stop (gallery-tones-stop passes there); only the stand-in's line is missing.
-pending     = {nhl4jx-v0541 = "the scenario pins the stand-in's protocol line (dsp-l1: midi ...), which the DSP's own code -- the one mode the 7250i's program is offered -- does not print (RM-37 04.40 fails it so under --dsp lle); it runs once the stand-in admits the 7250i's program, or once the line it pins is one the DSP's own code gives", rh37-v0622 = "as the 7250i's: the 3220's program runs on the DSP's own code alone, which prints no such line", npl5-v0317 = "as the 3220's: the 5140's program runs on the DSP's own code alone, which prints no such line"}
+pending     = {nhl4jx-v0541 = "the scenario pins the stand-in's protocol line (dsp-l1: midi ...), which the DSP's own code -- the one mode the 7250i's program is offered -- does not print (RM-37 04.40 fails it so under --dsp lle); it runs once the stand-in admits the 7250i's program, or once the line it pins is one the DSP's own code gives", rh37-v0622 = "as the 7250i's: the 3220's program runs on the DSP's own code alone, which prints no such line", npl5-v0317 = "as the 3220's: the 5140's program runs on the DSP's own code alone, which prints no such line", rh19-v0631 = "as the 3220's: the 3100's program runs on the DSP's own code alone, which prints no such line", rh19-v0310 = "as the 3220's: the 3100's program runs on the DSP's own code alone, which prints no such line"}
 
 [scenario.gallery-tones-stop]
 title       = "Gallery > Tones: a melody stopped as its next note is sent, then silence"
+without     = ["nhm7-v0620"]   # no Gallery
 goldens-from = "gallery-tones"
 # The DSP's synthesiser sends each note to the mixer 40 ms ahead; a stop (E9/08) must also silence a note already sent
 # for a later tick. gallery-tones' path with the waits moved so a melody is stopped while its next note is with the

@@ -193,6 +193,8 @@ pub struct LleDevs {
     pub air: RxAir,
     /// The cell's air, with the network on ([`crate::lle::air::CellAir`]).
     pub cell: Option<Box<CellAir>>,
+    /// The receive chain's delay line, on a board whose RF die names a receive delay ([`crate::lle::air::RxDelay`]).
+    pub rx_delay: Option<Box<air::RxDelay>>,
     /// The RF front end ([`crate::lle::rf`]).
     pub rf: LleRf,
     /// The UIF's codec interface (`UIFCTDB`/`UIFCRDB`, `HW_AudioInt` frames at 8 kHz). In LLE mode the node hands it

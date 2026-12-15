@@ -23,16 +23,15 @@ use super::core_thread::{HostDevices, files_asked_of};
 use super::files_helper::Way;
 use super::keeper::{Keeper, Work};
 use super::{Outlet, blob_message, frame_message};
-use crate::display::Screen;
+use crate::display::{Drawing, Screen};
 use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, Launch, PageEvent, PcOut, Persist, Phone};
 
-/// The display as the page's canvas shows it: the LCD's picture at 1 ×, dimmed as its light leaves it (the page's
-/// transport draws it at `scale`), and the canvas size last reported.
+/// The display as the page's canvas shows it: the LCD's picture, a colour display's at 1 ×, which the page's transport
+/// draws at the canvas's scale, a monochrome one's drawn whole here ([`Screen::enlarged_after`]); and the canvas size
+/// last reported.
 pub(super) struct Display {
-    /// The picture at 1 ×.
+    /// The picture, and the canvas pixels per LCD pixel the page last asked.
     pub(super) screen: Screen,
-    /// Canvas pixels per LCD pixel, as the page last asked.
-    pub(super) scale: u32,
     /// The page gave its canvas (a `display` came).
     pub(super) attached: bool,
     /// The canvas's size and scale last told the page.
@@ -46,34 +45,32 @@ impl Display {
     #[must_use]
     pub(super) fn new() -> Display {
         Display {
-            screen: Screen::new(1, true),
-            scale: 1,
+            screen: Screen::enlarged_after(Drawing {
+                scale: 1,
+                dim: true,
+                margin: 0,
+                plain: false,
+            }),
             attached: false,
             told: None,
             light: (false, 0),
         }
     }
 
-    /// Sends the picture when it changed, and the canvas size when that changed (the web's `Display::redraw`, the
-    /// picture at 1 ×).
+    /// Sends the picture when it changed, and the canvas size when that changed (the web's `Display::redraw`).
     pub(super) fn redraw(&mut self, outlet: &dyn Outlet) {
         if !self.attached {
             return;
         }
-        let scale = self.scale;
+        let whole = self.screen.drawn_whole();
+        let (width, height) = self.screen.size();
+        let scale = self.screen.scale();
         if let Some(p) = self.screen.draw() {
-            outlet.frame(frame_message(p.width, p.height, &p.rgba));
-            let now = (p.width * scale, p.height * scale, scale);
+            outlet.frame(frame_message(p.width, p.height, whole, &p.rgba));
+            let now = (width, height, scale);
             if self.told != Some(now) {
                 self.told = Some(now);
-                outlet.event(event_json(
-                    &Event::Display {
-                        width: now.0,
-                        height: now.1,
-                        scale,
-                    },
-                    None,
-                ));
+                outlet.event(event_json(&Event::Display { width, height, scale }, None));
             }
         }
     }

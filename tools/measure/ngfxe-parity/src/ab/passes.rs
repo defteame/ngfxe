@@ -123,8 +123,16 @@ fn run_unit(
             let args = [args, recorded].concat();
             run_logged(exe, &args, &dir, "dsp").map(|_| ())
         }
-        Work::Plan(plans::Which::Plan(p)) => plans::run_plan(exe, &u.die, &recorded, p, &dir),
-        Work::Plan(plans::Which::Rewind(r)) => plans::run_rewind(exe, &u.die, &recorded, r, &dir),
+        Work::Plan(w) => {
+            let Some((d, _)) = scn else {
+                return Err(Error::Run(String::from("no scenario definitions")));
+            };
+            let script = plans::table::script_on(&u.build, w.scenario(), d).map_err(Error::Format)?;
+            match w {
+                plans::Which::Plan(p) => plans::run_plan(exe, &u.die, &recorded, p, &script, &dir),
+                plans::Which::Rewind(r) => plans::run_rewind(exe, &u.die, &recorded, r, &script, &dir),
+            }
+        }
         Work::Starts => Ok(()),
         Work::Scenario(j) => {
             let Some((d, _)) = scn else {

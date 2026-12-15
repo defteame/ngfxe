@@ -200,6 +200,37 @@ describe("the messages", () => {
   });
 });
 
+describe("Phone content of a phone without a file system", () => {
+  it("is its lists alone, and says what else saves what is on it", async () => {
+    const { user } = await at(null, { phoneFiles: "none", still: true });
+    const kinds = within(await within(region()).findByRole("group", { name: "Kinds" }));
+    expect(kinds.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Contacts",
+      "Messages",
+      "Calendar",
+      "Calls",
+    ]);
+    const said = /^This phone has no file system, so there are no files to save\. Export phone instance… saves/;
+    expect(within(region()).getByText(said)).toBeInTheDocument();
+    expect(within(region()).queryByRole("button", { name: "Add files…" })).toBeNull();
+    expect(within(region()).queryByRole("alert")).toBeNull();
+    await user.click(kinds.getByRole("button", { name: "Contacts" }));
+    const contacts = within(await within(region()).findByRole("list", { name: "Contacts" }));
+    expect(contacts.getAllByRole("listitem")).toHaveLength(13);
+    expect(within(region()).queryByText(said)).toBeNull();
+  });
+
+  it("is in the menu and in Actions as any phone's, with nothing to install", async () => {
+    const { h } = await at(null, { phoneFiles: "none", still: true });
+    expect(await screen.findByRole("button", { name: "Phone content" })).toBeInTheDocument();
+    act(() => {
+      h.store.getState().setMenu(true, "actions");
+    });
+    const group = within(await screen.findByRole("region", { name: "Phone content" }));
+    expect(group.getAllByRole("button").map((b) => b.textContent)).toEqual(["Export all content…", "Phone content"]);
+  });
+});
+
 describe("Export all content… of a running phone", () => {
   const open = async (mock: MockOptions) => {
     const r = await at(null, mock);
@@ -218,6 +249,20 @@ describe("Export all content… of a running phone", () => {
     expect(what?.groups).toContain("messages");
     expect(what?.personal?.found).toMatchObject({ calls: null });
     expect(what?.personal?.found.contacts).toHaveLength(13);
+  });
+
+  it("has the lists alone where the phone has no file system, and writes them", async () => {
+    const { h, user, asked, dialog } = await open({ phoneFiles: "none", still: true });
+    const what = within(await dialog.findByRole("group", { name: "What to export" }));
+    expect(what.getAllByRole("checkbox")).toHaveLength(4);
+    for (const name of ["Contacts", "Text messages", "Calendar, to-do list and notes", "Calls"])
+      expect(what.getByRole("checkbox", { name })).toBeChecked();
+    const work = vi.spyOn(h.core, "exportFiles");
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(["contacts", "messages", "calendar", "calls"]);
+    expect(await dialog.findByText(/^Exported \d+ files/)).toBeInTheDocument();
+    expect(work.mock.calls[0]?.[1].groups).toEqual([]);
+    expect(h.deps.saved).toHaveLength(1);
   });
 
   it("says at its end what of the lists is not in it", async () => {

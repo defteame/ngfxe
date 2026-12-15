@@ -234,6 +234,17 @@ impl Lcd {
         &self.view
     }
 
+    /// Where the firmware's frame lies in the visible window ([`LcdView::frame_rect`]): at (1, 1) on the glass; the
+    /// whole window on a monochrome panel, whose frame is its view.
+    #[must_use]
+    pub const fn frame_rect(&self) -> [u16; 4] {
+        if self.is_mono() {
+            [0, 0, self.view.cols, self.view.rows]
+        } else {
+            self.view.frame_rect()
+        }
+    }
+
     /// The controller RAM, row-major (`page * 132 + col`).
     #[must_use]
     pub fn ram(&self) -> &[u16; RAM_CELLS] {
@@ -594,7 +605,8 @@ impl Lcd {
         if self.idle_mode { self.idle_colours(px) } else { px }
     }
 
-    /// The visible rows × cols as the glass shows them, row-major, for a host surface (128 × 128 on every board).
+    /// The visible rows × cols as the glass shows them, row-major, for a host surface (the board's view: 130 × 130 on
+    /// a UPP board).
     ///
     /// # Errors
     ///
@@ -677,6 +689,9 @@ impl FrameSource for Lcd {
     }
     fn rgb888(&self, out: &mut [u8]) -> bool {
         self.render_rgb888(out).is_ok()
+    }
+    fn frame_rect(&self) -> [u16; 4] {
+        Lcd::frame_rect(self)
     }
 }
 

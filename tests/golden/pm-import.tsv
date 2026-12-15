@@ -35,7 +35,7 @@ pm	image	verdict	summary	python
 2650.pm	6610i-RM37-03.10.bin	refused .pm area 238 is not a PM record id in this image	-	same
 2650.pm	dec_0408.bin	refused .pm area 238 is not a PM record id in this image	-	same
 2650.pm	dec_0634.bin	flat 0x01A00000 6291456 82a21b278effb856	440f6c13026154ff	same
-3100.PM	3100-RH19-03.10.bin	refused size class 4 = 262152000 is not (sector - 14)	-	pm-directory-terminator
+3100.PM	3100-RH19-03.10.bin	flat 0x01680000 1572864 afa22b628e58a04d	fafe28f3ca3b6b8a	pm-directory-terminator
 3100.PM	3100-RH19-03.51.bin	flat 0x01680000 1572864 afa22b628e58a04d	fafe28f3ca3b6b8a	same
 3100.PM	6610i-RM37-03.10.bin	flat 0x01A00000 6291456 c407280d9e1ad1d4	31feb47d8ca45dad	same
 3100.PM	dec_0408.bin	flat 0x01A00000 6291456 c407280d9e1ad1d4	fa97ce84d05fd8ef	same
@@ -163,7 +163,7 @@ pm	image	verdict	summary	python
 7210.pm	dec_0634.bin	flat 0x01A00000 6291456 e2008438139b435c	d17387b7ea3c2f30	same
 7250.pm	6610i-RM37-03.10.bin	flat 0x01A00000 6291456 bd8cb7175c568502	caca0973ae56f058	same
 7250.pm	7250-03.12.bin	refused no PM type directory in this image	-	same
-7250.pm	7250-03.62.bin	refused size class 4 = 262152000 is not (sector - 14)	-	pm-directory-terminator
+7250.pm	7250-03.62.bin	flat 0x01A00000 6291456 bd8cb7175c568502	351d31c47829f8e6	pm-directory-terminator
 7250.pm	dec_0408.bin	flat 0x01A00000 6291456 bd8cb7175c568502	351d31c47829f8e6	same
 7250.pm	dec_0634.bin	flat 0x01A00000 6291456 bd8cb7175c568502	caca0973ae56f058	same
 7250I.PM	6610i-RM37-03.10.bin	flat 0x01A00000 6291456 14035db2d3480e10	29a816d3f58e2ff6	same

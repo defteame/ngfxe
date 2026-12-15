@@ -1617,6 +1617,69 @@ pub const ENTRIES: &[Entry] = &[
         knob: "",
     },
     Entry {
+        id: "L3-CIRC-INDEX",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "a circular pointer's index is held to no range: an unmoved pointer addresses BSAxx + pointer, a moved \
+                one is corrected once",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU371F",
+                "section 6.11.2 asks the programmer for a pointer inside its buffer ('load the selected pointer ... \
+                with a value from 0 to (buffer size - 1)') and says nothing of what one outside it does",
+            ),
+            ev(
+                Tag::R,
+                "US6363470",
+                "Table 2, the circular unit's algorithm: one sum of index and step, one comparison (with BKxx for a \
+                step of 0 or more, with 0 for one below) and one correction by BKxx, with no condition on the index; \
+                the address beside it: BOFxx plus 'the old content of the ARx register' for every addressing mode \
+                that does not move its pointer first; its step S4 asks for a pointer inside the buffer 'before any \
+                pointer modification occurs' only",
+            ),
+            ev(
+                Tag::C,
+                "firmware",
+                "the speech coder of a voice recorder and its voice tags, in both of the phone's builds (06.04 and \
+                06.20, the 8-tap lattice filter at 0x82EB5C): MACR.CR *AR7, *CDP+, AC1 :: MACR *AR0+, *CDP+, AC3 at \
+                0x82EBA7 with AR7 = 29h, MDP67 = 0 and BSA67 = 0 set at the filter's entry, BK03 and BKC = 8 likewise, \
+                BK47 not: it holds another routine's 32, so AR7's index, 41, is outside it",
+            ),
+            ev(
+                Tag::C,
+                "firmware",
+                "the same read of *AR7 = 29h under .CR in a two-DSP die's firmware (05.50, its A-DSP at 0x820F17, run \
+                as a call is answered), BK47 never written: a buffer of no words",
+            ),
+            ev(
+                Tag::D,
+                "firmware",
+                "word 29h of page 0 is the MMR AC3H: the filter's state, which the second member accumulates in AC3 \
+                and the first multiplies back, only if the address is BSA67 + AR7 itself",
+            ),
+            ev(
+                Tag::C,
+                "firmware",
+                "with that address the same phone's recorder (06.20) plays a recording back as it went in: five tones \
+                of 500 to 2,300 Hz within 2 Hz, in their order and at their half seconds; its voice tags and voice \
+                commands are recognised, another word is not",
+            ),
+        ],
+        hypothesis: "under the Lead3 a circular operand that leaves its pointer alone addresses BSAxx + pointer \
+            whatever the pointer and BKxx hold, BKxx = 0 included [D]; one that moves or offsets it adds its step to \
+            the index (the pointer's N low bits, 2^N the least above BKxx) and corrects once by BKxx, as Table 2 has \
+            it, from any index [R]: a step the manual allows then always leaves an index of N bits; a move with BKxx \
+            = 0, a step past the manual's bound and BSAxx + pointer past FFFFh still stop; revision 2 keeps the \
+            manual's rule, its silicon unmeasured [U]",
+        test: "the core's tests/addressing.rs and the reference's tests/addressing.rs (a pointer outside its buffer, \
+            unmoved and moved, under each model; the filter's read of AC3H), and the N-version suites' mode matrices \
+            with indices outside the buffer",
+        knob: "",
+    },
+    Entry {
         id: "L3-PAIR-ONE-WORD",
         kind: Kind::Behaviour,
         standing: Standing::Adopted,

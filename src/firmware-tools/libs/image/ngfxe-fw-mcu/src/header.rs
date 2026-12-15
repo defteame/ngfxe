@@ -93,6 +93,16 @@ impl McuHeader {
         self.range1.0
     }
 
+    /// Whether the phone reads flash address `at` in the clear: it lies in unencrypted range 1 (`+0x8C`, `+0x90`). An
+    /// end of `…FFFF` is the range's last byte, any other end is one past it; a start of `FFFFFFFF` is no range. What
+    /// lies outside it, a data file too, is enciphered as the image is (6,336 of 6,336 data files of 93 products).
+    #[must_use]
+    pub const fn reads_clear(&self, at: u32) -> bool {
+        let (start, end) = self.range1;
+        let before_end = if end & 0xFFFF == 0xFFFF { at <= end } else { at < end };
+        start != 0xFFFF_FFFF && start <= at && before_end
+    }
+
     /// Whether `+0x28` reads `PeaK`.
     #[must_use]
     pub fn has_peak(&self) -> bool {

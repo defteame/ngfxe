@@ -324,12 +324,18 @@ A section may be optional, so that a snapshot without it still restores: a scena
 accessory line (`accline`). A snapshot of a phone made without the line lacks it. The node then makes the line as a
 phone made with it would have it, nothing on it.
 
-One build fact has a second try. Up to 0.4.3 the 6220's, the 3220's and the 5140's UPP8M v3 dies answered the other
-id of their pair; a snapshot of one carries that id, and of the 3220 or the 5140 the configuration hash of the digest
-it was pinned at (`ngfxe-catalogue`'s `corrections`, the five boards). A restore or load the machine refuses on one of
-those boards is tried once more with the die answering the pair's other id, under the header's configuration hash where
-it is the board's from before; that try checks everything the first did. The die keeps the snapshot's id for the rest
-of the session, and a fresh start answers the board's own (`ngfxe-emu-session`'s `die_ids`).
+Two facts of the boards changed after snapshots had been saved with them. A snapshot the machine refuses is tried
+once more with the fact from before, and that try checks everything the first did (`ngfxe-catalogue`'s `corrections`,
+`ngfxe-emu-session`'s `die_ids`):
+
+- The die's id. Up to 0.4.3 the 6220's, the 3220's and the 5140's UPP8M v3 dies answered the other id of their pair. A
+  snapshot of one carries that id, and of the 3220 or the 5140 the configuration hash of the digest it was pinned at.
+  On those five boards the second try has the die answer the pair's other id. The die keeps the snapshot's id for the
+  rest of the session, and a fresh start answers the board's own.
+- The screen's view. Up to 0.4.4 a colour phone showed the 128 × 128 picture in its 130 × 130 glass, and now it shows
+  the whole glass. The view is in the machine digest, so a snapshot of the 3220, the 5140 or the 7250i carries another
+  configuration hash, and the second try takes it under that one. The phone keeps today's view. The 6220's and the
+  6610i's configuration ids carry no digest, so the view changes nothing for their snapshots.
 
 #### The behaviour number
 

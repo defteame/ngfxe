@@ -31,7 +31,7 @@ import { onTokens, tokenPx } from "@ngfxe/ui-kit/tokens";
 import type { Core, Face } from "../../../core/types";
 import { useApp, useCore } from "../../../store/context";
 import { bodyPath, shapePath, boundsOf, type DrawnKey, type DrawnLayout } from "../../../model/skin/drawn";
-import { genericDisplay, genericLayout } from "../../../model/skin/genericPresenter";
+import { drawnRound, genericDisplay, genericLayout } from "../../../model/skin/genericPresenter";
 import { asteriskPath } from "../../../model/skin/asterisk";
 import { HANDSET, handsetPlace } from "../../../model/skin/handset";
 import { keyInfo, keyName } from "../../../model/skin/keys";
@@ -43,7 +43,7 @@ import { EdgeLights } from "../stage/EdgeLights";
 import { shown } from "../../../model/lights/lights";
 import { holdHandlers, usePhoneUi, type PhoneUi } from "../PhoneUi";
 import { crispBox, crispShape, gridOf, type Grid } from "./crisp";
-import { Lcd } from "./Lcd";
+import { Lcd, roundOf } from "./Lcd";
 import styles from "./Face.module.css";
 import { useVibraLook } from "./useVibraLook";
 import { roundHundredths } from "../../../shared/lib/round";
@@ -65,9 +65,28 @@ function Glyph({ k, name, u, nav }: { k: DrawnKey; name: string; u: number; nav:
     const figure = info?.label ?? name;
     const sub = info?.sub ?? "";
     // the asterisk drawn (`../../../model/skin/asterisk.ts`): a font's is small and high, and a larger one overflows
-    // the key; as tall as the figures, at their middle
-    if (figure === "*" && sub === "") {
-      return <path className={styles.figure} d={asteriskPath(cx, cy, big * 0.33, Math.max(1.2, big * 0.105))} />;
+    // the key; as tall as the figures, at their middle, its sign beside it on their letters' line, the two centred as a
+    // figure and its letters are: a sign's width and a space's, in shares of the sizes (a font's, near enough)
+    if (figure === "*") {
+      const r = big * 0.33;
+      const sign = sub === "" ? 0 : small * 0.6;
+      const room = sub === "" ? 0 : big * 0.26 + b.h * 0.04;
+      return (
+        <>
+          <path className={styles.figure} d={asteriskPath(cx - (room + sign) / 2, cy, r, Math.max(1.2, big * 0.105))} />
+          {sub !== "" ? (
+            <text
+              className={styles.letters}
+              x={n(cx + r + room / 2)}
+              y={n(cy + big * 0.36)}
+              fontSize={n(small)}
+              textAnchor="middle"
+            >
+              {sub}
+            </text>
+          ) : null}
+        </>
+      );
     }
     return (
       <text className={styles.figure} x={n(cx)} y={n(cy + big * 0.36)} fontSize={n(big)} textAnchor="middle">
@@ -445,6 +464,7 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
             dpr={dpr}
             dim={dimFactor(status.powered, status.display_light)}
             at={{ left: d.screen.x - d.body.x, top: d.screen.y - d.body.y }}
+            round={roundOf(face, scale, drawnRound(face, scale), (d.pane?.r ?? 0) * dpr)}
           />
         )}
       </div>

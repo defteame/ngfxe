@@ -14,7 +14,8 @@ use ngfxe_desc::{
 use ngfxe_products_upp::shared::accessories as accessory;
 
 /// Every registered board keeps the rules and its pinned connector IDs. Each pin accessory finds the plug key the
-/// window presses for it. A shell, fitted when the phone is made, finds none.
+/// window presses for it. A shell, fitted when the phone is made, finds none. A board of a family being brought up that
+/// declares no connector yet (the 6230's, where the `tiku` family is built in) keeps the rules and is held to no ids.
 #[test]
 fn every_registered_board_keeps_the_rules() {
     let mut n = 0;
@@ -33,6 +34,13 @@ fn every_registered_board_keeps_the_rules() {
                 let (a, i) = plug_of(b, connector, accessory).expect("a plug");
                 assert_eq!((a.id, b.keys.keys[i].name), (accessory, key));
             }
+            continue;
+        }
+        let bringup = CATALOGUE.families.iter().any(|f| {
+            f.status == ngfxe_desc::FamilyStatus::Bringup
+                && f.products.iter().any(|p| p.boards.iter().any(|x| x.id == b.id))
+        });
+        if ids.is_empty() && bringup {
             continue;
         }
         if ids.len() == 4 {

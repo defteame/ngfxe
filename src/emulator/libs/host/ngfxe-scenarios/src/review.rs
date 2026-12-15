@@ -65,7 +65,7 @@ pub fn write_review(out: &Path, rows: &[Row], golden: &Golden) -> Result<PathBuf
     h.push_str(
         "<style>body{font:13px sans-serif;margin:16px}table{border-collapse:collapse}\
          td,th{border:1px solid #ccc;padding:4px;vertical-align:top;text-align:center}\
-         img{width:192px;image-rendering:pixelated}.chg{background:#fec}.new{background:#def}\
+         img{width:195px;image-rendering:pixelated}.chg{background:#fec}.new{background:#def}\
          .bad{background:#fcc}.met{background:#dfd}.mark{background:#eee}code{font-size:11px}</style>\n",
     );
     let _ = writeln!(

@@ -6,6 +6,9 @@
 //! Reading changes nothing on the phone: an unread message stays unread and a missed call stays missed \[C:run, on 6220
 //! 06.34, 6610i 04.40, 7250i 05.41, 3220 06.22 and 5140 03.17\].
 //!
+//! An older phone, such as the 8310, has another calendar and to-do list, with messages of their own ([`cal::older`]), and
+//! leaves the newer ones unanswered. Which a phone has is found out by asking it; all else is read the same way.
+//!
 //! A phone answers for its own memory some two seconds after its start, and for its SIM card's contacts and messages, each
 //! by itself, up to eight seconds later \[C:run\]. A read that waits for the card ends at once while they are not there
 //! ([`read`]), so that the cable is free until it is asked for again.
@@ -15,15 +18,18 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
+use core::time::Duration;
 
 use serde::Serialize;
 
 use ngfxe_media::personal::{Calendar, Call, CallList, Contact, Keeper, NoSim, Personal, TextMessage};
+use ngfxe_phonet::cal::older;
 use ngfxe_phonet::pbk::{Found, Memory};
 use ngfxe_phonet::security::{self, CardState};
 use ngfxe_phonet::{cal, fs, pbk, sms};
 
 use super::files::{self, At, FileRead, FileRef};
+use super::link::REQUEST_TIMEOUT;
 use super::{Error, Link, Message};
 
 /// A contact's picture larger than this is left out: the phones' own are a few kilobytes, and the cable moves some six a
@@ -32,6 +38,9 @@ const PICTURE_MAX: usize = 200_000;
 
 /// How many entries in a row may go unanswered, or come in no known form, before the phone is taken to have stopped.
 const LOST_MAX: u32 = 3;
+
+/// How long the calendar's first list may go unanswered before the phone is asked whether it has an older one.
+const OTHER_CALENDAR: Duration = Duration::from_secs(2);
 
 /// One of a phone's lists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -120,6 +129,14 @@ pub async fn read(link: &mut Link, list: List, wait: bool) -> Result<Option<Pers
         List::Calls => r.calls().await?,
     }
     Ok(Some(r.out))
+}
+
+/// The answer that says which calendar a phone has.
+enum First {
+    /// [`cal`]'s: the first list of its entries.
+    Newer(Message),
+    /// [`cal::older`]'s: the first list of its to-dos.
+    Older(Message),
 }
 
 /// A read under way.
@@ -342,15 +359,53 @@ impl Reading<'_> {
         Ok(())
     }
 
+    /// The calendar's first list, by which calendar the phone has. A phone leaves a message it does not know unanswered, so
+    /// one that has said nothing for a while is asked for an older phone's to-do list too. Only an older phone answers
+    /// that; the older calendar's own list is no such sign, a newer phone answers it as well \[C:run, on the five models
+    /// above and 3100 06.31\].
+    async fn first_list(&mut self) -> Result<First, Error> {
+        let newer = cal::list(cal::Kind::ALL[0], 0);
+        let ids = [cal::LIST + 1, fs::REFUSED];
+        let first = self
+            .link
+            .request_within(cal::PN_CALENDAR, &newer, None, Some(&ids), OTHER_CALENDAR)
+            .await;
+        if !matches!(first, Err(Error::NoAnswer(_))) {
+            return first.map(First::Newer);
+        }
+        self.link.send(older::PN_TODO, &older::todos(None));
+        let told = move |m: &Message| {
+            let of = |typ: u8, ids: &[u8]| m.typ == typ && m.msgid().is_some_and(|id| ids.contains(&id));
+            of(cal::PN_CALENDAR, &ids) || of(older::PN_TODO, &[older::TODO_LIST + 1])
+        };
+        match self.link.wait(told, REQUEST_TIMEOUT - OTHER_CALENDAR).await {
+            Some(m) if m.typ == older::PN_TODO => Ok(First::Older(m)),
+            Some(m) => Ok(First::Newer(m)),
+            // busy, or gone: once more, as with any other request
+            None => {
+                let m = self.link.request(cal::PN_CALENDAR, &newer, None, Some(&ids)).await?;
+                Ok(First::Newer(m))
+            }
+        }
+    }
+
     async fn calendar(&mut self) -> Result<(), Error> {
+        let mut first = match self.first_list().await? {
+            First::Newer(m) => Some(m),
+            First::Older(m) => return self.older_calendar(m).await,
+        };
         let mut ids: Vec<u32> = Vec::new();
         for kind in cal::Kind::ALL {
             let from = ids.len();
             loop {
                 let after = ids.get(from..).and_then(|of| of.last()).copied().unwrap_or(0);
-                let m = self
-                    .ask(cal::PN_CALENDAR, &cal::list(kind, after), &[cal::LIST + 1, fs::REFUSED])
-                    .await?;
+                let m = match first.take() {
+                    Some(m) => m,
+                    None => {
+                        self.ask(cal::PN_CALENDAR, &cal::list(kind, after), &[cal::LIST + 1, fs::REFUSED])
+                            .await?
+                    }
+                };
                 let more = cal::list_answer(&m.payload).unwrap_or_default();
                 // a phone that gives the same numbers again has no more
                 let new: Vec<u32> = more.into_iter().filter(|id| !ids.contains(id)).collect();
@@ -384,6 +439,56 @@ impl Reading<'_> {
         Ok(())
     }
 
+    /// An older phone's calendar and to-do list; `m` answers the to-do list's first request.
+    async fn older_calendar(&mut self, mut m: Message) -> Result<(), Error> {
+        let mut ids: Vec<u32> = Vec::new();
+        while listed(
+            &mut ids,
+            older::todos_answer(&m.payload).ok_or_else(|| cut("the to-do list"))?,
+        ) {
+            let next = older::todos(ids.last().copied());
+            m = self.ask(older::PN_TODO, &next, &[older::TODO_LIST + 1]).await?;
+        }
+        let mut places: Vec<u16> = Vec::new();
+        loop {
+            let next = older::list(places.last().copied());
+            let m = self.ask(cal::PN_CALENDAR, &next, &[older::LIST + 1]).await?;
+            let more = older::list_answer(&m.payload).ok_or_else(|| cut("the calendar's list"))?;
+            if !listed(&mut places, more) {
+                break;
+            }
+        }
+        self.of(places.len() as u64 + ids.len() as u64);
+        let mut out = Calendar::default();
+        for place in places {
+            let got = self
+                .ask(cal::PN_CALENDAR, &older::read(place), &[older::READ + 1])
+                .await
+                .and_then(|m| older::event(&m.payload).ok_or_else(|| cut("a calendar entry")));
+            self.keep(got, &mut out.events)?;
+        }
+        for id in ids {
+            let got = self
+                .ask(older::PN_TODO, &older::read_todo(id), &[older::TODO_READ + 1])
+                .await
+                .and_then(|m| older::todo(&m.payload).ok_or_else(|| cut("a to-do")));
+            self.keep(got, &mut out.todos)?;
+        }
+        self.out.found.calendar = Some(out);
+        Ok(())
+    }
+
+    /// An entry that was read, kept in `to`, or one that could not be ([`Reading::lost`]).
+    fn keep<T>(&mut self, got: Result<T, Error>, to: &mut Vec<T>) -> Result<(), Error> {
+        let entry = match got {
+            Ok(e) => e,
+            Err(e) => return self.lost(e),
+        };
+        to.push(entry);
+        self.read();
+        Ok(())
+    }
+
     async fn calls(&mut self) -> Result<(), Error> {
         let lists = [CallList::Missed, CallList::Received, CallList::Dialled];
         let mut held = [0u16; 3];
@@ -407,6 +512,17 @@ impl Reading<'_> {
         self.out.found.calls = Some(out);
         Ok(())
     }
+}
+
+/// Adds the entries of an older phone's list to `to`; whether it holds more, to be asked for after the last of them.
+fn listed<T: PartialEq>(to: &mut Vec<T>, more: older::Listed<T>) -> bool {
+    let had = to.len();
+    for n in more.numbers {
+        if !to.contains(&n) {
+            to.push(n);
+        }
+    }
+    to.len() > had && to.len() < usize::from(more.held)
 }
 
 /// An answer that ends before what it must hold.

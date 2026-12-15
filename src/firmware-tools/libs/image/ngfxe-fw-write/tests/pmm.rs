@@ -96,6 +96,36 @@ fn the_later_images_store_is_written() {
     }
 }
 
+/// The 3100's 03.10 shape: two devices of the same 31 pages, an unterminated list and the class sizes of 8 to 64 KiB
+/// sectors alone (its flash has no 128 KiB sector): a store is written into it, each record in its category's pages.
+#[test]
+fn a_store_is_written_where_the_flash_has_no_128_kib_sector() {
+    let device = DeviceSpec {
+        cat0: 2,
+        cat1: 6,
+        cat2: 23,
+        cat3: None,
+        class: 5,
+    };
+    let spec = TablesSpec {
+        devices: vec![device; 2],
+        pad: false,
+        terminated: false,
+        ..TablesSpec::one_device(117)
+    };
+    let img = mcu_with_fault(&spec, |img, t| {
+        img[t.sizes_at + 16..t.sizes_at + 20].copy_from_slice(&0x5A5A_5A5Au32.to_be_bytes());
+    });
+    // ids: 3 -> category 0, 2 -> category 1, 1 -> category 2
+    let recs = [(3, 0, &b"abc"[..]), (2, 0, &[0x22; 10][..]), (1, 0, &[0x11; 33][..])];
+    let w = pmm::import_pm(&img, &areas(&recs), &Options::default()).unwrap();
+    let at = |id: u16| w.records.iter().find(|r| r.id == id).map(|r| (r.cat, r.page, r.addr));
+    assert_eq!(at(3), Some((0, 0, 0x01FF_C000 + 0x0C)));
+    assert_eq!(at(2).map(|(c, p, _)| (c, p)), Some((1, 2)));
+    assert_eq!(at(1), Some((2, 8, 0x01A0_0000 + 0x0C)));
+    assert_eq!(w.base, 0x01A0_0000);
+}
+
 fn areas<'a>(v: &'a [(u32, u32, &'a [u8])]) -> PmAreas<'a> {
     let mut m: PmAreas<'a> = BTreeMap::new();
     for (a, s, b) in v {

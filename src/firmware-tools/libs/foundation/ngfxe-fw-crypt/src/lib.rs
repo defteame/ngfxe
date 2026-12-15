@@ -15,6 +15,7 @@
 //! | [`region`] | the regions a ladder works over; which bytes are ciphertext |
 //! | [`guard`] | the plaintext guard: no cipher over plaintext |
 //! | [`ladder`] | the key-recovery and verification ladders: no output unless a key verifies |
+//! | [`data`] | a build's data file (a pack) under the key of the build's own MCU image |
 //!
 //! DCT4Crypt and the TIKU/WD2 transform are decrypted (TIKU's key from Nokia's own checksum at `+0x170`, verified on
 //! every TIKU MCU image). The `.fia` loader cipher and the others have no cipher id (`Encrypted{cipher: None}` belongs
@@ -37,6 +38,7 @@
 
 extern crate alloc;
 
+pub mod data;
 pub mod dct4crypt;
 pub mod guard;
 pub mod ladder;

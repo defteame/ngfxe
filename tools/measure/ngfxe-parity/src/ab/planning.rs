@@ -114,7 +114,9 @@ fn exe_name() -> String {
 
 /// The plan of `o` for a scratch whose root is `scratch_root` (nothing is made there).
 pub(super) fn plan(o: &Opts, scratch_root: &Path) -> Result<Planned, Error> {
-    let scn = if o.legs.contains(&Leg::Scenarios) || o.builds.is_empty() {
+    // the plans' scripts take their rectangles from the definitions too
+    let defined = o.legs.contains(&Leg::Scenarios) || o.legs.contains(&Leg::Plans);
+    let scn = if defined || o.builds.is_empty() {
         Some(scenarios::load(&o.repo)?)
     } else {
         None

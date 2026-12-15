@@ -19,7 +19,7 @@ import {
 } from "./summary";
 
 /** A browser's page whose environment names ngfxe's relay (the hosted app), and the desktop app's host. */
-const WEB: SummaryHost = { internet: "server", relay: true, cover: false, popPort: false };
+const WEB: SummaryHost = { internet: "server", relay: true, cover: false, popPort: false, glass: false };
 const DESKTOP: SummaryHost = { ...WEB, internet: "computer", desktop: true };
 
 /** The options a new phone's defaults leave out, unset: the host's way (`keep_sounds`). */
@@ -91,11 +91,22 @@ describe("the options' sections", () => {
     expect(line("media", opts({ ...media, keep_sounds: true }), DESKTOP)).toBe(
       "Sound on · microphone: test sound · camera: test card · 20 captured sounds kept",
     );
+    // a buzzer's sound where it is not a new phone's; nothing to say on a phone without one
+    const bright = opts({ ...media, buzzer: "brighter" });
+    expect(line("media", bright, { ...WEB, buzzer: true })).toBe(
+      "Sound on · brighter buzzer · microphone: test sound · camera: test card",
+    );
+    expect(line("media", bright)).toBe("Sound on · microphone: test sound · camera: test card");
     expect(line("looks")).toBe("Phone photo · Fit");
     expect(line("looks", opts({ look: "drawn", scale: 3 }))).toBe("Generic · 3×");
     expect(sectionSummary("looks", opts({ views: ["front", "back"] }), "lle", WEB, "Photo: the press photo")).toBe(
       "Photo: the press photo · 2 views · Fit",
     );
+    // a monochrome display's pixels flat; nothing to say on a colour one
+    const flat = opts({ realistic_lcd: false });
+    expect(line("looks", flat, { ...WEB, glass: true })).toBe("Phone photo · Fit · flat LCD pixels");
+    expect(line("looks", opts(), { ...WEB, glass: true })).toBe("Phone photo · Fit");
+    expect(line("looks", flat)).toBe("Phone photo · Fit");
     expect(line("pc")).toBe("None");
     expect(line("pc", opts({ fbus_tcp: "7000", ir_tcp: "127.0.0.1:7001", link_log: true }))).toBe(
       "FBUS cable on 7000 · infrared on 127.0.0.1:7001 · traffic logged",
@@ -105,7 +116,7 @@ describe("the options' sections", () => {
 
 describe("the sections changed from a new phone's defaults", () => {
   const changed = (o: PhoneOptions, dsp: "lle" | "hle" = "lle", host = WEB) =>
-    [...changedSections(o, dsp, newDefaults(), host)].sort();
+    [...changedSections(o, dsp, newDefaults(null), host)].sort();
 
   it("are none for the defaults, and each section that differs", () => {
     expect(changed(opts())).toEqual([]);
@@ -117,6 +128,10 @@ describe("the sections changed from a new phone's defaults", () => {
     expect(changed(opts({ keep_sounds: true }))).toEqual([]);
     expect(changed(opts({ keep_sounds: false }))).toEqual(["media"]);
     expect(changed(opts({ keep_sounds: false }), "lle", DESKTOP)).toEqual([]);
+    expect(changed(opts({ realistic_lcd: false }), "lle", { ...WEB, glass: true })).toEqual(["looks"]);
+    expect(changed(opts({ realistic_lcd: false }))).toEqual([]);
+    expect(changed(opts({ buzzer: "brighter" }), "lle", { ...WEB, buzzer: true })).toEqual(["media"]);
+    expect(changed(opts({ buzzer: "brighter" }))).toEqual([]);
     expect(changed(opts({ keep_sounds: false, sounds_kept: 50 }), "lle", DESKTOP)).toEqual([]);
     expect(changed(opts({ keep_sounds: true }), "lle", DESKTOP)).toEqual(["media"]);
     // the DSP is the Phone section's
@@ -160,6 +175,16 @@ describe("the sections changed from a new phone's defaults", () => {
     expect(media({ pop_port: "identified-headset" })).toBe("identified headset plugged in");
     expect(media({ headset: true, pop_port: "loopset" })).toBe("loopset plugged in");
     expect(media({})).toBe("microphone: ask when used");
+  });
+
+  it("say nothing of a camera or of direct connections on a phone with none, and count them as no change", () => {
+    const host = { ...WEB, relay: false, camera: false };
+    const o = opts({ relay: false, camera: "pattern", camera_access: "deny" });
+    expect(sectionSummary("media", o, "lle", WEB)).toBe("Sound on · microphone: ask when used · camera: test card");
+    expect(sectionSummary("media", o, "lle", host)).toBe("Sound on · microphone: ask when used");
+    expect(sectionSummary("network", o, "lle", WEB)).toContain("no direct connections");
+    expect(sectionSummary("network", o, "lle", host)).not.toContain("direct connections");
+    expect([changed(o), changed(o, "lle", host)]).toEqual([["media", "network"], []]);
   });
 });
 

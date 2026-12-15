@@ -3,9 +3,11 @@
 // frame the fit ties pairs in without asking the core. The contract's frames (`@ngfxe/core/skin-cases.json`'s
 // `frames5`) hold it to the crate on every built-in picture view.
 //
-// **The axis** (`Axis`): a line the picture is mirrored about, and the keystone of the plane it lies in (a keypad
-// photographed slightly from one side). In the axis's frame (`axisFrame`: `x` across, `y` along) the plane's upright
-// frame is `(x, y) / (1 + keystone·x)` (`axisRectified`), where the mirror is `x → −x` (`axisMirror`).
+// **The axis** (`Axis`): a line the picture is mirrored about, and the keystone and skew of the plane it lies in (a
+// keypad photographed slightly from one side). In the axis's frame (`axisFrame`: `x` across, `y` along) the plane's
+// upright frame is `(x, y − skew·x / 2) / (1 + keystone·x)` (`axisRectified`), where the mirror is `x → −x`
+// (`axisMirror`). `at` is the axis's point across from the keys' middle; the keystone's centre's offset along the axis
+// is the skew (the oblique reflection's), so the frame stays well conditioned as the keystone goes to 0.
 //
 // **The frame** (`frameOf`): the axis and keystone that make each pair's middles mirror each other and put the middle
 // column's middles on the axis: a damped, robust least-squares fit (`minimise`); with fewer than two pairs or a
@@ -29,17 +31,19 @@ function unit(a: Pt): Pt {
 
 // ---- the axis (the crate's `fit::curve::Axis`) ----
 
-/** A line the picture is mirrored about: a point on it (the keystone's centre), its unit direction, and
- *  the plane's keystone across it, per pixel (0: a plain reflection). */
+/** A line the picture is mirrored about: a point on it (across from the keys' middle, where the frame found it), its
+ *  unit direction, the plane's keystone across it, per pixel (0: a plain reflection), and the oblique reflection's
+ *  skew: how far along the axis a point's image moves per pixel across (0: square on). */
 export interface Axis {
   readonly at: Pt;
   readonly dir: Pt;
   readonly keystone: number;
+  readonly skew: number;
 }
 
 /** The line `x = a + b y`, no keystone (a phone's axis as the picture shows it: near upright). */
 export function axisUpright(a: number, b: number): Axis {
-  return { at: [a, 0], dir: unit([b, 1]), keystone: 0 };
+  return { at: [a, 0], dir: unit([b, 1]), keystone: 0, skew: 0 };
 }
 
 /** The direction across the axis, toward the picture's right of an upright axis. */
@@ -58,23 +62,24 @@ export function axisUnframe(axis: Axis, f: Pt): Pt {
   return add(axis.at, add(mul(axisAcross(axis), f[0]), mul(axis.dir, f[1])));
 }
 
-/** A point in the plane's upright frame: the axis's frame with the keystone taken out (the mirror there `x → −x`). */
+/** A point in the plane's upright frame: the axis's frame with the keystone and the skew taken out (the mirror there
+ *  `x → −x`). */
 export function axisRectified(axis: Axis, p: Pt): Pt {
   const f = axisFrame(axis, p);
   const w = 1 + axis.keystone * f[0];
-  return [f[0] / w, f[1] / w];
+  return [f[0] / w, (f[1] - 0.5 * axis.skew * f[0]) / w];
 }
 
-/** A point reflected about the axis, in its plane where it has a keystone. */
+/** A point reflected about the axis, in its plane where it has a keystone or a skew. */
 export function axisMirror(axis: Axis, p: Pt): Pt {
-  if (axis.keystone === 0) {
+  if (axis.keystone === 0 && axis.skew === 0) {
     const v = sub(p, axis.at);
     const along = mul(axis.dir, dot(v, axis.dir));
     return add(axis.at, sub(mul(along, 2), v));
   }
   const f = axisFrame(axis, p);
   const w = 1 + 2 * axis.keystone * f[0];
-  return axisUnframe(axis, [-f[0] / w, f[1] / w]);
+  return axisUnframe(axis, [-f[0] / w, (f[1] - axis.skew * f[0]) / w]);
 }
 
 /** How far a point is from the axis's line, signed (positive on the picture's right of an upright axis). */
@@ -249,9 +254,13 @@ function fitAxis(fit: Fit, x: readonly number[]): Axis {
   const a = x[0] ?? 0;
   const b = x[1] ?? 0;
   const upright = axisUpright(a, b);
-  // the keystone's centre: across from the middles' mean height, or as far along the axis from it as the plane puts it
-  const y = fit.y0 + (fit.keystone ? (x[3] ?? 0) * 100 : 0);
-  return { at: [a + b * y, y], dir: upright.dir, keystone: fit.keystone ? (x[2] ?? 0) / 1000 : 0 };
+  // anchored across from the middles' mean height; the keystone's centre, as far along the axis from there as the
+  // plane puts it, is carried as the skew its offset makes
+  const at: Pt = [a + b * fit.y0, fit.y0];
+  if (!fit.keystone) return { at, dir: upright.dir, keystone: 0, skew: 0 };
+  const keystone = (x[2] ?? 0) / 1000;
+  const back = (x[3] ?? 0) * 100 * Math.sqrt(1 + b * b);
+  return { at, dir: upright.dir, keystone, skew: -2 * keystone * back };
 }
 
 /** Each pair's misfit (its middles' mirror apart, across and along) and each middle key's (off the axis),

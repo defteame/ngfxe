@@ -32,10 +32,11 @@ use ngfxe_desc::companion::uem::{LightOutput, StatusBits, UemThermometer};
 use ngfxe_desc::light::PmicLight;
 use ngfxe_desc::soc::upp::{UppPoint, UppRevFacts};
 use ngfxe_desc::{
-    Attach, BatteryPack, Board, BusKind, Companion, CompanionSetup, ConnectorKind, DmaLocalMap, Endpoint, Fact,
-    FactValue, Fitment, KeyWire, LinkKind, MemPackage, NetRole, Node, NorDie, Part, PartRef, PmicInput, PointAt,
-    RamKind, ResolvedNode, RheaMap, SiliconRev,
+    Attach, BatteryPack, Board, BusKind, BuzzerPart, BuzzerPoint, Companion, CompanionSetup, ConnectorKind,
+    DmaLocalMap, Endpoint, Fact, FactValue, Fitment, KeyWire, LinkKind, MemPackage, NetRole, Node, NorDie, Part,
+    PartRef, PmicInput, PointAt, RamKind, ResolvedNode, RheaMap, SiliconRev,
 };
+use ngfxe_emu_core::surface::BuzzerTone;
 use ngfxe_ip_upp::stwire::{PinWiring, PwCond, PwLine, PwLoop, PwNet};
 use ngfxe_part_display::LcdView;
 use ngfxe_part_mem::nor::geometry::NOR_MAX_REGIONS;
@@ -143,7 +144,7 @@ pub struct CompassFacts {
 pub struct RfFacts {
     /// Its parts-list name.
     pub part: &'static str,
-    /// Its model key (`helgo`).
+    /// Its model key (one of `ngfxe_part_rf::MODEL_KEYS`).
     pub model: &'static str,
     /// Its version register's version field.
     pub version: u8,
@@ -154,6 +155,8 @@ pub struct RfFacts {
     /// The transmit lead in quarter bits (`ngfxe_desc::RfPart::tx_lead`); `None` for
     /// `ngfxe_ip_upp::mfi::tx::FIRST_SAMPLE`.
     pub tx_lead: Option<u16>,
+    /// The receive delay in quarter bits (`ngfxe_desc::RfPart::rx_delay`); `None`: none, and no delay line.
+    pub rx_delay: Option<u16>,
 }
 
 /// A package holding both the NOR and the external RAM; the `memory` line names it.
@@ -178,6 +181,28 @@ pub struct PackFacts {
     pub capacity_mah: u32,
     /// The cell's internal resistance, in mΩ.
     pub r_int_mohm: u32,
+}
+
+/// The buzzer on the UEM's buzzer output (`ngfxe_desc::BuzzerPart`).
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct BuzzerFacts {
+    /// Its level in the mix, Q15.
+    pub level: u16,
+    /// Its response as [`BuzzerTone::Soft`] has it.
+    pub soft: &'static [BuzzerPoint],
+    /// Its response as [`BuzzerTone::Bright`] has it.
+    pub bright: &'static [BuzzerPoint],
+}
+
+impl BuzzerFacts {
+    /// The response for `tone`, as the mixer takes it (`ngfxe_part_audio::Audio::set_sounder`).
+    pub fn response(&self, tone: BuzzerTone) -> impl Iterator<Item = (u16, u8)> + use<> {
+        let points = match tone {
+            BuzzerTone::Soft => self.soft,
+            BuzzerTone::Bright => self.bright,
+        };
+        points.iter().map(|p| (p.hz, p.down_db))
+    }
 }
 
 /// One wire of a board key on this node (`ngfxe_desc::KeyWire`): matrix and port lines through the UIF, a GenIO pin
@@ -344,6 +369,8 @@ pub struct BoardFacts {
     /// The node's lights, resolved to GenIO pins and output numbers; `None` leaves the display and keypad lights to the
     /// routing.
     pub lights: Option<Box<[LightRow]>>,
+    /// The buzzer, if the board describes one; without it the buzzer's pulses are played as they are.
+    pub buzzer: Option<BuzzerFacts>,
     /// The power-up self-tests' wiring; `None` when the node has no self-test nets, and TESTIF stays scratch.
     pub wiring: Option<PinWiring>,
     /// The FM tuner, if fitted.
@@ -563,6 +590,7 @@ pub fn board_facts(
     };
     let adc = setup.adc.iter().map(|r| (r.channel, r.value)).collect();
     let thermometer = setup.thermometer.map(thermometer).transpose()?;
+    let buzzer = setup.buzzer.map(buzzer).transpose()?;
     let charger = &setup.charger;
     let headset = &setup.headset;
     let vchar_in = need(&charger.vchar_in, "VCHAR with a charger in")?;
@@ -669,11 +697,25 @@ pub fn board_facts(
         lights_display: light(routing.display),
         lights_keypad: light(routing.keypad),
         lights: lights(node, uem_backend)?,
+        buzzer,
         wiring,
         fm,
         rf: rf(node).map_err(Box::new),
         dsp: dsp_map(silicon).map(Box::new).map_err(Box::new),
         keys,
+    })
+}
+
+/// The board's buzzer.
+///
+/// # Errors
+///
+/// [`Missing`] for an unrecorded fact.
+fn buzzer(b: &BuzzerPart) -> Result<BuzzerFacts, Missing> {
+    Ok(BuzzerFacts {
+        level: need(&b.level, "the buzzer's level")?,
+        soft: need(&b.soft, "the buzzer's response behind the case")?,
+        bright: need(&b.bright, "the buzzer's response on its own")?,
     })
 }
 

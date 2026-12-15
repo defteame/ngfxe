@@ -11,7 +11,6 @@ use crate::part::LcdView;
 /// One per point: a package with several dies has a role at each point (a NOR + RAM combo at `Flash` and `Ram`). What
 /// is fitted there is the part's ([`Part::fit`](crate::part::Part::fit)).
 #[derive(Clone, Copy, Debug)]
-#[non_exhaustive]
 pub enum Role {
     /// A flash interface: a NOR die the CPU decodes in place, or a NAND-class device on a flash chip select (a
     /// DiskOnChip on EMIFS). The point holds the chip select (OMAP1's `Emifs { cs }`, TIKU's `Nand { cs }`).

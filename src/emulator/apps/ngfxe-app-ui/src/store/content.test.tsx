@@ -95,6 +95,49 @@ describe("the install queue", () => {
   });
 });
 
+describe("a phone that takes no content", () => {
+  /** The running demo phone, its face's. */
+  async function running() {
+    const h = await started(undefined, ngMock());
+    await h.store.getState().powerOn();
+    const p = h.store.getState().phone;
+    if (p === null) throw new Error("no phone");
+    h.store.setState({ phone: { ...p, face: { ...p.face, abilities: { ...p.face.abilities, content: false } } } });
+    renderIn(h, <App />);
+    return h;
+  }
+
+  it("is offered no install: its Actions have neither the files to choose nor the queue", async () => {
+    const h = await running();
+    act(() => {
+      h.store.getState().setMenu(true, "actions");
+    });
+    expect(await screen.findByRole("button", { name: "Incoming text message…" })).toBeInTheDocument();
+    for (const name of ["Install content…", "Install queue"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(document.querySelector("[data-installable]")).toBeNull();
+  });
+
+  it("says so over the page before a drop and after it, and the drop's firmware is added all the same", async () => {
+    const h = await running();
+    const typed = dragOf([jar()], ["application/java-archive"]);
+    fireEvent.dragEnter(document.body, { dataTransfer: typed });
+    expect(screen.getByText("Nothing installs on this phone")).toBeTruthy();
+    expect(document.querySelector("[data-drop-overlay]")?.getAttribute("data-drop-overlay")).toBe("power-on");
+    fireEvent.dragLeave(document.body, { dataTransfer: typed });
+    const d = dragOf([jar(), nor()]);
+    fireEvent.dragEnter(document.body, { dataTransfer: d });
+    expect(screen.getByText("Content: nothing installs on this phone")).toBeTruthy();
+    fireEvent.drop(document.body, { dataTransfer: d });
+    await until(() => keys(h).includes("images/phone.nor"));
+    expect(h.store.getState().content.view).toBeNull();
+    expect(h.store.getState().content.open).toBe(false);
+    expect(h.store.getState().notice).toMatchObject({
+      text: "Game.jar not installed: nothing installs on this phone; phone.nor added",
+      error: true,
+    });
+  });
+});
+
 describe("what installs on a phone", () => {
   it("is said in the running phone's Actions, skins aside, and in the drop's overlay, skins with it", async () => {
     const h = await started(undefined, ngMock());

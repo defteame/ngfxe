@@ -3,7 +3,7 @@
 # The `upp` family
 
 The `upp` family covers the DCT-4 phones on Nokia's UPP line of main ASICs. This page is for whoever works on the
-family: what ngfxe builds of it, the phones it registers, what the next phones need, and the 8310's bring-up.
+family: what ngfxe builds of it, the phones it registers, what the next phones need, and the early UPP of the 8310.
 
 The family's facts (its dies, companions, radios and panels) are
 [the product catalog's page](../../../src/product-catalog/data/dct4/family-upp.md). What each of its phones costs to
@@ -44,14 +44,11 @@ slot, the UEM lineage, the model keys, Helgo's bands, the lay procedures and one
 | the 7250i `NHL-4JX` | [7250i-nhl4jx](../../../src/product-catalog/data/dct4/7250i-nhl4jx/facts.yaml) |
 | the 3220 `RH-37` | [3220-rh37](../../../src/product-catalog/data/dct4/3220-rh37/facts.yaml) |
 | the 5140 `NPL-5` | [5140-npl5](../../../src/product-catalog/data/dct4/5140-npl5/facts.yaml) |
+| the 3100 `RH-19` | [3100-rh19](../../../src/product-catalog/data/dct4/3100-rh19/facts.yaml) |
 | the 8310 `NHM-7` | [8310-nhm7](../../../src/product-catalog/data/dct4/8310-nhm7/facts.yaml) |
 
 Their boards, builds and each build's state are the products crate's. The catalogue's tests hold each to its catalog
 folder through the lists `cargo xtask catalog gen` writes (`ngfxe-catalogue`'s `tests/product_catalog/`).
-
-The 8310 is registered for its bring-up ([below](#early-upp-bring-up)) with no build yet. The apps hold it back
-(`ngfxe_catalogue::held`) until a build of it is tested, runs at real time and passes the internet row. The command line
-runs a person's own image of it.
 
 ## What the next phones need
 
@@ -66,6 +63,9 @@ model still to write unlocks. The architecture designs each for the first phone 
 - a board's bands as the board's data (`design:architecture`).
 
 ## Early UPP bring-up
+
+What the 8310's bring-up found about its early UPP, for whoever works on a phone of its age. Most of it was measured on
+firmware 06.04; the build ngfxe tests is 06.20.
 
 The [8310's catalog folder](../../../src/product-catalog/data/dct4/8310-nhm7/facts.yaml) places UPP8M v1.1 beside a UEM
 and 64 Mbit NOR, with one MiB of internal PDRAM and no external RAM. The v06.04 firmware has its ARM boot branch at
@@ -99,8 +99,9 @@ key matrix and an 84 × 48 page-addressed panel. The power key must be held thro
 The product catalog gives the BLB-2 battery a capacity of 750 mAh. The board's BSI reading of 414 comes from a 68 kΩ
 BLB-2 resistor and a 100 kΩ pull-up on a ten-bit ADC.
 
-The panel exposes the 84 × 48 window written by v06.04. The complete glass alignment and the precise controller variant
-remain open.
+The firmware writes the panel's whole glass, 84 × 48 dots. The bars at its left edge are the signal's and those at its
+right edge the battery's. In a menu the scroll bar stands at the right edge [C:run]. The precise controller variant
+remains open.
 
 ### The RF IC
 
@@ -136,7 +137,9 @@ the timed program includes a tracking word, the model delays the MFI's first sam
 The handset then decodes Location Updating Accept and Channel Release from a cold boot. The BTS decoded 41 uplink bursts
 with zero losses through the release [C:run].
 
-The bare image lacks the 102- and 98-byte receiver calibration records requested at startup.
+At its start the DSP's program asks for two receiver calibration records of 102 and 98 bytes, the permanent memory's
+record 1, subrecords 0 and 4. ngfxe's image of v06.20 has neither. The DSP then keeps the gain tables of its own data.
+A cell at -62 dBm reads -61 dBm with those tables, and the same with records made for a test [C:run].
 
 During idle wake, the DSP loads a synthesiser initialisation value via the MFI, then queues the serving carrier in SCU's
 scheduled registers [C:run]. The CTSI's serial compare clocks the queued divider onto the RF bus. For an access burst in
@@ -176,7 +179,7 @@ at `0x012D9C06` maps 0% to zero and 100% to 15 in the high nibble of DriverPWMR 
 nibble and a key press writes `0x00F0` while DriverR bit 1 remains clear [C:run]. The early UEM model uses that PWM duty
 cycle for both LED groups.
 
-The side volume keys share return R0 and use scan lines S1 (up) and S0 (down). GenIO10 switches the infrared transceiver
+The side volume keys share return R0 and use scan lines S1 (up) and S4 (down). GenIO10 switches the infrared transceiver
 through an inverting transistor [R: NHM-7 LA5, sheets 3 and 7].
 
 The v06.04 IrDA driver writes the first SIR byte in the high half of ACCIF's transmit register, then DMA writes the
@@ -204,6 +207,24 @@ The v06.04 FM driver configures `CTSIFMCFR` with `0x0056` on this revision and u
 count (`0x012D2880`, `0x012D26D2` and `0x012D271E`) [C:fw]. The tuned reference is 13 MHz divided by 174, or 74,713 Hz
 rounded to the nearest hertz. The TEA5757 divides this by six for its PLL step [D].
 
+### Its package
+
+Nokia's package for the 8310 holds a main image and language packs, and no content: the pictures, tones and games are in
+the main image, and the phone keeps no file system [C].
+
+The language packs are enciphered too. Each pack, at `0x01580000`, is under the cipher and the key of its own build's
+MCU image, each halfword at its own flash address [C]. The MCU image's header says which part of the flash the phone
+reads in the clear: from `0x01670000` to `0x01800000`, above the packs.
+
+The factory lays the main image and one language pack, deciphered, and leaves the permanent memory erased
+([the procedure `dct4-ppm`](../phones-as-data.md#the-factory)). The phone formats it at its first start. The store is
+older than the other phones': its pages open with `PMMCAT` [C]. With Nokia's installer in the folder `NGFXE_FIRMWARES`
+names:
+
+```sh
+ngfxe factory build nhm7-v0620
+```
+
 ### Running v06.04
 
 Run a local NHM-7 v06.04 MCU+PPM image through the command line with the normal power-on hold and the built-in test SIM:
@@ -214,16 +235,10 @@ ngfxe run /path/to/nhm7-v06.04.fls --sim mini --net off --steps 145M --screensho
 
 The pairing selects `nhm7-0801` automatically. With the test SIM and the Lead3 running its own firmware, v06.04 shows
 the Nokia hands animation and reaches the idle screen with *Menu* and *Names* by 145 million steps. That run completed
-26 LCD DMA transfers of 503 bytes and recorded no CPU traps. The observed active display window still shows an artefact
-at its right edge.
-
-The factory refuses the archived NHM-7 v06.04 installer: the 8310 has no package rule, and its language packs
-(DataFiles at `0x01580000`) are encrypted in a form the firmware tools do not decrypt yet, though its MCU image
-decrypts [C:run]. The internet row's menu scenarios still need a reproducible factory image.
+26 LCD DMA transfers of 503 bytes and recorded no CPU traps.
 
 With `--sim none --steps 300M`, the empty holder reaches *Insert SIM*. The 84 × 48 raster matches the DCT4 reference
-capture pixel for pixel, including the right-edge artefact. That run completed seven LCD DMA transfers with no CPU
-traps.
+capture pixel for pixel. That run completed seven LCD DMA transfers with no CPU traps.
 
 With the test SIM, `--keys 160M:lsk:2M --steps 190M` opens the main menu and displays *Messages*.
 

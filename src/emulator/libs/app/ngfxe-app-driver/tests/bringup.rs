@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone, Ports};
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keymap::KeyMap;
+use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_shell::image::{PhoneImage, identify_file};
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
@@ -154,6 +155,7 @@ fn the_driver_runs_the_6230() {
         sensors: Vec::new(),
         takes: Vec::new(),
         sounds_kept: 0,
+        buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
         ports,
     };

@@ -19,7 +19,8 @@ Platform differences live in three places only:
   touch screen).
 
 The theme is Monolith (`@ngfxe/theme-default`): graphite neutrals with no hue, one signal blue, hairlines in place of
-shadows (only what floats, and a chosen thumb, keeps a soft one), and the [Geist](https://vercel.com/font) fonts.
+shadows (only what floats, a chosen thumb and a switch's knob keep a soft one), and the
+[Geist](https://vercel.com/font) fonts.
 
 On this page:
 
@@ -168,6 +169,7 @@ By group:
   - the steps laid over a ground (the quiet tint, hover and pressed): the words' colour, a little of it, so the same
     step on every surface;
   - one accent (a primary action, focus, on and checked: never navigation) with the selection's tint and line;
+  - one grey for the section or page a menu shows (`--nav-current`);
   - three tones of one lightness;
   - one scrim.
 
@@ -244,7 +246,8 @@ What it follows, and from where:
 
 Every other neutral is the words' colour laid over its ground: the quiet tint (5 % light, 7 % dark) a secondary button
 and a track take, the hover and pressed steps, and in the dark a chosen thumb. In light a chosen thumb is the raised
-step. No other opaque grey exists but these:
+step. A cluster floating over the stage takes the raised step at 90 % (`--glass`), a little of the stage showing
+through. No other opaque grey exists but these:
 
 - the light stage (0.95);
 - in the dark, a switch's knob when off (0.95) and the ground behind a catalog product's photo (0.86);
@@ -260,6 +263,15 @@ The menu's well and its controls, the studio's die map and the dark stage take s
 The accent is the person's hue preset (blue by default), one per mode, and nothing else in the chrome has colour. A
 chosen thing takes the accent's tint (7 % light, 15 % dark, `--selected`; on a card `--selected-card`). It also takes
 the accent's line (70 to 75 %, `--selected-border`, 3:1).
+
+A chosen card in a dialog, a sheet or a popover takes a token of its own, `--selected-popover`: the accent mixed into
+that surface's fill, 7 % in light and 10 % in dark. The dark share is smaller than a card's 15 % because that fill is
+lighter: at 15 % the card's secondary words would fall under 4.5:1 in three of the accents.
+
+Navigation takes no accent. The running phone's side menu marks the section it shows with a grey (`--nav-current`: the
+words' colour at 12 % in light and 16 % in dark, 1.28:1 and 1.46:1 on the page). That section's icon is in the text's
+colour, the others in the secondary words' colour. A bar's link to the page shown takes the same grey. A line tab, the
+menu's tabs on a phone included, takes a line in the text's colour.
 
 The tones share one lightness a mode (0.48 light, 0.74 dark). Each takes as much chroma as its hue reaches there (nine
 tenths of it: red, green and amber alike). So none shouts over another.
@@ -284,7 +296,7 @@ looks the same on every control:
 | pressed | one step past the hover's (1.16 to 1.3:1), set on pointer down, on every control (a segment or tab its track's, a check or switch its fill's, a words-only control its words in the text's colour); a step laid over a tint never stacks past the band | |
 | selected, checked, on | the accent's tint and its 3:1 line; a check or radio filled in the accent | the line; a check's mark, a radio's dot; a tab's or segment's thumb and stronger words |
 | selected under the pointer | the selection stays: the hover step is laid over it, never in its place | |
-| current (a page, a tab, a segment) | the thumb on a track, or the selection's line and tint on a toggle | the thumb's shape, the line |
+| current (a section, a page, a tab, a segment) | never the accent: in a menu the grey fill (`--nav-current`) with no line, its icon and words in the text's colour beside the others' secondary; on a track the thumb; a line tab's line in the text's colour | the fill's, the thumb's or the line's shape; the stronger words |
 | focus | the 2 px accent ring on the edge (Outlines) | the ring's shape |
 | disabled | 50 % (`--opacity-disabled`), its words 3:1 or more, its reason in sight and at full strength (a row's or a tile's note is never dimmed with it: `dim-off`); a filled action (primary, destructive) the quiet tint and the secondary words instead, its hue gone | dimmed with its words |
 | invalid | a field's and a check's edge, and its ring, in the destructive colour, its words beside it | the words |
@@ -314,13 +326,14 @@ One system for every edge, fill, corner and shadow, drawn by the kit. A page add
 | A button: secondary (`outline` is its other name), a cluster or a toolbar group in a row, the palette's hint | none | `--tint`; `--tint-hover`, `--tint-pressed` |
 | A filled action: primary, destructive, a soft destructive | none | its hue; its own words' colour laid over it under the pointer and more while held (`--primary-hover`, `--primary-pressed`, `--destructive-hover`, `--destructive-pressed`), the soft one's tint a step up (`--destructive-tint-hover`) |
 | A ghost button, a row that goes somewhere (`Rows`, `RowButton`), a menu's or the palette's item | none | none; the hover step under the pointer (`overlay-hover`, `--hover`); a menu's highlighted item `--hover` with the ring inside it, the palette's chosen row too |
-| A choice in a track: a segment, a tab | none | the thumb (`--thumb`, `--shadow-thumb`) on the tinted track; one not chosen, the track's hover step (`--track-hover`) under the pointer; a line tab's line `--edge-hover` |
-| A state: a toggle on, the current page, a tile on, a recommended choice, a chosen radio card | the selection's line, `--selected-border` | `--selected`; on a card `--selected-card` |
+| A choice in a track: a segment, a tab | none | the thumb (`--thumb`, `--shadow-thumb`) on the tinted track; one not chosen, the track's hover step (`--track-hover`) under the pointer; a line tab's line `--edge-hover`, the chosen one's `--foreground` |
+| The section or page shown: the side menu's icon, a bar's link | none | `--nav-current`; the hover step laid over it under the pointer |
+| A state: a toggle on, a tile on, a recommended choice, a chosen radio card | the selection's line, `--selected-border` | `--selected`; on a card `--selected-card` |
 | A tone: a callout, a badge's edge, a choice that loses something | the tone at 30 % | the tone at 12 % |
 | Focus | one line, the ring (`--ring`, 2 px, 3:1): on the control's edge, over its own line (`--focus-offset`); apart from a fill in its hue (a button's, a chosen check's, radio's or switch's, a slider's thumb, round its rim) or from bare words (`--focus-offset-apart`); on a link's words' edge where brackets stand beside them; on an empty check's, radio's and switch's edge; inside a row, a segment, a tab, a tile, a cluster's part | none |
 
 - A button never takes a line and a fill at once.
-- A line in the hue carries a state (on, chosen, current, recommended), never decoration. A chosen segment has none,
+- A line in the hue carries a state (on, chosen, recommended), never decoration. A chosen segment has none,
   its thumb and brighter words saying it.
 - No dashes at rest. A drop zone is the empty row's box, its line in the hue only while files are over it.
 - Corners:
@@ -328,9 +341,10 @@ One system for every edge, fill, corner and shadow, drawn by the kit. A page add
   - 4 px, `rounded-md`: a box a control tall or less (a button, a field, a track, a cluster);
   - 6 px, `rounded-lg`: a card, a container, a menu, a popover, a tooltip, a toast;
   - 10 px, `rounded-xl`: a dialog or a sheet.
-- Shadows: none on a control or a card but the chosen thumb's. What floats takes the menu's shadow where it is
-  anchored (`--shadow-menu`) and the overlay's where it is modal (`--shadow-overlay`). `--shadow-float` and
-  `--shadow-sheet` hold the same two.
+- Shadows: none on a card, and one on a control: `--shadow-thumb`, under a chosen thumb, a switch's knob and the pill
+  that brings the bars back in the immersive view. What floats takes the menu's shadow where it is anchored
+  (`--shadow-menu`) and the overlay's where it is modal (`--shadow-overlay`). `--shadow-float` and `--shadow-sheet`
+  hold the same two.
 - A sheet, the bottom sheet too, is one recipe: the popover's fill, `--edge` on its open sides, the overlay's shadow.
 - Lines inside a page: a bar or a rail draws an inset hairline on its side (`hairline-b`, `hairline-t`, `hairline-l`,
   `hairline-r`; half a pixel on a dense screen). A page's own rows are one list with a line between them (`List`, a
@@ -387,8 +401,8 @@ By control:
 
 - a card: on its own fill, its edge one step up and no more (`--card-edge-hover`), so a hovered card reads calm;
 - a row, a ghost button, a menu's or the palette's item: on the ground under them;
-- a segment or tab not chosen: over its track (`--track-hover`, a little less of the words, since the track's tint
-  lies under it);
+- a segment or tab not chosen: over its track (`--track-hover`; in the dark a little less of the words, since the
+  track's tint lies under it);
 - a secondary button: the tint's next step;
 - a field: its fill's step and its edge one step up (`--input-hover`), an invalid one its red edge kept;
 - a check box or radio: while empty, its edge to the secondary words; chosen, its fill the primary's step, its edge in
@@ -594,8 +608,8 @@ Every open dialog, sheet and drawer:
   closes, never over its head or its close.
 - puts the overlays opened inside it (a row's action sheet in a sheet) in its own element. Their presses and focus are
   its own, never under its page-wide block, and a tap on an item never reaches what lies under it.
-- stands its cards on its own fill. There `--card` is the popover's, the cards set apart by their line, as in the
-  light.
+- stands its cards on its own fill. There `--card` is the popover's and `--selected-card` is `--selected-popover`; the
+  cards are set apart by their line, as in the light.
 
 ### Menus, the palette and tooltips
 

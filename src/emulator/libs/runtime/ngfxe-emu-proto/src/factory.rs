@@ -25,10 +25,11 @@ pub const FACTORY_REV: u32 = 3;
 
 /// Every lay procedure's revision, by its id (a package rule's `procedure`). A change to how a procedure's dies are
 /// made bumps its revision; the S40 lay's (`dct4`) is [`FACTORY_REV`].
-pub const PROCEDURE_REVISIONS: [(&str, u32); 4] = [
+pub const PROCEDURE_REVISIONS: [(&str, u32); 5] = [
     ("dct4", FACTORY_REV),
     ("dct4-image", 1),
     ("dct4-areas", 1),
+    ("dct4-ppm", 1),
     ("dct4-tiku", 2),
 ];
 
@@ -58,10 +59,10 @@ const fn same(a: &[u8], b: &[u8]) -> bool {
     true
 }
 
-/// The DCT-4 S40 lay procedures whose dies' keys and image names use [`FACTORY_REV`] (`ngfxe-emu-factory`'s
-/// `revision_of_record`); each one's own revision stays in its key's `procedure`. Every other procedure uses its own
-/// revision ([`procedure_revision`]).
-pub const OF_FACTORY_REV: [&str; 3] = ["dct4", "dct4-image", "dct4-areas"];
+/// The DCT-4 lay procedures whose last stage is the S40 lay's, whose dies' keys and image names use [`FACTORY_REV`]
+/// (`ngfxe-emu-factory`'s `revision_of_record`); each one's own revision stays in its key's `procedure`. Every other
+/// procedure uses its own revision ([`procedure_revision`]).
+pub const OF_FACTORY_REV: [&str; 4] = ["dct4", "dct4-image", "dct4-areas", "dct4-ppm"];
 
 /// The factory stamp's schema id (`stamp.json` beside a die).
 pub const FACTORY_STAMP_SCHEMA: &str = "ngfxe.factory.stamp/1";

@@ -265,6 +265,20 @@ fn the_mcu_s_translator_report_is_listed_while_one_is_set() {
     assert!(!listed(&n), "switched off: not listed");
 }
 
+/// The MCU's translator takes a board with a small NOR as it takes the others: the 3100's 8 MiB NOR with the RAMs made an
+/// arena of 16 MiB, which the translator, whose span is 32 MiB, refused; its arena spans the translator's span now.
+#[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]
+#[test]
+fn the_mcu_translator_takes_a_board_with_a_small_nor() {
+    use ngfxe_node_upp::mcu_xlat::McuXlatMode;
+    let bf = facts("rh19-2701");
+    assert_eq!(bf.flash_bytes, 8 << 20, "the 3100's NOR: 64 Mbit");
+    let mut n = node(&bf, &lle_options(), false);
+    n.set_mcu_xlat(McuXlatMode::On)
+        .expect("the MCU's translator over the 3100's arena");
+    assert_eq!(n.mcu_xlat_mode(), McuXlatMode::On);
+}
+
 /// A node whose MCU runs `prog` from PDRAM + 0x1000 (its literals after it): translated with `setup` (`hot` and `here`
 /// set: made at the second meeting, on the machine's thread), or interpreted (`None`).
 #[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]

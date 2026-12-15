@@ -226,6 +226,36 @@
       }
     },
     {
+      "name": "a cutout of a light's lit picture",
+      "reason": "unknown-field",
+      "reader": "the field `cutout` is unknown in `looks[0].views[0].lights[0].lit`",
+      "schema": {
+        "keyword": "additionalProperties",
+        "at": "/looks/0/views/0/lights/0/lit"
+      },
+      "set": {
+        "/looks/0/views/0/lights/0/lit": {
+          "file": "front-lit.webp",
+          "credit": "ngfxe, 2026",
+          "cutout": {}
+        }
+      }
+    },
+    {
+      "name": "an unknown field of a cutout's shade",
+      "reason": "unknown-field",
+      "reader": "the field `width` is unknown in `looks[0].views[0].picture.cutout.shade`",
+      "schema": {
+        "keyword": "additionalProperties",
+        "at": "/looks/0/views/0/picture/cutout/shade"
+      },
+      "set": {
+        "/looks/0/views/0/picture/cutout/shade": {
+          "width": 4
+        }
+      }
+    },
+    {
       "name": "an unknown field of a curve point",
       "reason": "unknown-field",
       "reader": "the field `bow` is unknown",
@@ -320,6 +350,20 @@
       "remove": [
         "/looks/0/views/0/picture/credit"
       ]
+    },
+    {
+      "name": "a light's lit picture with no credit",
+      "reason": "missing",
+      "reader": "missing field `looks[0].views[0].lights[0].lit.credit`",
+      "schema": {
+        "keyword": "required",
+        "at": "/looks/0/views/0/lights/0/lit"
+      },
+      "set": {
+        "/looks/0/views/0/lights/0/lit": {
+          "file": "front-lit.webp"
+        }
+      }
     },
     {
       "name": "a source with no address",
@@ -503,6 +547,48 @@
       },
       "set": {
         "/looks/0/views/0/picture/cutout/band": 0
+      }
+    },
+    {
+      "name": "a shade's side of one pair",
+      "reason": "range",
+      "reader": "`looks[0].views[0].picture.cutout.shade.top` lists 1 pair: 2 to 16",
+      "schema": {
+        "keyword": "minItems",
+        "at": "/looks/0/views/0/picture/cutout/shade/top"
+      },
+      "set": {
+        "/looks/0/views/0/picture/cutout/shade": {
+          "top": [
+            [
+              0,
+              40
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "a shade's cover past 100",
+      "reason": "range",
+      "reader": "`looks[0].views[0].picture.cutout.shade.left`: a cover of 101 is out of range: 0 to 100",
+      "schema": {
+        "keyword": "maximum",
+        "at": "/looks/0/views/0/picture/cutout/shade/left/0/1"
+      },
+      "set": {
+        "/looks/0/views/0/picture/cutout/shade": {
+          "left": [
+            [
+              0,
+              101
+            ],
+            [
+              30,
+              0
+            ]
+          ]
+        }
       }
     },
     {

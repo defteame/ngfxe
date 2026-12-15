@@ -25,10 +25,10 @@ use ngfxe_desc::companion::uem::UemSetup;
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, IrPart, LcdView, Node, PackageForm, PackageRule,
-    Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, SwTypeRule, Variant, VariantBy,
+    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView, Node, PackageForm, PackageRule, Part,
+    PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, SwTypeRule, Variant, VariantBy,
 };
-use ngfxe_parts::{camera, combo, fm, panels, power, rf, uem, upp};
+use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
 
 use crate::shared;
 use crate::shared::builds::{self, Verified};
@@ -53,7 +53,9 @@ static COMBO: Part = Part {
 /// The display module. 03.10 has RH-20's three drivers (lds172, sed15g10ITO, x4), walks the 2004 builds' 16-entry id
 /// table and recognises the LDS172 model ("LDS172 LCD recognized"). Which vendor's JAMES module a phone carries is
 /// \[U\], as on RH-20. Reset is GenIO 4, which 03.10 pulses low then high just before each LDS172 probe. The view is the
-/// centred 128×128 at +2/+2: a whole 03.10 frame paints all 16,384 cells.
+/// whole 130 × 130 glass, cells 1..130: a whole 03.10 frame paints the 16,384 cells 2..129 and the power-on clear leaves
+/// the glass's edge white, a one-pixel border round the frame \[C:run\]. On the four builds the camera's photo screen
+/// paints the border black, and the screens after keep it \[C:run: the camera scenario's frames\].
 static PANELS: Part = Part {
     refdes: Fact::Unknown("no source read here names the display module's position on this board"),
     fit: Fitment::Alternatives {
@@ -72,12 +74,14 @@ static PANELS: Part = Part {
         reset_genio: Fact::c(4, "survey:boards (pulsed before each LDS172 probe)"),
         view: Fact::c(
             LcdView {
-                org_row: 2,
-                org_col: 2,
-                rows: 128,
-                cols: 128,
+                org_row: 1,
+                org_col: 1,
+                rows: 130,
+                cols: 130,
             },
-            "survey:boards (a whole frame paints all 16,384 cells)",
+            "survey:boards (a whole frame paints the 16,384 cells 2..129 of a 130 x 130 glass); the controller's whole \
+             RAM over the four builds' start-up screens, idle screens and main menus: the edge rows and columns 1 and 130 \
+             white from the power-on clear on [C:run]",
         ),
     })],
     ev: Ev::c("survey:boards"),
@@ -112,17 +116,10 @@ static RF: Part = Part {
     ev: Ev::c("survey:dsp; survey:boards (N500 HLGA618A TFA3F, the RM-37 L3/L4 parts list p.9)"),
 };
 
-/// The IrDA transceiver, named for what the firmware drives (its parts list is not read): RH-20's `irda_hal` drives
-/// GENIO10 the same way (03.10 `0x013A5ED8` = 0, `0x013A5F20` = 1).
-static IRDA_TRANSCEIVER: IrPart = IrPart {
-    name: "IrDA transceiver (SD on GENIO10)",
-    nokia_code: Fact::Unknown("its parts list is not read here (survey:boards)"),
-};
-
 /// The IrDA transceiver on the UPP's IR lines, its SD on GENIO10, active high.
 static IRDA: Part = Part {
     refdes: Fact::Unknown("its parts list is not read here"),
-    fit: Fitment::One(PartRef::Ir(&IRDA_TRANSCEIVER)),
+    fit: Fitment::One(PartRef::Ir(&ir::SD_ON_GENIO10)),
     attach: &[Attach::Upp(UppPoint::Ir {
         sd_genio: Fact::c(10, "survey:boards (03.10 0x013A5ED8, 0x013A5F20)"),
         sd_active_high: Fact::c(true, "survey:boards"),
@@ -155,6 +152,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     backup: shared::uem::BACKUP_CHARGED,
     lights: Fact::d(shared::uem::DLIGHT_LIGHTS_BOTH, "survey:boards"),
     thermometer: None,
+    buzzer: None,
 };
 
 /// The UPP node: UPP8M v2.2 with UEMK 4.4.
@@ -501,6 +499,10 @@ pub static PRODUCT: Product = Product {
         &[RadioSystem::Gsm, RadioSystem::Gprs],
         "no EGPRS: the board fits UEMK 4.4 (4370825) where RH-20's EDGE board fits UEMK_EDGE; \
          GPRS: its builds are the 7250i line's, a GPRS phone (survey:boards)",
+    ),
+    abilities: shared::content::all_abilities(
+        "the product catalog, its folder dct4/6610i-rm37, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
+        "the product catalog, its folder dct4/6610i-rm37, spec.media: an XHTML browser [W]",
     ),
     legality: &[],
 };

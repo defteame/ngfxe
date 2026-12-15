@@ -11,7 +11,7 @@ use super::*;
 /// How a package's files reach the factory as a set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Loose {
-    /// The three flash files (main image, content, language pack) dropped together.
+    /// The flash files (main image, content where the package has one, language pack) dropped together.
     Files,
     /// The same plus the package's top-level `.ini` files, as a folder.
     Folder,
@@ -21,7 +21,7 @@ impl Loose {
     /// The form, as trial names print it.
     pub(super) fn words(self) -> &'static str {
         match self {
-            Loose::Files => "its three flash files dropped together",
+            Loose::Files => "its flash files dropped together",
             Loose::Folder => "an unpacked folder",
         }
     }
@@ -38,9 +38,9 @@ fn members(installer: &[u8], dpc: Option<&str>, names: &[&str]) -> Result<Vec<(S
     ngfxe_tests::loose::members(installer, dpc, names).map_err(fail)
 }
 
-/// `r`'s three flash files, given loose.
-fn three(r: &BuildRecipe, installer: &[u8]) -> Result<Vec<(String, Vec<u8>)>, Failed> {
-    ngfxe_tests::loose::three(r, installer).map_err(fail)
+/// `r`'s flash files, given loose.
+fn flash_files(r: &BuildRecipe, installer: &[u8]) -> Result<Vec<(String, Vec<u8>)>, Failed> {
+    ngfxe_tests::loose::flash_files(r, installer).map_err(fail)
 }
 
 /// `r`'s package unpacked under `dir`, read back as a host reads a folder: each file by its path under the folder's
@@ -73,35 +73,46 @@ pub(super) fn set_identified(r: &BuildRecipe, c: &mut Checks) -> Result<(), Fail
         Some(true),
     )?;
     let installer = installer_of(r)?;
-    let files = three(r, &installer)?;
+    let files = flash_files(r, &installer)?;
     let content_kind = if r.procedure == ngfxe_emu_factory::procedure::dct4_image::PROCEDURE {
         MemberKind::ContentImage
     } else {
         MemberKind::ContentPack
     };
+    let kinds: Vec<MemberKind> = if r.ucp.is_empty() {
+        vec![MemberKind::MainImage, MemberKind::LanguagePack]
+    } else {
+        vec![MemberKind::MainImage, content_kind, MemberKind::LanguagePack]
+    };
+    c.eq(&format!("{b}: its flash files"), files.len(), kinds.len())?;
     // each loose file, renamed: its kind and the build it serves
-    for ((name, bytes), kind) in files
-        .iter()
-        .zip([MemberKind::MainImage, content_kind, MemberKind::LanguagePack])
-    {
+    for ((name, bytes), kind) in files.iter().zip(kinds.iter().copied()) {
         let renamed = format!("renamed-{}.bin", name.len());
         let i = personal::identify(&renamed, bytes);
         let m = i.members.first();
-        c.eq(
-            &format!(
-                "{b}: {name} as {renamed}: a flash file, one member, of its kind ({})",
-                i.what
-            ),
-            (i.role, i.members.len(), m.map(|m| m.kind)),
-            (Some(FileRole::FlashFile), 1, Some(kind)),
-        )?;
-        // a renamed content file carries no id or version, so alone it names no build
-        if kind != content_kind {
-            c.eq(
-                &format!("{b}: {name}: the build it serves"),
-                i.builds.clone(),
-                vec![b.to_owned()],
+        // an early package's language pack is enciphered: alone and renamed it says nothing
+        if r.ucp.is_empty() && kind == MemberKind::LanguagePack {
+            c.ok(
+                &format!("{b}: {name} as {renamed}: no build's file ({})", i.what),
+                i.role.is_none() && i.members.is_empty() && i.what.contains("under its own name"),
             )?;
+        } else {
+            c.eq(
+                &format!(
+                    "{b}: {name} as {renamed}: a flash file, one member, of its kind ({})",
+                    i.what
+                ),
+                (i.role, i.members.len(), m.map(|m| m.kind)),
+                (Some(FileRole::FlashFile), 1, Some(kind)),
+            )?;
+            // a renamed content file carries no id or version, so alone it names no build
+            if kind != content_kind {
+                c.eq(
+                    &format!("{b}: {name}: the build it serves"),
+                    i.builds.clone(),
+                    vec![b.to_owned()],
+                )?;
+            }
         }
         // under its own name: a pack's id, and the reference variant's
         let own = personal::identify(name, bytes);
@@ -118,7 +129,7 @@ pub(super) fn set_identified(r: &BuildRecipe, c: &mut Checks) -> Result<(), Fail
             )?;
         }
     }
-    // the three together, and the folder: the set's recipe is the build's reference recipe, its members its pins'
+    // the files together, and the folder: the set's recipe is the build's reference recipe, its members its pins'
     let tmp = TempDir::new("loose").map_err(fail)?;
     for (form, given) in [
         (Loose::Files, files.clone()),
@@ -168,9 +179,9 @@ pub(super) fn set_identified(r: &BuildRecipe, c: &mut Checks) -> Result<(), Fail
             .filter(|(n, _)| n.to_ascii_lowercase().ends_with(".ini"))
             .count();
         c.eq(
-            &format!("{what}: the set laid: three flash files and the folder's .ini files"),
+            &format!("{what}: the set laid: its flash files and the folder's .ini files"),
             (laid.len() - inis, inis > 0),
-            (3, form == Loose::Folder),
+            (kinds.len(), form == Loose::Folder),
         )?;
     }
     Ok(())
@@ -191,7 +202,7 @@ pub(super) fn set_cases(c: &mut Checks) -> Result<(), Failed> {
     let old_pkg = installer_of(old)?;
     let main = members(&new_pkg, None, &[&new.mcu])?;
     let e = members(&new_pkg, None, &["rh2040_06.34e", "rh2040_06.34.ucp_e"])?;
-    let old_three = three(old, &old_pkg)?;
+    let old_files = flash_files(old, &old_pkg)?;
     let recipe = |given: Vec<(String, Vec<u8>)>, build: &str| -> Result<Result<(), String>, Failed> {
         let set = ngfxe_fw_facade::set::Set::open(given).map_err(fail)?;
         let found = ngfxe_emu_factory::set::found(&set);
@@ -218,8 +229,8 @@ pub(super) fn set_cases(c: &mut Checks) -> Result<(), Failed> {
         why.contains("language pack G") && why.contains("not among these files"),
     )?;
     // a mixed set: two main images with their packs, each found with its own packs
-    let mut mixed = old_three.clone();
-    mixed.extend(three(new, &new_pkg)?);
+    let mut mixed = old_files.clone();
+    mixed.extend(flash_files(new, &new_pkg)?);
     for b in ["rh20-0408", "rh20-0634"] {
         c.eq(
             &format!("mixed: {b} from its own files"),
@@ -235,13 +246,13 @@ pub(super) fn set_cases(c: &mut Checks) -> Result<(), Failed> {
     )?;
     // a pack of another version: 06.34's main image with 04.08's packs
     let mut other = main.clone();
-    other.extend(old_three.iter().skip(1).cloned());
+    other.extend(old_files.iter().skip(1).cloned());
     let why = recipe(other.clone(), "rh20-0634")?.err().unwrap_or_default();
     c.ok(
         &format!("another version's packs: not 06.34's ({why})"),
         why.contains("not among these files"),
     )?;
-    let lang = personal::identify(&old_three[2].0, &old_three[2].1);
+    let lang = personal::identify(&old_files[2].0, &old_files[2].1);
     c.eq(
         &format!(
             "another version's packs: the language pack serves 04.08 ({})",
@@ -482,8 +493,10 @@ pub(super) fn built_from_set(r: &BuildRecipe, form: Loose, c: &mut Checks) -> Re
     let what = format!("{b}, {}", form.words());
     let installer = installer_of(r)?;
     let tmp = TempDir::new("set").map_err(fail)?;
+    let flash = flash_files(r, &installer)?;
+    let n = flash.len();
     let (given, pm) = match form {
-        Loose::Files => (three(r, &installer)?, None),
+        Loose::Files => (flash, None),
         Loose::Folder => (folder(r, &installer, tmp.path())?, package(r)?.1),
     };
     drop(installer);
@@ -516,8 +529,10 @@ pub(super) fn built_from_set(r: &BuildRecipe, form: Loose, c: &mut Checks) -> Re
     let stamp = Box::new(ngfxe_emu_factory::read_stamp(&cache, &id).ok_or_else(|| fail("no stamp"))?);
     let keyed: Vec<&str> = stamp.key.inputs.keys().map(String::as_str).collect();
     c.ok(
-        &format!("{what}: the stamp keys the set's files, not an installer ({keyed:?})"),
-        !keyed.contains(&"installer") && keyed.iter().filter(|k| k.starts_with("set/")).count() >= 3,
+        &format!(
+            "{what}: the stamp keys the set's files, its {n} flash files among them, not an installer ({keyed:?})"
+        ),
+        !keyed.contains(&"installer") && keyed.iter().filter(|k| k.starts_with("set/")).count() >= n,
     )?;
     if let (Some(a), Some(from)) = (stamp.stage_a.as_ref(), delay_from(b)) {
         let want_from = if form == Loose::Folder { from } else { "default" };

@@ -9,8 +9,10 @@
 //!
 //! - no reset (`reset(0x09)`, `DSP_NO_RESPONSE`, `mdi_dsp_wd`, above all, and none other) and no DSP stop;
 //! - the phone powered throughout (sampled at every checkpoint, and no power-off event);
-//! - at least one `PN_ALIVE` probe answered by the DSP's code: an m2d record on resource `0xDA` followed, before the
-//!   next probe, by a d2m record on `0xDA` (LLE mode has no HLE, so every d2m record is the DSP's code's);
+//! - the link kept alive: every pause in the DSP's records longer than [`QUIET_STEPS`] holds a `PN_ALIVE` probe (an m2d
+//!   record on resource `0xDA`), and every probe is answered by the DSP's code, a d2m record on `0xDA` before the next
+//!   probe (LLE mode has no HLE, so every d2m record is the DSP's code's). The MCU probes after a pause, so a build
+//!   whose DSP never pauses that long in the run needs no probe;
 //! - every m2d record taken: the m2d ring empty at the end (the MCU's send task stalls behind untaken records);
 //! - no MIDI-player loop: the MCU opens the MIDI player at most [`MIDI_OPENS_MAX`] times.
 //!
@@ -58,6 +60,17 @@ const MIDI_OPENS_MAX: u64 = 4;
 
 /// Steps between the checkpoints (the power sampled, the transcript drained).
 const CHUNK: u64 = 100_000_000;
+
+/// The longest the DSP's records may pause without a `PN_ALIVE` probe in the pause: twice the longest interval between
+/// two of the MCU's checks. On every LLE build the probes land at the same guest times, 124.00, 160.00 and 188.00 s
+/// (the checks 36 s and 28 s apart), each after the DSP had said nothing since the check before: the silence before a
+/// probe was 32.56 s (RM-37 03.10 at 124 s), 38.81 s (the 3220's 06.22 at 160 s, its one probe), 38.82 s (the 5140 at
+/// 160 s), 41.00 s (RH-20 06.34 at 160 s), 44.56 s (the 3100's 03.10 and RH-20 04.08 at 188 s) and 54.56 s (RM-37's
+/// four and the 7250i at 188 s) \[C:run: this trial\]. A pause is sure to cover a whole interval between two checks
+/// only once it is twice the longest interval long: 2 × 36 s = 72 s (1,872,000,000 steps), which clears the longest
+/// silence seen before a probe with margin \[C:run\]. The MCU watchdog's own window is not read from its code \[U\];
+/// once it is, it replaces this bound.
+const QUIET_STEPS: u64 = 1_872_000_000;
 
 /// The m2d ring's head and tail cursors, where the die's DSP program lays them (`rig::asks`; else the first layout's).
 fn m2d_left(a: &mut Assembled, image: &[u8]) -> (u16, u16) {
@@ -166,6 +179,33 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
     for ((d, res, msg), (count, first)) in &by {
         let _ = write!(out, " {d} {res:02X}/{msg:02X} x{count} @{first};");
     }
+    // the pauses in the DSP's records, from its first record to the run's end, and the probes in the long ones
+    let mut talk: Vec<u64> = t.records().filter(|r| r.dir == Dir::D2m).map(|r| r.at).collect();
+    talk.sort_unstable();
+    if !talk.is_empty() {
+        talk.push(steps);
+    }
+    let (mut longest, mut long, mut bare) = (0, 0, Vec::new());
+    for w in talk.windows(2) {
+        let (from, to) = (w[0], w[1]);
+        longest = longest.max(to - from);
+        if to - from > QUIET_STEPS {
+            long += 1;
+            if !p.iter().any(|(probe, _)| from < *probe && *probe <= to) {
+                bare.push((from, to));
+            }
+        }
+    }
+    let _ = write!(
+        out,
+        "\n  the longest pause in the DSP's records: {longest} steps ({}); {}",
+        secs(longest),
+        if long == 0 {
+            "no pause needed a probe".to_owned()
+        } else {
+            format!("{long} pause(s) past the quiet window, {} with no probe", bare.len())
+        }
+    );
     say(&out);
     let opens = by.get(&("m2d", res::DSP_MIDI, midi::OPEN)).map_or(0, |x| x.0);
     c.eq(
@@ -179,14 +219,12 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
         "the phone powered throughout",
         unpowered.is_empty() && r.offs.is_empty(),
     )?;
-    // the first DSP generation's MCU probes its DSP with PN_ALIVE; the later generation's sends none in 200 s (06.22
-    // [C:run])
-    if ngfxe_tests::builds()
-        .get(build)
-        .is_some_and(|b| b.first_dsp_generation())
-    {
-        c.ok("at least one PN_ALIVE probe", !p.is_empty())?;
-    }
+    // the MCU probes its DSP once the DSP's records pause: every long pause holds a probe
+    c.eq(
+        "every pause in the DSP's records past the quiet window holds a PN_ALIVE probe",
+        bare,
+        Vec::<(u64, u64)>::new(),
+    )?;
     c.ok(
         "every PN_ALIVE probe answered by the DSP's code",
         p.iter().all(|(_, a)| a.is_some()),

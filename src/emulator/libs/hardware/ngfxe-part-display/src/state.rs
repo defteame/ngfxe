@@ -7,6 +7,11 @@
 //! (17,424 little-endian `u16`s), the decoder mid-command, the address window and the RAMWR cursor, the read FIFO with
 //! its stale bytes, every mode the glass follows, the reset line and the counters.
 //!
+//! The visible window is saved as the facts of the board that saved it, and a load reads it without holding it to this
+//! board's: the RAM is whole, so the view is only which of its cells the glass shows, and no state hangs on it. A
+//! snapshot of an earlier version, saved when the colour phones showed the 128 × 128 frame window, restores on today's
+//! glass and shows the glass at once. A saved window that does not fit the RAM is refused.
+//!
 //! A loaded pixel-buffer fill or FIFO tail that would index past its buffer, a state the model never produces, is
 //! refused.
 
@@ -16,8 +21,45 @@ use ngfxe_emu_core::ResultCode;
 use ngfxe_emu_state::{Skip, Visit, Visitor};
 
 use crate::cmds::cmd_spec_in;
-use crate::geometry::COLMOD_16BPP;
+use crate::geometry::{COLMOD_16BPP, RAM_H, RAM_W};
 use crate::lcd::Lcd;
+
+/// The visible window's four fields, in their order, with what the saving board's facts say of each.
+const VIEW_FIELDS: [(&str, &str); 4] = [
+    ("l->view.org_row", "the visible window's first row"),
+    ("l->view.org_col", "the visible window's first column"),
+    ("l->view.rows", "the visible window's rows"),
+    ("l->view.cols", "the visible window's columns"),
+];
+
+/// The visible window: saved as the board's facts; loaded as the window the snapshot was saved with, which need not be
+/// this board's and is kept only to be checked: a window that does not fit the RAM is refused.
+fn visit_view(l: &Lcd, v: &mut dyn Visitor) {
+    let view = *l.view();
+    let live = [view.org_row, view.org_col, view.rows, view.cols].map(u64::from);
+    if !v.loading() {
+        for ((field, what), value) in VIEW_FIELDS.into_iter().zip(live) {
+            v.field(field);
+            v.fact(value, what);
+        }
+        return;
+    }
+    let mut saved = [0u64; 4];
+    for ((field, _), value) in VIEW_FIELDS.into_iter().zip(saved.iter_mut()) {
+        v.field(field);
+        v.u64(value);
+    }
+    let [org_row, org_col, rows, cols] = saved;
+    let fits = |org: u64, n: u64, ram: u16| n > 0 && org.checked_add(n).is_some_and(|end| end <= u64::from(ram));
+    if v.ok() && !(fits(org_row, rows, RAM_H) && fits(org_col, cols, RAM_W)) {
+        let why = format!(
+            "section {}: the visible window {rows} x {cols} from row {org_row}, column {org_col} does not fit the \
+             controller's {RAM_H} x {RAM_W} cells",
+            v.section()
+        );
+        v.fail(ResultCode::ErrFormat, why);
+    }
+}
 
 /// The `lcd` section's version.
 pub const STATE_VERSION: u32 = 1;
@@ -27,15 +69,7 @@ pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("lcd", STATE_VER
 impl Visit for Lcd {
     fn visit(&mut self, v: &mut dyn Visitor) {
         v.skip(Skip::Wiring); // panel
-        let view = *self.view();
-        v.field("l->view.org_row");
-        v.fact(u64::from(view.org_row), "the visible window's first row");
-        v.field("l->view.org_col");
-        v.fact(u64::from(view.org_col), "the visible window's first column");
-        v.field("l->view.rows");
-        v.fact(u64::from(view.rows), "the visible window's rows");
-        v.field("l->view.cols");
-        v.fact(u64::from(view.cols), "the visible window's columns");
+        visit_view(self, v);
         v.field("l->ram");
         v.u16s(self.ram_mut());
         v.field("l->fb_generation");

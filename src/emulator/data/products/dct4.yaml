@@ -151,6 +151,16 @@ products:
       value: "as NHL-8 (the same CS7 baseband: UPP_WD2 v2.4, UEMK 4.4, three 64 Mbit NOR + 64 Mbit SDRAM, STV0900 in the CCP path, LRB-4, IrDA, MMC) with its own RF section (Mjoelner + RF3132, 850/1900) and two key maps (3600 / 3620)"
       evidence: "[D]"
       note: "a product file over NHL-8's work; cost class F with the family; blockers: band (no GSM 900 band on the board: design:architecture manifest row 174); \"cipher\" lifted (census:dct4 decryption)"
+  - designator: "NHM-7"
+    status:
+      value: "runs today"
+      evidence: "[C:run]"
+      source: "src/emulator/libs/phones/ngfxe-products-upp (the product, its builds and their pins); tests/scenarios/builds.toml"
+    product_file:
+      value: "optional"
+      evidence: "[C:run]"
+      source: "survey:boards; src/emulator/libs/phones/ngfxe-products-upp (the package rule's pm_sources)"
+      note: "the factory lays 06.20's die from its installer alone, by the procedure dct4-ppm, and takes no product file: the phone's permanent memory is a store older than the one the factory writes, and the phone formats it at its first start; laid so it starts to the idle screen on the DSP's own code, registers, calls both ways and sends and takes texts"
   - designator: "NMM-1"
     vs_reference:
       value: null
@@ -294,6 +304,16 @@ products:
       value: "(the reference)"
       evidence: "[D]"
       note: "from the cells of this row"
+  - designator: "RH-19"
+    status:
+      value: "runs today"
+      evidence: "[C:run]"
+      source: "src/emulator/libs/phones/ngfxe-products-upp (the product, its builds and their pins); tests/scenarios/builds.toml"
+    product_file:
+      value: "optional"
+      evidence: "[C:run]"
+      source: "survey:runs; src/emulator/libs/phones/ngfxe-products-upp (the package rule's pm_sources)"
+      note: "the factory lays 06.31's die with 3100.PM's store and from the installer alone, and 03.10's (its package holds no product file) from the installer, each by the procedure dct4-areas on the 8 MiB part; each starts to the idle screen on the DSP's own code and registers on the Mjoelner model; laid from the installer alone, with the receive tuning the factory makes from that model, 06.31 calls, texts and attaches to GPRS"
   - designator: "RH-20"
     status:
       value: "runs today"

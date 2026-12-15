@@ -51,8 +51,8 @@
 //   package: rows and canvas selecting each other, its trees' keys, a list hidden, locked and placed from, every menu
 //   and dialog, a rename in place, the panels folded and shown, and the structure's changes (looks and views added,
 //   duplicated, moved, renamed and deleted, outlines copied, a key renamed), each undone.
-// - `skin-editor-marks`: a selected key's marks on each built-in package's front on the three grounds: contrast and
-//   casings (`./editor-checks.mjs`), a shot of each.
+// - `skin-editor-marks`: a selected key's marks on the fronts of five built-in packages on the three grounds: contrast
+//   and casings (`./editor-checks.mjs`), a shot of each.
 // - `skin-editor-frames`: a point dragged a frame at a time on the largest view (rh-37's front): no frame over 25 ms
 //   once the drag runs.
 
@@ -2097,8 +2097,8 @@ const smoothToDraw = scene("skin-editor-frames", async (c) => {
   });
 });
 
-/** The six built-in packages, each opened on its first look's front; the ground's three settings. */
-const BUILT_INS = ["nhl-4jx", "npl-5", "rh-12", "rh-20", "rh-37", "rm-37"];
+/** Built-in packages of phones every build offers, each opened on its first look's front; the ground's three settings. */
+const BUILT_INS = ["nhl-4jx", "npl-5", "rh-20", "rh-37", "rm-37"];
 const GROUNDS = [
   ["checker", "Checkerboard"],
   ["light", "Stage, light"],
@@ -2147,7 +2147,7 @@ const marks = scene("skin-editor-marks", async (c) => {
   }
   c.step(`${String(BUILT_INS.length * GROUNDS.length)} shots of the marks`);
   c.check(
-    "every mark cased, at 3:1 or more and clear of the panels, on every built-in picture and ground",
+    "every mark cased, at 3:1 or more and clear of the panels, on every picture and ground",
     Object.keys(counts).length === 0,
     counts,
   );

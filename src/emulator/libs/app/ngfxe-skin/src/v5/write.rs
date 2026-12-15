@@ -2,10 +2,10 @@
 
 //! The `ngfxe.skin/5` manifest written as its canonical text ([`package`], [`Package::to_json`]'s): two spaces an
 //! indent; each object's fields a line each, in the format's order (an item's name, then its short fields, then its
-//! outline and hole); an outline's points one a line, each in its canonical spelling ([`Point::write`]); every other
-//! list of numbers or words on its field's line; defaults left out (`rotate` 0, `glow` 8, `pinned` false, a cutout's
-//! white ground, tolerance 8 and band 3; an empty list); colours in lower case; a newline at the end. Each object is
-//! built as its members in order ([`Obj`]), then written out; the crate's reader reads it back.
+//! outline and hole); an outline's points one a line, each in its canonical spelling ([`Point::write`]), and a shade's
+//! pairs likewise; every other list of numbers or words on its field's line; defaults left out (`rotate` 0, `glow` 8,
+//! `pinned` false, a cutout's white ground, tolerance 8 and band 3; an empty list); colours in lower case; a newline at
+//! the end. Each object is built as its members in order ([`Obj`]), then written out; the crate's reader reads it back.
 
 use super::{
     Cap, Colours, Cutout, DEFAULT_BAND, DEFAULT_GLOW, DEFAULT_TOLERANCE, Key, Kind, Light, Look, Move, Original,
@@ -142,6 +142,16 @@ fn cutout(c: &Cutout) -> Obj {
         o.members
             .push(("holes", Member::Outlines(c.holes.iter().map(points).collect())));
     }
+    if !c.shade.is_empty() {
+        let mut s = Obj::default();
+        for (side, pairs) in c.shade.sides() {
+            if !pairs.is_empty() {
+                s.members
+                    .push((side, Member::Points(pairs.iter().map(|p| ints(p)).collect())));
+            }
+        }
+        o.obj("shade", s);
+    }
     o
 }
 
@@ -183,6 +193,9 @@ fn light(l: &Light) -> Obj {
     o.str("light", &l.light);
     if l.glow != DEFAULT_GLOW {
         o.raw("glow", l.glow.to_string());
+    }
+    if let Some(p) = &l.lit {
+        o.obj("lit", picture(p));
     }
     o.outline("outline", &l.outline);
     o

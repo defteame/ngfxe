@@ -156,6 +156,23 @@ impl Inventory {
                 }
             }
         }
+        for x in self.items() {
+            let Some(on) = x.get("measured_on") else { continue };
+            let id = x.text("id");
+            if x.text("status") != "modelled" {
+                r.fail(format!(
+                    "{rel}: item `{id}`: `measured_on` names where its model was measured, so it is `modelled`"
+                ));
+            }
+            let carriers = x.texts("products");
+            for d in on.items().iter().filter_map(Value::as_str) {
+                if !carriers.contains(&d) {
+                    r.fail(format!(
+                        "{rel}: item `{id}`: measured_on: `{d}` is no product type carrying it"
+                    ));
+                }
+            }
+        }
     }
 
     /// A unit's name for a page: an item's, `the X family`, a node's.
@@ -195,6 +212,9 @@ pub(crate) struct Derived {
     pub(crate) unknown: Vec<String>,
     /// What blocks the product, in words: what no model resolves.
     pub(crate) blocked: Vec<String>,
+    /// The modelled items it carries whose model was measured on other product types alone (their `measured_on`):
+    /// each item's id and the model it is assumed to be \[S\], "the `<designator>` model".
+    pub(crate) assumed: Vec<(String, String)>,
 }
 
 /// Derives a product's cost class, needs and blockers from its `hardware` list, its family, its nodes and the state
@@ -244,6 +264,16 @@ pub(crate) fn derive(generation: &str, facts: &Value, builds: &Value, inv: &Inve
                 for i in &of_kind {
                     need(&mut d, i.text("id").to_owned(), i.text("status"));
                 }
+            }
+        }
+    }
+    let designator = summary.text("designator");
+    for i in &carried {
+        let on = i.texts("measured_on");
+        if rank(i.text("status")) == 0 && !on.is_empty() && !on.contains(&designator) {
+            let a = (i.text("id").to_owned(), format!("the {} model", on.join(" and ")));
+            if !d.assumed.contains(&a) {
+                d.assumed.push(a);
             }
         }
     }
@@ -392,6 +422,78 @@ mod tests {
         assert_eq!(letter(&d), "D+");
         assert!(d.blocked.iter().any(|x| x.contains("family is unknown")));
         assert!(d.blocked.iter().any(|x| x.contains("no main ASIC")));
+    }
+
+    /// An inventory with a panel item `rf-m` of `status`, its model measured on `on`, carried by `A-1` and `B-2`.
+    fn measured_inv(status: &str, on: &str) -> Inventory {
+        let rf = format!(
+            "  - id: \"rf-m\"\n    kind: \"panel\"\n    name: \"rf-m\"\n    names: []\n    part_numbers: []\n    what: \
+             \"w\"\n    status: \"{status}\"\n    model: \"m\"\n    lands_in: \"l\"\n    measured_on:\n      - \"{on}\"\n    \
+             evidence: \"[D]\"\n    source: \"s\"\n    products:\n      - \"A-1\"\n      - \"B-2\"\n"
+        );
+        Inventory {
+            doc: parse(&format!("{INV}{}{rf}", item("die-a", "soc", "modelled"))).expect("parses"),
+        }
+    }
+
+    /// A product type `designator` of the family `fa` carrying `items`.
+    fn carrier(designator: &str, items: &[&str]) -> (super::Value, super::Value) {
+        let mut hw = String::from("hardware:\n");
+        for i in items {
+            hw.push_str(&format!(
+                "  - item: \"{i}\"\n    basis: \"documents\"\n    from:\n      - \"silicon.rf\"\n"
+            ));
+        }
+        let facts = format!(
+            "summary:\n  designator: \"{designator}\"\n  family: \"fa\"\n  nodes:\n    - \"fa\"\n  census: \"joined\"\n  \
+             documents: \"full\"\n{hw}"
+        );
+        (parse(&facts).expect("facts"), parse("builds: []\n").expect("builds"))
+    }
+
+    #[test]
+    fn a_model_measured_on_other_product_types_alone_is_assumed() {
+        let c = measured_inv("modelled", "A-1");
+        // the product type it was measured on owes nothing and assumes nothing
+        let (f, b) = carrier("A-1", &["die-a", "rf-m"]);
+        let d = derive("dct4", &f, &b, &c);
+        assert_eq!((letter(&d).as_str(), d.needs.len()), ("D", 0));
+        assert!(d.assumed.is_empty(), "{d:?}");
+        // another that carries it owes nothing either, and says whose model it assumes
+        let (f, b) = carrier("B-2", &["die-a", "rf-m"]);
+        let d = derive("dct4", &f, &b, &c);
+        assert_eq!((letter(&d).as_str(), d.needs.len()), ("D", 0));
+        assert_eq!(d.assumed, vec![("rf-m".to_owned(), "the A-1 model".to_owned())]);
+        // no `measured_on`, nothing assumed
+        let (f, b) = carrier("B-2", &["die-a", "p1"]);
+        assert!(derive("dct4", &f, &b, &inv()).assumed.is_empty());
+    }
+
+    #[test]
+    fn measured_on_stands_on_a_modelled_item_and_its_carriers() {
+        // the item's own rows: the fixture's other items are not this test's
+        let of_rf = |r: &crate::util::report::Report| -> Vec<String> {
+            r.failures.iter().filter(|f| f.contains("`rf-m`")).cloned().collect()
+        };
+        let mut r = crate::util::report::Report::new("t");
+        measured_inv("modelled", "A-1").check("hardware.yaml", &mut r);
+        assert!(of_rf(&r).is_empty(), "{:?}", r.failures);
+        let mut r = crate::util::report::Report::new("t");
+        measured_inv("part-model", "A-1").check("hardware.yaml", &mut r);
+        assert!(
+            r.failures.iter().any(|f| f.contains("so it is `modelled`")),
+            "{:?}",
+            r.failures
+        );
+        let mut r = crate::util::report::Report::new("t");
+        measured_inv("modelled", "C-3").check("hardware.yaml", &mut r);
+        assert!(
+            r.failures
+                .iter()
+                .any(|f| f.contains("`C-3` is no product type carrying it")),
+            "{:?}",
+            r.failures
+        );
     }
 
     #[test]

@@ -1298,10 +1298,10 @@ pub(super) static STEPS: &[Row] = &[
         }),
     )
     .on_builds("upp"),
-    // the 30 snapshot plans, the --pc-hist B2 leg included
+    // the 45 snapshot plans, the --pc-hist B2 leg included
     Row::new(
         "snapshot-plans",
-        "snapshot plans (30, byte-identical restores)",
+        "snapshot plans (45, byte-identical restores)",
         In::Long,
         Run::Trial(Trial {
             package: "ngfxe-tests",
@@ -1632,6 +1632,21 @@ pub(super) static STEPS: &[Row] = &[
             needs: Needs::Nothing,
         }),
     ).on_builds("upp"),
+    // the 3100's 06.31: its factory die, and that die's store padded by superseded records, each registers on the cell
+    Row::new(
+        "long-lle-search",
+        "the cell search on one build's die and on its stores padded by superseded records (lle_search)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_search"],
+            args: &["--ignored"],
+            threads: Threads::Quota,
+            envs: &[],
+            harness: Harness::Mimic,
+            needs: Needs::Nothing,
+        }),
+    ).of("upp"),
     Row::new(
         "long-lle-speech",
         "the sound's speech legs: the voice tag, Shadow, the levels, the timing on DSP family A (lle_speech)",

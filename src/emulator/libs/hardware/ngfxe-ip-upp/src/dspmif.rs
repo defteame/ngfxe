@@ -9,7 +9,7 @@
 //! - `DSP_DMIfCtrlR1 ← 0x0AA9`: the DSP's start, written once per start, last in `hw_conf_start_dsp`, never read. That
 //!   it starts the DSP is \[D\]; which bits do it is \[U\].
 //! - `DSP_DMIfCtrlR2` bits 2..8 give banks 2..8 to the DSP (set) or the MCU (clear). The rest is written once at the
-//!   start (0x50FC on a v3 UPP, 0x18FC on v2.2) \[C\]; bits 9..15 are \[U\].
+//!   start (0x50FC on a v3 UPP; 0x18FC on v2.2, or 0x187C where a build keeps bank 7) \[C\]; bits 9..15 are \[U\].
 //! - `DSP_DMIfCtrlR3`: never touched.
 //!
 //! The model is latches with the firmware's values as L1c contracts; it counts starts and bank hand-overs. In HLE mode
@@ -587,8 +587,8 @@ impl DspMif {
 
 regs! {
     /// The MCU's table. Its contracts are what the builds write: 0x0AA9 to `DMIfCtrlR1`; to `DMIfCtrlR2` both UPP
-    /// generations' start values (0x50FC, 0x18FC) and the bank bits. Nothing writes `DMIfCtrlR3`, which a mask cannot
-    /// say.
+    /// generations' start values (0x50FC; 0x18FC or 0x187C) and the bank bits. Nothing writes `DMIfCtrlR3`, which a
+    /// mask cannot say.
     pub const REGS: RegTable<DspMif> = "DSPMIF" {
         0x00 DSP_UPPIdR     L1 off           r(DspMif::rd_uppid);
         0x02 DSP_DMIfCtrlR1 L1 warn(0x0AA9)  rw(DspMif::rd_ctrl1, DspMif::wr_ctrl1);

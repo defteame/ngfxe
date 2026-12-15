@@ -12,7 +12,8 @@ What a phone holds can be looked at and taken off it:
 
 *Phone content* shows them and saves the ones you choose. *Export all content…* takes them all at once. Files can be
 added to a running phone, and deleted from it. All of this is in the web app and the desktop app, for the 6220, 6610i,
-7250i, 5140 and 3220.
+7250i, 5140, 3220 and 3100. The 8310 has no files. While it runs, you can look at, save and export its
+[contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls).
 
 On this page:
 
@@ -26,8 +27,8 @@ On this page:
 ## Opening it
 
 - Beside a running phone, *Phone content* is a section of its menu.
-- For a phone that does not run, *Phone content…* is in its menu on Home. A phone that has never run shows the files
-  of its flash image.
+- For a phone that does not run, *Phone content…* is in its menu on Home, but not for the 8310. A phone that has never
+  run shows the files of its flash image.
 
 A running phone's files are read from its memory as ngfxe keeps it, about every ten seconds, so a new photo shows by
 itself after a moment. *Refresh* reads them at once, and its tooltip says when they were last read.
@@ -87,8 +88,8 @@ its kind. In a folder of the Gallery, pictures and tones go into that folder. Fi
 first.
 
 - It deletes files in the Gallery's folders. The phone's own files, and one it is still writing, are left.
-- On the 6220, the 6610i and the 7250i, *Delete…* also deletes games and applications, the pre-built ones too. An app
-  goes with everything it saved.
+- On the 6220, the 6610i, the 7250i and the 3100, *Delete…* also deletes games and applications, the pre-built ones
+  too. An app goes with everything it saved.
 - The 5140 and the 3220 keep a list of their apps that only the phone can change. Delete an app there in the phone's
   own menu.
 
@@ -135,6 +136,7 @@ A browser downloads one zip. The desktop app makes a new folder where you say, o
 Notes:
 
 - An export holds other people's names and numbers. Think before you pass it on.
+- An export of the 8310 has only its contacts, text messages, calendar, to-do list and calls.
 - Settings and profiles, voice tags, the wallet, bookmarks and composed tunes are not in an export.
 
 *Export all content…* is not *Export phone instance…*, which saves the whole phone for ngfxe to take back
@@ -155,4 +157,6 @@ ngfxe files export SOURCE --out exports --zip            # --kinds photos,sounds
 ```
 
 `--no-prebuilt` leaves out what came with the phone. For a flash image, `--made-from IMAGE` names the one the phone was
-made from.
+made from. Of a die from `ngfxe factory build` (its `stamp.json` beside it), every file came with the phone until it is
+changed. Of any other image, such as a used phone's, all but the camera's pictures, the recordings and the received
+files came with it.

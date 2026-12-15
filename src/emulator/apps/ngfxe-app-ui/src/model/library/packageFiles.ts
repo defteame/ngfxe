@@ -16,6 +16,7 @@
 // folder or in an archive) stand for the installer. The factory identifies each by content (`FirmwareFile.members`);
 // the installer's row then says what is still needed (`looseSetOf`) and is added once all are there: the reference
 // variant's, or another variant whole, which the card's variant line names and the build makes as an untested variant.
+// An early phone's package has no content pack (`BuildSupport.no_content`): its language pack is a whole variant.
 // The rule is the factory's (`ngfxe_emu_factory::set::recipe`).
 //
 // A version no build registers has no table row: its row comes with the file that names it (`FirmwareFile.unlisted`,
@@ -89,11 +90,12 @@ interface LooseSet {
   main: FirmwareFile | null;
   /** The tested variant's language pack is among them. */
   language: boolean;
-  /** That variant's content is among them (by the id its name gives, or the one content whose name gives none). */
+  /** That variant's content is among them (by the id its name gives, or the one content whose name gives none), or the
+   *  build has none. */
   content: boolean;
   /** The other variants' language pack ids among them (`E`), each once. */
   others: string[];
-  /** Those whose content is here too: another variant whole, built as that variant. */
+  /** Those whose content is here too, or that have none: another variant whole, built as that variant. */
   whole: string[];
   files: FirmwareFile[];
 }
@@ -114,13 +116,15 @@ export function looseSetOf(b: BuildSupport, offered: readonly FirmwareFile[]): L
   }
   const files: FirmwareFile[] = [];
   for (const [o] of flash) if (!files.includes(o)) files.push(o);
-  const whole = others.filter((l) =>
-    contents.some(([, m]) => m.reference === false && m.pack?.toLowerCase() === l.toLowerCase()),
+  const alone = b.no_content === true;
+  const whole = others.filter(
+    (l) => alone || contents.some(([, m]) => m.reference === false && m.pack?.toLowerCase() === l.toLowerCase()),
   );
   return {
     main: flash.find(([, m]) => m.kind === "main_image")?.[0] ?? null,
     language: flash.some(([, m]) => m.kind === "language_pack" && m.reference === true),
     content:
+      alone ||
       contents.some(([, m]) => m.reference === true) ||
       contents.filter(([, m]) => m.reference === undefined).length === 1,
     others,
@@ -208,6 +212,13 @@ export function neededFiles(b: BuildSupport, offered: readonly FirmwareFile[]): 
       next: null,
     };
   });
+}
+
+/** The product file among `offered` that build `b` leaves out: the phone is built from its package alone (its row of the
+ *  table names none). Null: none is given, or the build takes one. */
+export function leftOut(b: BuildSupport, offered: readonly FirmwareFile[]): FirmwareFile | null {
+  if (b.files.some((f) => f.role === "product_file")) return null;
+  return offered.find((f) => f.role === "product_file") ?? null;
 }
 
 /** The rows of the versions no build registers that the files `offered` name for model `product`, each once, in order.

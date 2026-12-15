@@ -3,8 +3,11 @@
 //! Wire formats of the operator's network: IPv4 (RFC 791), ICMP echo (RFC 792), UDP (RFC 768) and TCP (RFC 9293),
 //! with the internet checksum (RFC 1071). Stateless.
 //!
-//! IPv4 options are skipped. Fragments are refused, as the network does not reassemble (the handsets send 20-octet
-//! headers, DF clear, no fragments \[C\]).
+//! IPv4 options are skipped. A packet over [`MTU`] goes to a handset in fragments ([`fragments`]); a handset's own
+//! fragments are refused, as the network does not join them (the handsets send 20-octet headers, DF clear, no fragments
+//! \[C\]).
+
+use alloc::vec::Vec;
 
 /// IP protocol number of ICMP.
 pub const PROTO_ICMP: u8 = 1;
@@ -21,6 +24,11 @@ pub const UDP_HDR: usize = 8;
 pub const TCP_HDR: usize = 20;
 /// TTL of the network's packets \[S\].
 pub const TTL: u8 = 64;
+/// The largest packet the network sends whole, octets \[S\]: the usual 1,500, under the 1,520-octet N-PDU over which
+/// `ngfxe-vnet`'s SNDCP drops a packet.
+pub const MTU: usize = 1_500;
+/// The most a UDP datagram carries, in octets: IPv4's 65,535 less the two headers.
+pub const UDP_DATA_MAX: usize = 65_535 - IPV4_HDR - UDP_HDR;
 
 /// The one's-complement sum of `p` (RFC 1071), folded, starting from `acc`.
 #[must_use]
@@ -141,6 +149,32 @@ pub fn write_ipv4(out: &mut [u8], src: [u8; 4], dst: [u8; 4], proto: u8, id: u16
     ]);
     let c = checksum(&out[..IPV4_HDR], 0);
     out[10..12].copy_from_slice(&c.to_be_bytes());
+}
+
+/// `packet`, written by this network (no options), as it goes out: whole when it fits `mtu` octets, else in fragments
+/// (RFC 791 §3.2: the header copied, MF on all but the last, offsets in units of 8 octets).
+#[must_use]
+pub fn fragments(packet: Vec<u8>, mtu: usize) -> Vec<Vec<u8>> {
+    if packet.len() <= mtu {
+        return alloc::vec![packet];
+    }
+    let (header, data) = packet.split_at(IPV4_HDR);
+    let step = (mtu.saturating_sub(IPV4_HDR) & !7).max(8);
+    data.chunks(step)
+        .enumerate()
+        .map(|(k, part)| {
+            let at = k * step;
+            let more = if at + part.len() < data.len() { 0x2000 } else { 0 };
+            let mut p = header.to_vec();
+            p[2..4].copy_from_slice(&((IPV4_HDR + part.len()) as u16).to_be_bytes());
+            p[6..8].copy_from_slice(&(more | (at / 8) as u16).to_be_bytes());
+            p[10..12].fill(0);
+            let c = checksum(&p, 0);
+            p[10..12].copy_from_slice(&c.to_be_bytes());
+            p.extend_from_slice(part);
+            p
+        })
+        .collect()
 }
 
 /// A UDP datagram as read.
@@ -286,7 +320,7 @@ pub struct SegHead {
 
 /// An IPv4 packet carrying one TCP segment with header `h` and `data`.
 #[must_use]
-pub fn tcp_packet(e: &Ends, id: u16, h: SegHead, data: &[u8]) -> alloc::vec::Vec<u8> {
+pub fn tcp_packet(e: &Ends, id: u16, h: SegHead, data: &[u8]) -> Vec<u8> {
     let SegHead {
         seq,
         ack,
@@ -317,7 +351,7 @@ pub fn tcp_packet(e: &Ends, id: u16, h: SegHead, data: &[u8]) -> alloc::vec::Vec
 
 /// An IPv4 packet carrying one UDP datagram.
 #[must_use]
-pub fn udp_packet(e: &Ends, id: u16, data: &[u8]) -> alloc::vec::Vec<u8> {
+pub fn udp_packet(e: &Ends, id: u16, data: &[u8]) -> Vec<u8> {
     let ul = UDP_HDR + data.len();
     let mut p = alloc::vec![0u8; IPV4_HDR + ul];
     write_ipv4(&mut p, e.src, e.dst, PROTO_UDP, id, ul);
@@ -337,7 +371,7 @@ pub fn udp_packet(e: &Ends, id: u16, data: &[u8]) -> alloc::vec::Vec<u8> {
 /// The reply to an ICMP echo request in `ip` (RFC 792: type 0, identifier, sequence and data echoed); `None` if it is
 /// not a well-formed echo request.
 #[must_use]
-pub fn icmp_echo_reply(ip: &Ipv4<'_>, id: u16) -> Option<alloc::vec::Vec<u8>> {
+pub fn icmp_echo_reply(ip: &Ipv4<'_>, id: u16) -> Option<Vec<u8>> {
     let q = ip.payload;
     if q.len() < 8 || q[0] != 8 || q[1] != 0 || checksum(q, 0) != 0 {
         return None;
@@ -421,6 +455,37 @@ mod tests {
         let d = udp_packet(&e, 8, b"answer");
         let u = parse_udp(&parse_ipv4(&d).unwrap()).unwrap();
         assert_eq!(u.data, b"answer");
+    }
+
+    /// A datagram over the MTU goes in fragments that join to the same packet, each with its own length, offset and
+    /// checksum; one that fits goes unchanged.
+    #[test]
+    fn a_long_datagram_goes_in_fragments() {
+        let e = Ends {
+            src: [10, 64, 0, 1],
+            dst: [10, 64, 1, 5],
+            src_port: 9201,
+            dst_port: 49152,
+        };
+        let whole = udp_packet(&e, 0x1234, &alloc::vec![7u8; MTU - IPV4_HDR - UDP_HDR]);
+        assert_eq!(whole.len(), MTU);
+        assert_eq!(fragments(whole.clone(), MTU), [whole]);
+        let data: Vec<u8> = (0..4_000u32).map(|k| (k * 7) as u8).collect();
+        let long = udp_packet(&e, 0x1234, &data);
+        let parts = fragments(long.clone(), MTU);
+        assert_eq!(parts.iter().map(Vec::len).collect::<Vec<_>>(), [1_500, 1_500, 1_068]);
+        let mut joined = long[..IPV4_HDR].to_vec();
+        for (k, p) in parts.iter().enumerate() {
+            assert_eq!(checksum(&p[..IPV4_HDR], 0), 0, "fragment {k}");
+            assert_eq!(usize::from(u16::from_be_bytes([p[2], p[3]])), p.len());
+            assert_eq!(p[4..6], [0x12, 0x34], "one identification");
+            let f = u16::from_be_bytes([p[6], p[7]]);
+            assert_eq!(f & 0x2000 != 0, k < 2, "more fragments follow");
+            assert_eq!(usize::from(f & 0x1FFF) * 8, joined.len() - IPV4_HDR, "its offset");
+            assert_eq!(parse_ipv4(p), Err(Refused::Fragment));
+            joined.extend_from_slice(&p[IPV4_HDR..]);
+        }
+        assert_eq!(joined, long);
     }
 
     #[test]

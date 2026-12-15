@@ -69,6 +69,7 @@ pub(super) fn laying(r: Refused) -> OpenError {
         | Refusal::PmmNotOnDie { .. } => OpenStage::Pmm,
         Refusal::PpmInsideMcu { .. }
         | Refusal::PpmWindowOffDie { .. }
+        | Refusal::PpmWindowOverPmm { .. }
         | Refusal::PpmCannotRead { .. }
         | Refusal::PpmDoesNotFit { .. }
         | Refusal::PpmNoMagic { .. } => OpenStage::Ppm,

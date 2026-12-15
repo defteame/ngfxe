@@ -420,7 +420,8 @@ pub(crate) static COMMANDS: &[Command] = &[
             Column,
             &[
                 "each error variant says its own words: no #[from], #[source] or",
-                "#[error(transparent)] in the workspace's Rust (--self-test)",
+                "#[error(transparent)] in the workspace's Rust; and no #[non_exhaustive],",
+                "so a match names every variant (--self-test)",
             ],
         )],
     ),

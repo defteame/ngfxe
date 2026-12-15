@@ -8,7 +8,7 @@
 use alloc::vec::Vec;
 
 use ngfxe_desc::{Band, CompanionLineage, CoreKind, DspInterface, DspKind, Endian, MegacellKind, SocKind};
-use ngfxe_part_rf::{hagar, helgo};
+use ngfxe_part_rf::Band as RfBand;
 use ngfxe_pmic_uem::Backend;
 
 /// The SoC line this crate builds.
@@ -46,34 +46,33 @@ pub fn has_revision(id: &str) -> bool {
 }
 
 /// The part models its builder resolves, by key: the companion's register models, panels, camera accelerators, the RF
-/// dies (Helgo and HAGAR, LLE mode only) and the compass (MagIC).
+/// dies (`ngfxe_part_rf::MODEL_KEYS`, LLE mode only) and the compass (MagIC).
 #[must_use]
 pub fn model_keys() -> Vec<&'static str> {
     let mut keys: Vec<&'static str> = Backend::ALL.iter().map(|b| b.model_key()).collect();
     keys.extend(ngfxe_part_display::panel::PANELS.iter().map(|p| p.name));
     keys.extend(ngfxe_part_camera::CAM_PARTS.iter().map(|p| p.id));
-    keys.push(helgo::MODEL_KEY);
-    keys.push(hagar::MODEL_KEY);
+    keys.extend(ngfxe_part_rf::MODEL_KEYS);
     keys.push(ngfxe_part_sensor::MODEL_KEY);
     keys
 }
 
-/// The bands a Helgo synthesiser band covers: its 900 band covers both GSM 900s.
-const fn covers(band: helgo::Band) -> &'static [Band] {
+/// The bands an RF die's band covers: its 900 band covers both GSM 900s.
+const fn covers(band: RfBand) -> &'static [Band] {
     match band {
-        helgo::Band::Gsm900 => &[Band::Pgsm900, Band::Egsm900],
-        helgo::Band::Dcs1800 => &[Band::Dcs1800],
-        helgo::Band::Pcs1900 => &[Band::Pcs1900],
+        RfBand::Gsm900 => &[Band::Pgsm900, Band::Egsm900],
+        RfBand::Dcs1800 => &[Band::Dcs1800],
+        RfBand::Pcs1900 => &[Band::Pcs1900],
     }
 }
 
-/// Helgo's bands, as its register 2 selects them.
-const HELGO_BANDS: [helgo::Band; 3] = [helgo::Band::Gsm900, helgo::Band::Dcs1800, helgo::Band::Pcs1900];
+/// The bands the RF dies' models tune.
+const RF_BANDS: [RfBand; 3] = [RfBand::Gsm900, RfBand::Dcs1800, RfBand::Pcs1900];
 
-/// The bands its radio model (Helgo) tunes.
+/// The bands its radio models tune.
 #[must_use]
 pub fn bands() -> Vec<Band> {
-    HELGO_BANDS.iter().flat_map(|b| covers(*b)).copied().collect()
+    RF_BANDS.iter().flat_map(|b| covers(*b)).copied().collect()
 }
 
 #[cfg(test)]
@@ -89,8 +88,7 @@ mod tests {
             let answered = Backend::from_model_key(k).is_some()
                 || ngfxe_part_display::panel::panel_by_name(k).is_some()
                 || ngfxe_part_camera::cam_part(k).is_some()
-                || *k == helgo::MODEL_KEY
-                || *k == hagar::MODEL_KEY
+                || ngfxe_part_rf::MODEL_KEYS.contains(k)
                 || *k == ngfxe_part_sensor::MODEL_KEY;
             assert!(answered, "{k}");
         }

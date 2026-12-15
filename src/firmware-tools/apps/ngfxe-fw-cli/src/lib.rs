@@ -8,7 +8,7 @@
 //! |---|---|
 //! | `identify INPUT…` | format and outcome, plus facts: an MCU image's or die's identity, entry, MCU span, PPM base and checksum; a Phoenix container's role, records, `C2`/`C3`, CPU base and erase areas; a pack's (container or window) letter, banner and languages (pack name, Nokia's number, tag, English and own name), or a content pack's files |
 //! | `extract INPUT -o DIR` | a container's entries under `DIR` (never overwriting) |
-//! | `decrypt INPUT -o IMG` | a Phoenix MCU container decrypted and verified; a user key file tried as a candidate; the key never printed |
+//! | `decrypt INPUT -o IMG` | a Phoenix MCU container decrypted and verified; a user key file tried as a candidate; with `--mcu`, a data file of that image's build; the key never printed |
 //! | `mcu checksum\|tables\|landmarks IMG` | the MCU checksum; the PM type directory and the UEM driver's tables; the RW record and the landmark set resolved |
 //! | `mcu dsp IMG [--census]` | the DSP image: region, vectors and classes, the reset handler's tables, `IVPD`/`IVPH`, `main`; with `--census` the Lead3 descent, coverage, the port, MMR and status-register census, the MDI and the call chains to its first traffic (public) |
 //! | `mcu tiku-dsp IMG [--census]` | a TIKU image's two DSP programs: where each lies, what the MCU hands each DSP, what each DSP's loaders load, the A-DSP's section table checked against its XOR-16s, every program byte by who claims it; with `--census` the descent, every byte classed and every dense run placed (public) |
@@ -122,6 +122,10 @@ enum Cmd {
         /// A file holding a user key (four hex digits), tried last
         #[arg(long, value_name = "FILE")]
         key_file: Option<std::path::PathBuf>,
+        /// INPUT is a data file (a language pack) the phone reads enciphered: the container of its build's MCU image,
+        /// whose key it shares
+        #[arg(long, value_name = "FLS", conflicts_with = "key_file")]
+        mcu: Option<String>,
         /// Replace an existing output
         #[arg(long)]
         replace: bool,
@@ -224,8 +228,16 @@ pub fn main_with(args: Vec<OsString>, out: &mut dyn Write, err: &mut dyn Write) 
         Cmd::Decrypt {
             input,
             out,
+            mcu: Some(mcu),
+            replace,
+            ..
+        } => image::decrypt_data(&mut cx, &input, &mcu, &out, replace),
+        Cmd::Decrypt {
+            input,
+            out,
             key_file,
             replace,
+            ..
         } => image::decrypt(&mut cx, &input, &out, key_file.as_deref(), replace),
         Cmd::Mcu { cmd } => mcu::main(&mut cx, &cmd),
         Cmd::Pm { cmd } => pmfs::pm(&mut cx, &cmd),

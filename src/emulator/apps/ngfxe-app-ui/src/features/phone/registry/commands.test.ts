@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
+import type { Face } from "../../../core/types";
 import { type Harness, runningStore, started } from "../../../test/harness";
 import { COMMANDS, itemsFor, PLACEMENTS, titleOf, type Ctx, type Placement, type Registration } from "./commands";
 import { sectionsShown } from "./sections";
@@ -310,6 +311,54 @@ describe("the commands' registry", () => {
       i.run();
     }
     expect(sent).toEqual(["internet", "mms", "ptt", "all"].map((what) => ({ cmd: "settings", what })));
+  });
+
+  it("leaves out what the phone can never use, by its face's abilities, and nothing else", async () => {
+    const s = await phone();
+    const state = s.store.getState();
+    const p = state.phone;
+    if (p === null || state.info === null) throw new Error("no phone");
+    // a host that installs content and has cameras and microphones of its own
+    const info = { ...state.info, capabilities: [...state.info.capabilities, "host_capture" as const] };
+    const able = (abilities: Partial<Face["abilities"]>, files = true): Ctx =>
+      ctx(s, {
+        s: {
+          ...state,
+          info,
+          content: { ...state.content, available: true },
+          phone: { ...p, face: { ...p.face, files, abilities: { ...p.face.abilities, ...abilities } } },
+        },
+      });
+    const lost = (abilities: Partial<Face["abilities"]>, files = true) =>
+      (["menubar", "palette"] as const).map((at) => {
+        const left = ids(at, able(abilities, files));
+        return ids(at, able({})).filter((i) => !left.includes(i));
+      });
+    expect(lost({ multimedia: false })).toEqual([
+      ["mms", "mms-sent", "settings-mms", "settings-all"],
+      ["mms", "mms-sent", "settings-mms", "settings-all"],
+    ]);
+    expect(lost({ java: false })).toEqual([["ota"], ["ota"]]);
+    expect(lost({ content: false })).toEqual([
+      ["install", "queue"],
+      ["install", "queue"],
+    ]);
+    expect(lost({ camera: false })).toEqual([["camera-own"], []]);
+    // a phone without a file system has its lists to save; one whose files no reader knows has nothing said of it
+    expect(lost({ files: false }, false)).toEqual([[], []]);
+    expect(lost({}, false)).toEqual([
+      ["export-files", "phone-files"],
+      ["export-files", "phone-files", "menu-files"],
+    ]);
+    // Status's group, by what it has left
+    const media = (c: Ctx) =>
+      itemsFor("palette", c)
+        .flatMap((g) => g.items)
+        .find((i) => i.id === "menu-media")?.words;
+    expect([media(able({})), media(able({ camera: false }))]).toEqual([
+      "Menu: Status › Camera and microphone",
+      "Menu: Status › Microphone",
+    ]);
   });
 
   it("offers a registration added to the list in every placement it names, with nothing else to edit", async () => {

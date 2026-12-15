@@ -203,13 +203,14 @@ const MENUS_SHOWN = `[...document.querySelectorAll('[role="menu"], [data-view-sh
   motion: m.getAnimations().map((a) => (a.animationName ?? "a transition") + " " + a.playState),
 }))`;
 
-/** An element's centre, CSS pixels, by a selector and its text (the first whose text includes `text`). */
-export async function centre(p, selector, text = "") {
+/** An element's centre, CSS pixels, by a selector and its text (the first whose text includes `text`), scrolled to the
+ *  middle of its view first unless `scroll` is false. */
+export async function centre(p, selector, text = "", scroll = true) {
   const r = await p.eval(`(() => {
     const el = [...document.querySelectorAll(${JSON.stringify(selector)})]
       .find((e) => e.textContent.includes(${JSON.stringify(text)}) || e.getAttribute("aria-label") === ${JSON.stringify(text)});
     if (!el) return null;
-    el.scrollIntoView({ block: "center" });
+    if (${String(scroll)}) el.scrollIntoView({ block: "center" });
     const b = el.getBoundingClientRect();
     return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height };
   })()`);
@@ -219,14 +220,17 @@ export async function centre(p, selector, text = "") {
 
 /** An element's centre once the layout holds still (the same centre twice, 250 ms apart, within half a pixel) and the
  *  element is what is at that point (`elementFromPoint` it or inside it, or a slider's ground round it), so a press
- *  there lands on it; a row still being fitted can move a key after its first count. A slider's pointers are its
- *  ground's where the page's pointer is coarse: the input lets them through to the box it fills. */
+ *  there lands on it; a row still being fitted can move a key after its first count. Scrolled to the middle at the first
+ *  look, then only where something else is at its centre: in Firefox a target whose middle place is at half a pixel
+ *  moves by one at every scroll. A slider's pointers are its ground's where the page's pointer is coarse: the input
+ *  lets them through to the box it fills. */
 export async function settledCentre(p, selector, text = "", ms = 10000) {
   let last = null;
+  let hit = false;
   return until(
     async () => {
-      const c = await centre(p, selector, text);
-      const hit = await p.eval(`(() => {
+      const c = await centre(p, selector, text, !hit);
+      hit = await p.eval(`(() => {
         const el = [...document.querySelectorAll(${JSON.stringify(selector)})]
           .find((e) => e.textContent.includes(${JSON.stringify(text)}) || e.getAttribute("aria-label") === ${JSON.stringify(text)});
         const at = document.elementFromPoint(${c.x}, ${c.y});
@@ -320,7 +324,7 @@ async function settledAt(p, find, what, ms) {
       const c = await p.eval(`/* a press's point */ (() => {
         const el = ${find};
         if (!el) return null;
-        el.scrollIntoView({ block: "center" });
+        if (${String(last?.hit !== true)}) el.scrollIntoView({ block: "center" });
         const b = el.getBoundingClientRect();
         const x = b.left + b.width / 2;
         const y = b.top + b.height / 2;
@@ -822,9 +826,11 @@ export const SHAPE_FLOOR = 32;
 /** A screen's middle as a shape at any display light (`pic`: `pngPixels`'), the indicator columns at its sides left
  *  out, each pixel dark (1) or light (0) against the midpoint of the middle's darkest and lightest: the idle screen
  *  dimmed, lit again or with its signal bars moved is the same shape. Null where the middle spreads less than
- *  `SHAPE_FLOOR` (a blank, uniform or half-drawn screen). */
+ *  `SHAPE_FLOOR` (a blank, uniform or half-drawn screen). The indicators are the frame's first and last 12 columns; the
+ *  band left out is 13 of 130 on each side, which covers them on the 128 x 128 frame and on the 130 x 130 glass round
+ *  it, at any whole scale. */
 export function middleShape({ w, h, px }) {
-  const [x0, x1] = [Math.round((w * 12) / 128), Math.round((w * 116) / 128)];
+  const [x0, x1] = [Math.ceil((w * 13) / 130), Math.floor((w * 116) / 130)];
   const lum = new Float64Array(h * (x1 - x0));
   let i = 0;
   for (let y = 0; y < h; y++) {
@@ -2177,7 +2183,7 @@ export const COLOURS = {
 };
 
 /** The share of the screen's pixels of `colour` (`COLOURS`): the LCD's box as composited, decoded here rather than in
- *  the page, since the desktop app's CSP lets its page load no `data:` picture and one decoder serves both hosts. */
+ *  the page, so that one decoder serves both hosts. */
 export async function colourShare(p, colour) {
   const { px } = pngPixels(Buffer.from(await screen(p), "base64"));
   let hit = 0;

@@ -64,9 +64,10 @@
 
 use core::fmt;
 
-use ngfxe_emu_core::band::{self, Arfcns};
 use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_state::Visit;
+
+pub use crate::band::{Band, arfcn, rx_hz};
 
 /// The model's key, as a board's part names it (`ngfxe_desc::RfPart::model`; the node checks it).
 pub const MODEL_KEY: &str = "helgo";
@@ -105,124 +106,24 @@ pub const COMPARISON_HZ: u64 = REFERENCE_HZ / 65;
 /// The VCTCXO, Hz ("26 MHz VCTCXO for frequency reference") \[R\].
 pub const REFERENCE_HZ: u64 = 26_000_000;
 
-/// A GSM band the die receives in.
-#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Band {
-    /// P-GSM and E-GSM 900: the VCO at four times the channel.
-    Gsm900,
-    /// DCS 1800: the VCO at twice the channel.
-    Dcs1800,
-    /// PCS 1900: the VCO at twice the channel.
-    Pcs1900,
-}
-
-impl Band {
-    /// Its carriers, in runs (3GPP TS 45.005 §2), from `ngfxe_emu_core::band`, which the radio uses too
-    /// (`ngfxe_gsm::band`).
-    #[must_use]
-    pub const fn arfcns(self) -> Arfcns {
-        match self {
-            Band::Gsm900 => band::GSM900,
-            Band::Dcs1800 => band::DCS1800,
-            Band::Pcs1900 => band::PCS1900,
-        }
-    }
-
-    /// The band a value of register 2's bits 14–13 selects \[C\].
-    #[must_use]
-    pub const fn of_field(field: u32) -> Option<Band> {
-        match field & 3 {
-            3 => Some(Band::Gsm900),
-            2 => Some(Band::Dcs1800),
-            1 => Some(Band::Pcs1900),
-            _ => None,
-        }
-    }
-
-    /// The VCO's multiple of the channel frequency: 4 in GSM900, 2 in the upper bands (SYSMOD p.40: "the VCO runs at 2×
-    /// or 4× the channel frequency depending on band"; the reference channels) \[R\].
-    #[must_use]
-    pub const fn vco_multiple(self) -> u64 {
-        match self {
-            Band::Gsm900 => 4,
-            Band::Dcs1800 | Band::Pcs1900 => 2,
-        }
-    }
-
-    /// The LNA's gain step in dB: 25 in EGSM900, 30 in the upper bands ("typical AGC step in LNA 30 dB GSM1800/GSM1900,
-    /// 25 dB EGSM900", SYSMOD p.45) \[R\].
-    #[must_use]
-    pub const fn lna_db(self) -> i32 {
-        match self {
-            Band::Gsm900 => 25,
-            Band::Dcs1800 | Band::Pcs1900 => 30,
-        }
-    }
-
-    /// The band's name in a report.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Band::Gsm900 => "GSM900",
-            Band::Dcs1800 => "DCS1800",
-            Band::Pcs1900 => "PCS1900",
-        }
-    }
-}
-
-/// The downlink (RX) frequency of ARFCN `n` in `band`, Hz, or `None` when the band has no such channel (3GPP TS 45.005
-/// §2) \[C\]: GSM900 935.0 + 0.2 n MHz for n 0–124 and 935.0 + 0.2 (n − 1024) for n 975–1023; DCS1800 1805.2 + 0.2 (n
-/// − 512) for n 512–885; PCS1900 1930.2 + 0.2 (n − 512) for n 512–810. The runs are [`Band::arfcns`].
+/// The band a value of register 2's bits 14–13 selects \[C\].
 #[must_use]
-pub const fn rx_hz(band: Band, n: u16) -> Option<u64> {
-    if !band.arfcns().holds(n) {
-        return None;
+pub const fn band_of_field(field: u32) -> Option<Band> {
+    match field & 3 {
+        3 => Some(Band::Gsm900),
+        2 => Some(Band::Dcs1800),
+        1 => Some(Band::Pcs1900),
+        _ => None,
     }
-    let n = n as u64;
-    Some(match band {
-        // E-GSM's channels, numbered down from 1024
-        Band::Gsm900 if n >= 512 => 935_000_000 - 200_000 * (1024 - n),
-        Band::Gsm900 => 935_000_000 + 200_000 * n,
-        Band::Dcs1800 => 1_805_200_000 + 200_000 * (n - 512),
-        Band::Pcs1900 => 1_930_200_000 + 200_000 * (n - 512),
-    })
 }
 
-/// The ARFCN whose downlink frequency is `hz` in `band` ([`rx_hz`]'s inverse); `None` off the band's raster or its
-/// runs.
+/// The LNA's gain step in dB in `band`: 25 in EGSM900, 30 in the upper bands ("typical AGC step in LNA 30 dB
+/// GSM1800/GSM1900, 25 dB EGSM900", SYSMOD p.45) \[R\].
 #[must_use]
-pub const fn arfcn(band: Band, hz: u64) -> Option<u16> {
-    let n = match band {
-        // E-GSM's 975–1023 lie below 935.0 MHz, numbered down from 1024; P-GSM's 0–124 from it, up from 0
-        Band::Gsm900 if hz < 935_000_000 => match raster(935_000_000 - hz) {
-            Some(k) if k >= 1 && k <= 512 => 1024 - k,
-            _ => return None,
-        },
-        Band::Gsm900 => match raster(hz - 935_000_000) {
-            Some(k) if k < 512 => k,
-            _ => return None,
-        },
-        Band::Dcs1800 if hz >= 1_805_200_000 => match raster(hz - 1_805_200_000) {
-            Some(k) if k < 512 => 512 + k,
-            _ => return None,
-        },
-        Band::Pcs1900 if hz >= 1_930_200_000 => match raster(hz - 1_930_200_000) {
-            Some(k) if k < 512 => 512 + k,
-            _ => return None,
-        },
-        Band::Dcs1800 | Band::Pcs1900 => return None,
-    };
-    // below 1024: a whole ARFCN
-    let n = n as u16;
-    if band.arfcns().holds(n) { Some(n) } else { None }
-}
-
-/// Channels of 200 kHz in `offset` Hz, when it is a whole number of them.
-const fn raster(offset: u64) -> Option<u64> {
-    if offset.is_multiple_of(200_000) {
-        Some(offset / 200_000)
-    } else {
-        None
+pub const fn lna_db(band: Band) -> i32 {
+    match band {
+        Band::Gsm900 => 25,
+        Band::Dcs1800 | Band::Pcs1900 => 30,
     }
 }
 
@@ -243,7 +144,7 @@ pub const fn synth_transfer(n: u32) -> (u8, u32) {
 }
 
 /// The receiver's gain in dB of a gain word in the RX FSM's layout, relative to every stage off, in `band` \[D, R\]:
-/// bit 15 the LNA (its step, [`Band::lna_db`]), bit 9 −12 dB, bits 2–0 the baseband gain in 6 dB steps.
+/// bit 15 the LNA (its step, [`lna_db`]), bit 9 −12 dB, bits 2–0 the baseband gain in 6 dB steps.
 ///
 /// The AGC's 15 per-step words (`0x01D20B`, the table the RX FSM's gain entry takes) are, from step 0: bit 9 with codes
 /// 0 and 1; codes 0–2; the LNA, bit 9 and codes 0 and 1; the LNA and codes 0–7. Read so, each step is 6 dB wherever
@@ -252,7 +153,7 @@ pub const fn synth_transfer(n: u32) -> (u8, u32) {
 /// "RSSI 0..14" tuning) absorb the LNA's smaller step in EGSM900.
 #[must_use]
 pub const fn gain_db(band: Band, word: u16) -> i32 {
-    let lna = if word & 0x8000 != 0 { band.lna_db() } else { 0 };
+    let lna = if word & 0x8000 != 0 { lna_db(band) } else { 0 };
     let atten = if word & 0x0200 != 0 { -12 } else { 0 };
     lna + atten + 6 * (word & 7) as i32
 }
@@ -446,7 +347,7 @@ impl Helgo {
     #[must_use]
     pub const fn band(&self) -> Option<Band> {
         match self.reg(REG_BAND) {
-            Some(v) => Band::of_field(v >> 13),
+            Some(v) => band_of_field(v >> 13),
             None => None,
         }
     }
@@ -485,7 +386,7 @@ impl Helgo {
     /// The ARFCN the die's divider names in the band a register-2 word `word` selects (its bits 14–13).
     #[must_use]
     pub const fn tuned_by(&self, word: u32) -> Option<(Band, u16)> {
-        match Band::of_field(word >> 13) {
+        match band_of_field(word >> 13) {
             Some(b) => match self.arfcn_in(b) {
                 Some(n) => Some((b, n)),
                 None => None,

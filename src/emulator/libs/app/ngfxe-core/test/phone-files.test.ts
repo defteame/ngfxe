@@ -48,10 +48,10 @@ class FakeFiles {
     this.prebuiltKnown = true;
     this.changed = true;
   }
-  prebuilt_of(image: Uint8Array): string {
+  prebuilt_of(image: Uint8Array, factory: boolean): string {
     if (image.length === 0) throw new Error("no files");
     this.prebuilt();
-    return `of ${image.length}`;
+    return `of ${image.length}${factory ? ", the factory's" : ""}`;
   }
   dropped(state: string): void {
     this.state = state as FilesView["state"];
@@ -359,6 +359,24 @@ describe("a phone's files in the page", () => {
     core.postMessage({ type: "image", bytes: new ArrayBuffer(4) } satisfies Feed);
     core.postMessage(flash("a"));
     expect(await kept).toEqual({ prebuilt: "of 4" });
+    await vi.waitFor(() => {
+      expect(p.ended).toEqual([0]);
+    });
+  });
+
+  it("reads all of a factory die's files as pre-built", async () => {
+    const p = page();
+    p.files.prepare("phone:x");
+    const core = p.ports.get("phone:x");
+    if (core === undefined) throw new Error("the core got no port");
+    const kept = new Promise<unknown>((ok) => {
+      core.onmessage = (ev) => {
+        ok(ev.data);
+      };
+    });
+    core.postMessage({ type: "image", bytes: new ArrayBuffer(4), factory: true } satisfies Feed);
+    core.postMessage(flash("a"));
+    expect(await kept).toEqual({ prebuilt: "of 4, the factory's" });
     await vi.waitFor(() => {
       expect(p.ended).toEqual([0]);
     });

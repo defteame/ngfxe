@@ -27,34 +27,40 @@ opened but never run or installed, or the unpacked firmware files.
 
 ## What runs today
 
-ngfxe runs five Nokia phones today, all of the DCT-4 generation, on the UPP chip. Each is tested end to end on the
+ngfxe runs seven Nokia phones today, all of the DCT-4 generation, on the UPP chip. Each is tested end to end on the
 firmware builds named below. Other builds of these phones may run too, untested.
 
-![ngfxe's desktop app at Home, the five phones it runs: the Nokia 3220, 5140, 6220, 6610i and 7250i](docs/images/desktop-home.png)
+![ngfxe's desktop app at Home, the seven phones it runs: the Nokia 3100, 3220, 5140, 6220, 6610i, 7250i and 8310](docs/images/desktop-home.png)
 
 | Phone | Tested builds | DSP | Also |
 |---|---|---|---|
-| Nokia 6220 (RH-20) | 04.08, 06.34 | in full, or the faster stand-in (HLE) | FM radio, infrared |
-| Nokia 6610i (RM-37) | 03.10, 04.10, 04.20, 04.40 | in full, or the faster stand-in (HLE) | FM radio, infrared |
-| Nokia 3220 (RH-37) | 06.22 | in full | the Fun Shell cover (partial) |
-| Nokia 5140 (NPL-5) | 03.17 | in full | FM radio, infrared, torch, compass, thermometer, push-to-talk (the emulated operator's), the GPS shell (partial: no GPS answers) |
-| Nokia 7250i (NHL-4JX) | 05.41 | in full | FM radio, infrared |
+| Nokia 6220 (RH-20) | 04.08, 06.34 | in full, or the faster stand-in (HLE) | camera, FM radio, infrared |
+| Nokia 6610i (RM-37) | 03.10, 04.10, 04.20, 04.40 | in full, or the faster stand-in (HLE) | camera, FM radio, infrared |
+| Nokia 3220 (RH-37) | 06.22 | in full | camera, the Fun Shell cover (partial) |
+| Nokia 5140 (NPL-5) | 03.17 | in full | camera, FM radio, infrared, torch, compass, thermometer, push-to-talk (the emulated operator's), the GPS shell (partial: no GPS answers) |
+| Nokia 7250i (NHL-4JX) | 05.41 | in full | camera, FM radio, infrared |
+| Nokia 3100 (RH-19) | 03.10, 06.31 | in full | sold as the Nokia 3120 too |
+| Nokia 8310 (NHM-7) | 06.20 | in full | black-and-white screen, FM radio, infrared; sold as the Nokia 6500 too |
 
 On every one of them:
 
 - start-up, menus, keys and screen, lights, tones and ringtones;
-- calls with voice, text and multimedia messages;
-- the browser and Java apps over GPRS;
-- the camera;
+- calls with voice, and text messages;
+- the browser, over GPRS;
 - PC tools over the cable (FBUS);
+- the phone's content: its contacts, messages, calendar and calls can be looked at, saved and exported
+  ([phone content](docs/guide/phone-content.md));
 - the SIM, charger and accessories;
-- snapshots;
-- the phone's content: its photos, tones, apps and other files, and its contacts, messages, calendar and calls, can be
-  looked at, saved and exported ([phone content](docs/guide/phone-content.md)).
+- snapshots.
+
+On all but the 8310, which has none of these:
+
+- multimedia messages and Java apps;
+- photos, tones, apps and other files, which can be looked at, saved and exported too.
 
 Notes:
 
-- None of these phones has Bluetooth, and the 3220 has no FM radio or infrared.
+- None of these phones has Bluetooth.
 - In the web app, PC tools reach the cable and infrared through `ngfxe bridge`, a program you run on your computer
   ([how](docs/guide/running-ngfxe.md#bridge)). The desktop app needs no bridge.
 - The operator's own pages and multimedia messages always work. Pages from the web come through the hosted site's
@@ -73,11 +79,8 @@ Notes:
 |---|---|
 | Nokia 6230 (RH-12) | In progress. ngfxe's first TIKU phone. |
 | Nokia 7610 (RH-51) | After the 6230. ngfxe's first WD2 Symbian phone. |
-| Nokia 8310 (NHM-7) | Being brought up. Contributed by djr-747 in [pull request #110](https://github.com/defteame/ngfxe/pull/110); [the bring-up notes](docs/architecture/families/upp.md#early-upp-bring-up) say what works so far. Not in the apps yet. |
 
-The apps will offer the 8310 once ngfxe can build its flash image from Nokia's package, it has a skin, and its build
-passes the same tests as the five above, real-time speed included. More TIKU phones, other DCT-4 phones and WD2 Symbian
-phones follow.
+More TIKU phones, other DCT-4 phones and WD2 Symbian phones follow.
 
 ## Roadmap and voting
 
@@ -191,7 +194,8 @@ Nokia 8310 support was contributed by djr-747 ([pull request #110](https://githu
 | [OpenCORE AMR](https://sourceforge.net/projects/opencore-amr/) | two AMR silence frames its encoder made, as data in the DSP stand-in |
 | "Nokia Cellphone FC" by Zeh Fernando, read from [HaxeFlixel's copy](https://github.com/HaxeFlixel/flixel) | five letters, drawn as ngfxe's wordmark |
 | Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)) | "Sneaky Snitch", "Monkeys Spinning Monkeys" and "Scheming Weasel (faster version)", as built-in sounds; [their credits](https://github.com/defteame/ngfxe-assets/blob/main/sounds/CREDITS.md) say what was changed. ngfxe generates every other built-in sound itself |
-| Nokia's press photographs and product pictures, most from archived copies of Nokia's pages | the skins' and the product catalog's pictures ([the assets' notice](https://github.com/defteame/ngfxe-assets/blob/main/NOTICE.md)); each picture's source is in the assets' `ATTRIBUTION.tsv` |
+| Nokia's press photographs and product pictures, most from archived copies of Nokia's pages | the skins' and the product catalog's pictures ([the assets' notice](https://github.com/defteame/ngfxe-assets/blob/main/NOTICE.md)); each picture's source is in the assets' `ATTRIBUTION.tsv`. The skins' pictures are cut out, with a window for the live screen. The 8310's was changed further: enlarged to twice its size, the window shaded at its edges, and the keypad's light, which is on in the photograph, taken out for the phone with its light off |
+| Nokia Design Team, Eero Miettinen, Nokia Oy: Nokia 8310, 2001. Photo: Frode Larsen / [The National Museum](https://www.nasjonalmuseet.no/samlingen/objekt/NMK.2008.0028.003) (Nasjonalmuseet), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | the Nokia 8310's second look, *Blue, museum photo*: one of the photo's fourteen phones, its colours converted to sRGB, straightened, its height stretched by 2.8 %, and cut out with a window for the live screen, shaded at its edges. The light of its keypad is ngfxe's own, made after Nokia's press photo of a lit 8310 |
 
 ### Tests and tools
 

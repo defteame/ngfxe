@@ -169,9 +169,20 @@ pub(crate) fn marks(p: Port, d: &Devs) -> Option<Marks> {
         },
         Port::TxFifo | Port::MfiProgram => {
             let net = l.cell.as_deref().and_then(|c| c.bts.next_due()).unwrap_or(u64::MAX);
+            let delay = l
+                .rx_delay
+                .as_deref()
+                .and_then(crate::lle::air::RxDelay::next_due)
+                .unwrap_or(u64::MAX);
             Marks {
                 rx_request: l.mfi.rx_request(),
-                rx_due: l.mfi.rx.due().min(l.mfi.fsm.next().unwrap_or(u64::MAX)).min(net),
+                rx_due: l
+                    .mfi
+                    .rx
+                    .due()
+                    .min(l.mfi.fsm.next().unwrap_or(u64::MAX))
+                    .min(net)
+                    .min(delay),
                 tx_request: l.mfi.tx_request(),
                 tx_due: l.mfi.tx.due(),
                 codec_due: l.codec_due(),

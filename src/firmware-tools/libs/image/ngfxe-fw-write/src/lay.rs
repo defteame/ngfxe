@@ -40,6 +40,12 @@
 //!   [`Refusal::PmmShortRead`], without the write.
 //! - D-2: the window is erased without a bound of its own \[C\] (step 7), so a NOR that ends inside the window would
 //!   overrun (no board has one: both are 16 MiB). The Rust refuses with [`Refusal::PpmWindowOffDie`].
+//! - D-3: the window's erase follows the PMM \[C\] (steps 6, 7), so a window that covers the PMM erases it. On an image
+//!   whose header names its own window (`DieLayout::of_image`), that window takes the default size, which on an 8 MiB
+//!   die runs over the permanent memory the containers put right above the window (the 3100's `0x01550000` + 2 MiB
+//!   past `0x01680000`). There the Rust refuses with [`Refusal::PpmWindowOverPmm`] rather than erase the PMM; a layout
+//!   its containers give bounds the window by its own erase area, and the reference implementation's fixed window
+//!   keeps the recorded behaviour.
 
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -48,7 +54,7 @@ use core::fmt;
 
 use ngfxe_fw_mcu::span::{DIE_HDR_END, mcu_bytes};
 
-use crate::layout::{Area, DieLayout, Nor, PMM_BASE};
+use crate::layout::{Area, DieLayout, LayoutBasis, Nor, PMM_BASE};
 
 /// The staging bound: an image longer than this is refused before the machine is known \[C\] (step 1).
 pub const STAGE_MAX: u32 = 0x0400_0000;
@@ -412,6 +418,18 @@ pub enum Refusal {
         /// The NOR's size.
         flash_size: u32,
     },
+    /// The window, the default size at the image header's base, would erase the PMM laid before it (D-3: the Rust's
+    /// own refusal; no registered build's layout has one).
+    PpmWindowOverPmm {
+        /// The window's base.
+        window: u32,
+        /// The window's size.
+        window_size: u32,
+        /// The PMM's base.
+        pmm_base: u32,
+        /// The PMM's length.
+        pmm_len: u32,
+    },
     /// The window image could not be read \[C\] (step 7).
     PpmCannotRead {
         /// The name given.
@@ -513,6 +531,17 @@ impl fmt::Display for Refusal {
                 f,
                 "the PPM window 0x{window:08X} + {window_size} does not lie on board {board}'s NOR \
                  (0x{flash_base:08X} + {flash_size})"
+            ),
+            Refusal::PpmWindowOverPmm {
+                window,
+                window_size,
+                pmm_base,
+                pmm_len,
+            } => write!(
+                f,
+                "the PPM window 0x{window:08X} + {window_size}, the default size at the image header's base, would \
+                 erase the PMM laid at 0x{pmm_base:08X} + {pmm_len} bytes: lay the die by its containers' areas \
+                 (ngfxe-fw die lay with the language pack's container)"
             ),
             Refusal::PpmCannotRead { name, len, window_size } => write!(
                 f,
@@ -671,7 +700,10 @@ pub fn lay(board: &DieBoard<'_>, spec: &Spec<'_>) -> Result<Laid, Refused> {
     let ppm = match &spec.ppm {
         None => None,
         Some(input) => {
-            Some(lay_ppm(&mut die, board, span, mcu_end, layout.window, input).map_err(|r| refused(r, &lines))?)
+            let over = (layout.window_basis == LayoutBasis::Header)
+                .then_some(pmm.as_ref())
+                .flatten();
+            Some(lay_ppm(&mut die, board, span, mcu_end, layout.window, over, input).map_err(|r| refused(r, &lines))?)
         }
     };
     if let Some(p) = &ppm {
@@ -746,13 +778,15 @@ fn lay_pmm(
     })
 }
 
-/// `--ppm` \[C\] (step 7): the window erased, the image laid at its base, the firmware's magic required.
+/// `--ppm` \[C\] (step 7): the window erased, the image laid at its base, the firmware's magic required. `pmm`: the PMM
+/// laid before it when the window is the header's at the default size, which it must not erase (D-3).
 fn lay_ppm(
     die: &mut [u8],
     board: &DieBoard<'_>,
     span: u32,
     mcu_end: u32,
     area: Area,
+    pmm: Option<&PmmLaid>,
     input: &Input<'_>,
 ) -> Result<PpmLaid, Refusal> {
     let name = input.name.to_string();
@@ -778,6 +812,20 @@ fn lay_ppm(
             flash_size: board.nor.size,
         });
     };
+    // D-3: a header's window of the default size erases no PMM laid before it
+    if let Some(p) = pmm
+        && area.overlaps(&Area {
+            base: p.base,
+            bytes: p.len,
+        })
+    {
+        return Err(Refusal::PpmWindowOverPmm {
+            window: area.base,
+            window_size,
+            pmm_base: p.base,
+            pmm_len: p.len,
+        });
+    }
     // [C] step 7 -- erased first, whatever the image held there: PPM and UCP never coexist
     window.fill(0xFF);
     // [C] the file must open, be 1..=limit bytes and fit the die past the window's base, and read whole

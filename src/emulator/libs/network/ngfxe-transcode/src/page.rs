@@ -2,8 +2,8 @@
 
 //! A document cut into pages under the budget ([`crate::Profile::budget`]). Blocks are packed in order, each measured
 //! as it will be sent (XHTML-MP, WML text or compiled WML), with the page's head, title and navigation counted. A
-//! paragraph too long for a page is cut between its inlines, a long text between words. A form is never cut, even past
-//! the budget.
+//! paragraph too long for a page is cut between its inlines, a long text between words. A form is never cut here, even
+//! past the budget; a browser that takes no page so long gets it made shorter first ([`crate::fit`]).
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -35,18 +35,19 @@ pub(crate) fn cost(b: &Block, m: Markup) -> usize {
     }
 }
 
-/// The octets a page adds to its blocks in `m`, for a document titled `title` at a URL of `url_len` octets.
+/// The octets a page adds to its blocks in `m`, for a document titled `title`, the URLs of its navigation `urls` octets
+/// long together.
 #[must_use]
-pub(crate) fn overhead(m: Markup, title: &str, url_len: usize) -> usize {
+pub(crate) fn overhead(m: Markup, title: &str, urls: usize) -> usize {
     match m {
-        Markup::XhtmlMp | Markup::Xhtml => render::xhtml_overhead(title, url_len),
-        Markup::Wml => 220 + title.len() + 2 * (url_len + 40),
-        Markup::Wmlc => render::wmlc_overhead(title, url_len),
+        Markup::XhtmlMp | Markup::Xhtml => render::xhtml_overhead(title, urls),
+        Markup::Wml => 220 + title.len() + urls + 80,
+        Markup::Wmlc => render::wmlc_overhead(title, urls),
     }
 }
 
 /// `t` cut into pieces of at most `n` octets, between words where possible, never inside a character.
-fn cut_text(t: &str, n: usize) -> Vec<String> {
+pub(crate) fn cut_text(t: &str, n: usize) -> Vec<String> {
     let mut out = Vec::new();
     let mut rest = t;
     while rest.len() > n {
@@ -108,10 +109,10 @@ fn split(b: Block, m: Markup, n: usize) -> Vec<Block> {
     out
 }
 
-/// `doc`'s pages for `m` under `budget` octets (at least one page), its URL `url_len` octets long.
+/// `doc`'s pages for `m` under `budget` octets (at least one page); `urls` as in [`overhead`].
 #[must_use]
-pub(crate) fn paginate(doc: &Doc, m: Markup, budget: usize, url_len: usize) -> Vec<Vec<Block>> {
-    let room = budget.saturating_sub(overhead(m, &doc.title, url_len)).max(256);
+pub(crate) fn paginate(doc: &Doc, m: Markup, budget: usize, urls: usize) -> Vec<Vec<Block>> {
+    let room = budget.saturating_sub(overhead(m, &doc.title, urls)).max(256);
     let mut pages: Vec<Vec<Block>> = Vec::new();
     let mut cur: Vec<Block> = Vec::new();
     let mut used = 0usize;
@@ -179,10 +180,10 @@ mod tests {
     fn pages_stay_under_the_budget_and_keep_every_word() {
         for m in [Markup::XhtmlMp, Markup::Wml, Markup::Wmlc] {
             let d = text_doc(40, 30);
-            let pages = paginate(&d, m, 3000, 40);
+            let pages = paginate(&d, m, 3000, 80);
             assert!(pages.len() > 3, "{m:?}");
             for p in &pages {
-                let n: usize = p.iter().map(|b| cost(b, m)).sum::<usize>() + overhead(m, "T", 40);
+                let n: usize = p.iter().map(|b| cost(b, m)).sum::<usize>() + overhead(m, "T", 80);
                 assert!(n <= 3000, "{m:?}: {n}");
             }
             let all: String = pages.iter().flatten().map(text).collect();
@@ -193,7 +194,7 @@ mod tests {
     #[test]
     fn a_giant_paragraph_is_cut_between_words() {
         let d = text_doc(1, 2000);
-        let pages = paginate(&d, Markup::Wmlc, 2500, 30);
+        let pages = paginate(&d, Markup::Wmlc, 2500, 60);
         assert!(pages.len() > 5);
         let first = match &pages[0][0] {
             Block::Para(v) => match &v[0] {

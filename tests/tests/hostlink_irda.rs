@@ -6,7 +6,8 @@
 //! - send (RH-20, NPL-5): Gallery › a picture › Options › Send › Via infrared; the object arrives whole (its OBEX
 //!   Length) under the picture's name. RM-37's Send makes a multimedia message instead, so it is not run.
 //! - receive: Infrared on, the peer pushes a vCard, the phone accepts it (OBEX success) and announces it, and the
-//!   scenario opens it.
+//!   scenario opens it. On the 8310 this is the one flow: it keeps a card in its phone book and has no place for
+//!   pictures.
 //! - picture: the same with a 147-byte GIF. RM-37 takes pictures only through its PC Suite file-transfer service,
 //!   whose root the file manager refuses (OBEX Bad Request), so the push names a Gallery folder as PC Suite does
 //!   (`predefgallery/predefgraphics/NAME`); RH-20 and NPL-5 take a bare name into Received files.
@@ -46,8 +47,14 @@ fn gif() -> Vec<u8> {
 }
 
 const IDLE: &str = "screen idle settle=100M timeout=1500M\n";
-/// The IR indicator blinks in the top row.
-const STILL: &str = "still=0,16,128,112";
+/// The screen below its top row, where the IR indicator blinks: on a 128 x 128 screen, and on the 8310's 84 x 48.
+fn still(menus: &str) -> &'static str {
+    if menus == "nhm7" {
+        "still=0,8,84,40"
+    } else {
+        "still=0,16,128,112"
+    }
+}
 
 fn keys(k: &str, n: usize) -> String {
     (0..n).map(|_| format!("key {k}\n")).collect()
@@ -98,15 +105,13 @@ fn send_script_npl5() -> String {
 /// (`select` on the 5140, the left soft key elsewhere), expanded as `--scenario` reads it. `None` for a menu set with
 /// no such path.
 fn receive_script(build: &str) -> Option<String> {
-    let show = if ngfxe_tests::builds().get(build)?.menus == "npl5" {
-        "select"
-    } else {
-        "lsk"
-    };
+    let menus = ngfxe_tests::builds().get(build)?.menus;
+    let show = if menus == "npl5" { "select" } else { "lsk" };
+    let still = still(menus);
     let script = String::from(IDLE)
         + "use infrared-on\n"
         + &format!("wait 500M\nmark received\nkey {show}\n")
-        + &format!("screen shown new {STILL} timeout=1500M\nwait 100M\nmark shown-after\nend\n");
+        + &format!("screen shown new {still} timeout=1500M\nwait 100M\nmark shown-after\nend\n");
     let lines = ngfxe_tests::scn::expanded(&script, build).ok()?;
     Some(lines.join("\n") + "\n")
 }
@@ -123,30 +128,27 @@ struct Flow {
 
 /// The flows of a build: none for a menu set with no scripts here.
 fn flows(b: &Build) -> Vec<Flow> {
-    let (Some(receive), Some(pic)) = (
-        receive_script(&b.name),
-        match b.menus.as_str() {
-            "rm37" => Some("predefgallery/predefgraphics/ngfxe.gif"),
-            "rh20" | "npl5" => Some("ngfxe.gif"),
-            _ => None,
-        },
-    ) else {
+    let Some(receive) = receive_script(&b.name) else {
         return Vec::new();
     };
-    let mut out = vec![
-        Flow {
-            name: "receive",
-            peer_receives: false,
-            script: receive.clone(),
-            object: Some((VCARD.to_vec(), String::from("iris.vcf"))),
-        },
-        Flow {
-            name: "picture",
-            peer_receives: false,
-            script: receive,
-            object: Some((gif(), String::from(pic))),
-        },
-    ];
+    let pic = match b.menus.as_str() {
+        "rm37" => Some("predefgallery/predefgraphics/ngfxe.gif"),
+        "rh20" | "npl5" => Some("ngfxe.gif"),
+        "nhm7" => None,
+        _ => return Vec::new(),
+    };
+    let mut out = vec![Flow {
+        name: "receive",
+        peer_receives: false,
+        script: receive.clone(),
+        object: Some((VCARD.to_vec(), String::from("iris.vcf"))),
+    }];
+    out.extend(pic.map(|pic| Flow {
+        name: "picture",
+        peer_receives: false,
+        script: receive,
+        object: Some((gif(), String::from(pic))),
+    }));
     if b.menus == "rh20" {
         // 06.34 lists Clip-arts first; 04.08 keeps its pictures in Graphics, third
         out.insert(
@@ -342,6 +344,7 @@ fn flows_are_the_recorded_ones() -> Result<(), Failed> {
         .map(|b| match b.menus.as_str() {
             "rh20" | "npl5" => 3,
             "rm37" => 2,
+            "nhm7" => 1,
             _ => 0,
         })
         .sum::<usize>();

@@ -8,7 +8,7 @@
 // each shape's box. Keys by the face (`./layout.ts`'s `drawnKeys`).
 
 import type { Box, Shape } from "./scene";
-import type { DrawnKeys } from "./layout";
+import type { DrawnKeys, Sides } from "./layout";
 import { roundHundredths } from "../../shared/lib/round";
 
 /** The body's width over the main display's (the display's share of the face, inverted). */
@@ -18,6 +18,9 @@ export const MIN_WIDTH = 200;
 
 /** The corners, in `u`: the body's, the glass's, a cap's, a wing's outer and inner, a bump's (a share of its depth). */
 export const CORNER = { body: 8, glass: 2, cap: 1.8, wingOuter: 1.8, wingInner: 1.2, bump: 0.4 } as const;
+
+/** The least edge between a monochrome display's glass and its frame, in `u`. */
+const PANE_EDGE = 0.7;
 
 /** What a placed key is drawn as. */
 type DrawnKind = "digit" | "soft" | "send" | "end" | "nav" | "select" | "side";
@@ -50,6 +53,9 @@ export interface DrawnLayout {
   glass: Box & { r: number };
   /** The display shown, where its picture is laid. */
   screen: Box;
+  /** A monochrome display's own glass, which goes on round its cells to a thin edge inside the frame, its corners'
+   *  radius; null for a colour display, whose picture ends at its pixels. */
+  pane: (Box & { r: number }) | null;
   /** The earpiece's slot (its middle and size) and the microphone's hole. */
   earpiece: { cx: number; cy: number; w: number; h: number };
   mic: { cx: number; cy: number; r: number };
@@ -131,12 +137,12 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number, step = 3
   });
 }
 
-/** The drawn phone laid out for the keys `k`, the main display `mainW` CSS pixels wide, the display shown `lw × lh`
- *  (null: none shown); corners `corner` times `CORNER`. */
+/** The drawn phone laid out for the keys `k`, the main display `mainW` CSS pixels wide, the display shown `w × h` with
+ *  `round` a monochrome one's glass round it (null: none shown); corners `corner` times `CORNER`. */
 export function drawnLayout(
   k: DrawnKeys,
   mainW: number,
-  shown: { w: number; h: number } | null,
+  shown: { w: number; h: number; round?: Sides } | null,
   corner = 1,
 ): DrawnLayout {
   const W = Math.max(MIN_WIDTH, mainW / SHARE);
@@ -148,10 +154,14 @@ export function drawnLayout(
   const y0 = bump;
   const lw = shown?.w ?? mainW;
   const lh = shown?.h ?? mainW;
-  // the glass: round the display, a margin each side and a little more below
+  // the glass: round the display, a margin each side and a little more below; a monochrome display's frame is as wide,
+  // its edge even round the glass that goes on past the cells
   const g = Math.max(6, 3.8 * u);
-  const glassW = lw + 2 * g;
-  const glassH = lh + 2 * g + u;
+  const own = shown?.round;
+  const [pl, pt, pr, pb]: Sides = own ?? [0, 0, 0, 0];
+  const edge = own ? Math.max(g - Math.max(pl, pr), PANE_EDGE * u) : g;
+  const glassW = lw + pl + pr + 2 * edge;
+  const glassH = lh + pt + pb + 2 * edge + (own ? 0 : u);
   const glass = {
     x: x0 + (W - glassW) / 2,
     y: y0 + 13.5 * u,
@@ -159,7 +169,9 @@ export function drawnLayout(
     h: glassH,
     r: Math.min(Math.max(3 * Math.min(c, 1), CORNER.glass * u * c), glassH / 2),
   };
-  const screen = { x: glass.x + g, y: glass.y + g, w: lw, h: lh };
+  const screen = { x: glass.x + edge + pl, y: glass.y + edge + pt, w: lw, h: lh };
+  const inner = { x: glass.x + edge, y: glass.y + edge, w: lw + pl + pr, h: lh + pt + pb };
+  const pane = own ? { ...inner, r: Math.max(0, glass.r - edge) } : null;
   const earpiece = { cx: x0 + W / 2, cy: y0 + 6.8 * u, w: 15 * u, h: Math.max(3, 2.2 * u) };
   const keys: DrawnKey[] = [];
   const put = (key: number | undefined, kind: DrawnKind, shape: Shape, more: Partial<DrawnKey> = {}) => {
@@ -280,6 +292,7 @@ export function drawnLayout(
     bump: b,
     glass,
     screen,
+    pane,
     earpiece,
     mic,
     nav,

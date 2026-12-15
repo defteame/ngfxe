@@ -6,8 +6,10 @@
 //!   (`ngfxe_fw_facade::package::variants`) held to `tests/golden/package-variants.tsv` (counts, the entry the recipe
 //!   lays, and a SHA-256 of the listing, so no group or file name is in git), every entry complete. A package without a
 //!   product-type file has the row `no-type-file` (the 3220's 06.22 package, whose type file is in no member
-//!   \[C:run\]);
-//! - the names table (`ngfxe-fw-kb`'s `languages`) against every language pack in those packages and the corpus.
+//!   \[C:run\]). An early package's table (one laid without a content, the 8310's first) is read in its product's own
+//!   folder, as the factory reads it;
+//! - the names table (`ngfxe-fw-kb`'s `languages`) against every language pack in those packages and the corpus. A pack
+//!   its build keeps enciphered is read with the build's main image, through the table of variants.
 //!
 //! `NGFXE_TRIAL_RECORD`: a directory to re-record the golden into.
 
@@ -215,13 +217,29 @@ fn package_trial(build: &'static str, rel: &str, c: &mut Checks) -> Result<(), F
     let root = s
         .open_source(Memory::source(bytes.clone()), &name, &ctx)
         .map_err(fail)?;
-    let row = match package::variants(&s, root, product.designator, &ctx) {
+    let early = [ImageRole::Ucp, ImageRole::ContentImage]
+        .iter()
+        .all(|role| pins.member(*role).is_none());
+    let at = if early {
+        package::product_folder(&s, root, product.designator, &ctx).map_err(fail)?
+    } else {
+        None
+    };
+    // the packs the table reads, with their build's main image where they are enciphered
+    let mut packs: Vec<(String, Languages)> = Vec::new();
+    let row = match package::variants(&s, at.unwrap_or(root), product.designator, &ctx) {
         Err(Error::NotFound) => format!("{build}\tno-type-file\t-\t-\t-\t-\t-\t-"),
         Err(e) => return Err(fail(format!("{build}: {e}"))),
         Ok(v) => {
+            packs.extend(v.iter().map(|e| {
+                let languages = e.languages.iter().map(|l| (l.name.clone(), l.id)).collect();
+                (format!("{name}!{}", e.ppm.as_deref().unwrap_or("-")), languages)
+            }));
             let member = |role: ImageRole| pins.members.iter().find(|(r, _)| *r == role).map(|(_, m)| *m);
-            let same = |a: &Option<String>, b: Option<&str>| {
-                a.as_deref().zip(b).is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
+            let same = |a: &Option<String>, b: Option<&str>| match (a.as_deref(), b) {
+                (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                (None, None) => true,
+                _ => false,
             };
             let reference = v
                 .iter()
@@ -270,7 +288,8 @@ fn package_trial(build: &'static str, rel: &str, c: &mut Checks) -> Result<(), F
     }
 
     // its packs' languages
-    names_held(c, build, &packs_of(bytes, &name))
+    packs.extend(packs_of(bytes, &name));
+    names_held(c, build, &packs)
 }
 
 /// The corpus's language packs against the table, the files read in parallel.

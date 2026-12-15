@@ -75,6 +75,9 @@ pub const PAGE_BUDGET: usize = 5_000;
 /// The widest picture the gateway sends \[D\]: both browsers draw a 128-pixel picture with its last columns under the
 /// scroll bar and crop a wider one without scaling it (measured), so all 120 columns are seen.
 pub(crate) const PICTURE_W: u32 = 120;
+/// The widest picture for a one-bit screen \[C:run\]: NHM-7 06.20's browser draws a picture's first 83 columns on its
+/// 84-pixel screen, unscaled.
+pub(crate) const PICTURE_W_TWO_TONE: u32 = 83;
 /// The tallest picture the gateway sends \[S\]: a few screens tall when scaled to the screen's width.
 pub(crate) const PICTURE_H: u32 = 480;
 /// The largest picture the gateway sends, in octets \[S\].
@@ -91,6 +94,8 @@ pub struct Profile {
     pub budget: usize,
     /// What it shows of pictures.
     pub pictures: image::Policy,
+    /// The largest body it takes at all, in octets ([`Profile::within`]).
+    pub room: usize,
     /// Its `Accept`, lower case (the types it names are passed through).
     pub accept: String,
 }
@@ -170,18 +175,34 @@ impl Profile {
         if formats == Formats::default() {
             formats = formats.with(Format::Gif);
         }
+        // a browser that names WBMP and no JPEG has a one-bit screen [D: NHM-7 06.20's names GIF and WBMP; every
+        // browser of a colour screen names JPEG too, or `*/*`]
+        let two_tone = formats.has(Format::Wbmp) && !formats.has(Format::Jpeg);
         Profile {
             markup,
             page_max: if wsp { WMLC_DECK_MAX } else { XHTML_PAGE_MAX },
             budget: PAGE_BUDGET,
             pictures: image::Policy {
                 formats,
-                max_w: PICTURE_W,
+                max_w: if two_tone { PICTURE_W_TWO_TONE } else { PICTURE_W },
                 max_h: PICTURE_H,
                 max_bytes: PICTURE_MAX,
+                two_tone,
             },
+            room: usize::MAX,
             accept: a,
         }
+    }
+
+    /// This profile for a browser that takes bodies of at most `room` octets, as a WSP session does: the pages and
+    /// pictures the gateway makes are kept to it. A limit above the profile's own changes nothing.
+    #[must_use]
+    pub fn within(mut self, room: usize) -> Profile {
+        self.room = self.room.min(room);
+        self.page_max = self.page_max.min(room);
+        self.budget = self.budget.min(room);
+        self.pictures.max_bytes = self.pictures.max_bytes.min(room);
+        self
     }
 }
 

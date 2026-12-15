@@ -69,6 +69,7 @@ pub const PICTURE: Policy = Policy {
     max_w: 160,
     max_h: 120,
     max_bytes: 30_000,
+    two_tone: false,
 };
 
 /// A multimedia message, sent by the phone or kept for it.

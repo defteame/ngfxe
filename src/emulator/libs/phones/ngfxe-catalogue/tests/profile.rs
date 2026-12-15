@@ -19,8 +19,8 @@ use ngfxe_catalogue::{CATALOGUE, FirmwareIdentity, RefusalKind, Resolved, legal,
 use ngfxe_desc::companion::uem::UemSetup;
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
-    Attach, Board, DspDefaults, DspImpl, Ev, Fact, FirmwarePairing, HwidRange, ImageIdentity, ImageRole, KeyFunction,
-    KeyWire, Legality, MemPackage, PartRef, Product, RamKind, SiliconRev, SocKind,
+    Abilities, Attach, Board, DspDefaults, DspImpl, Ev, Fact, FirmwarePairing, HwidRange, ImageIdentity, ImageRole,
+    KeyFunction, KeyWire, Legality, MemPackage, PartRef, Product, RamKind, SiliconRev, SocKind,
 };
 
 fn ident<'a>(product: Option<&'a str>, version: Option<&'a str>) -> FirmwareIdentity<'a> {
@@ -522,6 +522,7 @@ static SYN_PRODUCT: Product = Product {
     reference_variant: None,
     default_skin: None,
     radio: Fact::Unknown("synthetic"),
+    abilities: Abilities::unread("synthetic"),
     legality: &[],
 };
 
@@ -1028,14 +1029,14 @@ fn cross_product_by_the_rules() {
     assert_eq!(cases + 36, 78);
 }
 
-/// A node with its board (`ResolvedNode`: what a node crate builds a node from): every registered board's one node is
-/// its only node, the board's first, and every key of the board is wired to it once, in the key set's order; a board
+/// A node with its board (`ResolvedNode`: what a node crate builds a node from): every registered board's one node (its
+/// step node: `upp`, or `tiku`) is its only node, the board's first, and every key of the board is wired to it once, in the key set's order; a board
 /// of two nodes gives each node the keys wired to it, by the board's key index.
 #[test]
 fn a_resolved_node_reads_its_board() {
     use ngfxe_desc::{Key, Keypad, Node, PmicInput, ResolvedNode};
     for b in CATALOGUE.boards() {
-        let r = ResolvedNode::of(b, "upp").expect("the upp node");
+        let r = ResolvedNode::of(b, b.step_node.id).expect("the board's node");
         assert!(b.nodes.len() == 1 && std::ptr::eq(r.node, b.nodes[0]), "{}", b.id);
         assert!(std::ptr::eq(r.silicon(), b.nodes[0].silicon) && r.companions().len() == 1);
         let wires: Vec<(usize, KeyWire)> = r.key_wires().collect();

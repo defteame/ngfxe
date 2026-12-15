@@ -217,6 +217,10 @@ Pictures made from Nokia's press photographs of the phones are part of the skin 
 recorded. Nokia's renderings from its press kits ship as its press photographs do. Where a kit was archived without
 its terms, the manifest records them as not known (`terms`: "Not known: …").
 
+A picture is the phone cut out of its photograph ([`skin-cutouts`](#skin-cutouts)). It is changed further only where
+the phone's own look needs it, for example to show the keypad with its light off, or its frame's shade on the screen.
+Its credit then says what was changed and from which picture.
+
 Each picture is named by its package's manifest (`skin.json`) with its credit, its terms, its source and its archive
 copy. Its digest is computed from the file. The guard passes a skin's picture as its row of the assets'
 `ATTRIBUTION.tsv` records it, a row made from the manifest. `cargo xtask skins check` refuses a file in a package's
@@ -251,7 +255,11 @@ A built-in skin's photographed picture is the cutout the apps draw:
 - at most 4,096 pixels long;
 - made from the photograph by a recorded, repeatable recipe (`ngfxe skin cutout`).
 
-The full-size photograph is not stored in the repository.
+Some photographs need work before they are cut. Of the 8310's two, Nokia's was enlarged and the keypad's light taken out
+of it, and the museum's was straightened. That is done in a copy. The package's README names each step, and the recipe
+starts from the copy, which the manifest names as the view's `original`.
+
+Neither the full-size photograph nor such a copy is stored in the repository.
 
 ## `catalog-pictures`
 

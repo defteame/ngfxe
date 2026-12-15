@@ -15,6 +15,7 @@
 //! **A built-in picture view**: its picture is `<look>-<view>.webp`, a **lossless WebP with alpha** whose long edge is
 //! at most [`MAX_EDGE`] pixels, made from its original by its recipe. The original (`sha256` and `size` given) is kept
 //! in the originals folder ([`HELD`]) as `skins/<package>/<look>-<view>-original.<ext>`, never in the package's folder.
+//! A light's `lit` picture is `<look>-<view>-<light>-lit.webp`, a lossless WebP with alpha ([`lit_pictures`]).
 //! The pixel check (`ngfxe_skin::v5::cutout::verify`) makes a view again only with `--originals DIR`: each original
 //! read there, held to its `sha256` and `size`, and the picture to it pixel for pixel. Without it each view says *not
 //! made again*, a note, never a failure.
@@ -84,6 +85,11 @@ fn slack(long: i64) -> i64 {
 /// A built-in view's names: its picture `<look>-<view>.webp`, its original's stem `<look>-<view>-original`.
 fn names(look: &str, view: &str) -> (String, String) {
     (format!("{look}-{view}.webp"), format!("{look}-{view}-original"))
+}
+
+/// The name of the picture a light brings in a built-in view: `<look>-<view>-<light>-lit.webp`.
+fn lit_name(look: &str, view: &str, light: &str) -> String {
+    format!("{look}-{view}-{light}-lit.webp")
 }
 
 /// A built-in package as this check reads it: its folder, the package with its files, the names its folder holds
@@ -166,7 +172,7 @@ fn derived_rules(root: &Path) -> Result<crate::util::policy::Derived> {
 /// the parts it can wear, one pose. The gate does not link the shell: its build script refuses a built-in package that
 /// is not right, so a broken package would stop this build too, and with it this check, which says what is wrong.
 fn device_of(f: &BoardFace) -> Device {
-    Device::face(
+    let device = Device::face(
         f.id,
         f.product,
         f.keys
@@ -177,7 +183,11 @@ fn device_of(f: &BoardFace) -> Device {
         f.lights.iter().map(|l| (l.id, l.group)),
         f.drawn_lights.iter().map(|l| (l.id, l.group, l.part)),
         f.parts(),
-    )
+    );
+    match f.glass {
+        Some(glass) => device.with_cell(glass.pitch_um),
+        None => device,
+    }
 }
 
 /// `cargo xtask skins check [--originals DIR]`'s arguments: the originals folder, where the kept originals are read.
@@ -405,6 +415,7 @@ fn check_one(
     for l in &p.looks {
         for v in l.views() {
             photo_view(r, f, &l.id, v, sizes.get(&v.picture.file).copied());
+            lit_pictures(r, f, &l.id, v);
             lights_on_phone(r, f, &l.id, v);
         }
     }
@@ -540,8 +551,7 @@ fn photo_view(r: &mut Report, f: &Folder, look: &str, v: &View, size: Option<[u1
     if p.file != picture {
         r.fail(format!("{at}: its picture is named `{picture}`, not `{}`", p.file));
     }
-    let lossless = f.file(&p.file).and_then(ngfxe_skin::image::webp_lossless);
-    if v5::format_of(&p.file) != Some(ngfxe_skin::Format::Webp) || lossless != Some(true) {
+    if !lossless_webp(f, &p.file) {
         r.fail(format!(
             "{at}: its picture is a lossless WebP with an alpha channel (a `.webp`, a VP8L image: \
              `docs/decisions.md#skin-cutouts`)"
@@ -585,6 +595,51 @@ fn photo_view(r: &mut Report, f: &Folder, look: &str, v: &View, size: Option<[u1
     }
 }
 
+/// Whether a picture of a package is a lossless WebP with an alpha channel (a `.webp`, a VP8L image).
+fn lossless_webp(f: &Folder, file: &str) -> bool {
+    v5::format_of(file) == Some(ngfxe_skin::Format::Webp)
+        && f.file(file).and_then(ngfxe_skin::image::webp_lossless) == Some(true)
+}
+
+/// A picture of a package, decoded; none where it is not in the package or does not decode.
+fn decoded(f: &Folder, file: &str) -> Option<ngfxe_skin::image::Picture> {
+    picture::decode(f.file(file)?, v5::format_of(file)?).ok()
+}
+
+/// A built-in picture view's lights that bring a picture ([`v5::Light::lit`]): it has the rule's name ([`lit_name`]),
+/// it is a lossless WebP with alpha, and it paints on the phone alone: no pixel of it more opaque than the view's
+/// picture there, so nothing of it lies over a screen or beside the phone.
+fn lit_pictures(r: &mut Report, f: &Folder, look: &str, v: &View) {
+    for l in &v.lights {
+        let Some(lit) = &l.lit else { continue };
+        let at = format!("{}/{look}: the view {}: the light {}", f.package.id, v.name(), l.light);
+        let name = lit_name(look, &v.name(), &l.light);
+        if lit.file != name {
+            r.fail(format!("{at}: its picture is named `{name}`, not `{}`", lit.file));
+        }
+        if !lossless_webp(f, &lit.file) {
+            r.fail(format!(
+                "{at}: its picture is a lossless WebP with an alpha channel (a `.webp`, a VP8L image)"
+            ));
+        }
+        let (Some(phone), Some(over)) = (decoded(f, &v.picture.file), decoded(f, &lit.file)) else {
+            continue;
+        };
+        // another size than the view's picture is the package's own check's to say
+        if (phone.width, phone.height) != (over.width, over.height) {
+            continue;
+        }
+        let off = over.alpha.iter().zip(&phone.alpha).filter(|(o, p)| o > p).count();
+        if off > 0 {
+            r.fail(format!(
+                "{at}: its picture paints off the phone: {off} of its pixels are more opaque than the view's picture \
+                 {} there",
+                v.picture.file
+            ));
+        }
+    }
+}
+
 /// A built-in picture view's lights on the phone: each light's outline, pixel by pixel, on the
 /// picture's opaque pixels or within [`slack`] of one; the pixels past it counted and refused. A picture that does not
 /// decode is `photo_view`'s and the cutout check's to say.
@@ -592,13 +647,7 @@ fn lights_on_phone(r: &mut Report, f: &Folder, look: &str, v: &View) {
     if v.lights.is_empty() {
         return;
     }
-    let Some(pic) = f
-        .file(&v.picture.file)
-        .zip(v5::format_of(&v.picture.file))
-        .and_then(|(b, format)| picture::decode(b, format).ok())
-    else {
-        return;
-    };
+    let Some(pic) = decoded(f, &v.picture.file) else { return };
     let (w, h) = (pic.width as i64, pic.height as i64);
     let k = slack(w.max(h));
     let opaque = |x: i64, y: i64| {
@@ -886,11 +935,54 @@ mod tests {
         assert!(off.contains("150 of its 360 pixels"), "{off}");
     }
 
+    /// A light's picture has the rule's name, is a lossless WebP with alpha and paints on the phone alone.
+    #[test]
+    fn a_lights_picture_is_named_lossless_and_on_the_phone() {
+        // a 40 x 40 picture whose phone is its columns 10 to 29; a light's picture opaque in the columns given
+        let picture = |cols: std::ops::Range<usize>| ngfxe_skin::image::Picture {
+            width: 40,
+            height: 40,
+            rgb: vec![200; 40 * 40 * 3],
+            alpha: (0..40 * 40).map(|i| u8::from(cols.contains(&(i % 40))) * 255).collect(),
+        };
+        let words = |file: &str, lit: &[u8]| {
+            let text = format!(
+                r#"{{"schema": "ngfxe.skin/5", "id": "zz-1", "title": "t", "version": 1, "author": "a",
+                "fits": ["ZZ-1"], "looks": [{{"kind": "picture", "id": "main", "title": "Main", "views": [{{
+                "side": "front", "picture": {{"file": "main-front.webp", "credit": "c"}},
+                "frame": [0, 0, 40, 40], "lights": [{{"light": "keypad", "lit": {{"file": "{file}", "credit": "c"}},
+                "outline": [[12, 5], [18, 5], [18, 35]]}}]}}]}}]}}"#
+            );
+            let files = std::collections::BTreeMap::from([
+                (
+                    "main-front.webp".to_owned(),
+                    picture::encode_webp(&picture(10..30)).unwrap(),
+                ),
+                (file.to_owned(), lit.to_vec()),
+            ]);
+            let f = Folder::new(Package::parse(&text).unwrap(), files);
+            let mut r = Report::new("t");
+            lit_pictures(&mut r, &f, "main", &f.package.looks[0].views()[0]);
+            r.failures.join("\n")
+        };
+        let on = picture::encode_webp(&picture(12..20)).unwrap();
+        assert_eq!(words("main-front-keypad-lit.webp", &on), "");
+        assert!(words("lit.webp", &on).contains("is named `main-front-keypad-lit.webp`, not `lit.webp`"));
+        assert!(words("main-front-keypad-lit.webp", b"RIFF").contains("is a lossless WebP"));
+        // ten columns beside the phone: refused, the pixels counted
+        let off = words(
+            "main-front-keypad-lit.webp",
+            &picture::encode_webp(&picture(0..20)).unwrap(),
+        );
+        assert!(off.contains("paints off the phone: 400 of its pixels"), "{off}");
+    }
+
     #[test]
     fn a_built_in_views_names_are_the_rules() {
         assert_eq!(
             names("grey", "front"),
             ("grey-front.webp".to_owned(), "grey-front-original".to_owned())
         );
+        assert_eq!(lit_name("grey", "front", "keypad"), "grey-front-keypad-lit.webp");
     }
 }

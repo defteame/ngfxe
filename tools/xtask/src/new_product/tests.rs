@@ -154,6 +154,7 @@ fn the_skeleton() {
         "dsp: DspDefaults::All(DspImpl::Lle),",
         "builds: &[],",
         "radio: Fact::d(\n        &[RadioSystem::Gsm],",
+        "abilities: Abilities::unread(\"not read yet\"),",
         "`xx4jx-9040`, `xx4jx-9455`, `xx4jx-9465`",
         "connectors (`charger-jack`, `pop-port`, `sim`: the ids its",
     ] {

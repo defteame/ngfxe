@@ -17,8 +17,8 @@ two modes.
 - `gprs`: with `gprs=1`, RLC/MAC on a PDCH, the SGSN (LLC, GMM) and the user plane to the operator's IP network
   (`ngfxe-ipnet`).
 - `ota`: with the operator's internet on, its internet, MMS and push-to-talk settings and the MMSC's notifications,
-  pushed over SMS in the form each phone takes (the session says which: `Handset`). The 6610i and the 7250i take the
-  OTA settings format, the 6220, the 3220 and the 5140 OMA client provisioning [C].
+  pushed over SMS in the form each phone takes (the session says which: `Handset`). The 6610i, the 7250i, the 3100 and
+  the 8310 take the OTA settings format, the 6220, the 3220 and the 5140 OMA client provisioning [C].
 - `farend`: what a call's far end plays by its number (the echo test, music on hold), from the built-in sounds.
 - `operator`, `sections`, `handset`: the operator's services as the host reaches them; the network's sections (`net`
   and, with their options, `net.ota`, `net.ip`, `net.inet`, `net.poc`, `net.mms` and `net.relay`); the port the node

@@ -91,7 +91,6 @@ impl FactValue for PmicInput {}
 /// What a key is for, beyond its name: the roles frontends and the runner find a key by. Most keys have none (a digit
 /// is found by name). A key may hold several; a set holds at most one key of each.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[non_exhaustive]
 pub enum KeyFunction {
     /// Switches the phone on and off; a press can wake a switched-off phone.
     Power,

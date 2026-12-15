@@ -23,6 +23,8 @@ body:
         - Nokia 3220 (RH-37)
         - Nokia 5140 (NPL-5)
         - Nokia 7250i (NHL-4JX)
+        - Nokia 3100 or 3120 (RH-19)
+        - Nokia 8310 (NHM-7)
         - Not about one phone
     validations:
       required: true

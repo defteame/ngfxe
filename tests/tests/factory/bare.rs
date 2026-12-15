@@ -139,14 +139,29 @@ fn bare_stamp(stamp: &Stamp, bare: &BuildRecipe, b: &str, c: &mut Checks) -> Res
         stamp.mcu.how.starts_with("decrypted"),
     )?;
     // the store starts at its first category's first page: the rule's record (category 1), the factory's records
-    // (RH-20's receiver tuning, record 1, category 0; the 5140's product profile, category 1), or no store
+    // (RH-20's receiver tuning, record 1, category 0; the 5140's product profile, category 1), or no store; its pages
+    // lie under the NOR's top: the static lay's 16 MiB NOR's, or the board's own under the areas procedure (the 3100's
+    // 8 MiB)
     let category_1 = bare.sw_type.is_some() || bare.made.iter().any(|m| m.id == PRODUCT_PROFILE);
+    let top = if bare.procedure == ngfxe_emu_factory::procedure::dct4_areas::PROCEDURE {
+        let dies = ngfxe_catalogue::media::flash_dies(bare.board).map_err(fail)?;
+        let [d] = dies.as_slice() else {
+            return Err(fail(format!(
+                "{id}: its board fits {} flash dies; the lay takes one",
+                dies.len()
+            )));
+        };
+        d.base + d.bytes
+    } else {
+        0x0200_0000
+    };
+    let page = |below: u32| Some(format!("0x{:08X}", top - below));
     c.eq(
         &format!("{id}: the store laid"),
-        (stamp.laid.pmm.is_some(), stamp.laid.pmm_base.as_deref()),
+        (stamp.laid.pmm.is_some(), stamp.laid.pmm_base.clone()),
         match (category_1, bare.sw_type.is_some() || !bare.made.is_empty()) {
-            (true, _) => (true, Some("0x01FF0000")),
-            (false, true) => (true, Some("0x01FFC000")),
+            (true, _) => (true, page(0x1_0000)),
+            (false, true) => (true, page(0x4000)),
             (false, false) => (false, None),
         },
     )?;
@@ -155,9 +170,9 @@ fn bare_stamp(stamp: &Stamp, bare: &BuildRecipe, b: &str, c: &mut Checks) -> Res
         stamp.key.recipe.made.is_some(),
         !bare.made.is_empty(),
     )?;
-    // the S40 lay's extraction (stage A; also `dct4-areas`), or the image lay's single laying (`dct4-image`: a `lay`
+    // the S40 lay's extraction (stage A; also `dct4-areas`), or a single laying (`dct4-image`, `dct4-ppm`: a `lay`
     // record, no stage A)
-    if bare.procedure != ngfxe_emu_factory::procedure::dct4_image::PROCEDURE {
+    if !laid_at_once(bare) {
         let a = stamp
             .stage_a
             .as_ref()

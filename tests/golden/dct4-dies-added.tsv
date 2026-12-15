@@ -4,10 +4,17 @@
 # Hash-only: no byte of an input or a die is here. Recorded by ngfxe alone with NGFXE_TRIAL_RECORD; a build
 # added records its rows, no test edit. Held, as the reference set's are, by its factory's stamp of record: the flat
 # PMM (`pmm:`) the stamp's `laid.pmm`, and `mcu+ucp+pmm` the die its stage A starts from (`stage_a.laid_sha256`), as
-# the six's stamps equal the laid dies' golden.
+# the six's stamps equal the laid dies' golden. A build of the areas procedure (`dct4-areas`, the 3100's 06.31) is laid
+# by its containers' areas on its board's NOR, as its factory lays it: its flags add its store's base and its NOR's
+# size.
 build	variant	args	inputs	laid_sha256
 nhl4jx-v0541	mcu	--firmware mcu	mcu:c5645aff4e7e9559	c807fca6d20011b637e0f4cad6fc88d668650de9773181602c0be18cfe3ee117
 nhl4jx-v0541	mcu+pmm	--firmware mcu --pmm pmm	mcu:c5645aff4e7e9559,pmm:c694021678ba5dc4	34579ae7e41238fd32a7f635c97cfd35d9d73d36144ea4f63b1788f3352449c1
 nhl4jx-v0541	mcu+ppm	--firmware mcu --ppm ppm	mcu:c5645aff4e7e9559,ppm:9fcf60529fe6450d	b71d67844a0ff563da12e9e354b6b6870da7c9995b32954af633c9fe6d37e892
 nhl4jx-v0541	mcu+ppm+pmm	--firmware mcu --ppm ppm --pmm pmm	mcu:c5645aff4e7e9559,ppm:9fcf60529fe6450d,pmm:c694021678ba5dc4	d9bf5af36671aa4d72ad5e8ac113c5bbd8880235a91d793cc1cb6d30672c16d4
 nhl4jx-v0541	mcu+ucp+pmm	--firmware mcu --ppm ucp --pmm pmm	mcu:c5645aff4e7e9559,ucp:e18a7d01be810e8c,pmm:c694021678ba5dc4	b372ec8dd2ddf558d60cd505f075e047be421fdccd1b9e63b234a2292112bdb1
+rh19-v0631	mcu	--firmware mcu --nor-size 8388608	mcu:885166e8f939d641	2bdd9bdf22abe92c02e34588808eb454f8e0e87142d2595e3246b557a7f7e328
+rh19-v0631	mcu+pmm	--firmware mcu --pmm pmm --pmm-base 0x01680000 --nor-size 8388608	mcu:885166e8f939d641,pmm:afa22b628e58a04d	fad13cda4abb691dbc5cad4ec67d52135c6edf668dc3085b5103c52023f90093
+rh19-v0631	mcu+ppm	--firmware mcu --ppm ppm --nor-size 8388608	mcu:885166e8f939d641,ppm:5c9a491c9b8f3119	de399c425809f82c6172412addb1cfa33b10e3ea9e9d90b2116ecf98ae4ae5bd
+rh19-v0631	mcu+ppm+pmm	--firmware mcu --ppm ppm --pmm pmm --pmm-base 0x01680000 --nor-size 8388608	mcu:885166e8f939d641,ppm:5c9a491c9b8f3119,pmm:afa22b628e58a04d	c179cc740d7ca322a2582ef06738027f122a27799bae1c06227324493263cc56
+rh19-v0631	mcu+ucp+pmm	--firmware mcu --ppm ucp --pmm pmm --pmm-base 0x01680000 --nor-size 8388608	mcu:885166e8f939d641,ucp:89130440f1d80d6b,pmm:afa22b628e58a04d	a398cea950929cacb13bac2dfbff9de5c17a5471c6f03bd5f4585df3c0abf3e4

@@ -381,13 +381,16 @@ fn take_one(builtins: &[Builtin], from: &str, e: &Folder, named: Option<&str>) -
     })
 }
 
-/// A look's pictures' records (and a model's) the built-in's, by their files.
+/// A look's pictures' records (its views', their lights' and a model's) the built-in's, by their files.
 fn keep_records(l: &mut Look, base: &Package) {
     match &mut l.kind {
         Kind::Picture { views, .. } => {
             for v in views {
-                if let Some((_, _, theirs)) = base.pictures().find(|(_, _, p)| p.file == v.picture.file) {
-                    v.picture = theirs.clone();
+                let lit = v.lights.iter_mut().filter_map(|x| x.lit.as_mut());
+                for pic in std::iter::once(&mut v.picture).chain(lit) {
+                    if let Some((_, _, theirs)) = base.pictures().find(|(_, _, p)| p.file == pic.file) {
+                        pic.clone_from(theirs);
+                    }
                 }
             }
         }

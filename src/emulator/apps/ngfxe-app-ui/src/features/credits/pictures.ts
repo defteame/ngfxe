@@ -7,10 +7,14 @@
 
 import type { PictureCredit } from "@ngfxe/core";
 
-/** A line of a package's pictures: its words (the credit, and the licence where it has one), and its sources (each a
- *  saved copy where the manifest names one, else the address it was published at). */
+import { licencePage } from "../../model/credits/licences";
+
+/** A line of a package's pictures: its words (the credit), its licence where it has one (its name, and its page where
+ *  the format knows it, as a Creative Commons licence asks), and its sources (each a saved copy where the manifest
+ *  names one, else the address it was published at). */
 export interface PictureLine {
   readonly words: string;
+  readonly licence: { readonly name: string; readonly href: string | null } | null;
   readonly sources: readonly { readonly href: string; readonly name: string }[];
 }
 
@@ -45,6 +49,16 @@ function note(terms: string): boolean {
   return /^not (known|recorded)\b/i.test(terms);
 }
 
+/** A picture's licence as its line names it: by its identifier, or just "licence" where the credit's own words name it
+ *  ("…, CC BY 4.0") and its page is linked. */
+function licenceOf(c: PictureCredit): PictureLine["licence"] {
+  const licence = (c.licence ?? "").trim();
+  if (licence === "") return null;
+  const href = licencePage(licence);
+  const plain = (words: string) => words.replaceAll("-", " ");
+  return { name: href !== null && plain(c.credit).includes(plain(licence)) ? "licence" : licence, href };
+}
+
 /** A package's pictures of one credit, licence and terms as one line, their sources merged in order; a press picture's
  *  line says its credit alone (its terms are said over its group, `pictureGroups`). */
 export function pictureLines(credits: readonly PictureCredit[]): PictureLine[] {
@@ -57,7 +71,8 @@ export function pictureLines(credits: readonly PictureCredit[]): PictureLine[] {
     else groups.push({ key, first: c, hrefs: [...new Set(hrefs)] });
   }
   return groups.map(({ first, hrefs }) => ({
-    words: (first.licence ?? null) === null ? first.credit : `${first.credit}${DOT}${first.licence ?? ""}`,
+    words: first.credit,
+    licence: licenceOf(first),
     sources: hrefs.map((href, i) => ({ href, name: hrefs.length === 1 ? "source" : String(i + 1) })),
   }));
 }

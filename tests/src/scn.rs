@@ -16,7 +16,7 @@ use ngfxe_emu_core::surface::{HostEvent, HostKind, PhoneIo};
 use ngfxe_emu_core::{Diag, DiagEvent, NodeId, StepNode};
 use ngfxe_emu_machine::{Cadence, Fire, Flow, MachineEvent, RunStop, Runner};
 use ngfxe_emu_script::keys;
-use ngfxe_emu_script::scenario::{Board, Scenario, ScenarioIo, ScnStatus};
+use ngfxe_emu_script::scenario::{Board, Scenario, ScenarioIo, ScnStatus, ScnView};
 use ngfxe_node_upp::lle::one_fabric::DspTiming;
 use ngfxe_scenarios::defs::{self, Defs};
 use ngfxe_scenarios::shards;
@@ -49,6 +49,49 @@ pub fn expanded(script: &str, build: &str) -> Result<Vec<String>, String> {
     let d = definitions()?;
     let b = d.build(build).ok_or_else(|| format!("no build {build}"))?;
     defs::expand(script, &d.regions, &b.menus, build)
+}
+
+/// The view a script is read against on `board`, as a session reads it on the board's machine: the screen its UI
+/// node's main display shows (the view fact), with the firmware's frame in it (the display's `LcdView::frame_rect`),
+/// where the script's regions start. `None` for a board whose main display records no view.
+#[must_use]
+pub fn view_of(board: &ngfxe_desc::Board) -> Option<ScnView> {
+    let v = board.ui_node.roles().find_map(|(_, role)| match role {
+        ngfxe_desc::Role::Display { view: Some(v) } => v.value(),
+        _ => None,
+    })?;
+    let lcd = ngfxe_part_display::LcdView {
+        org_row: v.org_row,
+        org_col: v.org_col,
+        rows: v.rows,
+        cols: v.cols,
+    };
+    Some(ScnView {
+        cols: v.cols,
+        rows: v.rows,
+        frame: lcd.frame_rect(),
+    })
+}
+
+/// A region of the firmware's frame (`X,Y,W,H`, a script's coordinates) in the pixels of `board`'s whole view, as a
+/// screenshot has them: offset by the frame's place in the view ([`view_of`]).
+///
+/// # Panics
+///
+/// A region that is not four numbers, or a board with no view.
+#[must_use]
+pub fn in_view(board: &ngfxe_desc::Board, region: &str) -> String {
+    let n: Vec<u16> = region
+        .split(',')
+        .map(|t| {
+            t.trim()
+                .parse()
+                .unwrap_or_else(|_| panic!("a region's number: {region}"))
+        })
+        .collect();
+    assert_eq!(n.len(), 4, "a region: {region}");
+    let [fx, fy, _, _] = view_of(board).unwrap_or_else(|| panic!("{}: no view", board.id)).frame;
+    format!("{},{},{},{}", fx + n[0], fy + n[1], n[2], n[3])
 }
 
 /// The scripted user's view of the machine at one poll, the session's without screenshots or plugs.
@@ -150,7 +193,7 @@ pub(crate) struct Ran {
 ///
 /// # Errors
 ///
-/// The board has no keypad, or the script does not read against it.
+/// The board has no keypad or no panel, or the script does not read against them.
 pub(crate) fn run_script(a: &mut Assembled, lines: &[String], budget: u64, keep_net: bool) -> Result<Ran, Failed> {
     let board = a.resolved.board;
     let pad = keypad_of(board).ok_or_else(|| fail("no keypad"))?;
@@ -158,7 +201,20 @@ pub(crate) fn run_script(a: &mut Assembled, lines: &[String], budget: u64, keep_
         pad,
         connectors: board.connectors,
     };
-    let scn = Scenario::parse(lines.join("\n").as_bytes(), 128, 128, &read, "").map_err(fail)?;
+    // the view the session reads a script against: the panel's, with the firmware's frame in it
+    let view = a
+        .machine
+        .display(0)
+        .map(|(_, d)| {
+            let (cols, rows) = d.size();
+            ScnView {
+                cols,
+                rows,
+                frame: d.frame_rect(),
+            }
+        })
+        .ok_or_else(|| fail("no panel"))?;
+    let scn = Scenario::parse_in(lines.join("\n").as_bytes(), view, &read, "").map_err(fail)?;
     let mut r = Box::new(ScnRunner {
         rig: Keeping::default(),
         scn,
@@ -179,6 +235,20 @@ pub(crate) fn run_script(a: &mut Assembled, lines: &[String], budget: u64, keep_
         stop,
         resets: rig.resets,
     })
+}
+
+/// `script` expanded for `build` ([`expanded`]) and run by the scripted user on `a` from where it stands, for at most
+/// `budget` steps more: its verdict and its `SCN` lines. The machine is built with the scenario's cadence
+/// (`Rig::scenario`).
+///
+/// # Errors
+///
+/// The script does not expand, or does not read against `a`'s board.
+pub fn walk(a: &mut Assembled, build: &str, script: &str, budget: u64) -> Result<(ScnStatus, Vec<String>), Failed> {
+    let lines = expanded(script, build).map_err(fail)?;
+    let until = a.machine.steps().saturating_add(budget);
+    let ran = run_script(a, &lines, until, false)?;
+    Ok((ran.status, ran.lines))
 }
 
 /// What a scenario's run gave.

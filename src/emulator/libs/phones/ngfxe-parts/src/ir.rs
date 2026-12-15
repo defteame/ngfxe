@@ -23,3 +23,17 @@ pub static CIM_50M5A: IrPart = IrPart {
     name: "CIM-50M5A",
     nokia_code: Fact::c(4_860_183, "survey:tiku-wd2: CIM-50M5A (N350) 4860183"),
 };
+
+/// Vishay's CIM-50M5 infrared transceiver (N350), Nokia code 4860181, to 1.152 Mbit/s. Read in a level 3/4 parts list:
+/// the product catalog's folder dct4/7250i-nhl4jx, parts.irda (Z/02-nhl4jx-parts p.10).
+pub static CIM_50M5: IrPart = IrPart {
+    name: "CIM-50M5",
+    nokia_code: Fact::c(4_860_181, "reading:dct4 (parts.irda: CIM-50M5, N350, 4860181)"),
+};
+
+/// An IrDA transceiver named for what the firmware drives, its parts list not read: its shutdown on GENIO10, active
+/// high. RH-20's `irda_hal` drives GENIO10 the same way (RM-37 03.10 `0x013A5ED8` = 0, `0x013A5F20` = 1).
+pub static SD_ON_GENIO10: IrPart = IrPart {
+    name: "IrDA transceiver (SD on GENIO10)",
+    nokia_code: Fact::Unknown("its parts list is not read here (survey:boards)"),
+};

@@ -114,7 +114,9 @@ impl Tea5757 {
         (self.word, self.writes, self.reads)
     }
 
-    fn station(&self) -> Option<(usize, &'static air::Station)> {
+    /// The station tuned to, muted or not, and its programme index.
+    #[must_use]
+    pub fn station(&self) -> Option<(usize, &'static air::Station)> {
         if self.word & BAND != 0 {
             return None;
         }
@@ -180,6 +182,7 @@ mod tests {
         let pll_87_5 = 7856;
         write(&mut t, pll_87_5);
         assert_eq!(t.playing(), Some(0));
+        assert_eq!(t.station().map(|(i, s)| (i, s.khz)), Some((0, 87_500)));
         assert!(!t.mo_st());
         let mut read = u32::from(t.data().unwrap());
         for _ in 1..SHIFT_BITS {

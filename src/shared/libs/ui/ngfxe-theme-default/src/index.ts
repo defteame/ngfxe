@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The default theme, Monolith: graphite neutrals with no hue, one signal blue, hairlines in place of shadows (a soft
-// one under what floats and under a chosen thumb), Geist for every word and Geist Mono for code and section labels; dark
-// first. Values and fonts only (`@ngfxe/ui-tokens`' contract names them); `npm run gen` writes them out as CSS
-// (`generated/theme.css`, and `generated/theme.scoped.css` under `[data-ui-theme="default"]`).
+// one under what floats, a chosen thumb and a switch's knob), Geist for every word and Geist Mono for code and section
+// labels; dark first. Values and fonts only (`@ngfxe/ui-tokens`' contract names them); `npm run gen` writes them out as
+// CSS (`generated/theme.css`, and `generated/theme.scoped.css` under `[data-ui-theme="default"]`).
 //
 // Colours, in OKLCH: light has three surfaces, two interaction fills, a quiet tint that shows the same step on every
 // surface (a secondary button, a track), one hairline and a floating surface's edge, and a field's edge at the faint
@@ -22,9 +22,9 @@ const SANS =
 const MONO =
   '"Geist Mono Variable", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
-/** No shadow under a control or a card (a chosen thumb's is its own, below); one soft shadow under what floats over the
- *  page (and its hairline): a menu's and a popover's, a dialog's and a sheet's deeper. Neutral, in both modes; the
- *  dark's deeper, as a dark page needs. */
+/** No shadow under a card, and one under a control: a chosen thumb's, a switch's knob's and the immersive view's pill's
+ *  (below); one soft shadow under what floats over the page (and its hairline): a menu's and a popover's, a dialog's
+ *  and a sheet's deeper. Neutral, in both modes; the dark's deeper, as a dark page needs. */
 const SHADOW_MENU = "0 1px 2px rgb(0 0 0 / 0.06), 0 6px 20px -4px rgb(0 0 0 / 0.14)";
 const SHADOW_OVERLAY = "0 2px 4px rgb(0 0 0 / 0.06), 0 24px 56px -12px rgb(0 0 0 / 0.28)";
 const DARK_MENU = "0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -4px rgb(0 0 0 / 0.5)";
@@ -195,6 +195,8 @@ export default defineTheme({
     // the destructive tint held: a little more of the tone, to stand a click's step past its hover
     "destructive-tint-pressed": "color-mix(in oklab, var(--destructive) 27%, transparent)",
     thumb: "var(--card)",
+    // the section a side menu shows: a grey, 1.28:1 on the page
+    "nav-current": "color-mix(in oklab, var(--foreground) 12%, transparent)",
     knob: LIGHT.raised,
     choice: "transparent",
     // the lines: few and quiet, one hairline (a divider, a container's edge), a floating surface's edge, the strong
@@ -282,6 +284,8 @@ export default defineTheme({
     // read as no tint at all); 15%, the most a chosen card's muted words allow at 4.5:1 in every hue
     selected: "color-mix(in oklab, var(--primary) 15%, transparent)",
     "selected-card": "color-mix(in oklab, var(--primary) 15%, var(--card))",
+    // in a dialog, a sheet or a popover, lighter than a card: 10%, since at 15% the same words fall to 4.1:1 (graphite)
+    "selected-popover": "color-mix(in oklab, var(--primary) 10%, var(--popover))",
     background: DARK.page,
     foreground: DARK.words,
     card: DARK.raised,
@@ -306,6 +310,9 @@ export default defineTheme({
     "tint-pressed": "color-mix(in oklab, var(--foreground) 16%, transparent)",
     // the chosen thumb a step above its track on any surface
     thumb: "color-mix(in oklab, var(--foreground) 12%, transparent)",
+    // the section a side menu shows: more of the words than light's, which a dark rail all but hides; the grey a chosen
+    // thumb has on its track
+    "nav-current": "color-mix(in oklab, var(--foreground) 16%, transparent)",
     knob: "oklch(0.95 0 0)",
     choice: "transparent",
     border: DARK.hairline,

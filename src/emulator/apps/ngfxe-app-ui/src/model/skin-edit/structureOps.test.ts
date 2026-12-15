@@ -33,6 +33,7 @@ import {
   setLookWears,
   setViewSlot,
   turnScreen,
+  viewLoss,
   type OpResult,
   type PictureIn,
 } from "./structureOps";
@@ -487,6 +488,24 @@ describe("a view", () => {
     expect(pictureLook(r.doc, 0).views[1]?.picture.file).toBe("blue-back.webp");
     expect([...r.doc.copies]).toEqual([["blue-back.webp", "blue-front.webp"]]);
     expect(r.step).toBe("duplicate Blue's front as its back");
+    holds(r.doc);
+  });
+
+  it("duplicated with a light's own picture: a copy of that one too, named for the light", () => {
+    const doc = blue();
+    const front = pictureLook(doc, 0).views[0];
+    if (front === undefined) throw new Error("no front");
+    const lit = { file: "blue-front-keypad-lit.webp", credit: "A. Person, 2026" };
+    front.lights = [{ light: "keypad", lit, outline: front.keys?.[0]?.outline ?? [] }];
+    const r = done(duplicateView(doc, { look: 0, view: 0 }, { side: "back" }));
+    expect(pictureLook(r.doc, 0).views[1]?.lights?.[0]?.lit).toEqual({ ...lit, file: "blue-back-keypad-lit.webp" });
+    expect([...r.doc.copies]).toEqual([
+      ["blue-back.webp", "blue-front.webp"],
+      ["blue-back-keypad-lit.webp", "blue-front-keypad-lit.webp"],
+    ]);
+    // taking the view out takes both
+    expect(viewLoss(r.doc, { look: 0, view: 1 }).pictures).toBe(2);
+    expect([...done(deleteView(r.doc, { look: 0, view: 1 })).doc.copies]).toEqual([]);
     holds(r.doc);
   });
 

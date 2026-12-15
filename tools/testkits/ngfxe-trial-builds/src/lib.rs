@@ -286,6 +286,13 @@ impl Builds {
         self.keep(|b| b.fits(|p| matches!(p, PartRef::Fm(_))))
     }
 
+    /// The builds whose product has a file system, which a computer lists and reads (`Abilities::files`): the trials on
+    /// a phone's files. One that isn't known counts as having it.
+    #[must_use]
+    pub fn files(self) -> Self {
+        self.keep(|b| b.product.abilities.files.value().unwrap_or(true))
+    }
+
     /// The builds whose product speaks `system` (GPRS, EGPRS …).
     #[must_use]
     pub fn radio(self, system: RadioSystem) -> Self {

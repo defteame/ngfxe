@@ -77,7 +77,7 @@ describe("the mirror in a draft", () => {
     };
     const m: Skin5Package = testPackage();
     const s = createSession(pkg, m, {});
-    s.getState().setAxis({ at: [310, 0], dir: [0, 1], keystone: 0 });
+    s.getState().setAxis({ at: [310, 0], dir: [0, 1], keystone: 0, skew: 0 });
     s.getState().lockAxis(true);
     s.getState().setMirror(false);
     const block = editorBlock(s.getState());
@@ -85,7 +85,7 @@ describe("the mirror in a draft", () => {
     expect([read.format, read.look, read.view]).toEqual([5, "silver", "front@open"]);
     expect(read.mirror).toEqual({
       on: false,
-      axes: { "silver/front@open": { at: [310, 0], dir: [0, 1], keystone: 0 } },
+      axes: { "silver/front@open": { at: [310, 0], dir: [0, 1], keystone: 0, skew: 0 } },
       locked: true,
     });
     // resumed from it: mirror mode off, the axis set by hand, locked

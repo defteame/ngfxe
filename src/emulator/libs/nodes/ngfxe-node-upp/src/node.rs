@@ -178,6 +178,12 @@ pub const BLOCKS: [BlockRow; ngfxe_regs::upp8m::BLOCKS.len()] = {
     out
 };
 
+/// How many bytes the UPP8M's chip select 0 decodes from the die's `flash_cs0`: 16 MiB, `0x01000000..=0x01FFFFFF`.
+/// Every 128 Mbit board's die fills it, the DCT-4 images read close their unencrypted range at `0x02000000`, and
+/// the 64 Mbit products' MCU containers erase and their linker tables declare NOR above `0x01800000` \[D\]. A smaller die
+/// answers in each copy of itself up to it (`build::view`).
+pub const CS0_DECODE: u32 = 0x0100_0000;
+
 /// The UPP boards' time base: a 2.34 GHz master and the 26 MHz system clock as the public step. A constant
 /// ([`ngfxe_ip_upp::clock::TIME_BASE`]), so hot paths divide by a compile-time 90; never computed from a board's clock
 /// graph (`board`'s tests hold the graphs to these rates).
@@ -258,9 +264,10 @@ pub(crate) enum Sec {
     MfiTx,
     /// LLE, network on: the cell's air joined to the receive path.
     MfiCell,
-    /// LLE: the RF die on the SCU's bus, when fitted.
-    RfHelgo,
-    RfHagar,
+    /// LLE, a board whose RF die names a receive delay: the receive chain's delay line.
+    MfiDelay,
+    /// LLE: the RF die on the SCU's bus, when fitted: its model's section (`rf.helgo`).
+    RfDie,
     /// LLE: the UEM's DBUS target.
     UemDbus,
     /// LLE: the RF front end's wires.

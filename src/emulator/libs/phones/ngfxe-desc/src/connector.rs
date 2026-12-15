@@ -38,7 +38,6 @@ use crate::light::DrawnLight;
 
 /// A connector's kind of socket: what a frontend calls it and how it says something is in it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[non_exhaustive]
 pub enum ConnectorKind {
     /// The Pop-Port, Nokia's 2002–2005 system connector: charging pads, the accessory line (ACI), the accessory supply
     /// (Vout), FBUS, the external microphone and earphones.
@@ -78,7 +77,6 @@ impl ConnectorKind {
 
 /// A companion pin, in its lineage's vocabulary (the UEM's on every registered board).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[non_exhaustive]
 pub enum CompanionPin {
     /// A pin of a UEM-lineage power chip.
     Uem(UemPin),
@@ -151,7 +149,6 @@ pub struct ConnectorPoint {
 
 /// What an accessory is to the machine.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[non_exhaustive]
 pub enum AccessoryKind {
     /// A pin accessory: attached, the board's plug key of this function is in.
     Pin(KeyFunction),

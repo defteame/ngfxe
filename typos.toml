@@ -17,8 +17,13 @@ extend-exclude = [
 
 [default]
 # a commit or digest in backticks; a service manual's chapter file cited as a source (`08-rh47-schem p. 18`); a PWB's
-# name as parts lists print it (`1cna_62`)
-extend-ignore-re = ["`[0-9a-f]{7,40}`", '[0-9]{2}-[A-Za-z0-9]+-schem\b', '\b1cna_[0-9]+[a-z]?\b']
+# name as parts lists print it (`1cna_62`); a fraction written with its number (`128ths`)
+extend-ignore-re = [
+  "`[0-9a-f]{7,40}`",
+  '[0-9]{2}-[A-Za-z0-9]+-schem\b',
+  '\b1cna_[0-9]+[a-z]?\b',
+  '\b[0-9]+ths\b',
+]
 
 [default.extend-words]
 # hel1, Hetzner's Helsinki location (deploy/images/server.sh)

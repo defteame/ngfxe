@@ -205,19 +205,19 @@ impl Node for UppNode {
                     c.tx.visit(v);
                 }
             }
+            Sec::MfiDelay => {
+                if let Some(d) = f.d.lle.as_deref_mut().and_then(|l| l.rx_delay.as_deref_mut()) {
+                    d.visit(v);
+                }
+            }
             Sec::NetAir => {
                 if let Some(c) = f.d.lle.as_deref_mut().and_then(|l| l.cell.as_deref_mut()) {
                     c.bts.visit(v);
                 }
             }
-            Sec::RfHelgo => {
-                if let Some(crate::lle::rf::RfDie::Helgo(h)) = f.d.lle.as_deref_mut().and_then(|l| l.rf.die.as_mut()) {
-                    h.visit(v);
-                }
-            }
-            Sec::RfHagar => {
-                if let Some(crate::lle::rf::RfDie::Hagar(h)) = f.d.lle.as_deref_mut().and_then(|l| l.rf.die.as_mut()) {
-                    h.visit(v);
+            Sec::RfDie => {
+                if let Some(d) = f.d.lle.as_deref_mut().and_then(|l| l.rf.die.as_deref_mut()) {
+                    d.visit(v);
                 }
             }
             Sec::UemDbus => {

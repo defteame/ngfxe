@@ -22,7 +22,7 @@ use ngfxe_assembly::Assembled;
 use ngfxe_desc::Keypad;
 use ngfxe_desc::content::SettingsOta;
 use ngfxe_emu_core::inspect::{Inspect, TraceStart, names};
-use ngfxe_emu_core::surface::{self as io, Light, LightKind, PhoneIo, SurfaceParts};
+use ngfxe_emu_core::surface::{self as io, BuzzerTone, Light, LightKind, PhoneIo, SurfaceParts};
 use ngfxe_emu_core::{ResultCode, StepNode};
 use ngfxe_emu_machine::RunStop as MachineStop;
 use ngfxe_emu_proto::api::{Event, ReplayHeader, Report};
@@ -207,6 +207,14 @@ impl Session {
             .build
             .and_then(|b| b.content)
             .and_then(|c| c.settings_ota.value())
+    }
+
+    /// Whether the phone keeps files: a model without a file system does not. One nobody has read counts as keeping some,
+    /// and its flash says.
+    #[must_use]
+    pub fn keeps_files(&self) -> bool {
+        let product = self.assembled.resolved.product;
+        product.and_then(|p| p.abilities.files.value()).unwrap_or(true)
     }
 
     /// The phone as the network's operator knows it: the form of settings it takes and whether it has a push-to-talk
@@ -622,6 +630,24 @@ impl Session {
         .then_some(rgb)
     }
 
+    /// How the phone's buzzer sounds; `None` for a phone without one whose sound is described
+    /// (`ngfxe_desc::Board::buzzer`).
+    #[must_use]
+    pub fn buzzer_tone(&self) -> Option<BuzzerTone> {
+        self.assembled.machine.nodes().iter().find_map(PhoneIo::buzzer_tone)
+    }
+
+    /// Makes the phone's buzzer sound as `tone` says, at once, in the middle of a note too; `false`, and nothing
+    /// changes, for a phone without one. The host's setting: a new session has the default, and no snapshot and no
+    /// replay log holds it.
+    pub fn set_buzzer_tone(&mut self, tone: BuzzerTone) -> bool {
+        let mut set = false;
+        for n in self.assembled.machine.nodes_mut() {
+            set |= PhoneIo::set_buzzer_tone(n, tone);
+        }
+        set
+    }
+
     /// Every event since the last drain, in order.
     pub fn drain_events(&mut self, out: &mut Vec<Event>) {
         out.append(&mut self.drivers.events);
@@ -855,7 +881,6 @@ pub(crate) fn node_report(a: &mut Assembled, ask: &io::ReportAsk<'_>) -> Vec<Rep
                         io::ReportValue::Bool(b) => ReportValue::Bool(b),
                         io::ReportValue::U64(x) => ReportValue::U64(x),
                         io::ReportValue::Text(t) => ReportValue::Text(t),
-                        _ => ReportValue::Text(String::new()),
                     };
                     (k, v)
                 })

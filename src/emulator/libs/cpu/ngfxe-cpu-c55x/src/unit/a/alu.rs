@@ -46,7 +46,7 @@ fn move_ta<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, t: Ta, delta: i32)
     let n = match t {
         Ta::Ar(n) if x.mode(Mode::arlc(n)) => {
             let (bk, _) = ea::buffer(x.r(), x.mode(Mode::C54cm), Ptr::Ar(n));
-            ea::circ_check(v, delta, bk, true)?;
+            ea::circ_check(x.cfg().page, v, delta, bk, true)?;
             ea::circ_step(v, delta, bk)
         }
         _ => v.wrapping_add(delta as u16),
