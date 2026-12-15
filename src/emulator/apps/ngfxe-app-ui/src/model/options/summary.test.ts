@@ -92,11 +92,14 @@ describe("the options' sections", () => {
       "Sound on · microphone: test sound · camera: test card · 20 captured sounds kept",
     );
     // a buzzer's sound where it is not a new phone's; nothing to say on a phone without one
-    const bright = opts({ ...media, buzzer: "brighter" });
-    expect(line("media", bright, { ...WEB, buzzer: true })).toBe(
-      "Sound on · brighter buzzer · microphone: test sound · camera: test card",
+    const soft = opts({ ...media, buzzer: "softer" });
+    expect(line("media", soft, { ...WEB, buzzer: true })).toBe(
+      "Sound on · softer buzzer · microphone: test sound · camera: test card",
     );
-    expect(line("media", bright)).toBe("Sound on · microphone: test sound · camera: test card");
+    expect(line("media", soft)).toBe("Sound on · microphone: test sound · camera: test card");
+    expect(line("media", opts(media), { ...WEB, buzzer: true })).toBe(
+      "Sound on · microphone: test sound · camera: test card",
+    );
     expect(line("looks")).toBe("Phone photo · Fit");
     expect(line("looks", opts({ look: "drawn", scale: 3 }))).toBe("Generic · 3×");
     expect(sectionSummary("looks", opts({ views: ["front", "back"] }), "lle", WEB, "Photo: the press photo")).toBe(
@@ -130,8 +133,8 @@ describe("the sections changed from a new phone's defaults", () => {
     expect(changed(opts({ keep_sounds: false }), "lle", DESKTOP)).toEqual([]);
     expect(changed(opts({ realistic_lcd: false }), "lle", { ...WEB, glass: true })).toEqual(["looks"]);
     expect(changed(opts({ realistic_lcd: false }))).toEqual([]);
-    expect(changed(opts({ buzzer: "brighter" }), "lle", { ...WEB, buzzer: true })).toEqual(["media"]);
-    expect(changed(opts({ buzzer: "brighter" }))).toEqual([]);
+    expect(changed(opts({ buzzer: "softer" }), "lle", { ...WEB, buzzer: true })).toEqual(["media"]);
+    expect(changed(opts({ buzzer: "softer" }))).toEqual([]);
     expect(changed(opts({ keep_sounds: false, sounds_kept: 50 }), "lle", DESKTOP)).toEqual([]);
     expect(changed(opts({ keep_sounds: true }), "lle", DESKTOP)).toEqual(["media"]);
     // the DSP is the Phone section's

@@ -243,7 +243,7 @@ Each phone has a built-in skin: pictures of the real phone. *Generic* draws any 
   soft shadow and the grain of the glass. *Realistic LCD*, in the phone's *Configuration* under *Look and feel*, turns
   them off. The grid shows once a dot is three pixels of your screen wide.
 - The 8310's ringing tones, message tones and game sounds play through a small buzzer. *Buzzer sound*, in the phone's
-  *Configuration* under *Sound and media*, makes them *Softer* (the default) or *Brighter*.
+  *Configuration* under *Sound and media*, makes them *Brighter* (the default) or *Softer*.
 - To import a skin (a `.ngfxe-skin`, or a folder with a `skin.json`), drop it on the page or use *Skin editor* on
   Home's bar. *Skin editor* also exports, duplicates, renames and deletes your own.
 

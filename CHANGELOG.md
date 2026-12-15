@@ -22,7 +22,7 @@ skin of its own, the 8310's with two looks, and ngfxe builds the flash image of 
   grid between its dots, their soft shadow and the grain of the glass. Realistic LCD in the phone's Configuration turns
   the last three off.
 - The 8310's ringing tones, message tones and game sounds play through a small buzzer, as on the real phone. Buzzer
-  sound in the phone's Configuration makes them softer (the default) or brighter.
+  sound in the phone's Configuration makes them brighter (the default) or softer.
 - The 6220, 6610i, 3220, 5140 and 7250i show their display's whole 130 × 130 glass (#5). The one-pixel border round the
   phone's 128 × 128 picture was cut off, so a soft key's word, such as Options in the Gallery, touched the edge. The
   border is white on the 6220, 6610i, 5140 and 7250i (on the 6220 with firmware 04.08 and on the 6610i it turns black

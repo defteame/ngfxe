@@ -104,10 +104,10 @@ pub enum ContentChoice {
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum BuzzerChoice {
-    /// As behind the phone's case, the notes themselves clearly there (the default).
-    #[default]
+    /// As behind the phone's case, the notes themselves clearly there.
     Softer,
-    /// As makers' data sheets draw such a buzzer on its own: thinner, loudest round its resonance.
+    /// As makers' data sheets draw such a buzzer on its own: thinner, loudest round its resonance (the default).
+    #[default]
     Brighter,
 }
 
@@ -257,7 +257,7 @@ pub struct PhoneOptions {
     pub realistic_lcd: bool,
     /// *Buzzer sound*: how the buzzer of a phone that has one sounds, changed at once while the phone runs (Live). It
     /// is the host's own setting: never the session's options, and no snapshot holds it, so a host gives it to the
-    /// session after every open. A file without the key reads as softer.
+    /// session after every open. A file without the key reads as brighter.
     pub buzzer: BuzzerChoice,
 }
 
@@ -310,7 +310,7 @@ impl Default for PhoneOptions {
             send_by: String::new(),
             keep_sounds: None,
             realistic_lcd: true,
-            buzzer: BuzzerChoice::Softer,
+            buzzer: BuzzerChoice::Brighter,
         }
     }
 }
@@ -720,7 +720,7 @@ impl PhoneOptions {
     /// becomes the test card or the built-in sample; without one of the internet's keys, that option is off (pages
     /// converted); without `charger`, `headset` or `sim_holder`, charger and headset out and SIM in; without
     /// `pop_port`, or with `empty`, nothing plugged in; without `realistic_lcd`, it is on; without `buzzer`, it is
-    /// softer. `internet = false` (no longer written), or no `internet` and no `internet_host` key, means no internet
+    /// brighter. `internet = false` (no longer written), or no `internet` and no `internet_host` key, means no internet
     /// beyond the operator and no push-to-talk.
     ///
     /// # Errors
@@ -742,7 +742,7 @@ impl PhoneOptions {
         let sounds_said = table.contains_key("keep_sounds");
         // no `realistic_lcd`: on, whatever the base says
         let lcd_said = table.contains_key("realistic_lcd");
-        // no `buzzer`: softer, whatever the base says
+        // no `buzzer`: brighter, whatever the base says
         let buzzer_said = table.contains_key("buzzer");
         // no key for one of the internet's options: it stays off and pages converted; nothing is turned on under an
         // existing phone
@@ -787,7 +787,7 @@ impl PhoneOptions {
         }
         o.realistic_lcd |= !lcd_said;
         if !buzzer_said {
-            o.buzzer = BuzzerChoice::Softer;
+            o.buzzer = BuzzerChoice::Brighter;
         }
         if before_sounds {
             FarSpeech::Idle.name().clone_into(&mut o.far_end);
@@ -1113,12 +1113,12 @@ mod tests {
             skin: "my-drawn".into(),
             views: vec!["front".into(), "back".into()],
             realistic_lcd: false,
-            buzzer: BuzzerChoice::Brighter,
+            buzzer: BuzzerChoice::Softer,
             ..PhoneOptions::default()
         };
         let back = PhoneOptions::from_toml(&o.to_toml(), &PhoneOptions::default()).unwrap();
         assert_eq!(back, o);
-        assert!(o.to_toml().contains("buzzer = \"brighter\""));
+        assert!(o.to_toml().contains("buzzer = \"softer\""));
         assert!(o.to_toml().contains("look = \"drawn\""));
         assert!(o.to_toml().contains("skin = \"my-drawn\""));
         assert!(o.to_toml().contains("views = [\"front\", \"back\"]"));
@@ -1139,8 +1139,8 @@ mod tests {
         );
         assert_eq!(
             partial.buzzer,
-            BuzzerChoice::Softer,
-            "softer where the file doesn't say, whatever the base does"
+            BuzzerChoice::Brighter,
+            "brighter where the file doesn't say, whatever the base does"
         );
         assert!(PhoneOptions::from_toml("scale = \"big\"", &o).is_err());
     }

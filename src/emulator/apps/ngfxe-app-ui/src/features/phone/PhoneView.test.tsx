@@ -764,7 +764,7 @@ describe("the menus and dialogs", () => {
     const h = await phone();
     const asked = vi.spyOn(h.core, "command");
     const kept = vi.spyOn(h.core, "remember");
-    for (const buzzer of ["brighter", "softer", "brighter"] as const) {
+    for (const buzzer of ["softer", "brighter", "softer"] as const) {
       act(() => {
         h.store.getState().changeRunning({ buzzer });
       });
@@ -776,9 +776,9 @@ describe("the menus and dialogs", () => {
     await act(async () => {
       await h.store.getState().restartNow(true);
     });
-    expect(opened.mock.calls.at(-1)?.[1]).toMatchObject({ buzzer: "brighter" });
+    expect(opened.mock.calls.at(-1)?.[1]).toMatchObject({ buzzer: "softer" });
     await running(h);
-    expect(h.store.getState().phone?.options.buzzer).toBe("brighter");
+    expect(h.store.getState().phone?.options.buzzer).toBe("softer");
   });
 
   it("type a snapshot's name at once after Emulator › Snapshots: the menu's close leaves the field its keys", async () => {

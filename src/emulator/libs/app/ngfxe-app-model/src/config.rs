@@ -360,7 +360,7 @@ mod tests {
             "send_by" => o.send_by = "infrared".into(),
             "keep_sounds" => o.keep_sounds = Some(false),
             "realistic_lcd" => o.realistic_lcd = !o.realistic_lcd,
-            "buzzer" => o.buzzer = BuzzerChoice::Brighter,
+            "buzzer" => o.buzzer = BuzzerChoice::Softer,
             _ => return None,
         }
         assert_ne!(o, base, "{id}: varied");

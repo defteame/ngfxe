@@ -788,18 +788,18 @@ describe("Buzzer sound", () => {
   const group = () => screen.getByRole("radiogroup", { name: "Buzzer sound" });
   const choice = (name: string) => within(group()).getByRole("radio", { name });
 
-  it("is softer on a phone with a buzzer, says what the buzzer plays, and changes to brighter and back", async () => {
+  it("is brighter on a phone with a buzzer, says what the buzzer plays, and changes to softer and back", async () => {
     const changes = await formOf({ ...monoFace(), buzzer: true });
-    expect(choice("Softer")).toBeChecked();
-    expect(choice("Brighter")).not.toBeChecked();
-    expect(group()).toHaveAccessibleDescription("Ringing tones, message tones and game sounds.");
-    fireEvent.click(choice("Brighter"));
-    expect(changes.mock.calls).toEqual([[{ buzzer: "brighter" }]]);
-    cleanup();
-    const again = await formOf({ ...monoFace(), buzzer: true }, { buzzer: "brighter" });
     expect(choice("Brighter")).toBeChecked();
+    expect(choice("Softer")).not.toBeChecked();
+    expect(group()).toHaveAccessibleDescription("Ringing tones, message tones and game sounds.");
     fireEvent.click(choice("Softer"));
-    expect(again.mock.calls).toEqual([[{ buzzer: "softer" }]]);
+    expect(changes.mock.calls).toEqual([[{ buzzer: "softer" }]]);
+    cleanup();
+    const again = await formOf({ ...monoFace(), buzzer: true }, { buzzer: "softer" });
+    expect(choice("Softer")).toBeChecked();
+    fireEvent.click(choice("Brighter"));
+    expect(again.mock.calls).toEqual([[{ buzzer: "brighter" }]]);
   });
 
   it("is not there for a phone without a buzzer", async () => {

@@ -254,7 +254,7 @@ export function sectionSummary(
     case "media":
       parts.push(
         a.sound ? "Sound on" : "Sound off",
-        a.buzzer === "brighter" && "brighter buzzer",
+        a.buzzer === "softer" && "softer buzzer",
         // the Pop-Port's one choice: the basic headset or an identified accessory
         popPortChoiceOf(a) !== "" && `${popPortChoiceOf(a).replaceAll("-", " ")} plugged in`,
         `microphone: ${micWords(a.mic_file)}`,

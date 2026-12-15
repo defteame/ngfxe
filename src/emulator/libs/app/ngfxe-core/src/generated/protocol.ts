@@ -4572,7 +4572,7 @@ realistic_lcd: boolean,
 /**
  * *Buzzer sound*: how the buzzer of a phone that has one sounds, changed at once while the phone runs (Live). It
  * is the host's own setting: never the session's options, and no snapshot holds it, so a host gives it to the
- * session after every open. A file without the key reads as softer.
+ * session after every open. A file without the key reads as brighter.
  */
 buzzer: BuzzerChoice, };
 
@@ -7883,7 +7883,7 @@ export const DEFAULT_OPTIONS: PhoneOptions = {
   "sounds_kept": 20,
   "send_by": "",
   "realistic_lcd": true,
-  "buzzer": "softer"
+  "buzzer": "brighter"
 };
 
 /** The largest scale of the screen and of a screenshot, screen pixels per phone pixel (`ngfxe_app_model::options::MAX_SCALE`). */

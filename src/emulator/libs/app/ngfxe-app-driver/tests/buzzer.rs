@@ -102,30 +102,29 @@ fn started(board: &str, buzzer: BuzzerChoice, snapshot: Option<Vec<u8>>, h: &mut
 fn a_buzzer_sounds_as_the_phone_s_options_say_from_its_start_and_while_it_runs() {
     let mut h = Window::default();
     let mut p = started(WITH, BuzzerChoice::default(), None, &mut h);
-    assert_eq!(p.session().buzzer_tone(), Some(BuzzerTone::Soft), "a new phone's");
+    assert_eq!(p.session().buzzer_tone(), Some(BuzzerTone::Bright), "a new phone's");
     for _ in 0..4 {
         h.now += 4_000;
         let _ = p.step(&mut h);
     }
     p.command(PhoneCmd::SaveSnapshot, &mut h);
     let snapshot = h.snapshot.take().expect("the snapshot handed to the person");
-    // another while it runs, and a snapshot taken before it loaded into the phone: still the person's
-    p.command(PhoneCmd::Buzzer(BuzzerChoice::Brighter), &mut h);
-    assert_eq!(p.session().buzzer_tone(), Some(BuzzerTone::Bright));
-    p.load("a.snap", snapshot.clone(), &mut h);
-    assert_eq!(p.session().buzzer_tone(), Some(BuzzerTone::Bright), "after a load");
-    // started again with it kept, anew and from the snapshot
-    for from in [None, Some(snapshot)] {
-        let what = if from.is_some() { "from a snapshot" } else { "anew" };
-        let again = started(WITH, BuzzerChoice::Brighter, from, &mut h);
-        assert_eq!(
-            again.session().buzzer_tone(),
-            Some(BuzzerTone::Bright),
-            "started {what}"
-        );
+    // the other while it runs and back, each with that snapshot loaded into the phone, and each kept and the phone
+    // started again, anew and from the snapshot: always the person's
+    for (choice, tone) in [
+        (BuzzerChoice::Softer, BuzzerTone::Soft),
+        (BuzzerChoice::Brighter, BuzzerTone::Bright),
+    ] {
+        p.command(PhoneCmd::Buzzer(choice), &mut h);
+        assert_eq!(p.session().buzzer_tone(), Some(tone), "changed while it runs");
+        p.load("a.snap", snapshot.clone(), &mut h);
+        assert_eq!(p.session().buzzer_tone(), Some(tone), "after a load");
+        for from in [None, Some(snapshot.clone())] {
+            let what = if from.is_some() { "from a snapshot" } else { "anew" };
+            let again = started(WITH, choice, from, &mut h);
+            assert_eq!(again.session().buzzer_tone(), Some(tone), "started {what}");
+        }
     }
-    p.command(PhoneCmd::Buzzer(BuzzerChoice::Softer), &mut h);
-    assert_eq!(p.session().buzzer_tone(), Some(BuzzerTone::Soft), "and back");
 }
 
 #[test]
