@@ -103,6 +103,7 @@ pub static KEYPAD_RH12: Keypad = Keypad {
             ev: Ev::d("doc:rh12/SM pp.33-34: the power key on the UEME; its input PWRONX, as on every UEM phone"),
         },
     ],
+    start_hold_ms: Keypad::START_HOLD_MS,
 };
 
 #[cfg(test)]

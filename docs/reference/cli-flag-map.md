@@ -25,7 +25,7 @@ out. A value takes `--flag value` or `--flag=value`; the image is the only posit
 | `--signatures FILE` | The landmark set (TOML) for ASSERT/RESET reports |
 | `--no-osmo` | Leave the OSMO trace window unmapped |
 | `--expect-flash-sha256 HEX` | The flash check: require this SHA-256 of the guest's view of the MCU span at reset |
-| `--power-hold STEPS` | Hold the power key from power-on for STEPS (0: not held; default one second) |
+| `--power-hold STEPS` | Hold the power key from power-on for STEPS (0: not held; default: the phone's own time, one second on most) |
 | `--dsp IMPL` | lle, hle, null, replay:FILE or shadow for every DSP slot, or SLOT=IMPL[,SLOT=IMPL...] per slot (NODE.AGENT, e.g. upp.dsp): lle runs the DSP's own code, hle the stand-in (on a program it admits), null nothing. Default: lle, unless the build's facts name another |
 
 ## Run

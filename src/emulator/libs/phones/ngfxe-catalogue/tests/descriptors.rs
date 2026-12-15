@@ -368,7 +368,11 @@ impl Walker {
             );
             self.node(id, n);
         }
-        let Keypad { keys } = keys;
+        let Keypad { keys, start_hold_ms } = keys;
+        // a board without a key set has no power key to hold
+        if !keys.is_empty() {
+            self.fact(&format!("{id}.keys.start_hold_ms"), start_hold_ms);
+        }
         for key in *keys {
             let Key {
                 name,

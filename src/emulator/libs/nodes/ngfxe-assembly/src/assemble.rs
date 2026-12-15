@@ -115,7 +115,7 @@ pub struct Request<'a> {
     pub accel: Accel,
     /// The raw spellings for the options hash.
     pub spellings: Spellings,
-    /// `--power-hold` in steps (`None`: one second of machine time; `Some(0)`: not held).
+    /// `--power-hold` in steps (`None`: as long as the board's key set says, [`start_hold`]; `Some(0)`: not held).
     pub power_hold: Option<u64>,
     /// The runner's cadences.
     pub cadences: Cadences,
@@ -304,7 +304,9 @@ pub fn assemble(mut req: Request<'_>) -> Result<Assembled, AssemblyError> {
         boot,
         facts,
     } = *built;
-    let power_hold = req.power_hold.unwrap_or(facts.machine_hz);
+    let power_hold = req
+        .power_hold
+        .unwrap_or_else(|| start_hold(req.resolved.board, facts.machine_hz));
     id.options = request_text(&req, &facts).map_or(0, |t| fnv1a64_of(&options_text(&t)));
     // D4SN v4 for more than one medium (rows taken before the node moves); v3 without the stand-in; else v2
     let rows = (node.media() > 1).then(|| media_rows(&surface, &node, req.resolved.node, req.die_hash));
@@ -454,6 +456,14 @@ pub fn blank_machine(board: &str) -> Result<(Machine<AnyNode>, BoardSurface), As
         machine.set_media_rows(rows);
     }
     Ok((machine, surface))
+}
+
+/// How long a person holds the power key to switch `board`'s phone on ([`ngfxe_desc::Keypad::start_hold_ms`]), in steps
+/// of `machine_hz`: a second where the board doesn't say.
+#[must_use]
+pub fn start_hold(board: &Board, machine_hz: u64) -> u64 {
+    let ms = board.keys.start_hold_ms.value().unwrap_or(1_000);
+    machine_hz.saturating_mul(u64::from(ms)) / 1_000
 }
 
 /// The power key's release at step `power_hold` (0: not held), on each node the board's [`KeyFunction::Power`] key is

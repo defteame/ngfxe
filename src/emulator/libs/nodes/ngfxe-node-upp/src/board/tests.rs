@@ -425,6 +425,7 @@ fn with_keys(board: &'static Board, keys: Vec<Key>) -> &'static Board {
     leak(Board {
         keys: leak(Keypad {
             keys: Box::leak(keys.into_boxed_slice()),
+            ..Keypad::NONE
         }),
         ..*board
     })

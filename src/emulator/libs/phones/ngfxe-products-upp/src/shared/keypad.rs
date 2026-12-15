@@ -128,6 +128,7 @@ pub static KEYPAD_22: Keypad = Keypad {
         HOOK,
         SIMOUT,
     ],
+    start_hold_ms: Keypad::START_HOLD_MS,
 };
 
 /// The evidence of the 3220's matrix positions: its key table read, and four of them typed.
@@ -204,6 +205,7 @@ pub static KEYPAD_RH37: Keypad = Keypad {
         HOOK,
         SIMOUT,
     ],
+    start_hold_ms: Keypad::START_HOLD_MS,
 };
 
 /// The evidence of the 5140's two keys on column 0: its key table read against the 22's, and the documents' key map.
@@ -261,6 +263,7 @@ pub static KEYPAD_NPL5: Keypad = Keypad {
         HOOK,
         SIMOUT,
     ],
+    start_hold_ms: Keypad::START_HOLD_MS,
 };
 
 /// The evidence of the 3100's matrix positions: its key-code table read against the 6610i's, and the schematic's
@@ -333,6 +336,7 @@ pub static KEYPAD_RH19: Keypad = Keypad {
         HOOK,
         SIMOUT,
     ],
+    start_hold_ms: Keypad::START_HOLD_MS,
 };
 
 #[cfg(test)]

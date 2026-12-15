@@ -61,6 +61,7 @@ pub use any::AnyNode;
 pub use assemble::{Assembled, Request, assemble};
 pub use assemble::{
     AssemblyError, LaidImage, OPTIONS_TEXT_MAX, OptionsText, Spellings, blank_machine, keypad_of, options_text,
+    start_hold,
 };
 #[cfg(feature = "node-upp")]
 pub use build::BEHAVIOUR_OF_RECORD;

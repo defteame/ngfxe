@@ -83,15 +83,25 @@ impl Collected {
     }
 }
 
+/// `opts` with the power key held for one second from power-on where they don't say, on every board: each published die
+/// was made so, and a die's bytes follow its stages' steps, so a phone's own time (`ngfxe_desc::Keypad::start_hold_ms`)
+/// would make another die.
+fn held_for_a_second(mut opts: SessionOptions) -> SessionOptions {
+    opts.machine
+        .power_hold
+        .get_or_insert(crate::procedure::dct4::MACHINE_HZ);
+    opts
+}
+
 /// Opens a session with `opts` and `inputs` and runs it as `ngfxe run` would (`opts.run.steps` from where it starts),
-/// through its end of run; the die is `finish`'s.
+/// through its end of run; the die is `finish`'s. The power key is held for one second unless `opts` say.
 ///
 /// # Errors
 /// [`FactoryError::Failed`] (at `stage`) when the session refuses to open, breaks, or ends with a failing exit.
 pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<Run, FactoryError> {
     let budget = opts.run.steps;
-    let mut s =
-        Session::open(opts, inputs).map_err(|e| FactoryError::failed(stage, format!("the session refused: {e}")))?;
+    let mut s = Session::open(held_for_a_second(opts), inputs)
+        .map_err(|e| FactoryError::failed(stage, format!("the session refused: {e}")))?;
     let hz = s.machine_hz();
     if hz != crate::procedure::dct4::MACHINE_HZ {
         return Err(FactoryError::failed(
@@ -273,5 +283,19 @@ mod tests {
         ];
         assert_eq!(extraction_answer(&a).map(|x| (x.0, x.1)), Some((9, 1)));
         assert_eq!(extraction_answer(&a[..3]), None);
+    }
+
+    /// A stage holds the power key for one second on every board, the one whose phone is started with a longer press
+    /// too, and as long as its options say where they do.
+    #[test]
+    fn a_stage_holds_the_power_key_for_a_second() {
+        let held = |hold| {
+            let mut o = SessionOptions::default();
+            o.machine.power_hold = hold;
+            held_for_a_second(o).machine.power_hold
+        };
+        assert_eq!(held(None), Some(26_000_000));
+        assert_eq!(held(Some(0)), Some(0));
+        assert_eq!(held(Some(5)), Some(5));
     }
 }

@@ -1177,6 +1177,7 @@ session-links default upp
 virtual-pc default upp
 content-install default upp
 sim-kept default upp
+start-again default upp
 personal-data default upp
 phone-files default upp
 cover default upp

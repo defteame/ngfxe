@@ -794,8 +794,8 @@ pub struct MachineOptions {
     /// it and nothing reads it: an undeclared entry traps, and neither the options identity nor the run's report names
     /// it. Kept only in the options' saved form.
     pub bootrom_discovery: Option<BootromDiscovery>,
-    /// `--power-hold STEPS`: the power key is held from power-on for STEPS (0: not held); none: one second of the
-    /// board's clock.
+    /// `--power-hold STEPS`: the power key is held from power-on for STEPS (0: not held); none: as long as the board's
+    /// key set says, one second on most.
     pub power_hold: Option<u64>,
     /// `--dsp null|hle|replay:FILE|lle|shadow`: what sits behind the MDI. The value's default is `hle` (what a default
     /// option set saves); a session told nothing takes each DSP slot's own default (`ngfxe-emu-session`'s `dsp`: the

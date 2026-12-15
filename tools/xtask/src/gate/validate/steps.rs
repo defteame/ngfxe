@@ -894,6 +894,21 @@ pub(super) static STEPS: &[Row] = &[
             needs: Needs::Nothing,
         }),
     ).on_builds("upp"),
+    // the 8310 started again and again on the memory its last start left, until one erases a block first
+    Row::new(
+        "start-again",
+        "a phone started again on a memory it was tidying when it was stopped (start_again)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["start_again"],
+            args: &["--ignored"],
+            threads: Threads::Quota,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
     // contacts, messages, calendar and calls written through the phone's own ways, read over the cable and exported; a
     // file of the Gallery read, deleted, and its number's next file left alone
     Row::new(

@@ -17,7 +17,7 @@
 //! 7250i's three, each node `upp`). The catalogue refuses a key wired to a node its board lacks.
 
 use crate::digest::{DigestRecord, DigestWriter, Key as DigestKey, digest_fields, digest_keys, digest_record};
-use crate::fact::{Ev, FactValue};
+use crate::fact::{Ev, Fact, FactValue};
 
 /// Where a key is wired on a node.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -190,11 +190,24 @@ impl Key {
 pub struct Keypad {
     /// The keys.
     pub keys: &'static [Key],
+    /// How long a person holds the power key to switch the phone on, milliseconds: a start told nothing else
+    /// (`--power-hold`). A phone's software looks at the key once it has come up and switches itself off where it is
+    /// up by then, as for a key touched by accident.
+    pub start_hold_ms: Fact<u32>,
 }
 
 impl Keypad {
     /// No keys, for a board without a key set.
-    pub const NONE: Keypad = Keypad { keys: &[] };
+    pub const NONE: Keypad = Keypad {
+        keys: &[],
+        start_hold_ms: Keypad::START_HOLD_MS,
+    };
+
+    /// The time of a phone whose software looks at the power key early in every start: one second.
+    pub const START_HOLD_MS: Fact<u32> = Fact::s(
+        1_000,
+        "survey:boards (a person's press, which starts every modelled phone that names no time of its own) [C:run]",
+    );
 
     /// A key by name.
     pub fn key(&self, name: &str) -> Option<&'static Key> {
@@ -292,7 +305,10 @@ mod tests {
             key("end", &[KeyFunction::Power]),
             key("charger", &[KeyFunction::Charger]),
         ];
-        let pad = Keypad { keys: &KEYS };
+        let pad = Keypad {
+            keys: &KEYS,
+            ..Keypad::NONE
+        };
         assert_eq!(pad.with(KeyFunction::Power).map(|(i, k)| (i, k.name)), Some((1, "end")));
         assert_eq!(
             pad.with(KeyFunction::Charger).map(|(i, k)| (i, k.name)),
@@ -416,6 +432,6 @@ impl DigestRecord for Key {
     }
 }
 
-digest_fields!(Keypad { keys => "keys" });
+digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms });
 
 digest_record!(KeyWire, Key);

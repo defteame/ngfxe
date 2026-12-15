@@ -66,14 +66,16 @@ const DIGEST_SKIPS: &[&str] = &["title", "desc", "refdes", "ev", "bulletins"];
 
 /// The fields of one type a digest impl may skip: the board's id (in the configuration id already), its HWIDs and
 /// legality (they choose builds and units, never the machine), its connectors (a plug reaches the machine as a key of
-/// its key set), a node's lights (outputs worked out again at a restore from saved pins and registers, never read
-/// back), how a display's glass looks (an app paints by it; the machine keeps the controller's own cells), and how a
-/// buzzer sounds (the mixer plays by it; the machine keeps the pulses).
+/// its key set), how long the power key is held at a start (what a person does, a session's own setting), a node's
+/// lights (outputs worked out again at a restore from saved pins and registers, never read back), how a display's glass
+/// looks (an app paints by it; the machine keeps the controller's own cells), and how a buzzer sounds (the mixer plays
+/// by it; the machine keeps the pulses).
 const DIGEST_SKIPS_OF: &[&str] = &[
     "Board.id",
     "Board.hwid",
     "Board.legality",
     "Board.connectors",
+    "Keypad.start_hold_ms",
     "Node.lights",
     "PanelPart.glass",
     "UemSetup.buzzer",

@@ -190,7 +190,7 @@ pub fn keys(data: &[u8]) {
     let (_, rest) = take_u64(data, 4);
     let t = text(rest);
     let _ = spec::parse_keys(&t, lookup);
-    let _ = spec::keys(&t, &Keypad { keys: &[] });
+    let _ = spec::keys(&t, &Keypad::NONE);
 }
 
 /// The bases the C runtime's `strtoul` family is called with.

@@ -33,3 +33,18 @@ fn every_registered_board_assembles_on_blank_media() {
     }
     assert!(boards >= 4, "the catalogue's reference boards: {boards}");
 }
+
+/// The power key's time at a start told nothing else: one second on every board but the 8310's, whose software looks at
+/// the key later where a start first finishes tidying its memory.
+#[test]
+fn the_power_key_is_held_as_long_as_the_board_says() {
+    for b in CATALOGUE.boards() {
+        let seconds = if b.id == "nhm7-0801" { 8 } else { 1 };
+        assert_eq!(
+            ngfxe_assembly::start_hold(b, 26_000_000),
+            seconds * 26_000_000,
+            "board {}",
+            b.id
+        );
+    }
+}

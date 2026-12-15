@@ -191,7 +191,7 @@ pub struct SessionArgs {
     /// The flash check: require this SHA-256 of the guest's view of the MCU span at reset
     #[arg(long, value_name = "HEX", help_heading = "Image and machine")]
     pub expect_flash_sha256: Option<String>,
-    /// Hold the power key from power-on for STEPS (0: not held; default one second)
+    /// Hold the power key from power-on for STEPS (0: not held; default: the phone's own time, one second on most)
     #[arg(long, value_name = "STEPS", value_parser = p_power_hold, help_heading = "Image and machine")]
     pub power_hold: Option<u64>,
     /// lle, hle, null, replay:FILE or shadow for every DSP slot, or SLOT=IMPL[,SLOT=IMPL...] per slot (NODE.AGENT,

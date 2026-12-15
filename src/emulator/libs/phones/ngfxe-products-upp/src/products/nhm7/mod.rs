@@ -194,6 +194,17 @@ macro_rules! matrix {
     };
 }
 
+/// Its software looks at the power key about 0.65 s after its permanent memory is ready, and switches the phone off where
+/// the key is up by then. Where the phone was stopped in the middle of tidying that memory, a start first finishes the
+/// work: 0.7 s for a block to erase, about 0.11 ms for each word to copy. A whole block of 32,700 words to copy, with an
+/// erase before it and one more as a margin, comes to 5.8 s; eight seconds leave room over that.
+const START_HOLD: &str = "survey:boards (06.20: the key is wanted for 0.7 s on a fresh memory, for 1.4 s after a block \
+                          erased first, for 2.0 s after 12,000 words copied first, and for 1.6 s at most on a phone \
+                          with its 500 names, whose tidying copies 9,400 words [C:run]; for a whole block, 5.8 s [D]; \
+                          held 6, 8 or 10 s, the phone shows and plays exactly what it does with 1 s, with the PIN \
+                          typed and keys pressed while the key is held, on fresh, used, cut short and full memories, \
+                          with the charger in, the PIN asked for and no SIM [C:run])";
+
 static KEYS: Keypad = Keypad {
     keys: &[
         matrix!("volup", 1, 0, Ev::r(SIDE_KEYS)),
@@ -247,6 +258,7 @@ static KEYS: Keypad = Keypad {
             ev: Ev::d(BRING_UP),
         },
     ],
+    start_hold_ms: Fact::d(8_000, START_HOLD),
 };
 
 static NODE: Node = Node {

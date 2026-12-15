@@ -1065,6 +1065,7 @@ fn a_resolved_node_reads_its_board() {
     ];
     let keys: &'static Keypad = Box::leak(Box::new(Keypad {
         keys: Box::leak(Box::new([key("a", &A), key("power", &P), key("lid", &LID)])),
+        ..Keypad::NONE
     }));
     let two: &'static Board = Box::leak(Box::new(Board {
         nodes: Box::leak(Box::new([cmt, ape])),

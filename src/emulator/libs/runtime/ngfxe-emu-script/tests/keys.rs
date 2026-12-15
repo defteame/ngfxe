@@ -154,6 +154,7 @@ fn a_key_is_routed_to_the_nodes_it_is_wired_to() {
     ];
     let pad = Keypad {
         keys: Box::leak(Box::new(keys)),
+        ..Keypad::NONE
     };
     let machine = ["cmt", "ape"];
     let nodes = |key: u16| -> Vec<u8> {

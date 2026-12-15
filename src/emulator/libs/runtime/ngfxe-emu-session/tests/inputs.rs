@@ -10,7 +10,8 @@
 //! * a plug is resolved when applied (a second "in" moves nothing and prints nothing) and found by its function; a
 //!   hold releases itself; a key the board lacks is refused with a line and not logged;
 //! * a load drops the session's pending inputs, which the loaded machine never saw, and keeps the script's
-//!   (`--keys`), whose history the loaded `keys_through` re-derives.
+//!   (`--keys`), whose history the loaded `keys_through` re-derives;
+//! * the power key of a start is held as long as the board says, or the options where they do.
 
 use ngfxe_emu_testkit::synthetic;
 
@@ -479,4 +480,34 @@ fn a_card_that_did_not_read_is_no_new_card() {
     };
     let why = format!("{e:?}");
     assert!(why.contains("the SIM card's file synthetic.sim"), "{why}");
+}
+
+/// A start told nothing holds the power key as long as its board says: eight seconds on the 8310, one on the others. A
+/// time given is the time taken.
+#[test]
+fn a_start_holds_the_power_key_as_long_as_its_board_says() {
+    let held = |board: &str, hold: Option<u64>| -> Vec<String> {
+        let mut o = SessionOptions::default();
+        o.media.image = Some(ImageSource::Firmware(HostPath(String::from("synthetic.img"))));
+        o.board.id = Some(String::from(board));
+        o.machine.power_hold = hold;
+        o.run.interactive = true;
+        let inputs = SessionInputs {
+            image: Some(Ok(synthetic::synthetic_image())),
+            ..SessionInputs::default()
+        };
+        let mut s = Session::open(o, inputs).expect("the synthetic program opens");
+        let mut ev = Vec::new();
+        s.drain_events(&mut ev);
+        ev.iter()
+            .flat_map(Event::lines)
+            .map(|l| l.text.clone())
+            .filter(|t| t.starts_with("power "))
+            .collect()
+    };
+    let until = |step: u64| vec![ngfxe_emu_script::keys::power_hold_line(step)];
+    assert_eq!(held("nhm7-0801", None), until(208_000_000));
+    assert_eq!(held("rm37", None), until(26_000_000));
+    assert_eq!(held("nhm7-0801", Some(26_000_000)), until(26_000_000));
+    assert_eq!(held("nhm7-0801", Some(0)), until(0));
 }
