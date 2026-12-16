@@ -18,8 +18,8 @@
 // stays pixel-exact however the picture is resampled; else the screen is over it. Only the screen's canvas changes per
 // frame. A monochrome display's glass goes on round its cells to the edge of its window: its canvas, which holds that
 // glass too, lies beneath a picture cut through there, the whole picture over it: the window's edge is clear of the
-// cells, and the shade the frame throws on the glass is the picture's (`docs/formats/skin.md#shade`). Over another
-// picture it shows as far as in the phone's window.
+// cells, and the shade the frame throws on the glass is the picture's (`docs/formats/skin.md#shade`), left out with
+// *Realistic LCD* off (`../../../model/skin/shade.ts`). Over another picture it shows as far as in the phone's window.
 //
 // Nothing of the picture is painted before it is whole and decoded: the picture, its silhouettes, its lights' blooms
 // and glows and the keypad light come in together once their own image has decoded it (the screen and hotspots from the
@@ -41,7 +41,7 @@
 // little in its colour (`../stage/KeypadLight.tsx`). A light that brings a picture of the phone lit is drawn by it
 // instead, over the view's picture (`../stage/LitPictures.tsx`).
 
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import type { Core, SkinCap, SkinOutline } from "../../../core/types";
@@ -68,7 +68,20 @@ import styles from "./Face.module.css";
 import { useVibraLook } from "./useVibraLook";
 import { SIDE_KEYS, sideTip } from "../../../model/skin/sideKeys";
 import { type Laying, behindCut, clipOut, pictureBox } from "../../../model/skin/photoBox";
+import { shadeMask } from "../../../model/skin/shade";
 import { diag, diagNow } from "../../../shared/lib/diag";
+
+/** The style that lays `mask` (`shadeMask`) over the whole of a picture's box. */
+function maskedBy(mask: string): CSSProperties {
+  return {
+    maskImage: mask,
+    maskSize: "100% 100%",
+    maskRepeat: "no-repeat",
+    WebkitMaskImage: mask,
+    WebkitMaskSize: "100% 100%",
+    WebkitMaskRepeat: "no-repeat",
+  };
+}
 
 /** An outline in picture pixels, the crate's path: what shades a key and what the pointer takes are the same shape. */
 function Shape({ outline, className }: { outline: SkinOutline; className?: string | undefined }) {
@@ -314,6 +327,9 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
   const hub = useApp((s) => s.lights);
   // a fitted accessory's lights the machine never drives: the app's, on the views that place them
   const wave = useApp((s) => s.wave);
+  // the frame's shade on a monochrome display's glass goes with the rest of *Realistic LCD*
+  const realistic = useApp((s) => s.phone?.options.realistic_lcd !== false);
+  const shadeOff = useMemo(() => (view ? shadeMask(face, view, realistic) : null), [face, view, realistic]);
   const drawn = useMemo(() => drawnFace(face), [face]);
   const [url, setUrl] = useState<string | null>(null);
   // the picture once whole and decoded (its URL): the rest of the picture comes in then
@@ -469,6 +485,8 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
   // a monochrome display's glass round its cells; beneath a picture cut through there, the whole of it under the picture
   const round = roundInPicture(face, scene.scale, beneath);
   const under = round !== null && beneath;
+  // the picture left out of the glass it shades, where the canvas beneath shows it flat
+  const unshaded = under && shadeOff !== null ? maskedBy(shadeOff) : null;
   // the picture clipped off a colour display where cut through there: the screen's place in the picture's box, both as
   // laid out
   const cut =
@@ -585,7 +603,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
             draggable={false}
             // decoded with the frame that shows it at a new size, never a frame after
             decoding="sync"
-            style={{ ...place, clipPath: cut }}
+            style={{ ...place, clipPath: cut, ...unshaded }}
             onLoad={(e) => {
               diag.photo.push({ at: diagNow(), view: view.id, event: "load" });
               if (!main) return;

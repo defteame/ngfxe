@@ -19,7 +19,7 @@
 
 use ngfxe_catalogue::face::{BoardFace, KeyFunction};
 use ngfxe_skin::Device;
-use ngfxe_skin::ring::Ring;
+use ngfxe_skin::ring::{Point, Ring};
 use ngfxe_skin::v5::{self, Colours, Folder, Kind, Look, Package, Side, View};
 
 use ngfxe_app_proto::face::{
@@ -492,7 +492,31 @@ fn view_of(l: &Listed, v: &View, device: &Device) -> Option<SkinView> {
                 })
             })
             .collect(),
+        shade: shaded(v),
     })
+}
+
+/// The windows over which a view's picture lays the frame's shade, as its cutout lays it (`ngfxe_skin::cutout`): each
+/// screen's box and the holes its middle lies in; none where the cutout gives no shade.
+fn shaded(v: &View) -> Vec<SkinOutline> {
+    let Some(cut) = v.picture.cutout.as_ref().filter(|c| !c.shade.is_empty()) else {
+        return Vec::new();
+    };
+    let mut holes = vec![false; cut.holes.len()];
+    let mut boxes = Vec::new();
+    for s in &v.screens {
+        let [x, y, w, h] = s.rect.map(i32::from);
+        let (mx, my) = (f64::from(2 * x + w) / 2.0, f64::from(2 * y + h) / 2.0);
+        for (i, hole) in cut.holes.iter().enumerate() {
+            holes[i] |= hole.contains(mx, my);
+        }
+        let corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+        boxes.push(outline(&Ring::new(
+            corners.map(|p| Point::Corner(p.map(|c| 100 * c))).to_vec(),
+        )));
+    }
+    let round = cut.holes.iter().zip(holes).filter(|(_, round)| *round);
+    boxes.into_iter().chain(round.map(|(hole, _)| outline(hole))).collect()
 }
 
 /// A look of a package as the face carries it: its package and id, kind, names, and its views (each placement by index

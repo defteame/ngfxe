@@ -143,8 +143,8 @@ const SCALES = Array.from({ length: MAX_SCALE }, (_, i) => i + 1);
 
 /** What *Realistic LCD* shows, and what is there without it. */
 const LCD_NOTE =
-  "A fine grid between the pixels, soft shadows behind them and the texture of the glass, as on the real display. " +
-  "Off: flat pixels.";
+  "A fine grid between the pixels, soft shadows behind them, the frame's shade and the texture of the glass, as on " +
+  "the real display. Off: flat pixels, no shade.";
 
 /** What the buzzer plays: what *Buzzer sound* changes. */
 const BUZZER_NOTE = "Ringing tones, message tones and game sounds.";

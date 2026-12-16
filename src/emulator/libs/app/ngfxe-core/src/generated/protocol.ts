@@ -5847,7 +5847,7 @@ line: number, };
 
 /**
  * One view of a picture look as the window needs it: one side's picture (its fields, frame and scale), its screens,
- * keys, caps, lights and moves, and the picture's credit.
+ * keys, caps, lights and moves, where its picture shades the glass, and the picture's credit.
  */
 export type SkinView = {
 /**
@@ -5921,7 +5921,13 @@ lights?: Array<SkinLight>,
  * one piece): a held or hovered key of one is drawn along the cap's edge, fading across the cuts between its keys.
  * Omitted when empty.
  */
-caps?: Array<SkinCap>, };
+caps?: Array<SkinCap>,
+/**
+ * Where its picture lays the frame's shade on the glass (its cutout's `shade`, `docs/formats/skin.md#shade`): the
+ * windows it lays it over, each screen's box and the holes round it. A page that draws a monochrome display flat
+ * leaves the picture out there. Omitted when empty.
+ */
+shade?: Array<SkinOutline>, };
 
 /**
  * A picture view's rows against a board's face ([`SkinChecked::views`]).

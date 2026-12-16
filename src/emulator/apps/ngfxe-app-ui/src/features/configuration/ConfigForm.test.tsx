@@ -768,7 +768,7 @@ describe("Realistic LCD", () => {
     const box = screen.getByRole("checkbox", { name: "Realistic LCD" });
     expect(box).toBeChecked();
     expect(box).toHaveAccessibleDescription(
-      /grid between the pixels.*shadow.*texture of the glass.*Off: flat pixels\./,
+      /grid between the pixels.*shadow.*the frame's shade.*texture of the glass.*Off: flat pixels, no shade\./,
     );
     fireEvent.click(box);
     expect(changes.mock.calls).toEqual([[{ realistic_lcd: false }]]);

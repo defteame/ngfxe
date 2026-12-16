@@ -240,7 +240,8 @@ Each side is a list of `[distance, cover]`: whole pixels from that edge of the w
   or along a side that bulges, it goes on level.
 - Where two sides' shades meet, each takes its share of the light the other leaves.
 - It shows over a monochrome display, whose glass goes on past its cells, and over the glass beside a colour one. A
-  colour display's own pixels the apps keep clear of the picture.
+  colour display's own pixels the apps keep clear of the picture. Over a monochrome display it goes with *Realistic
+  LCD*: with the option off the apps leave it out.
 
 ### SVG pictures
 

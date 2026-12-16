@@ -414,7 +414,7 @@ pub enum SkinSide {
 }
 
 /// One view of a picture look as the window needs it: one side's picture (its fields, frame and scale), its screens,
-/// keys, caps, lights and moves, and the picture's credit.
+/// keys, caps, lights and moves, where its picture shades the glass, and the picture's credit.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SkinView {
@@ -460,6 +460,12 @@ pub struct SkinView {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<SkinCap>>", optional))]
     pub caps: Vec<SkinCap>,
+    /// Where its picture lays the frame's shade on the glass (its cutout's `shade`, `docs/formats/skin.md#shade`): the
+    /// windows it lays it over, each screen's box and the holes round it. A page that draws a monochrome display flat
+    /// leaves the picture out there. Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<SkinOutline>>", optional))]
+    pub shade: Vec<SkinOutline>,
 }
 
 impl Eq for SkinView {}
